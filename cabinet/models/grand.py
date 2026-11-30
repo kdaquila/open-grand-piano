@@ -51,9 +51,11 @@ SCHEMA: list[SchemaEntry] = [
     ["Arms and keyslip", "cheekWidth", "Arm width", 6.5, 3, 12, 0.1, "cm"],
     ["Arms and keyslip", "armRise", "Arm top above the key tops", 4, 0, 8, 0.1, "cm"],
     ["Arms and keyslip", "armRound", "Arm front rounding (radius)", 3, 0.2, 6, 0.1, "cm"],
-    ["Arms and keyslip", "armCove", "Arm scroll: hollow's run along the arm top", 6, 0.5, 12, 0.1, "cm"],
-    ["Arms and keyslip", "armReveal", "Arm edge in front of the open fallboard", 0.6, 0, 3, 0.1, "cm"],
-    ["Arms and keyslip", "armFlare", "Arm scroll: flare out to the fallboard's nose over", 6.5, 1, 15, 0.1, "cm"],
+    ["Arms and keyslip", "cheekDeepIn", "Arm scroll: deepest point, in from the arm front", 15, 6, 25, 0.1, "cm"],
+    ["Arms and keyslip", "cheekDeepHeight", "Arm scroll: deepest point, above the arm top", 7.5, 1, 16, 0.1, "cm"],
+    ["Arms and keyslip", "cheekSweep", "Arm scroll: hollow's sweep (long and shallow at 100%)", 100, 0, 100, 1, "%"],
+    ["Arms and keyslip", "cheekLean", "Arm scroll: top's lean back toward the player", 75, 0, 100, 1, "%"],
+    ["Arms and keyslip", "cheekTopIn", "Arm scroll: top end, in from the arm front", 14, 6, 25, 0.1, "cm"],
     ["Arms and keyslip", "keyslipThickness", "Keyslip thickness", 1.8, 1, 3, 0.1, "cm"],
     ["Arms and keyslip", "keyslipRound", "Keyslip front top rounding (radius)", 1.2, 0.1, 3, 0.1, "cm"],
     ["Arms and keyslip", "keyslipBelowKeys", "Keyslip top below the key tops", 2.5, 0, 3, 0.1, "cm"],
@@ -483,7 +485,8 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     NOSE_D = P.fallboardNoseDepth
     NOSE_H = min(P.fallboardNoseHeight, FB_LEN - 0.005)
     CHEEK_BACK = CASE_FRONT - P.frontRailThickness  # the arms end at the back of the front rail
-    CHEEK_FRONT = FB_Z + FB_T + NOSE_D  # the arms' upright front edge: flush with the open fallboard's nose
+    NOSE_FRONT = FB_Z + FB_T + NOSE_D  # the open fallboard's nose, at its front
+    CHEEK_FRONT = FRONT - clamp(P.cheekTopIn, 0.03, FRONT - CHEEK_BACK - 0.005)  # the arm scroll's top end
 
     # The keyboard controller's extent, which the speakers are placed from.
     CTRL_FRONT = KEY_FRONT + 0.003
@@ -560,42 +563,44 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     parts.add("keyslip", "wood", extrude_x_part(keyslip, -W2 + CHEEK, W2 - CHEEK), case)
 
     # The arms (side view): a block at key level reaching out in front of the case, rounded at the
-    # front, then rising in one S-shaped scroll to the case top, as on a grand. The scroll's
-    # hollow is a quarter-ellipse from the arm top up to its deepest point, just in front of the
-    # open fallboard's face (hiding its ends); from there it flares out to meet the fallboard's nose.
-    CHEEK_IN = min(FB_Z + FB_T + P.armReveal, CHEEK_FRONT)  # the scroll's deepest point
-    NOSE_BOTTOM = RIM_TOP - NOSE_H  # the open fallboard's nose starts here
-    ARM_R = min(P.armRound, (ARM_TOP - KB_BOTTOM) * 0.45, (FRONT - CHEEK_IN) * 0.45)
-    COVE = min(P.armCove, (FRONT - CHEEK_IN) - ARM_R - 0.005)  # the hollow's run along the arm top
-    flare_y0 = clamp(NOSE_BOTTOM - P.armFlare, ARM_TOP + 0.01, NOSE_BOTTOM - 0.005)  # the deepest point
+    # front, then rising in one S-shaped scroll to the case top, as on a grand. Two cubic curves:
+    # a hollow sweeping up from the front rounding to the scroll's deepest point, arriving upright,
+    # then a swell leaning back towards the player to the scroll's top end on the case top.
+    DEEP_Z = FRONT - clamp(P.cheekDeepIn, 0.03, FRONT - CHEEK_BACK - 0.005)  # the scroll's deepest point
+    ARM_R = min(P.armRound, (ARM_TOP - KB_BOTTOM) * 0.45, (FRONT - max(DEEP_Z, CHEEK_FRONT)) * 0.45)
+    deep_y = clamp(ARM_TOP + P.cheekDeepHeight, ARM_TOP + 0.01, RIM_TOP - 0.01)
+    hollow_z0 = FRONT - ARM_R
+    sweep = 0.2 + 0.6 * P.cheekSweep  # how far each end's handle reaches along its tangent
+    scroll = (
+        (
+            (hollow_z0, ARM_TOP),
+            (hollow_z0 - (hollow_z0 - DEEP_Z) * sweep, ARM_TOP),
+            (DEEP_Z, deep_y - (deep_y - ARM_TOP) * (0.2 + 0.5 * P.cheekSweep)),
+            (DEEP_Z, deep_y),
+        ),
+        (
+            (DEEP_Z, deep_y),
+            (DEEP_Z, deep_y + (RIM_TOP - deep_y) * 0.45),
+            (CHEEK_FRONT + (DEEP_Z - CHEEK_FRONT) * P.cheekLean * 0.9, RIM_TOP - (RIM_TOP - deep_y) * 0.35),
+            (CHEEK_FRONT, RIM_TOP),
+        ),
+    )
     arm_path = (
         Path2D(CHEEK_BACK, KB_BOTTOM)  # (z, y)
         .line_to(FRONT, KB_BOTTOM)
         .line_to(FRONT, ARM_TOP - ARM_R)
         .arc(FRONT - ARM_R, ARM_TOP - ARM_R, ARM_R, 0, math.pi / 2)
-        .line_to(CHEEK_IN + COVE, ARM_TOP)
     )
-    # The hollow: leaving the arm top level and arriving upright at the deepest point.
-    for k in range(1, 25):
-        a = math.pi / 2 * k / 24
-        arm_path.line_to(CHEEK_IN + COVE * (1 - math.sin(a)), flare_y0 - (flare_y0 - ARM_TOP) * math.cos(a))
-    # The flare: a cubic curve leaving the edge upright and arriving upright at the nose's front.
-    flare_h = NOSE_BOTTOM - flare_y0
-    flare_ctrl = (
-        (CHEEK_IN, flare_y0),
-        (CHEEK_IN, flare_y0 + flare_h / 2),
-        (CHEEK_FRONT, NOSE_BOTTOM - flare_h / 2),
-        (CHEEK_FRONT, NOSE_BOTTOM),
-    )
-    for k in range(1, 17):
-        t = k / 16
-        u = 1 - t
-        bern = (u**3, 3 * u * u * t, 3 * u * t * t, t**3)
-        arm_path.line_to(
-            sum(b * p[0] for b, p in zip(bern, flare_ctrl, strict=True)),
-            sum(b * p[1] for b, p in zip(bern, flare_ctrl, strict=True)),
-        )
-    arm = arm_path.line_to(CHEEK_FRONT, RIM_TOP).line_to(CHEEK_BACK, RIM_TOP).points()
+    for ctrl in scroll:
+        for k in range(1, 25):
+            t = k / 24
+            u = 1 - t
+            bern = (u**3, 3 * u * u * t, 3 * u * t * t, t**3)
+            arm_path.line_to(
+                sum(b * q[0] for b, q in zip(bern, ctrl, strict=True)),
+                sum(b * q[1] for b, q in zip(bern, ctrl, strict=True)),
+            )
+    arm = arm_path.line_to(CHEEK_BACK, RIM_TOP).points()
     parts.add("arm-left", "wood", extrude_x_part(arm, -W2, -W2 + CHEEK), case)
     parts.add("arm-right", "wood", extrude_x_part(arm, W2 - CHEEK, W2), case)
 
@@ -974,6 +979,8 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
         KEY_BACK=KEY_BACK,
         CASE_FRONT=CASE_FRONT,
         CHEEK_FRONT=CHEEK_FRONT,
+        NOSE_FRONT=NOSE_FRONT,
+        DEEP_Z=DEEP_Z,
         CHEEK_BACK=CHEEK_BACK,
         ARM_TOP=ARM_TOP,
         KS_TOP=KS_TOP,
@@ -1088,6 +1095,7 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Bend: reaches round the back by (as built)", cm(m["BEND_X"])],
         ["Bend: depth along the side (as built)", cm(m["BEND_Z"])],
         ["Leg length (caster to leg block)", cm(m["LEG_TOP_Y"] - m["CASTER_H"])],
+        ["Open fallboard's nose in front of the arm scroll's top", cm(m["NOSE_FRONT"] - m["CHEEK_FRONT"])],
     ]
     inner_full = case_outline(m["L"], m["T"], FRONT)
     checks = [
@@ -1096,7 +1104,12 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Keyslip hides the keyboard's front edge", cm(m["KS_TOP"] - m["LIP_TOP"]), 0],
         ["Fallboard clears the black keys", cm(m["FB_Y"] - P.fallboardThickness - (m["KEY_Y"] + P.blackKeyRise)), 0.5],
         ["Closed fallboard ends behind the arm fronts", cm(FRONT - fb_tip), 0],
-        ["Arms reach out in front of the open fallboard", cm(FRONT - m["CHEEK_FRONT"]), 5],
+        ["Arms reach out in front of the open fallboard", cm(FRONT - m["NOSE_FRONT"]), 5],
+        [
+            "Arm scroll's deepest point is in front of the open fallboard",
+            cm(m["DEEP_Z"] - (m["NOSE_FRONT"] - P.fallboardNoseDepth)),
+            0,
+        ],
         ["Closed fallboard's nose clears the key fronts", cm(fb_tip - m["NOSE_H"] - m["KEY_FRONT"]), 0.2],
         ["Closed fallboard's finger catch clears the keyslip", cm(catch_bottom - m["KS_TOP"]), 0.2],
         ["Keyboard back slides under the fallboard", cm(m["FB_Y"] - P.fallboardThickness - m["CTRL_TOP"]), 0.5],
