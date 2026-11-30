@@ -45,10 +45,8 @@ SCHEMA: list[SchemaEntry] = [
     ["Case", "rimThickness", "Rim thickness", 2.5, 1.5, 6, 0.1, "cm"],
     ["Case", "keybedThickness", "Keybed and bottom thickness", 2.5, 1.5, 5, 0.1, "cm"],
     ["Case", "wallGap", "Gap to the wall", 7.6, 0, 40, 0.1, "cm"],
-    ["Bent side", "bendStart", "Straight part behind the case front", 34.2, 0, 36, 0.1, "cm"],
-    ["Bent side", "bentInset", "How far it bends in (at the back)", 40, 0, 70, 0.1, "cm"],
-    ["Bent side", "bentCurve", "Curve fullness", 75, 10, 90, 1, "%"],
-    ["Bent side", "tailRadius", "Back corner radius", 12, 3, 40, 0.1, "cm"],
+    ["Bent side", "bendStart", "Straight part behind the case front", 34.2, 0, 60, 0.1, "cm"],
+    ["Bent side", "bendWidth", "How far the bend reaches round the back", 52, 10, 120, 0.1, "cm"],
     ["Arms and keyslip", "armDepth", "Arms reach out in front of the case by", 17.5, 8, 30, 0.1, "cm"],
     ["Arms and keyslip", "cheekWidth", "Arm width", 6.5, 3, 12, 0.1, "cm"],
     ["Arms and keyslip", "armRise", "Arm top above the key tops", 2.5, 0, 8, 0.1, "cm"],
@@ -125,7 +123,7 @@ SCHEMA: list[SchemaEntry] = [
     ["Speakers (firing down)", "speakerDepth", "Depth (front to back)", 18, 10, 35, 0.1, "cm"],
     ["Speakers (firing down)", "speakerHeight", "Height", 20, 10, 32, 0.1, "cm"],
     ["Speakers (firing down)", "speakerLeftX", "Left one: centre from the middle", -56, -70, 0, 0.1, "cm"],
-    ["Speakers (firing down)", "speakerRightX", "Right one: centre from the middle", 28, 0, 70, 0.1, "cm"],
+    ["Speakers (firing down)", "speakerRightX", "Right one: centre from the middle", 56, 0, 70, 0.1, "cm"],
     ["Speakers (firing down)", "speakerGap", "Gap behind the keyboard", 3, 0, 30, 0.1, "cm"],
     ["Speakers (firing down)", "wooferDiameter", "Driver diameter", 13, 5, 20, 0.1, "cm"],
     ["Electronics", "pcLeft", "PC left edge (from the centre)", -18.8, -75, 40, 0.1, "cm"],
@@ -200,31 +198,22 @@ def clamp(v: float, lo: float, hi: float) -> float:
 # ---------- Plan helpers ----------
 
 
-def case_outline(P: Params, L: dict[str, float], off: float, front_z: float) -> list[Vec2]:
+def case_outline(L: dict[str, float], off: float, front_z: float) -> list[Vec2]:
     """The case outline in plan, as points (x, z), from the front of the bass side back along the
-    spine, across the back, round the back corner and along the bent side to its front.
+    spine, across the back and round the bend to the straight treble side, up to its front.
     off > 0 offsets it inwards (the rim's inside), off < 0 outwards (the lid's overhang)."""
-    W2, BACK, Z_BEND, XR, TAIL_R = L["W2"], L["BACK"], L["Z_BEND"], L["XR"], L["TAIL_R"]
+    W2, BACK, BEND_X, BEND_Z = L["W2"], L["BACK"], L["BEND_X"], L["BEND_Z"]
     pts = [(-W2 + off, front_z), (-W2 + off, BACK + off)]
-    cx, cz, r = XR - TAIL_R, BACK + TAIL_R, max(0.001, TAIL_R - off)
-    for k in range(17):
-        a = -math.pi / 2 + math.pi / 2 * k / 16
-        pts.append((cx + r * math.cos(a), cz + r * math.sin(a)))
-    # The bent side: an S-curve from the back corner forward to the straight part, leaving and
-    # arriving straight along the case.
-    length = Z_BEND - cz
-    if length > 0.005:
-        p0, p1 = (XR, cz), (XR, cz + P.bentCurve * length)
-        p2, p3 = (W2, Z_BEND - P.bentCurve * length), (W2, Z_BEND)
-        for k in range(1, 41):
-            t = k / 40
-            u = 1 - t
-            bx = u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0]
-            bz = u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1]
-            dx = 3 * u * u * (p1[0] - p0[0]) + 6 * u * t * (p2[0] - p1[0]) + 3 * t * t * (p3[0] - p2[0])
-            dz = 3 * u * u * (p1[1] - p0[1]) + 6 * u * t * (p2[1] - p1[1]) + 3 * t * t * (p3[1] - p2[1])
-            ln = math.hypot(dx, dz) or 1
-            pts.append((bx - dz / ln * off, bz + dx / ln * off))  # inwards: left of the direction of travel
+    # The bend: one convex quarter-ellipse from the back to the straight side, leaving the back
+    # and arriving at the side straight along them. Its radii are BEND_X along the back and
+    # BEND_Z along the side; build() keeps it gentle enough to offset by the rim's thickness.
+    cx, cz = W2 - BEND_X, BACK + BEND_Z
+    for k in range(41):
+        a = math.pi / 2 * k / 40
+        bx, bz = cx + BEND_X * math.sin(a), cz - BEND_Z * math.cos(a)
+        dx, dz = BEND_X * math.cos(a), BEND_Z * math.sin(a)  # the direction of travel
+        ln = math.hypot(dx, dz) or 1
+        pts.append((bx - dz / ln * off, bz + dx / ln * off))  # inwards: left of the direction of travel
     pts.append((W2 - off, front_z))
     return pts
 
@@ -487,12 +476,22 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     ctrl_back_z = CTRL_FRONT - P.controllerDepth
 
     # ---------- The case in plan ----------
-    XR = W2 - P.bentInset
-    TAIL_R = min(P.tailRadius, P.totalDepth * 0.6, max(0.03, XR + W2 - 0.05))
-    Z_BEND = min(CASE_FRONT - P.bendStart, CHEEK_BACK)
-    L = dict(W2=W2, BACK=BACK, Z_BEND=Z_BEND, XR=XR, TAIL_R=TAIL_R)
-    outer = case_outline(P, L, 0, CHEEK_BACK)
-    inner = case_outline(P, L, T, CHEEK_BACK)
+    # The treble side runs straight back from the arm, then bends round to the back in one curve.
+    asked_z = min(CASE_FRONT - P.bendStart, CHEEK_BACK) - BACK  # the bend's depth, as set
+    BEND_Z = max(asked_z, 0.05)
+    BEND_X = clamp(P.bendWidth, 0.05, 2 * W2 - 0.1)  # how far it reaches round the back
+    # An ellipse is tightest at the ends of its long radius, curving there with radius
+    # short² / long. The rim's inside must not fold over there: shorten the long radius if needed.
+    BEND_MIN_R = T + 0.01
+    if BEND_X >= BEND_Z:
+        BEND_X = min(BEND_X, BEND_Z**2 / BEND_MIN_R)
+    else:
+        BEND_Z = min(BEND_Z, BEND_X**2 / BEND_MIN_R)
+    # How far the built bend differs from the sliders (each radius, added up).
+    BEND_SHORTENED = round(abs(P.bendWidth - BEND_X) + abs(asked_z - BEND_Z), 6)
+    L = dict(W2=W2, BACK=BACK, BEND_X=BEND_X, BEND_Z=BEND_Z)
+    outer = case_outline(L, 0, CHEEK_BACK)
+    inner = case_outline(L, T, CHEEK_BACK)
 
     case = root.collection_group("Case")
 
@@ -655,10 +654,10 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     # ---------- Lid and front leaf ----------
     # One lid, hinged along the spine (the bass side) as on a grand, opening on a prop that stands
     # on the treble side of the rim. Its front leaf, over the desk well, is hinged to it: it lies
-    # flat over the folded desk, and folds back onto the lid when the desk is up.
+    # flat over the folded desk, or folds back onto the lid to let the desk up (its own switch).
     LID_T = P.lidThickness
     LEAF_FRONT = CASE_FRONT + P.lidOverhang
-    top_outline = case_outline(P, L, -P.lidOverhang, CHEEK_BACK)
+    top_outline = case_outline(L, -P.lidOverhang, CHEEK_BACK)
     leaf_outline = clip_z(
         clip_z(
             [(-W2 - P.lidOverhang, LEAF_FRONT), *top_outline[1:-1], (W2 + P.lidOverhang, LEAF_FRONT)],
@@ -928,9 +927,9 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
         BOX_FRONT=BOX_FRONT,
         BOX_Y0=BOX_Y0,
         BOX_Y1=BOX_Y1,
-        Z_BEND=Z_BEND,
-        TAIL_R=TAIL_R,
-        XR=XR,
+        BEND_X=BEND_X,
+        BEND_Z=BEND_Z,
+        BEND_SHORTENED=BEND_SHORTENED,
         WALL_Z=BACK - P.wallGap,
     )
 
@@ -1009,11 +1008,12 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Inside height (case bottom to lid)", cm(m["RIM_TOP"] - m["SHELF_TOP"])],
         ["Front leaf depth (as built)", cm(m["CASE_FRONT"] - m["LID_FRONT"])],
         ["Lid depth (front to back)", cm(m["LID_FRONT"] - (m["BACK"] - P.lidOverhang))],
-        ["Width of the straight back", cm(m["XR"] - m["TAIL_R"] + m["W2"])],
-        ["Bent side length (curved part)", cm(m["Z_BEND"] - (m["BACK"] + m["TAIL_R"]))],
+        ["Width of the straight back", cm(2 * m["W2"] - m["BEND_X"])],
+        ["Bend: reaches round the back by (as built)", cm(m["BEND_X"])],
+        ["Bend: depth along the side (as built)", cm(m["BEND_Z"])],
         ["Leg length (caster to leg block)", cm(m["LEG_TOP_Y"] - m["CASTER_H"])],
     ]
-    inner_full = case_outline(P, m["L"], m["T"], FRONT)
+    inner_full = case_outline(m["L"], m["T"], FRONT)
     checks = [
         ["Keyboard fits between the arms (each side)", cm(m["W2"] - m["CHEEK"] - m["CTRL_W"] / 2), 1],
         ["Keyboard clears the keyslip", cm(m["KS_BACK"] - m["CTRL_FRONT"]), 0],
@@ -1043,7 +1043,7 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Gear fits inside the rim", cm(min(rect_inside_by(m["inner"], it) for it in g)), 0.5],
         ["Gear doesn't overlap", cm(min(gaps)), 0.5],
         ["Gear fits under the lid", cm(min(m["RIM_TOP"] - it.y1 for it in g)), 1],
-        ["The bent side has room to curve", cm(m["Z_BEND"] - (m["BACK"] + m["TAIL_R"])), 10],
+        ["The bend is built as set (not eased to fit the rim)", cm(0 - m["BEND_SHORTENED"]), 0],
         ["Stands steady: centre inside the three legs", cm(tri_margin), 10],
         [
             "Leg blocks sit under the case",
