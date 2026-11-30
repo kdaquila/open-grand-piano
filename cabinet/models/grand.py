@@ -156,6 +156,7 @@ STATES: list[StateEntry] = [
     ["fallboard", "Fallboard", [("OPEN", "Open"), ("CLOSED", "Closed")], "OPEN"],
     ["lid", "Lid", [("CLOSED", "Closed"), ("OPEN", "Open on its prop")], "CLOSED"],
     ["desk", "Music desk", [("UP", "Up"), ("DOWN", "Folded down")], "UP"],
+    ["leaf", "Lid's front leaf", [("FOLDED", "Folded back"), ("FLAT", "Flat")], "FOLDED"],
     [
         "on_desk",
         "On the music desk",
@@ -953,7 +954,9 @@ def pose(P: Params, view: Any) -> None:
     up = view.desk == "UP"
     set_rotation(obj("music-desk hinge"), rx=-P.deskSlant if up else -math.pi / 2)
     show(obj("music-desk-support"), up)
-    set_rotation(obj("leaf hinge"), rx=-math.pi if up else 0)  # the front leaf follows the desk
+    # The front leaf has its own switch. Flat with the desk up, it runs through the desk: that's
+    # left to whoever sets it so.
+    set_rotation(obj("leaf hinge"), rx=-math.pi if view.leaf == "FOLDED" else 0)
     set_rotation(obj("lid hinge"), rz=P.lidOpenAngle if view.lid == "OPEN" else 0)
     show(obj("lid-prop"), view.lid == "OPEN")
     for name, key in (("phone", "PHONE"), ("tablet", "TABLET"), ("sheet-music", "MUSIC")):
