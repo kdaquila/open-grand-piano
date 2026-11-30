@@ -470,6 +470,7 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     NOSE_D = P.fallboardNoseDepth
     NOSE_H = min(P.fallboardNoseHeight, FB_LEN - 0.005)
     CHEEK_BACK = CASE_FRONT - P.frontRailThickness  # the arms end at the back of the front rail
+    CHEEK_FRONT = FB_Z + FB_T + NOSE_D  # the arms' upright front edge: flush with the open fallboard's nose
 
     # The keyboard controller's extent, which the speakers are placed from.
     CTRL_FRONT = KEY_FRONT + 0.003
@@ -537,17 +538,18 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     parts.box("keyslip", "wood", (-W2 + CHEEK, SHELF_TOP, KS_BACK), (W2 - CHEEK, KS_TOP, FRONT), case)
 
     # The arms (side view): a block at key level reaching out in front of the case, rounded at the
-    # front, meeting the case's upright front edge in a hollow curve, as on a grand.
-    ARM_R = min(P.armRound, (ARM_TOP - KB_BOTTOM) * 0.45, (FRONT - CASE_FRONT) * 0.45)
-    COVE = min(P.armCove, (FRONT - CASE_FRONT) - ARM_R - 0.005, (RIM_TOP - ARM_TOP) * 0.8)
+    # front, rising in a hollow curve to an upright front edge, as on a grand. That edge stands
+    # in line with the open fallboard's nose, so the arms frame the fallboard and hide its ends.
+    ARM_R = min(P.armRound, (ARM_TOP - KB_BOTTOM) * 0.45, (FRONT - CHEEK_FRONT) * 0.45)
+    COVE = min(P.armCove, (FRONT - CHEEK_FRONT) - ARM_R - 0.005, (RIM_TOP - ARM_TOP) * 0.8)
     arm = (
         Path2D(CHEEK_BACK, KB_BOTTOM)  # (z, y)
         .line_to(FRONT, KB_BOTTOM)
         .line_to(FRONT, ARM_TOP - ARM_R)
         .arc(FRONT - ARM_R, ARM_TOP - ARM_R, ARM_R, 0, math.pi / 2)
-        .line_to(CASE_FRONT + COVE, ARM_TOP)
-        .arc(CASE_FRONT + COVE, ARM_TOP + COVE, COVE, -math.pi / 2, -math.pi, clockwise=True)
-        .line_to(CASE_FRONT, RIM_TOP)
+        .line_to(CHEEK_FRONT + COVE, ARM_TOP)
+        .arc(CHEEK_FRONT + COVE, ARM_TOP + COVE, COVE, -math.pi / 2, -math.pi, clockwise=True)
+        .line_to(CHEEK_FRONT, RIM_TOP)
         .line_to(CHEEK_BACK, RIM_TOP)
     ).points()
     parts.add("arm-left", "wood", extrude_x_part(arm, -W2, -W2 + CHEEK), case)
@@ -575,7 +577,7 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     # ---------- Front rail, desk well and music desk ----------
     # At the case top, behind the open fallboard, a front rail runs between the arms. Behind it is
     # the music desk's well: a side block on either side, at the case top, back to the lid, and a
-    # back rail under the folded desk. Under the front rail a dark panel closes off the inside,
+    # back rail under the folded desk. Under the front rail a wooden panel closes off the inside,
     # where a grand shows its action.
     DESK_T = P.deskThickness
     WELL = P.deskWellWidth / 2
@@ -604,7 +606,7 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     )
     parts.box(
         "key-cavity-back",
-        "wood-dark",
+        "wood",
         (-W2 + CHEEK, FB_Y - FB_T, CASE_FRONT - 0.012),
         (W2 - CHEEK, RIM_TOP - RAIL_H, CASE_FRONT),
         case,
@@ -898,6 +900,7 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
         KEY_FRONT=KEY_FRONT,
         KEY_BACK=KEY_BACK,
         CASE_FRONT=CASE_FRONT,
+        CHEEK_FRONT=CHEEK_FRONT,
         CHEEK_BACK=CHEEK_BACK,
         ARM_TOP=ARM_TOP,
         KS_TOP=KS_TOP,
@@ -1020,6 +1023,7 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Keyslip hides the keyboard's front edge", cm(m["KS_TOP"] - m["LIP_TOP"]), 0.3],
         ["Fallboard clears the black keys", cm(m["FB_Y"] - P.fallboardThickness - (m["KEY_Y"] + P.blackKeyRise)), 0.5],
         ["Closed fallboard ends behind the arm fronts", cm(FRONT - fb_tip), 0],
+        ["Arms reach out in front of the open fallboard", cm(FRONT - m["CHEEK_FRONT"]), 5],
         ["Closed fallboard's nose clears the key fronts", cm(fb_tip - m["NOSE_H"] - m["KEY_FRONT"]), 0.2],
         ["Closed fallboard's nose clears the keyslip", cm(nose_bottom - m["KS_TOP"]), 0.2],
         ["Keyboard back slides under the fallboard", cm(m["FB_Y"] - P.fallboardThickness - m["CTRL_TOP"]), 0.5],
