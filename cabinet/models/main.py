@@ -1,4 +1,4 @@
-"""What Blender runs (through `npm run blender`, see scripts/blender/open.ts):
+"""What Blender runs (through `uv run cabinet <model>`, see src/cabinet/cli.py):
 
     blender [file.blend] --python main.py -- <model> [options]
 
