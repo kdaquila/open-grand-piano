@@ -1,6 +1,7 @@
 """The command line, run through uv from anywhere in the repository:
 
     uv run cabinet <model> [file.blend] [options]   open a model in Blender (see models/main.py)
+    uv run cabinet <model> --selftest               test it and its Piano tab in Blender
     uv run cabinet check                            the quality gate: formatting, lint, types
     uv run cabinet format                           reformat the Python with ruff
 
@@ -17,7 +18,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -89,16 +90,68 @@ def open_model(model: str, rest: Sequence[str]) -> int:
     return subprocess.run(args, check=False).returncode
 
 
-def stage(name: str, args: Sequence[str]) -> None:
-    """Runs one stage of the gate with a header and its time; stops the gate if it fails."""
+# What Blender prints for errors it reports without stopping: Python tracebacks (from property
+# callbacks and drawing too), its own errors and warnings (such as a panel naming a property that
+# doesn't exist), and the models' own warnings.
+ERRORS = [
+    re.compile(r"Traceback \(most recent call last\)"),
+    re.compile(r"^Error:"),
+    re.compile(r"^Warning:"),
+    re.compile(r"\| (ERROR|WARNING) "),
+    re.compile(r"not found"),
+]
+
+
+def selftest_run(args: Sequence[str]) -> None:
+    """Runs Blender for one half of the self-test, showing its output as it comes; fails on its
+    exit code or any error it printed."""
+    errors: list[str] = []
+    with subprocess.Popen(
+        args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace"
+    ) as blender:
+        assert blender.stdout is not None
+        for line in blender.stdout:
+            print(line, end="", flush=True)
+            if any(e.search(line) for e in ERRORS):
+                errors.append(line.rstrip())
+    if errors:
+        raise Failed("Blender printed errors:\n  " + "\n  ".join(errors))
+    if blender.returncode != 0:
+        raise Failed(f"The self-test failed (exit code {blender.returncode}).")
+
+
+def selftest(model: str) -> None:
+    """Tests a model and its Piano tab twice: headless, then in a window driven by simulated input
+    (see models/selftest.py)."""
+    blender = str(find_blender())
+    tail = ["--python-exit-code", "1", "--python", str(ROOT / "models" / "main.py"), "--", model, "--selftest"]
+    timed("Self-test, headless", lambda: selftest_run([blender, "--background", "--factory-startup", *tail]))
+    timed(
+        "Self-test, in the window",
+        lambda: selftest_run([blender, "--enable-event-simulate", "--factory-startup", *tail]),
+    )
+
+
+def timed(name: str, body: Callable[[], None]) -> None:
+    """Runs one stage with a header and its time; stops if it fails."""
     print(f"\n=== {name}", flush=True)
     start = time.perf_counter()
-    code = subprocess.run([sys.executable, "-m", *args], cwd=ROOT, check=False).returncode
-    took = f"({time.perf_counter() - start:.1f} s)"
-    if code != 0:
-        print(f"--- {name}: FAILED {took}", flush=True)
-        raise Failed(f"{name} failed.")
-    print(f"--- {name}: OK {took}", flush=True)
+    try:
+        body()
+    except Failed:
+        print(f"--- {name}: FAILED ({time.perf_counter() - start:.1f} s)", flush=True)
+        raise
+    print(f"--- {name}: OK ({time.perf_counter() - start:.1f} s)", flush=True)
+
+
+def stage(name: str, args: Sequence[str]) -> None:
+    """Runs one stage of the gate (a tool in this environment); stops the gate if it fails."""
+
+    def body() -> None:
+        if subprocess.run([sys.executable, "-m", *args], cwd=ROOT, check=False).returncode != 0:
+            raise Failed(f"{name} failed.")
+
+    timed(name, body)
 
 
 def check() -> None:
@@ -125,6 +178,10 @@ def main() -> None:
             check()
         elif command == "format":
             stage("Format (ruff)", ["ruff", "format", "."])
+        elif command in MODELS and "--selftest" in rest:
+            if rest != ["--selftest"]:
+                raise Failed("--selftest takes no file and no other options.")
+            selftest(command)
         elif command in MODELS:
             sys.exit(open_model(command, rest))
         else:

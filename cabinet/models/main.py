@@ -12,21 +12,24 @@ was saved, without rebuilding it) and the Piano tab in the sidebar (N). Headless
     --set key=value          a parameter, in its panel units (cm, degrees, %); repeatable
     --state key=value        a view switch, e.g. lid=open, fallboard=closed; repeatable
     --save out.blend         save the built scene
+    --selftest               test the model and its Piano tab: headless, or in the window with
+                             --enable-event-simulate (see selftest.py)
 """
 
 import importlib
-import json
-import math
 import os
 import sys
 from dataclasses import dataclass, field
 from typing import Any, cast
 
 import bpy
-from mathutils import Matrix, Vector
+from bpy.app.handlers import persistent
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import edits
 import kit
+import selftest
 
 
 @dataclass
@@ -37,6 +40,7 @@ class Options:
     report: bool = False
     render: str | None = None
     inspect: bool = False
+    selftest: bool = False
     save: str | None = None
     view: str = "Three-quarter"
     engine: str = "eevee"
@@ -63,6 +67,8 @@ def parse(argv: list[str]) -> Options:
             opts.report = True
         elif a == "--inspect":
             opts.inspect = True
+        elif a == "--selftest":
+            opts.selftest = True
         elif a == "--render":
             opts.render = value(a)
         elif a == "--save":
@@ -157,135 +163,15 @@ def render(scene: bpy.types.Scene, opts: Options) -> None:
     print(f"Rendered {scene.render.filepath}")
 
 
-def cm(v: Vector) -> str:
-    """A position or offset in Blender's axes, in cm."""
-    return f"({v.x * 100:.1f}, {v.y * 100:.1f}, {v.z * 100:.1f}) cm"
-
-
-def world(o: bpy.types.Object) -> Matrix:
-    """An object's transform in the world, from its own transform and its parents'. (Its
-    matrix_world isn't kept up to date while it's hidden, as the cameras are.)"""
-    m = o.matrix_basis.copy()
-    while o.parent is not None:
-        m = o.matrix_parent_inverse @ m
-        o = o.parent
-        m = o.matrix_basis @ m
-    return m
-
-
-def mesh_of(o: bpy.types.Object) -> bpy.types.Mesh | None:
-    return o.data if isinstance(o.data, bpy.types.Mesh) else None
-
-
-def compare(a: bpy.types.Object, b: bpy.types.Object) -> list[str]:
-    """How an edited part (a) differs from the freshly built one (b), in words."""
-    notes = []
-    if a.hide_viewport != b.hide_viewport:
-        notes.append("shown" if not a.hide_viewport else "hidden")
-    la, lb = world(a).translation, world(b).translation
-    if (la - lb).length > 1e-4:
-        notes.append(f"origin moved by {cm(la - lb)}")
-    ra, rb = world(a).to_euler(), world(b).to_euler()
-    turned = [ra[i] - rb[i] for i in range(3)]
-    if any(abs(t) > 1e-4 for t in turned):
-        notes.append("turned by (" + ", ".join(f"{math.degrees(t):.1f}" for t in turned) + ") degrees")
-    sa, sb = world(a).to_scale(), world(b).to_scale()
-    scaled = [sa[i] / sb[i] for i in range(3)]
-    if any(abs(s - 1) > 1e-4 for s in scaled):
-        notes.append("scaled by (" + ", ".join(f"{s:.3f}" for s in scaled) + ")")
-    ma, mb = mesh_of(a), mesh_of(b)
-    if ma is not None and mb is not None:
-        if len(ma.vertices) != len(mb.vertices) or len(ma.polygons) != len(mb.polygons):
-            notes.append(
-                f"reshaped: {len(mb.vertices)} -> {len(ma.vertices)} vertices, "
-                f"{len(mb.polygons)} -> {len(ma.polygons)} faces"
-            )
-        elif not notes:
-            wa, wb = world(a), world(b)
-            moved = [(wa @ va.co) - (wb @ vb.co) for va, vb in zip(ma.vertices, mb.vertices, strict=True)]
-            big = [d for d in moved if d.length > 1e-4]
-            if big:
-                worst = max(big, key=lambda d: d.length)
-                notes.append(f"reshaped: {len(big)} vertices moved, the most by {cm(worst)}")
-        if [m.name if m else None for m in ma.materials] != [m.name if m else None for m in mb.materials]:
-            notes.append(f"material {[m.name if m else None for m in ma.materials]}")
-    return notes
-
-
 def inspect(model: kit.Model, scene: bpy.types.Scene) -> None:
-    """Lists how the open .blend differs from what the script builds: the parameters changed from
-    their defaults, then each part moved, turned, resized, reshaped, added or deleted by hand
-    (compared with a build from the parameters the file's parts were last built with)."""
-    entries = {e[1]: e for e in model.SCHEMA}
-    group = getattr(scene, kit.prop_name(model))
-    defaults = kit.defaults(model.SCHEMA)
-    raw = scene.get("piano_built_params")
-    built: dict[str, float] = json.loads(raw) if isinstance(raw, str) else {}
+    """Prints how the open .blend differs from what the script builds (see edits.differences)."""
+    params, parts = edits.differences(model, scene)
     print("Parameters changed from their defaults:")
-    changed = False
-    for key, d in defaults.items():
-        v = getattr(group, key)
-        b = built.get(key, v)
-        if abs(v - d) > 1e-6 or abs(b - v) > 1e-6:
-            unit = entries[key][7]
-            note = (
-                "" if abs(b - v) <= 1e-6 else f" (not rebuilt: the parts were built with {kit.to_shown(unit, b):.2f})"
-            )
-            print(
-                f"  {key} ({entries[key][0]}: {entries[key][2]}): {kit.to_shown(unit, d):g} -> "
-                f"{kit.to_shown(unit, v):.2f} {unit}{note}"
-            )
-            changed = True
-    if not changed:
-        print("  none")
-    current = {key: getattr(group, key) for key in defaults}
-    for key, b in built.items():
-        if key in defaults:
-            setattr(group, key, b)
-
-    # Set the edited objects aside under other names, build afresh from the same parameters, and
-    # compare object by object (in world space, in cm).
-    root = bpy.data.collections.get(kit.ROOT)
-    edited: dict[str, bpy.types.Object] = {}
-    if root is not None:
-        for o in root.all_objects:
-            edited[o.name] = o
-        for name, o in edited.items():
-            o.name = f"edited:{name}"
-        root.name = "edited:Piano"
-    kit.build(model, scene)
-    fresh = {o.name: o for o in bpy.data.collections[kit.ROOT].all_objects}
-    view_layer = bpy.context.view_layer
-    if view_layer is not None:
-        view_layer.update()
-    for key, v in current.items():
-        setattr(group, key, v)
-
+    for line in params or ["none"]:
+        print(f"  {line}")
     print("\nParts (Blender axes: x to the treble, y away from the player, z up):")
-    any_diff = False
-    for name in sorted(set(edited) | set(fresh)):
-        a, b2 = edited.get(name), fresh.get(name)
-        if a is None:
-            print(f"  {name}: deleted")
-            any_diff = True
-            continue
-        if b2 is None:
-            print(f"  {name}: added ({a.type.lower()}) at {cm(world(a).translation)}")
-            ma = mesh_of(a)
-            if ma is not None:
-                wa = world(a)
-                pts = [wa @ v.co for v in ma.vertices]
-                lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
-                hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-                print(f"      spans {cm(lo)} to {cm(hi)}, {len(pts)} vertices")
-            any_diff = True
-            continue
-        notes = compare(a, b2)
-        if notes:
-            any_diff = True
-            print(f"  {name}: " + "; ".join(notes))
-    if not any_diff:
-        print("  no differences")
+    for line in parts or ["no differences"]:
+        print(f"  {line}")
 
 
 def show_piano_tab(view: bool) -> None:
@@ -320,35 +206,71 @@ def show_piano_tab(view: bool) -> None:
         raise RuntimeError("The sidebar has no Piano tab yet")
 
 
-def main() -> None:
-    opts = parse(sys.argv)
-    model = cast(kit.Model, importlib.import_module(opts.model))
-    kit.register(model)
+def current_scene() -> bpy.types.Scene:
+    """The current scene (always there while the script runs)."""
     scene = bpy.context.scene
     assert scene is not None
-    opened = bool(bpy.data.filepath)
+    return scene
+
+
+def setup(model: kit.Model, opts: Options, opened: bool) -> kit.Report | None:
+    """Sets up the scene, applies --set and --state, and builds the model (or, in an opened file,
+    poses it). Returns the report, if there is one."""
+    scene = current_scene()
     if not opened:
         clear_default_scene()
     kit.setup_scene(scene)
     apply_sets(model, scene, opts.sets)
     apply_states(model, scene, opts.states)
     if opts.inspect:
+        return None
+    if not opened or opts.sets:
+        return kit.build(model, scene)
+    kit.apply_view(model, scene)
+    return kit.stored_report(scene)
+
+
+def setup_undoable(model: kit.Model, opts: Options) -> kit.Report | None:
+    """setup() for a new window session. Blender starts the undo history when a file has loaded,
+    from what the file holds; a script's build comes after that, so enough Ctrl+Z would take the
+    whole piano away. So the startup file is read again, and the piano built as it loads."""
+    reports: list[kit.Report | None] = []
+
+    @persistent  # type: ignore[untyped-decorator]  # (untyped in the stubs) kept through the load
+    def on_load(_file: str) -> None:
+        bpy.app.handlers.load_post.remove(on_load)
+        reports.append(setup(model, opts, opened=False))
+
+    bpy.app.handlers.load_post.append(on_load)
+    bpy.ops.wm.read_homefile(use_factory_startup=bpy.app.factory_startup)
+    if not reports:
+        raise SystemExit("The build failed (see the error above)")
+    return reports[0]
+
+
+def main() -> None:
+    opts = parse(sys.argv)
+    model = cast(kit.Model, importlib.import_module(opts.model))
+    classes = kit.register(model)
+    opened = bool(bpy.data.filepath)
+    if opts.inspect:
         if not opened:
             raise SystemExit("--inspect needs a .blend file")
-        inspect(model, scene)
+        setup(model, opts, opened)
+        inspect(model, current_scene())
         return
-    report: kit.Report | None
-    if not opened or opts.sets:
-        report = kit.build(model, scene)
-    else:
-        kit.apply_view(model, scene)
-        report = kit.stored_report(scene)
+    report = setup(model, opts, opened) if opened or bpy.app.background else setup_undoable(model, opts)
+    scene = current_scene()
     if opts.report:
         print(kit.report_text(report) if report else "No report: the file was saved before any build")
     if opts.render:
         render(scene, opts)
     if opts.save:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opts.save))
+    if opts.selftest:
+        if bpy.app.background:
+            sys.exit(selftest.headless(model, scene, classes))
+        selftest.window(model)
     if not bpy.app.background:
         # The window and its sidebar are ready a moment after the script runs: until then,
         # try again.

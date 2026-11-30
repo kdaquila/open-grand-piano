@@ -20,6 +20,7 @@ Everything runs through uv, from any folder in the repository:
 | Command | What it does |
 |---|---|
 | `uv run cabinet grand` | Opens the short grand in Blender (see [The Blender models](#the-blender-models)) |
+| `uv run cabinet grand --selftest` | Tests the model and its Piano tab in Blender, headless and in a window driven by simulated input (see [The self-test](#the-self-test)) |
 | `uv run cabinet check` | The quality gate: formatting (checked, never changed), lint (ruff) and a strict type check (mypy) against stubs of Blender's API. Blender isn't needed |
 | `uv run cabinet format` | Reformats the Python with ruff |
 
@@ -107,7 +108,25 @@ The scripts keep to the parts of Blender whose result Claude can know exactly fr
 
 The models are written in the three.js models' coordinates (x across, y up, z towards the player); `kit.bv` turns them into Blender's, where z is up and the player stands on the -y side, so Blender's Front view (numpad 1) looks at the keys.
 
-For agents, the same command runs headless (the options are listed in [main.py](models/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (`--engine eevee`, the default, or `cycles`), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `uv run cabinet grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `uv run cabinet check`.
+For agents, the same command runs headless (the options are listed in [main.py](models/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (`--engine eevee`, the default, or `cycles`), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `uv run cabinet grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `uv run cabinet check`; the self-test (below) is the check that needs it.
+
+### The self-test
+`uv run cabinet grand --selftest` runs Blender twice and fails on any failed check, or on any error or warning Blender prints (Blender reports a broken callback or a panel naming a missing property in its console and carries on):
+- **Headless:**
+  - Every view switch and finish, each checked by posing again: nothing may move.
+  - Every parameter at its minimum and at its maximum. Each build must finish with no mesh Blender had to repair, no coordinates that aren't numbers and no faces of no area.
+  - Rebuild, Reset parameters and the camera buttons.
+  - Every panel drawn against a stand-in layout that checks each property, operator, icon and argument against what Blender declares.
+  - An `--inspect` round trip through a saved file: an unedited copy shows no differences, and an edited one exactly its edits.
+- **In a window, driven by simulated input** (`--enable-event-simulate`, as Blender's own UI tests do; the window opens for about 20 seconds and closes itself):
+  - Each switch is found in the Piano tab (`WindowManager.try_activate_rna_button`), turned through all its choices with Ctrl+wheel and reset with Backspace.
+  - Show wall is clicked, then undone with Ctrl+Z.
+  - Rebuild and Reset parameters run from the F3 search, and the Rebuild is undone.
+  - The camera buttons look through each camera.
+  - Ctrl+Z, pressed 30 times, must still leave the piano there.
+  - Screenshots go to `%TEMP%\piano-lab-cabinet-selftest`.
+
+The panels' folded parameter sections aren't opened in the window test (Blender has no handle on a panel's header), so their sliders are covered by the headless half.
 
 Not carried over from the three.js model, all cosmetic: the 1 mm rounding on box edges, the drawn plugin screen on the phone and tablet (now a plain glowing screen) and the staves on the sheet music (now plain pages).
 
