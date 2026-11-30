@@ -72,7 +72,7 @@ SCHEMA: list[SchemaEntry] = [
     ["Music desk", "frontRailHeight", "Front rail (in front of the well): height", 1.5, 0.5, 8, 0.1, "cm"],
     ["Music desk", "frontRailThickness", "Front rail: thickness", 3.1, 1, 5, 0.1, "cm"],
     ["Music desk", "deskWellWidth", "Well width (between the side blocks)", 99.3, 60, 130, 0.1, "cm"],
-    ["Music desk", "sideBlockDepth", "Side blocks: depth", 13.6, 5, 30, 0.1, "cm"],
+    ["Music desk", "backRailSetback", "Back rail: its back behind the front rail", 13.6, 5, 30, 0.1, "cm"],
     ["Legs and casters", "legBlockSize", "Leg block size", 13, 6, 20, 0.1, "cm"],
     ["Legs and casters", "legBlockHeight", "Leg block height", 6, 0, 12, 0.1, "cm"],
     ["Legs and casters", "legTop", "Leg size at the top", 10, 4, 16, 0.1, "cm"],
@@ -243,6 +243,11 @@ def clip_z(poly: Sequence[Vec2], zc: float, keep_below: bool) -> list[Vec2]:
             t = (zc - a[1]) / (b[1] - a[1])
             out.append((a[0] + (b[0] - a[0]) * t, zc))
     return out
+
+
+def clip_x(poly: Sequence[Vec2], xc: float, keep_below: bool) -> list[Vec2]:
+    """The part of a polygon on one side of the line x = xc: left of it (x <= xc) or right of it."""
+    return [(x, z) for z, x in clip_z([(z, x) for x, z in poly], xc, keep_below)]
 
 
 def x_range_at(poly: Sequence[Vec2], z: float) -> tuple[float, float]:
@@ -569,24 +574,32 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
 
     # ---------- Front rail, desk well and music desk ----------
     # At the case top, behind the open fallboard, a front rail runs between the arms. Behind it is
-    # the music desk's well: a side block on either side, at the case top, and a back rail under
-    # the folded desk. Under the front rail a dark panel closes off the inside, where a grand
-    # shows its action.
+    # the music desk's well: a side block on either side, at the case top, back to the lid, and a
+    # back rail under the folded desk. Under the front rail a dark panel closes off the inside,
+    # where a grand shows its action.
     DESK_T = P.deskThickness
     WELL = P.deskWellWidth / 2
     RAIL_H, RAIL_T = P.frontRailHeight, P.frontRailThickness
-    SIDE_BACK = max(CHEEK_BACK - P.sideBlockDepth, BACK + T + RAIL_T + 0.01)
-    well_x = x_range_at(inner, SIDE_BACK)  # the rim's inside, where it is narrowest along the blocks
+    LID_FRONT = max(CASE_FRONT - P.leafDepth, BACK + 0.1)  # the leaf's hinge; leave the lid some depth
+    SIDE_BACK = max(CHEEK_BACK - P.backRailSetback, BACK + T + RAIL_T + 0.01)  # the back rail's back face
+    well_x = x_range_at(inner, LID_FRONT)  # the rim's inside, where it is narrowest along the blocks
     parts.box(
         "front-rail", "wood", (-W2 + CHEEK, RIM_TOP - RAIL_H, CHEEK_BACK), (W2 - CHEEK, RIM_TOP, CASE_FRONT), case
     )
-    parts.box("side-block-left", "wood", (well_x[0], RIM_TOP - DESK_T, SIDE_BACK), (-WELL, RIM_TOP, CHEEK_BACK), case)
-    parts.box("side-block-right", "wood", (WELL, RIM_TOP - DESK_T, SIDE_BACK), (well_x[1], RIM_TOP, CHEEK_BACK), case)
+    # The side blocks: the rim's inside, from the front rail back to the leaf's hinge, beyond the well.
+    beside = clip_z(inner, LID_FRONT, False)
+    for name, block in (
+        ("side-block-left", clip_x(beside, -WELL, True)),
+        ("side-block-right", clip_x(beside, WELL, False)),
+    ):
+        if len(block) >= 3:
+            parts.slab(name, "wood", block, RIM_TOP - DESK_T, RIM_TOP, case)
+    rail_x = x_range_at(inner, SIDE_BACK)
     parts.box(
         "back-rail",
         "wood",
-        (well_x[0], RIM_TOP - DESK_T - RAIL_H, SIDE_BACK),
-        (well_x[1], RIM_TOP - DESK_T, SIDE_BACK + RAIL_T),
+        (rail_x[0], RIM_TOP - DESK_T - RAIL_H, SIDE_BACK),
+        (rail_x[1], RIM_TOP - DESK_T, SIDE_BACK + RAIL_T),
         case,
     )
     parts.box(
@@ -643,7 +656,6 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     # on the treble side of the rim. Its front leaf, over the desk well, is hinged to it: it lies
     # flat over the folded desk, and folds back onto the lid when the desk is up.
     LID_T = P.lidThickness
-    LID_FRONT = max(CASE_FRONT - P.leafDepth, BACK + 0.1)  # leave the lid some depth behind its leaf
     LEAF_FRONT = CASE_FRONT + P.lidOverhang
     top_outline = case_outline(P, L, -P.lidOverhang, CHEEK_BACK)
     leaf_outline = clip_z(
@@ -992,6 +1004,7 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Folded front leaf: overhangs the bent side by (most)", cm(leaf_overhang)],
         ["Case depth behind the keyboard (inside)", cm(m["ctrlBackZ"] - (m["BACK"] + m["T"]))],
         ["Inside height (case bottom to lid)", cm(m["RIM_TOP"] - m["SHELF_TOP"])],
+        ["Front leaf depth (as built)", cm(m["CASE_FRONT"] - m["LID_FRONT"])],
         ["Lid depth (front to back)", cm(m["LID_FRONT"] - (m["BACK"] - P.lidOverhang))],
         ["Width of the straight back", cm(m["XR"] - m["TAIL_R"] + m["W2"])],
         ["Bent side length (curved part)", cm(m["Z_BEND"] - (m["BACK"] + m["TAIL_R"]))],
