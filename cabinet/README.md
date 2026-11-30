@@ -1,11 +1,30 @@
-# Hardware
+# piano-lab-cabinet
 
-The physical side of piano-lab at home: the cabinet it lives in, and later notes on the PC, audio interface and speakers.
+Furniture for a digital piano: a cabinet that holds a MIDI keyboard, a small PC, an amplifier, an audio interface and speakers, and looks like a piano in a living room, not like a studio. It was made for [piano-lab](https://github.com/kdaquila/piano-lab), a physically modelled piano, but nothing in it depends on piano-lab: it suits any piano software, or a keyboard's own sound played through the cabinet's speakers.
 
-There are two concepts for the cabinet: the **upright** below, and a **short grand**, a newer candidate that is still being shaped. Neither has replaced the other yet.
+The designs are 3D models built by scripts: **the script is the source of truth**. Claude writes and changes the scripts; the owner looks at the model, changes it and points at things in Blender itself, and Claude folds those changes back into the scripts.
+
+There are two concepts: the **upright**, and a **short grand**, a newer candidate that is still being shaped. Neither has replaced the other yet.
+
+## Setup
+On Windows:
+- **uv**, which runs the command line and the checks (it fetches the Python it needs by itself):
+  ```powershell
+  winget install --id astral-sh.uv --exact
+  ```
+- **Blender** 5.3 or newer, to open the models. The quality check doesn't need it.
+
+## Commands
+Everything runs through uv, from any folder in the repository:
+
+| Command | What it does |
+|---|---|
+| `uv run cabinet grand` | Opens the short grand in Blender (see [The Blender models](#the-blender-models)) |
+| `uv run cabinet check` | The quality gate: formatting (checked, never changed), lint (ruff) and a strict type check (mypy) against stubs of Blender's API. Blender isn't needed |
+| `uv run cabinet format` | Reformats the Python with ruff |
 
 ## The short grand concept (candidate)
-The front half of a baby grand, cut off short at the back: the elegance of a grand or a modern upright, with what a digital piano needs built in. A closed, solid-wood front and no visible fabric, so it reads as a piano in a living room, not as a speaker cabinet. Its model is built in Blender by a script, [blender/grand.py](blender/grand.py): see [The Blender models](#the-blender-models).
+The front half of a baby grand, cut off short at the back: the elegance of a grand or a modern upright, with what a digital piano needs built in. A closed, solid-wood front and no visible fabric, so it reads as a piano in a living room, not as a speaker cabinet. Its model is built in Blender by a script, [models/grand.py](models/grand.py): see [The Blender models](#the-blender-models).
 
 At 61 cm deep it is roughly the front 40% of a baby grand: on a 155 cm (5'1") grand the treble side runs straight for about 61 cm before it bends, and the front legs stand about 35 cm behind the front. So the bent side here is shortened, and the legs stand further forward than a grand's.
 
@@ -27,7 +46,7 @@ At 61 cm deep it is roughly the front 40% of a baby grand: on a 155 cm (5'1") gr
 - **Wood:** solid wood, as traditional pianos are built, rather than the upright's sheet plywood.
 
 ## The cabinet concept
-A piece of living-room furniture that looks like an upright piano. Inside it are a PC running piano-lab, an amplifier, an audio interface and speakers, and a shelf holds a MIDI keyboard. Nothing in it should look like a studio.
+The upright: a piece of living-room furniture that looks like an upright piano. Inside it are a PC running piano-lab, an amplifier, an audio interface and speakers, and a shelf holds a MIDI keyboard. Nothing in it should look like a studio.
 
 | Closed | X-ray (front panels see-through) |
 |---|---|
@@ -39,7 +58,7 @@ A piece of living-room furniture that looks like an upright piano. Inside it are
 - **Size:** compact: 143.1 cm wide, 28 cm deep (54.3 cm including the cheek blocks), 1.00 m tall to under the lid. The speakers set the depth: their setback behind the front, their own depth and 2 cm behind them.
 - **Upper panel:** slanted back 15 degrees, one seamless panel that lifts off (hidden clips or magnets), as on a real upright.
 - **Upper section:** 21.4 cm tall, sized for a tablet in landscape to clear the lid. Sheet music may stand taller than the lid.
-- **No built-in screen.** A phone or tablet running the web UI rests on the music shelf, where sheet music would go. It reaches piano-lab over the local network, not `localhost`, so this cabinet needs [network mode](../plan/milestone-0.md#09-network-mode-and-pairing) (plan step 0.9).
+- **No built-in screen.** A phone or tablet running the web UI rests on the music shelf, where sheet music would go. It reaches piano-lab over the local network, not `localhost`, so this cabinet needs [network mode](https://github.com/kdaquila/piano-lab/blob/main/docs/plan/milestone-0.md#09-network-mode-and-pairing) (piano-lab plan step 0.9).
 - **Electronics:** a Mini-ITX PC (about 7.6 × 25 × 36 cm) stands on its long edge on the plinth, between the speakers and against the back frame. A Fosi amplifier and a Focusrite Scarlett audio interface sit behind the slanted upper panel, on the music shelf, which is one board running through to the open back.
 - **Speakers:** Polk ES15s in the lower corners, facing straight forward (not tilted) behind acoustically transparent fabric. The knee board is fabric except a narrow wooden panel (about 5 cm) above the pedals, like a grand piano's pedal lyre. Rear-only speakers were set aside: aimed into the wall, the treble would likely be dull and uneven.
 - **Keyboard:** a sturdy shelf takes a range of 88-key keyboards. Their own buttons are ignored except power, which is reached under the overhang. There is no fallboard: the music shelf floats above the back ends of the keys, 1.6 cm above the black keys, so the keyboard slides in and out underneath.
@@ -53,19 +72,19 @@ A piece of living-room furniture that looks like an upright piano. Inside it are
 ## The Blender models
 The cabinet models are moving from three.js to Blender, so that the design can be worked on in both directions: Claude writes the scripts that build a model, and the owner looks at it, changes it and points at things in Blender itself. The short grand has moved; the upright is next, and its three.js model (below) stays until then.
 
-**The script is the source of truth.** Everything in the scene is built by [blender/](blender/): [kit.py](blender/kit.py), the toolbox the models share (parameters, the Piano tab, geometry, materials, the room), and one file per model ([grand.py](blender/grand.py)). A saved `.blend` file is never the design, only a way to show a change: Claude reads what changed and folds it into the script, as parameters or new parts.
+**The script is the source of truth.** Everything in the scene is built by [models/](models/): [kit.py](models/kit.py), the toolbox the models share (parameters, the Piano tab, geometry, materials, the room), and one file per model ([grand.py](models/grand.py)). A saved `.blend` file is never the design, only a way to show a change: Claude reads what changed and folds it into the script, as parameters or new parts.
 
 ### Opening it
 Blender 5.3 or newer, found under `Program Files\Blender Foundation` (the newest version there), or wherever the `BLENDER` environment variable points.
 
 ```powershell
-npm run blender -- grand
+uv run cabinet grand
 ```
 
 Blender opens with the model built and the **Piano** tab open in the sidebar (press N if the sidebar is hidden). Blender's splash screen shows first; click anywhere to close it. A saved file opens as it was saved, with the Piano tab, without rebuilding:
 
 ```powershell
-npm run blender -- grand D:\designs\my-idea.blend
+uv run cabinet grand D:\designs\my-idea.blend
 ```
 
 ### The Piano tab
@@ -83,11 +102,12 @@ Change anything: parameters, or the parts themselves (move, rotate or scale a pa
 The scripts keep to the parts of Blender whose result Claude can know exactly from the text:
 - **Used:** meshes whose vertices and faces the script writes out (boxes, outlines extruded into flat parts, profiles extruded sideways, solids of revolution, rods), empties as hinges with the moving parts parented to them, collections to group the parts, plain Principled BSDF materials with image textures, named cameras, custom properties for the parameters, and the Piano tab's panels and operators.
 - **Not used:** modifiers (bevel, boolean, subdivision, array, mirror ...), Geometry Nodes, constraints and drivers. Their result depends on evaluation the script can't see.
+- **Type-checked:** `uv run cabinet check` checks the scripts with ruff and with mypy in strict mode, against [fake-bpy-module](https://github.com/nutti/fake-bpy-module)'s stubs of Blender's Python API (pinned in [pyproject.toml](pyproject.toml); `uv run cabinet format` formats them). A misspelled or misused Blender API call fails the gate without Blender being installed. There is no 5.3-specific stub package yet, so the stubs come from a Blender daily build close to 5.3; the headless runs remain the final word on what 5.3 accepts. Where the stubs can't know a value (enums Blender fills at runtime, such as colour spaces and render engines), the scripts say so in a comment.
 - Every part's origin is the middle of its bounding box, and its faces shade smooth except where they meet at more than 30 degrees, which become sharp edges: set in the mesh data, not by a modifier.
 
 The models are written in the three.js models' coordinates (x across, y up, z towards the player); `kit.bv` turns them into Blender's, where z is up and the player stands on the -y side, so Blender's Front view (numpad 1) looks at the keys.
 
-For agents, the same command runs headless (the options are listed in [main.py](blender/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (`--engine eevee`, the default, or `cycles`), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `npm run blender -- grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `npm run check`.
+For agents, the same command runs headless (the options are listed in [main.py](models/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (`--engine eevee`, the default, or `cycles`), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `uv run cabinet grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `uv run cabinet check`.
 
 Not carried over from the three.js model, all cosmetic: the 1 mm rounding on box edges, the drawn plugin screen on the phone and tablet (now a plain glowing screen) and the staves on the sheet music (now plain pages).
 
@@ -130,6 +150,6 @@ All in [textures/](textures/), used by the Blender models and the three.js model
 | `lebombo_2k.exr` | Room light and reflections | [Lebombo](https://polyhaven.com/a/lebombo), Poly Haven |
 
 ### Opening it
-The page loads its textures from the `textures` folder, which browsers block for pages opened as local files. Serve the `docs/hardware` folder with any static file server, for example `python -m http.server --directory docs/hardware`, and open `http://localhost:8000/cabinet-model.html`.
+The page loads its textures from the `textures` folder, which browsers block for pages opened as local files. Serve the repository folder with any static file server, for example `uv run python -m http.server` from the repository root, and open `http://localhost:8000/cabinet-model.html`.
 
-It loads **three.js 0.187.0**, **three-gpu-pathtracer 0.0.28** (its WebGPU path tracer, with **three-mesh-bvh 0.9.18**, the version it was built against) and **oidn-webgpu 0.6.1** from the jsDelivr CDN, pinned to those exact versions, plus OIDN's `rt_hdr_alb_nrm` weights from the [oidn-webgpu repository](https://github.com/pissang/oidn-webgpu) at the same version (Apache 2.0). So it needs an internet connection. It's a design sketch, not part of piano-lab: nothing builds or tests it.
+It loads **three.js 0.187.0**, **three-gpu-pathtracer 0.0.28** (its WebGPU path tracer, with **three-mesh-bvh 0.9.18**, the version it was built against) and **oidn-webgpu 0.6.1** from the jsDelivr CDN, pinned to those exact versions, plus OIDN's `rt_hdr_alb_nrm` weights from the [oidn-webgpu repository](https://github.com/pissang/oidn-webgpu) at the same version (Apache 2.0). So it needs an internet connection. It's a design sketch: nothing builds or tests it.
