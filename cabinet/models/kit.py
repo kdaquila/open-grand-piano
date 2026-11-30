@@ -481,24 +481,23 @@ class Finish(TypedDict):
     rough: float
     coat: float
     coat_rough: float
-    dark: int
     fabric: tuple[float, float, float]
 
 
 FINISHES: dict[str, Finish] = {
     # Satin American walnut veneer under a softer clear coat.
     'WALNUT': Finish(
-        grain='walnut_veneer_02', wood=0x7A675E, rough=0.8, coat=0.6, coat_rough=0.15, dark=0x4E413B,
+        grain='walnut_veneer_02', wood=0x7A675E, rough=0.8, coat=0.6, coat_rough=0.15,
         fabric=(1.5, 0.98, 0.61),
     ),
     # Pale silver oak under a matt clear coat, with a light grey-beige fabric.
     'OAK': Finish(
-        grain='silver_oak_veneer_01', wood=0xF2ECE6, rough=0.85, coat=0.4, coat_rough=0.3, dark=0xB5ABA2,
+        grain='silver_oak_veneer_01', wood=0xF2ECE6, rough=0.85, coat=0.4, coat_rough=0.3,
         fabric=(2.4, 2.2, 1.9),
     ),
     # Polished ebony: no visible grain, a full mirror-like clear coat over a slightly soft black base.
     'BLACK': Finish(
-        grain=None, wood=0x0B0B0C, rough=0.35, coat=1.0, coat_rough=0.04, dark=0x060606, fabric=(0.12, 0.12, 0.125)
+        grain=None, wood=0x0B0B0C, rough=0.35, coat=1.0, coat_rough=0.04, fabric=(0.12, 0.12, 0.125)
     ),
 }  # fmt: skip
 
@@ -630,7 +629,7 @@ def plain(
 
 
 def apply_finish(mats: dict[str, bpy.types.Material], finish: str) -> None:
-    """Sets the wood, the dark inner wood and the speaker fabric for a finish."""
+    """Sets the wood and the speaker fabric for a finish."""
     f = FINISHES[finish]
     grain = f["grain"]
     maps = (
@@ -638,18 +637,17 @@ def apply_finish(mats: dict[str, bpy.types.Material], finish: str) -> None:
         if grain
         else {}
     )
-    for name, colour in (("wood", f["wood"]), ("wood-dark", f["dark"])):
-        m, nt, b = material(name)
-        set_input(b, "Roughness", f["rough"])
-        set_input(b, "Coat Weight", f["coat"] if name == "wood" else 0.0)
-        set_input(b, "Coat Roughness", f["coat_rough"])
-        if maps:
-            textured(nt, b, maps, 1.0, rotate=True, tint=srgb(colour), rough=f["rough"])
-        else:
-            set_input(b, "Base Color", srgb(colour))
-        r, g, bl, _ = srgb(colour)
-        set_viewport_colour(m, (r * 1.6, g * 1.6, bl * 1.6, 1.0) if maps else (r, g, bl, 1.0))
-        mats[name] = m
+    m, nt, b = material("wood")
+    set_input(b, "Roughness", f["rough"])
+    set_input(b, "Coat Weight", f["coat"])
+    set_input(b, "Coat Roughness", f["coat_rough"])
+    if maps:
+        textured(nt, b, maps, 1.0, rotate=True, tint=srgb(f["wood"]), rough=f["rough"])
+    else:
+        set_input(b, "Base Color", srgb(f["wood"]))
+    r, g, bl, _ = srgb(f["wood"])
+    set_viewport_colour(m, (r * 1.6, g * 1.6, bl * 1.6, 1.0) if maps else (r, g, bl, 1.0))
+    mats["wood"] = m
     m, nt, b = material("fabric")
     fr, fg, fb = f["fabric"]
     textured(
@@ -706,7 +704,7 @@ def make_materials(finish: str) -> dict[str, bpy.types.Material]:
 
 
 # UV tile sizes (metres) by material: these get box-mapped UVs.
-UV_TILE = {"wood": 1.0, "wood-dark": 1.0, "fabric": 0.25, "brass": 0.25}
+UV_TILE = {"wood": 1.0, "fabric": 0.25, "brass": 0.25}
 
 
 class Parts:
