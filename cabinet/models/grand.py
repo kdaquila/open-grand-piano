@@ -78,7 +78,7 @@ SCHEMA: list[SchemaEntry] = [
     ["Music desk", "backRailSetback", "Back rail: its back behind the front rail", 13.6, 5, 30, 0.1, "cm"],
     ["Legs and casters", "legBlockSize", "Leg block size", 13, 6, 20, 0.1, "cm"],
     ["Legs and casters", "legBlockHeight", "Leg block height", 6, 0, 12, 0.1, "cm"],
-    ["Legs and casters", "corbelReach", "Leg block flare: reach front and back", 7.4, 0, 15, 0.1, "cm"],
+    ["Legs and casters", "corbelReach", "Leg block flare: reach out from the block", 7.4, 0, 15, 0.1, "cm"],
     ["Legs and casters", "corbelFlareHeight", "Leg block flare: height", 2.3, 0.5, 8, 0.1, "cm"],
     ["Legs and casters", "corbelBand", "Leg block flare: straight band above it", 1.5, 0, 4, 0.1, "cm"],
     ["Legs and casters", "legTop", "Leg size at the top", 10, 4, 16, 0.1, "cm"],
@@ -734,7 +734,7 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     # ---------- Legs and casters ----------
     # Three tapered square legs, as on a grand, each under a leg block: two under the arms, set
     # back, and one at the back, each on a brass twin-wheel caster. Each block is a corbel: square
-    # at the bottom, it flares out front and back in a curve, then runs up straight to the case.
+    # at the bottom, it flares out in a curve, then runs up straight to the case.
     D, WW = P.casterDiameter, P.casterWheelWidth
     FORK_T, FORK_GAP, TOP_GAP, BRIDGE_T, SWIVEL_H, PLATE_T = 0.0015, 0.0005, 0.0015, 0.0025, 0.0008, 0.002
     CASTER_H = D + TOP_GAP + BRIDGE_T + SWIVEL_H + PLATE_T
@@ -755,28 +755,34 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
             legs_group,
         )
         if P.legBlockHeight > 0.002:
-            # The flare stays under the case, 5 mm in from its edge, front and back.
-            zs = [z_range_at(footprint, x) for x in (leg.x - BS, leg.x + BS)]
-            reach_back = clamp(P.corbelReach, 0, leg.z - BS - max(z[0] for z in zs) - 0.005)
-            reach_front = clamp(P.corbelReach, 0, min(z[1] for z in zs) - (leg.z + BS) - 0.005)
+            # The front legs' blocks flare front and back; the back leg's, turned a quarter turn,
+            # flare to the bass and treble. The flare stays under the case, 5 mm in from its edge.
+            across = leg.name == "back"
+            if across:
+                xs = [x_range_at(footprint, z) for z in (leg.z - BS, leg.z + BS)]
+                room = (leg.x - BS - max(x[0] for x in xs), min(x[1] for x in xs) - (leg.x + BS))
+            else:
+                zs = [z_range_at(footprint, x) for x in (leg.x - BS, leg.x + BS)]
+                room = (leg.z - BS - max(z[0] for z in zs), min(z[1] for z in zs) - (leg.z + BS))
+            reach_lo, reach_hi = (clamp(P.corbelReach, 0, r - 0.005) for r in room)
             band = min(P.corbelBand, P.legBlockHeight * 0.5)
             flare_top = KB_BOTTOM - band
             flare_bottom = max(flare_top - P.corbelFlareHeight, LEG_TOP_Y)
-            corbel = Path2D(leg.z - BS, LEG_TOP_Y).line_to(leg.z + BS, LEG_TOP_Y)  # (z, y)
+            corbel = Path2D(-BS, LEG_TOP_Y).line_to(BS, LEG_TOP_Y)  # (u, y): u out from the leg's centre
             # Out along a parabola: upright at the bottom, opening out towards the top.
             for k in range(13):
                 t = k / 12
-                corbel.line_to(leg.z + BS + reach_front * t * t, flare_bottom + (flare_top - flare_bottom) * t)
-            corbel.line_to(leg.z + BS + reach_front, KB_BOTTOM).line_to(leg.z - BS - reach_back, KB_BOTTOM)
+                corbel.line_to(BS + reach_hi * t * t, flare_bottom + (flare_top - flare_bottom) * t)
+            corbel.line_to(BS + reach_hi, KB_BOTTOM).line_to(-BS - reach_lo, KB_BOTTOM)
             for k in range(12, -1, -1):
                 t = k / 12
-                corbel.line_to(leg.z - BS - reach_back * t * t, flare_bottom + (flare_top - flare_bottom) * t)
-            parts.add(
-                f"leg-block-{leg.name}",
-                "wood",
-                extrude_x_part(corbel.points(), leg.x - BS, leg.x + BS),
-                legs_group,
-            )
+                corbel.line_to(-BS - reach_lo * t * t, flare_bottom + (flare_top - flare_bottom) * t)
+            verts, faces = extrude_x_part(corbel.points(), -BS, BS)
+            if across:  # a quarter turn about the upright: u runs along x
+                verts = [(leg.x + u, y, leg.z - a) for a, y, u in verts]
+            else:
+                verts = [(leg.x + a, y, leg.z + u) for a, y, u in verts]
+            parts.add(f"leg-block-{leg.name}", "wood", (verts, faces), legs_group)
 
     # Casters: two wheels side by side, a horn-shaped fork whose axle trails behind the swivel,
     # domed axle caps, a swivel race and a plate under the leg. Each caster is one object.
