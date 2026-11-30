@@ -198,6 +198,9 @@ class Group:
 
 SHARP_ANGLE = math.radians(30)
 
+# The parts of the last build whose meshes Blender had to repair (see emit): a bug in their shape.
+REPAIRED: list[str] = []
+
 
 def emit(
     name: str,
@@ -221,7 +224,9 @@ def emit(
     centre = (lo + hi) / 2
     me = bpy.data.meshes.new(name)
     me.from_pydata([(p.x - centre.x, p.y - centre.y, p.z - centre.z) for p in pts], [], mesh.faces)
-    me.validate(clean_customdata=False)
+    if me.validate(clean_customdata=False):  # True when the mesh was broken and had to be repaired
+        REPAIRED.append(name)
+        print(f"Warning: the {name} mesh was broken (repeated or degenerate faces) and Blender repaired it")
     # Consistent outward normals, whatever order the faces were written in.
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -360,9 +365,27 @@ def dome_x_part(r: float, centre: Vec3, direction: int, seg: int = 20, rings: in
     return lathe_x_part(profile, centre, seg)
 
 
+def distinct(loop: Sequence[Vec2]) -> list[Vec2]:
+    """A closed outline without repeated points: where a straight run has no length (a parameter
+    at its limit), the same point comes twice, and the side wall between them would be a face of
+    no area."""
+    out: list[Vec2] = []
+    for p in loop:
+        if not out or math.dist(p, out[-1]) > 1e-9:
+            out.append(p)
+    while len(out) > 1 and math.dist(out[0], out[-1]) <= 1e-9:
+        out.pop()
+    return out
+
+
+def triangle_area(a: Vec2, b: Vec2, c: Vec2) -> float:
+    return abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+
+
 def slab_part(outline: Sequence[Vec2], y0: float, y1: float, holes: Sequence[Sequence[Vec2]] = ()) -> Part:
     """A flat part cut from a plan outline [(x, z), ...], with optional holes, from height y0 to y1."""
-    loops = [list(outline)] + [list(h) for h in holes]
+    loops = [distinct(outline)] + [distinct(h) for h in holes]
+    flat = [p for loop in loops for p in loop]
     v: list[Vec3] = []
     f: Faces = []
     starts = []
@@ -376,10 +399,12 @@ def slab_part(outline: Sequence[Vec2], y0: float, y1: float, holes: Sequence[Seq
         # A face can't have holes: fill the outline and its holes with triangles.
         polylines = [[(x, z, 0.0) for x, z in loop] for loop in loops]
         for tri in geometry.tessellate_polygon(polylines):
+            if triangle_area(flat[tri[0]], flat[tri[1]], flat[tri[2]]) < 1e-12:
+                continue  # a sliver along a hole's edge that lines up with another edge
             f.append(list(tri))
             f.append([top + i for i in tri])
     else:
-        n = len(outline)
+        n = len(loops[0])
         f.append(list(range(n)))
         f.append([top + i for i in range(n)])
     for s, loop in zip(starts, loops, strict=True):
@@ -392,6 +417,7 @@ def slab_part(outline: Sequence[Vec2], y0: float, y1: float, holes: Sequence[Seq
 
 def extrude_x_part(profile: Sequence[Vec2], x0: float, x1: float) -> Part:
     """A profile drawn in side view [(z, y), ...], extruded across from x0 to x1 (the arms)."""
+    profile = distinct(profile)
     n = len(profile)
     v = [(x0, y, z) for z, y in profile] + [(x1, y, z) for z, y in profile]
     f = [list(range(n)), list(range(n, 2 * n))]
@@ -839,6 +865,7 @@ def clear() -> None:
 def build(model: Model, scene: bpy.types.Scene) -> Report:
     """Builds the model from the scene's parameters, replacing what was there. Returns the report."""
     clear()
+    REPAIRED.clear()
     root = bpy.data.collections.get(ROOT)
     if root is None:
         root = bpy.data.collections.new(ROOT)
@@ -1124,10 +1151,11 @@ def make_classes(model: Model) -> list[type]:
     ]  # fmt: skip
 
 
-def register(model: Model) -> None:
-    """Registers the model's Piano tab and its Scene properties."""
+def register(model: Model) -> list[type]:
+    """Registers the model's Piano tab and its Scene properties. Returns the registered classes."""
     classes = make_classes(model)
     for c in classes:
         bpy.utils.register_class(c)
     setattr(bpy.types.Scene, prop_name(model), bpy.props.PointerProperty(type=classes[0]))
     setattr(bpy.types.Scene, state_name(model), bpy.props.PointerProperty(type=classes[1]))
+    return classes

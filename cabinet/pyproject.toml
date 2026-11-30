@@ -41,11 +41,11 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 
 [tool.ruff.lint.isort]
 # The models import each other by bare name, as Blender runs them from their folder.
-known-first-party = ["kit", "grand", "main", "cabinet"]
+known-first-party = ["kit", "grand", "main", "edits", "selftest", "cabinet"]
 
 [tool.mypy]
 strict = true
 python_version = "3.13"
 # The models import each other by bare name (Blender runs main.py with models/ on sys.path).
 mypy_path = "models"
-files = ["models/kit.py", "models/grand.py", "models/main.py", "src/cabinet"]
+files = ["models/kit.py", "models/grand.py", "models/edits.py", "models/selftest.py", "models/main.py", "src/cabinet"]
