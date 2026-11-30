@@ -59,8 +59,10 @@ SCHEMA: list[SchemaEntry] = [
     ["Arms and keyslip", "keyslipBelowKeys", "Keyslip top below the key tops", 2.5, 0, 3, 0.1, "cm"],
     ["Fallboard", "fallboardThickness", "Board thickness", 1.8, 1, 3, 0.1, "cm"],
     ["Fallboard", "fallboardClearance", "Clearance over the black keys", 1, 0.3, 4, 0.1, "cm"],
-    ["Fallboard", "fallboardNoseDepth", "Nose: hangs down in front of the keys by", 2.6, 0.5, 5, 0.1, "cm"],
-    ["Fallboard", "fallboardNoseHeight", "Nose: thickness along the board", 1.6, 0.5, 4, 0.1, "cm"],
+    ["Fallboard", "fallboardNoseDepth", "Nose: hangs down in front of the keys by", 2.1, 0.5, 5, 0.1, "cm"],
+    ["Fallboard", "fallboardCatchDepth", "Finger catch: hangs below the nose by", 2.3, 0, 5, 0.1, "cm"],
+    ["Fallboard", "fallboardCatchThickness", "Finger catch: thickness", 0.85, 0.3, 3, 0.05, "cm"],
+    ["Fallboard", "fallboardNoseHeight", "Nose: thickness along the board", 1.85, 0.5, 4, 0.1, "cm"],
     ["Fallboard", "fallboardRound", "Rounding of its top front edge (radius)", 2.4, 0.1, 4, 0.1, "cm"],
     ["Lid", "lidThickness", "Thickness", 2.2, 1, 5, 0.1, "cm"],
     ["Lid", "lidOverhang", "Overhang at the sides and back", 0.8, 0, 4, 0.1, "cm"],
@@ -76,6 +78,9 @@ SCHEMA: list[SchemaEntry] = [
     ["Music desk", "backRailSetback", "Back rail: its back behind the front rail", 13.6, 5, 30, 0.1, "cm"],
     ["Legs and casters", "legBlockSize", "Leg block size", 13, 6, 20, 0.1, "cm"],
     ["Legs and casters", "legBlockHeight", "Leg block height", 6, 0, 12, 0.1, "cm"],
+    ["Legs and casters", "corbelReach", "Leg block flare: reach front and back", 7.4, 0, 15, 0.1, "cm"],
+    ["Legs and casters", "corbelFlareHeight", "Leg block flare: height", 2.3, 0.5, 8, 0.1, "cm"],
+    ["Legs and casters", "corbelBand", "Leg block flare: straight band above it", 1.5, 0, 4, 0.1, "cm"],
     ["Legs and casters", "legTop", "Leg size at the top", 10, 4, 16, 0.1, "cm"],
     ["Legs and casters", "legBottom", "Leg size at the bottom", 6, 3, 15, 0.1, "cm"],
     ["Legs and casters", "frontLegInset", "Front legs: centre in from the sides", 9, 3, 25, 0.1, "cm"],
@@ -253,6 +258,11 @@ def x_range_at(poly: Sequence[Vec2], z: float) -> tuple[float, float]:
         x = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])
         lo, hi = min(lo, x), max(hi, x)
     return lo, hi
+
+
+def z_range_at(poly: Sequence[Vec2], x: float) -> tuple[float, float]:
+    """The polygon's extent front to back (z) along the line x."""
+    return x_range_at([(z, x_) for x_, z in poly], x)
 
 
 def inside_by(poly: Sequence[Vec2], p: Vec2) -> float:
@@ -597,10 +607,16 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     # Rounded past the board's thickness, the curve runs on down the nose's front: keep it there.
     while FB_R > FB_T and FB_R * (1 - math.sqrt(1 - (1 - FB_T / FB_R) ** 2)) > NOSE_H - 0.001:
         FB_R -= 0.0005
+    # Under the nose's back edge, a finger catch hangs further down, to lift the fallboard by.
+    # Closed, it drops between the key fronts and the keyslip; open, it sticks out to the player.
+    CATCH_T = min(P.fallboardCatchThickness, NOSE_H)
+    CATCH_D = P.fallboardCatchDepth
     fb_profile = (
         Path2D(0, -FB_T)
         .line_to(FB_LEN - NOSE_H, -FB_T)
-        .line_to(FB_LEN - NOSE_H, -FB_T - NOSE_D)
+        .line_to(FB_LEN - NOSE_H, -FB_T - NOSE_D - CATCH_D)
+        .line_to(FB_LEN - NOSE_H + CATCH_T, -FB_T - NOSE_D - CATCH_D)
+        .line_to(FB_LEN - NOSE_H + CATCH_T, -FB_T - NOSE_D)
         .line_to(FB_LEN, -FB_T - NOSE_D)
         .arc(FB_LEN - FB_R, -FB_R, FB_R, 0, math.pi / 2)
         .line_to(0, 0)
@@ -717,7 +733,8 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
 
     # ---------- Legs and casters ----------
     # Three tapered square legs, as on a grand, each under a leg block: two under the arms, set
-    # back, and one at the back, each on a brass twin-wheel caster.
+    # back, and one at the back, each on a brass twin-wheel caster. Each block is a corbel: square
+    # at the bottom, it flares out front and back in a curve, then runs up straight to the case.
     D, WW = P.casterDiameter, P.casterWheelWidth
     FORK_T, FORK_GAP, TOP_GAP, BRIDGE_T, SWIVEL_H, PLATE_T = 0.0015, 0.0005, 0.0015, 0.0025, 0.0008, 0.002
     CASTER_H = D + TOP_GAP + BRIDGE_T + SWIVEL_H + PLATE_T
@@ -727,6 +744,7 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
         Leg("back", P.rearLegX, BACK + P.rearLegInset),
     ]
     LEG_TOP_Y = KB_BOTTOM - P.legBlockHeight
+    footprint = [*outer, (W2, FRONT), (-W2, FRONT)]  # the case in plan, arms included
     BS = P.legBlockSize / 2
     legs_group = root.collection_group("Legs and casters")
     for leg in legs:
@@ -737,11 +755,26 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
             legs_group,
         )
         if P.legBlockHeight > 0.002:
-            parts.box(
+            # The flare stays under the case, 5 mm in from its edge, front and back.
+            zs = [z_range_at(footprint, x) for x in (leg.x - BS, leg.x + BS)]
+            reach_back = clamp(P.corbelReach, 0, leg.z - BS - max(z[0] for z in zs) - 0.005)
+            reach_front = clamp(P.corbelReach, 0, min(z[1] for z in zs) - (leg.z + BS) - 0.005)
+            band = min(P.corbelBand, P.legBlockHeight * 0.5)
+            flare_top = KB_BOTTOM - band
+            flare_bottom = max(flare_top - P.corbelFlareHeight, LEG_TOP_Y)
+            corbel = Path2D(leg.z - BS, LEG_TOP_Y).line_to(leg.z + BS, LEG_TOP_Y)  # (z, y)
+            # Out along a parabola: upright at the bottom, opening out towards the top.
+            for k in range(13):
+                t = k / 12
+                corbel.line_to(leg.z + BS + reach_front * t * t, flare_bottom + (flare_top - flare_bottom) * t)
+            corbel.line_to(leg.z + BS + reach_front, KB_BOTTOM).line_to(leg.z - BS - reach_back, KB_BOTTOM)
+            for k in range(12, -1, -1):
+                t = k / 12
+                corbel.line_to(leg.z - BS - reach_back * t * t, flare_bottom + (flare_top - flare_bottom) * t)
+            parts.add(
                 f"leg-block-{leg.name}",
                 "wood",
-                (leg.x - BS, LEG_TOP_Y, leg.z - BS),
-                (leg.x + BS, KB_BOTTOM, leg.z + BS),
+                extrude_x_part(corbel.points(), leg.x - BS, leg.x + BS),
                 legs_group,
             )
 
@@ -1020,7 +1053,7 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
     footprint = m["outer"] + [(m["W2"], FRONT), (-m["W2"], FRONT)]
     tri_margin = inside_by(tri, centroid(footprint))
     fb_tip = m["FB_Z"] + m["FB_LEN"]  # the closed fallboard's front end
-    nose_bottom = m["FB_Y"] - P.fallboardThickness - P.fallboardNoseDepth
+    catch_bottom = m["FB_Y"] - P.fallboardThickness - P.fallboardNoseDepth - P.fallboardCatchDepth
     desk_back = m["CHEEK_BACK"] - P.deskHeight * math.sin(s) - P.deskThickness * math.cos(s)
     # Folded back, the front leaf lies on the lid behind the leaf hinge, as far back as it is deep.
     leaf_back = max(2 * m["LID_FRONT"] - m["LEAF_FRONT"], m["BACK"] - P.lidOverhang + 0.001)  # within the lid
@@ -1059,7 +1092,7 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Closed fallboard ends behind the arm fronts", cm(FRONT - fb_tip), 0],
         ["Arms reach out in front of the open fallboard", cm(FRONT - m["CHEEK_FRONT"]), 5],
         ["Closed fallboard's nose clears the key fronts", cm(fb_tip - m["NOSE_H"] - m["KEY_FRONT"]), 0.2],
-        ["Closed fallboard's nose clears the keyslip", cm(nose_bottom - m["KS_TOP"]), 0.2],
+        ["Closed fallboard's finger catch clears the keyslip", cm(catch_bottom - m["KS_TOP"]), 0.2],
         ["Keyboard back slides under the fallboard", cm(m["FB_Y"] - P.fallboardThickness - m["CTRL_TOP"]), 0.5],
         ["Music desk fits its well (each side)", cm((P.deskWellWidth - P.deskWidth) / 2), 0.5],
         ["Side blocks have width (each side)", cm(min(m["WELL_X"][1], -m["WELL_X"][0]) - P.deskWellWidth / 2), 2],
