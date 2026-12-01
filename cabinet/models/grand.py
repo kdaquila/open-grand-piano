@@ -68,7 +68,7 @@ SCHEMA: list[SchemaEntry] = [
     ["Fallboard", "fallboardRound", "Rounding of its top front edge (radius)", 2.4, 0.1, 4, 0.1, "cm"],
     ["Lid", "lidThickness", "Thickness", 2.2, 1, 5, 0.1, "cm"],
     ["Lid", "lidOverhang", "Overhang at the sides and back", 0.8, 0, 4, 0.1, "cm"],
-    ["Lid", "lidOpenAngle", "Opening on its prop", 32, 10, 50, 0.5, "°"],
+    ["Lid", "lidOpenAngle", "Opening on its prop", 32, 10, 60, 0.5, "°"],
     ["Music desk", "deskWidth", "Width", 84, 40, 120, 0.1, "cm"],
     ["Music desk", "deskHeight", "Height", 20.5, 12, 35, 0.1, "cm"],
     ["Music desk", "deskThickness", "Thickness", 2, 1, 4, 0.1, "cm"],
