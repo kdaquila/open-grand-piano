@@ -68,16 +68,13 @@ SCHEMA: list[SchemaEntry] = [
     ["Fallboard", "fallboardRound", "Rounding of its top front edge (radius)", 2.4, 0.1, 4, 0.1, "cm"],
     ["Lid", "lidThickness", "Thickness", 2.2, 1, 5, 0.1, "cm"],
     ["Lid", "lidOverhang", "Overhang at the sides and back", 0.8, 0, 4, 0.1, "cm"],
-    ["Lid", "leafDepth", "Front leaf depth (folds back onto the lid)", 24.7, 10, 40, 0.1, "cm"],
     ["Lid", "lidOpenAngle", "Opening on its prop", 32, 10, 50, 0.5, "°"],
     ["Music desk", "deskWidth", "Width", 84, 40, 120, 0.1, "cm"],
     ["Music desk", "deskHeight", "Height", 20.5, 12, 35, 0.1, "cm"],
-    ["Music desk", "deskThickness", "Thickness (and the well's depth)", 2, 1, 4, 0.1, "cm"],
+    ["Music desk", "deskThickness", "Thickness", 2, 1, 4, 0.1, "cm"],
     ["Music desk", "deskSlant", "Lean-back", 24, 0, 35, 0.5, "°"],
-    ["Music desk", "frontRailHeight", "Front rail (in front of the well): height", 1.5, 0.5, 8, 0.1, "cm"],
+    ["Music desk", "frontRailHeight", "Front rail (behind the fallboard): height", 1.5, 0.5, 8, 0.1, "cm"],
     ["Music desk", "frontRailThickness", "Front rail: thickness", 3.1, 1, 5, 0.1, "cm"],
-    ["Music desk", "deskWellWidth", "Well width (between the side blocks)", 99.3, 60, 130, 0.1, "cm"],
-    ["Music desk", "backRailSetback", "Back rail: its back behind the front rail", 13.6, 5, 30, 0.1, "cm"],
     ["Legs and casters", "legBlockSize", "Leg block size", 13, 6, 20, 0.1, "cm"],
     ["Legs and casters", "legBlockHeight", "Leg block height", 6, 0, 12, 0.1, "cm"],
     ["Legs and casters", "corbelReach", "Leg block flare: reach out from the block", 7.4, 0, 15, 0.1, "cm"],
@@ -164,7 +161,6 @@ STATES: list[StateEntry] = [
     ["fallboard", "Fallboard", [("OPEN", "Open"), ("CLOSED", "Closed")], "OPEN"],
     ["lid", "Lid", [("CLOSED", "Closed"), ("OPEN", "Open on its prop")], "CLOSED"],
     ["desk", "Music desk", [("UP", "Up"), ("DOWN", "Folded down")], "UP"],
-    ["leaf", "Lid's front leaf", [("FOLDED", "Folded back"), ("FLAT", "Flat")], "FOLDED"],
     [
         "on_desk",
         "On the music desk",
@@ -629,35 +625,12 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     fallboard = case.sub("fallboard hinge", at=(0, FB_Y, FB_Z))
     parts.add("fallboard", "wood", extrude_x_part(fb_profile, -FBW, FBW), fallboard)
 
-    # ---------- Front rail, desk well and music desk ----------
-    # At the case top, behind the open fallboard, a front rail runs between the arms. Behind it is
-    # the music desk's well: a side block on either side, at the case top, back to the lid, and a
-    # back rail under the folded desk. Under the front rail a wooden panel closes off the inside,
-    # where a grand shows its action.
-    DESK_T = P.deskThickness
-    WELL = P.deskWellWidth / 2
-    RAIL_H, RAIL_T = P.frontRailHeight, P.frontRailThickness
-    LID_FRONT = max(CASE_FRONT - P.leafDepth, BACK + 0.1)  # the leaf's hinge; leave the lid some depth
-    SIDE_BACK = max(CHEEK_BACK - P.backRailSetback, BACK + T + RAIL_T + 0.01)  # the back rail's back face
-    well_x = x_range_at(inner, LID_FRONT)  # the rim's inside, where it is narrowest along the blocks
+    # ---------- Front rail ----------
+    # At the case top, behind the open fallboard, a front rail runs between the arms; the lid rests
+    # on it. Under it a wooden panel closes off the inside, where a grand shows its action.
+    RAIL_H = P.frontRailHeight
     parts.box(
         "front-rail", "wood", (-W2 + CHEEK, RIM_TOP - RAIL_H, CHEEK_BACK), (W2 - CHEEK, RIM_TOP, CASE_FRONT), case
-    )
-    # The side blocks: the rim's inside, from the front rail back to the leaf's hinge, beyond the well.
-    beside = clip_z(inner, LID_FRONT, False)
-    for name, block in (
-        ("side-block-left", clip_x(beside, -WELL, True)),
-        ("side-block-right", clip_x(beside, WELL, False)),
-    ):
-        if len(block) >= 3:
-            parts.slab(name, "wood", block, RIM_TOP - DESK_T, RIM_TOP, case)
-    rail_x = x_range_at(inner, SIDE_BACK)
-    parts.box(
-        "back-rail",
-        "wood",
-        (rail_x[0], RIM_TOP - DESK_T - RAIL_H, SIDE_BACK),
-        (rail_x[1], RIM_TOP - DESK_T, SIDE_BACK + RAIL_T),
-        case,
     )
     parts.box(
         "key-cavity-back",
@@ -667,35 +640,56 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
         case,
     )
 
-    # The music desk is hinged along its foot, at the back of the front rail. Up, it leans back
-    # out of the well; folded, it lies in the well, flush with the case top, on the back rail.
-    desk = case.sub("music-desk hinge", at=(0, RIM_TOP, CHEEK_BACK))
-    parts.box("music-desk", "wood", (-P.deskWidth / 2, 0, -DESK_T), (P.deskWidth / 2, P.deskHeight, 0), desk)
-    # Its support: two bars from its back down to the back rail, while the desk is up.
+    # ---------- Lid ----------
+    # One lid over the whole case top, hinged along the spine (the bass side) as on a grand, opening
+    # on a prop that stands on the treble side of the rim. The piano is meant to be played with it
+    # closed: there are no strings to show, only the electronics, reached with the lid on its prop.
+    LID_T = P.lidThickness
+    LID_FRONT = CASE_FRONT + P.lidOverhang
+    top_outline = case_outline(L, -P.lidOverhang, LID_FRONT)
+    HX = -W2 - P.lidOverhang  # the lid's hinge line, along the spine
+    lid = case.sub("lid hinge", at=(HX, RIM_TOP, 0))
+    parts.slab("lid", "wood", [(x - HX, z) for x, z in top_outline], 0, LID_T, lid)
+    PROP_Z = max(CASE_FRONT - 0.33, (CASE_FRONT + BACK) / 2)  # a third of the way back, or halfway on a short case
+    prop_x = x_range_at(outer, PROP_Z)[1] - T / 2
+    prop_d = prop_x - HX - 0.03  # where it meets the lid, measured from the hinge
+    tip = (HX + prop_d * math.cos(P.lidOpenAngle), RIM_TOP + prop_d * math.sin(P.lidOpenAngle))
+    parts.rod("lid-prop", "wood", 0.011, (prop_x, RIM_TOP, PROP_Z), (tip[0], tip[1], PROP_Z), case)
+
+    # ---------- Music desk, on the lid ----------
+    # The desk stands on the lid at its front, hinged to it along its foot's back edge. Up, it leans
+    # back on a support, its foot cut at the lean so it sits flat on the lid; folded, it lies face
+    # up on the lid, and rides with it when the lid is propped open, held down by its own weight.
+    # (Lid coordinates: x from the spine, y from the lid's underside.)
+    DESK_T = P.deskThickness
     s = P.deskSlant
+    DESK_Z = CHEEK_BACK - DESK_T  # the hinge line, along the upright desk's back face
+    foot = DESK_T * math.tan(s)  # how far the foot's front edge reaches below the hinge line
+    DESK_TOP = P.deskHeight - foot  # the desk's back face, from the hinge line up
+    desk = lid.sub("music-desk hinge", at=(-HX, LID_T, DESK_Z))
+    desk_profile = [(0.0, 0.0), (DESK_T, -foot), (DESK_T, DESK_TOP), (0.0, DESK_TOP)]  # (z, y)
+    parts.add("music-desk", "wood", extrude_x_part(desk_profile, -P.deskWidth / 2, P.deskWidth / 2), desk)
+    # Its support: two bars from its back down to the lid, while the desk is up.
     SUP_H = P.deskHeight * 0.4
-    sup_top = (
-        RIM_TOP + SUP_H * math.cos(s) - DESK_T * math.sin(s),
-        CHEEK_BACK - SUP_H * math.sin(s) - DESK_T * math.cos(s),
-    )
-    sup_foot = (RIM_TOP - DESK_T, SIDE_BACK + RAIL_T / 2)
+    sup_top = (LID_T + SUP_H * math.cos(s), DESK_Z - SUP_H * math.sin(s))  # (y, z)
+    sup_foot_z = sup_top[1] - SUP_H * 0.6
     support = Mesh()
     for k in (-1, 1):
-        x = k * P.deskWidth * 0.32
-        support.add(*cylinder_part((x, sup_top[0], sup_top[1]), (x, sup_foot[0] + 0.006, sup_foot[1]), 0.006))
-    parts.add("music-desk-support", "wood", support, case)
+        x = k * P.deskWidth * 0.32 - HX
+        support.add(*cylinder_part((x, sup_top[0], sup_top[1]), (x, LID_T + 0.006, sup_foot_z), 0.006))
+    parts.add("music-desk-support", "wood", support, lid)
 
-    # On the desk: a phone, a tablet or sheet music, leaning on it and standing on the front rail.
-    DEV_Z = 0.002
+    # On the desk: a phone, a tablet or sheet music, leaning on it and standing on the lid.
+    DEV_Z = DESK_T + 0.002
 
     def device(name: str, w: float, h: float, bezel: float) -> None:
-        d = desk.sub(name, at=(0, 0, DEV_Z))
+        d = desk.sub(name, at=(0, -foot, DEV_Z))
         parts.box(f"{name}-body", "device", (-w / 2, 0, 0), (w / 2, h, 0.008), d)
         parts.box(f"{name}-screen", "screen", (-w / 2 + bezel, bezel, 0.008), (w / 2 - bezel, h - bezel, 0.0085), d)
 
     device("phone", P.phoneWidth, P.phoneHeight, 0.003)
     device("tablet", P.tabletWidth, P.tabletHeight, 0.008)
-    music = desk.sub("sheet-music", at=(0, 0, DEV_Z))
+    music = desk.sub("sheet-music", at=(0, -foot, DEV_Z))
     for k, side in ((-1, "left"), (1, "right")):
         page = music.sub(f"page-{side} hinge")
         assert page.empty is not None
@@ -707,34 +701,6 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
             (max(0, k * P.pageWidth), P.pageHeight, 0.0045),
             page,
         )
-
-    # ---------- Lid and front leaf ----------
-    # One lid, hinged along the spine (the bass side) as on a grand, opening on a prop that stands
-    # on the treble side of the rim. Its front leaf, over the desk well, is hinged to it: it lies
-    # flat over the folded desk, or folds back onto the lid to let the desk up (its own switch).
-    LID_T = P.lidThickness
-    LEAF_FRONT = CASE_FRONT + P.lidOverhang
-    top_outline = case_outline(L, -P.lidOverhang, CHEEK_BACK)
-    leaf_outline = clip_z(
-        clip_z(
-            [(-W2 - P.lidOverhang, LEAF_FRONT), *top_outline[1:-1], (W2 + P.lidOverhang, LEAF_FRONT)],
-            LEAF_FRONT,
-            True,
-        ),
-        LID_FRONT + 0.001,
-        False,
-    )
-    lid_outline = clip_z(top_outline, LID_FRONT - 0.001, True)
-    HX = -W2 - P.lidOverhang  # the lid's hinge line, along the spine
-    lid = case.sub("lid hinge", at=(HX, RIM_TOP, 0))
-    parts.slab("lid", "wood", [(x - HX, z) for x, z in lid_outline], 0, LID_T, lid)
-    leaf = lid.sub("leaf hinge", at=(0, LID_T, LID_FRONT))  # along the lid's top front edge
-    parts.slab("lid-leaf", "wood", [(x - HX, z - LID_FRONT) for x, z in leaf_outline], -LID_T, 0, leaf)
-    PROP_Z = LID_FRONT - 0.08
-    prop_x = x_range_at(outer, PROP_Z)[1] - T / 2
-    prop_d = prop_x - HX - 0.03  # where it meets the lid, measured from the hinge
-    tip = (HX + prop_d * math.cos(P.lidOpenAngle), RIM_TOP + prop_d * math.sin(P.lidOpenAngle))
-    parts.rod("lid-prop", "wood", 0.011, (prop_x, RIM_TOP, PROP_Z), (tip[0], tip[1], PROP_Z), case)
 
     # ---------- Legs and casters ----------
     # Three tapered square legs, as on a grand, each under a leg block: two under the arms, set
@@ -991,10 +957,9 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
         FB_Z=FB_Z,
         FB_LEN=FB_LEN,
         NOSE_H=NOSE_H,
-        SIDE_BACK=SIDE_BACK,
-        WELL_X=well_x,
         LID_FRONT=LID_FRONT,
-        LEAF_FRONT=LEAF_FRONT,
+        DESK_Z=DESK_Z,
+        DESK_TOP=DESK_TOP,
         top_outline=top_outline,
         CTRL_W=CTRL_W,
         CTRL_TOP=CTRL_TOP,
@@ -1036,13 +1001,10 @@ def pose(P: Params, view: Any) -> None:
     up = view.desk == "UP"
     set_rotation(obj("music-desk hinge"), rx=-P.deskSlant if up else -math.pi / 2)
     show(obj("music-desk-support"), up)
-    # The front leaf has its own switch. Flat with the desk up, it runs through the desk: that's
-    # left to whoever sets it so.
-    set_rotation(obj("leaf hinge"), rx=-math.pi if view.leaf == "FOLDED" else 0)
     set_rotation(obj("lid hinge"), rz=P.lidOpenAngle if view.lid == "OPEN" else 0)
     show(obj("lid-prop"), view.lid == "OPEN")
     for name, key in (("phone", "PHONE"), ("tablet", "TABLET"), ("sheet-music", "MUSIC")):
-        show(obj(name), up and view.on_desk == key)
+        show(obj(name), view.on_desk == key)  # it stays on the desk folded, lying face up
 
 
 # ---------- Report: derived dimensions and design checks ----------
@@ -1067,16 +1029,9 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
     tri_margin = inside_by(tri, centroid(footprint))
     fb_tip = m["FB_Z"] + m["FB_LEN"]  # the closed fallboard's front end
     catch_bottom = m["FB_Y"] - P.fallboardThickness - P.fallboardNoseDepth - P.fallboardCatchDepth
-    desk_back = m["CHEEK_BACK"] - P.deskHeight * math.sin(s) - P.deskThickness * math.cos(s)
-    # Folded back, the front leaf lies on the lid behind the leaf hinge, as far back as it is deep.
-    leaf_back = max(2 * m["LID_FRONT"] - m["LEAF_FRONT"], m["BACK"] - P.lidOverhang + 0.001)  # within the lid
-    leaf_overhang = max(
-        0.0,
-        *(
-            m["W2"] + P.lidOverhang - x_range_at(m["top_outline"], leaf_back + (m["LID_FRONT"] - leaf_back) * k / 20)[1]
-            for k in range(21)
-        ),
-    )
+    desk_front = m["DESK_Z"] + P.deskThickness / math.cos(s)  # the up desk's foot, at its front
+    folded_back = m["DESK_Z"] - m["DESK_TOP"]  # the folded desk's top edge, lying back on the lid
+    lid_back = max(z_range_at(m["top_outline"], k * P.deskWidth / 2)[0] for k in (-1, 1))
     lever_outer = P.pedalSpacing + pedal_half_width(P, P.pedalSetback)
 
     derived = [
@@ -1085,11 +1040,12 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Knee room under the keybed", cm(m["KB_BOTTOM"])],
         ["Space between the arms", cm(2 * (m["W2"] - m["CHEEK"]))],
         ["Fallboard length (hinge to nose)", cm(m["FB_LEN"])],
-        ["Music desk top above the floor (up)", cm(m["RIM_TOP"] + P.deskHeight * math.cos(s))],
-        ["Folded front leaf: overhangs the bent side by (most)", cm(leaf_overhang)],
+        [
+            "Music desk top above the floor (up)",
+            cm(m["RIM_TOP"] + P.lidThickness + m["DESK_TOP"] * math.cos(s) + P.deskThickness * math.sin(s)),
+        ],
         ["Case depth behind the keyboard (inside)", cm(m["ctrlBackZ"] - (m["BACK"] + m["T"]))],
         ["Inside height (case bottom to lid)", cm(m["RIM_TOP"] - m["SHELF_TOP"])],
-        ["Front leaf depth (as built)", cm(m["CASE_FRONT"] - m["LID_FRONT"])],
         ["Lid depth (front to back)", cm(m["LID_FRONT"] - (m["BACK"] - P.lidOverhang))],
         ["Width of the straight back", cm(2 * m["W2"] - m["BEND_X"])],
         ["Bend: reaches round the back by (as built)", cm(m["BEND_X"])],
@@ -1113,11 +1069,8 @@ def measure(P: Params, m: dict[str, Any]) -> Report:
         ["Closed fallboard's nose clears the key fronts", cm(fb_tip - m["NOSE_H"] - m["KEY_FRONT"]), 0.2],
         ["Closed fallboard's finger catch clears the keyslip", cm(catch_bottom - m["KS_TOP"]), 0.2],
         ["Keyboard back slides under the fallboard", cm(m["FB_Y"] - P.fallboardThickness - m["CTRL_TOP"]), 0.5],
-        ["Music desk fits its well (each side)", cm((P.deskWellWidth - P.deskWidth) / 2), 0.5],
-        ["Side blocks have width (each side)", cm(min(m["WELL_X"][1], -m["WELL_X"][0]) - P.deskWellWidth / 2), 2],
-        ["Music desk (up) stays in front of the lid", cm(desk_back - m["LID_FRONT"]), 0.5],
-        ["Folded music desk reaches the back rail", cm(m["SIDE_BACK"] - (m["CHEEK_BACK"] - P.deskHeight)), 1],
-        ["Front leaf covers the folded music desk", cm(m["CHEEK_BACK"] - P.deskHeight - m["LID_FRONT"]), 0.2],
+        ["Music desk (up) stands in from the lid's front edge", cm(m["LID_FRONT"] - desk_front), 1],
+        ["Folded music desk lies on the lid", cm(folded_back - lid_back), 1],
         ["Tablet fits the music desk (height)", cm(P.deskHeight - P.tabletHeight), 0],
         [
             "Keyboard fits inside the rim",
