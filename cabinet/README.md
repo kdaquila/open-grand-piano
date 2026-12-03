@@ -90,10 +90,12 @@ uv run cabinet grand D:\designs\my-idea.blend
 ### The Piano tab
 - **Rebuild** builds the model again from the parameters, replacing every part (and any hand edits to them). Changing a parameter doesn't rebuild by itself, so hand edits aren't lost by accident. **Reset parameters** puts every parameter back to its default (then Rebuild).
 - **View:** the moving parts (**Fallboard** open or closed, **Lid** closed or open on its prop, **Music desk** up or folded down), what stands **On the music desk** (nothing, a phone, a tablet or sheet music), the **Finish** (walnut, silver oak or polished black) and **Show wall**. These change the model at once, without a rebuild. The camera buttons look through the named cameras: three-quarter, player, front, side and top.
-- **Checks** turn the design rules into margins, such as "the tablet fits the music desk": the margin first, then the minimum wanted, then the rule. A failing check turns red, and the heading counts the failures. **Derived** lists the dimensions that follow from the parameters. Both update on Rebuild.
+- **Checks** turn the design rules into margins, such as "the tablet fits the music desk": the margin first, then the minimum wanted, then the rule. A failing check turns red, and the heading counts the failures, so the panel starts folded: open it to see which. **Derived** lists the dimensions that follow from the parameters. Both update on Rebuild.
 - **The parameter folders** (Case, Bent side, Arms and keyslip, ...): every design dimension, in the scene's units (centimetres) and degrees. Right-click a value and choose *Reset to Default Value* to put one back.
 
-Blender's own tools do the rest: X-ray (Alt+Z) to see inside, the Material Preview and Rendered views, F12 to render a still (Cycles is Blender's path tracer, so there's no separate path-traced still), and measuring with the Measure tool.
+Blender's own tools do the rest: X-ray (Alt+Z) to see inside, the Material Preview and Rendered views, F12 to render a still, and measuring with the Measure tool.
+
+The scene renders with **Cycles**, Blender's path tracer, whose physically traced light shows surfaces truthfully: the Rendered view and F12 alike, both denoised (the Rendered view stops refining at 64 samples, a still takes 128). It uses a GPU if Blender finds one it supports (NVIDIA, AMD, Intel Arc or Apple), picking it in Blender's preferences unless they already name one, and the CPU otherwise. On the CPU the Rendered view takes a few seconds to clear after each change; Material Preview stays quick.
 
 ### Showing Claude a change
 Change anything: parameters, or the parts themselves (move, rotate or scale a part, edit its vertices, delete it, add a new one, even a rough box standing in for an idea). Then save the file anywhere (outside the repository, or in a folder git ignores) and give Claude its path, with a screenshot if it helps. Claude runs `--inspect` on it (below), which lists every parameter changed from its default (and any not yet rebuilt), then every part that was moved, turned, scaled, reshaped, deleted or added, with the numbers, compared with what the script builds.
@@ -107,12 +109,13 @@ The scripts keep to the parts of Blender whose result Claude can know exactly fr
 
 The models are written in the three.js models' coordinates (x across, y up, z towards the player); `kit.bv` turns them into Blender's, where z is up and the player stands on the -y side, so Blender's Front view (numpad 1) looks at the keys.
 
-For agents, the same command runs headless (the options are listed in [main.py](models/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (`--engine eevee`, the default, or `cycles`), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `uv run cabinet grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `uv run cabinet check`; the self-test (below) is the check that needs it.
+For agents, the same command runs headless (the options are listed in [main.py](models/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (with Cycles, or `--engine eevee` for a quick preview), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `uv run cabinet grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `uv run cabinet check`; the self-test (below) is the check that needs it.
 
 ### The self-test
 `uv run cabinet grand --selftest` runs Blender twice and fails on any failed check, or on any error or warning Blender prints (Blender reports a broken callback or a panel naming a missing property in its console and carries on):
 - **Headless:**
   - Every view switch and finish, each checked by posing again: nothing may move.
+  - The scene renders with Cycles, denoised in stills and in the Rendered view, and the Checks panel starts folded.
   - Every parameter at its minimum and at its maximum. Each build must finish with no mesh Blender had to repair, no coordinates that aren't numbers and no faces of no area.
   - Rebuild, Reset parameters and the camera buttons.
   - Every panel drawn against a stand-in layout that checks each property, operator, icon and argument against what Blender declares.
