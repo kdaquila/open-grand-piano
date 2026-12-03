@@ -255,7 +255,17 @@ def headless(model: kit.Model, scene: bpy.types.Scene, classes: list[type]) -> i
         wall = bpy.data.objects.get("wall")
         r.check(wall is not None and wall.hide_viewport != shown, f"show_wall={shown}: the wall isn't {shown}")
 
+    print("Selftest: the renderer", flush=True)
+    cycles = cast(Any, scene).cycles  # Cycles' settings come from its add-on, not in the stubs
+    engine: str = scene.render.engine  # the stubs only know EEVEE; Cycles registers at runtime
+    r.check(engine == "CYCLES", f"the scene renders with {engine}, not Cycles")
+    r.check(cycles.use_denoising, "stills aren't denoised")
+    r.check(cycles.use_preview_denoising, "the Rendered view isn't denoised")
+    r.check(cycles.preview_samples == kit.VIEWPORT_SAMPLES, f"the Rendered view takes {cycles.preview_samples} samples")
+
     print("Selftest: the panels", flush=True)
+    folded = {c.__name__ for c in classes if "DEFAULT_CLOSED" in getattr(c, "bl_options", set())}
+    r.check("PIANO_PT_checks" in folded, "the Checks panel doesn't start folded")
     draw_panels(r, classes)
     report = scene.pop("piano_report", None)  # as in a file saved before any build
     draw_panels(r, [c for c in classes if "checks" in c.__name__ or "derived" in c.__name__])

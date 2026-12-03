@@ -100,6 +100,9 @@ ERRORS = [
     re.compile(r"\| (ERROR|WARNING) "),
     re.compile(r"not found"),
 ]
+# Not errors: Cycles saying, as it looks for a GPU, that this computer has no NVIDIA (CUDA) or
+# AMD (HIP) driver to load.
+NOT_ERRORS = [re.compile(r"\| WARNING (CUEW|HIPEW) initialization failed")]
 
 
 def selftest_run(args: Sequence[str]) -> None:
@@ -112,7 +115,7 @@ def selftest_run(args: Sequence[str]) -> None:
         assert blender.stdout is not None
         for line in blender.stdout:
             print(line, end="", flush=True)
-            if any(e.search(line) for e in ERRORS):
+            if any(e.search(line) for e in ERRORS) and not any(e.search(line) for e in NOT_ERRORS):
                 errors.append(line.rstrip())
     if errors:
         raise Failed("Blender printed errors:\n  " + "\n  ".join(errors))

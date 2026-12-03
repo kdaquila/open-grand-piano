@@ -6,8 +6,8 @@ With no options, the Blender window opens with the model built (or, given a .ble
 was saved, without rebuilding it) and the Piano tab in the sidebar (N). Headless options:
 
     --report                 print the derived dimensions and the checks
-    --render out.png         render a still: --view <camera>, --engine eevee|cycles,
-                             --samples N, --size WxH
+    --render out.png         render a still: --view <camera>, --engine cycles (the default)
+                             or eevee or workbench, --samples N, --size WxH
     --inspect                (with a .blend file) list how it differs from what the script builds
     --set key=value          a parameter, in its panel units (cm, degrees, %); repeatable
     --state key=value        a view switch, e.g. lid=open, fallboard=closed; repeatable
@@ -31,6 +31,8 @@ import edits
 import kit
 import selftest
 
+ENGINES = ("cycles", "eevee", "workbench")
+
 
 @dataclass
 class Options:
@@ -43,7 +45,7 @@ class Options:
     selftest: bool = False
     save: str | None = None
     view: str = "Three-quarter"
-    engine: str = "eevee"
+    engine: str = "cycles"
     samples: int | None = None
     size: str = "1600x1000"
 
@@ -87,6 +89,8 @@ def parse(argv: list[str]) -> Options:
             opts.states.append(value(a))
         else:
             raise SystemExit(f"Unknown option: {a}")
+    if opts.engine not in ENGINES:
+        raise SystemExit(f"No engine {opts.engine!r}: " + ", ".join(ENGINES))
     return opts
 
 
@@ -136,21 +140,9 @@ def render(scene: bpy.types.Scene, opts: Options) -> None:
     scene.render.resolution_percentage = 100
     scene.camera = find_camera(opts.view)
     if opts.engine == "cycles":
-        # The engine enum lists what's registered at runtime; the stubs only know EEVEE.
-        cast(Any, scene.render).engine = "CYCLES"
-        cycles = cast(Any, scene).cycles  # Cycles' settings come from its add-on, not in the stubs
-        cycles.samples = opts.samples or 128
-        cycles.use_denoising = True
-        try:
-            prefs = cast(Any, bpy.context.preferences).addons["cycles"].preferences
-            prefs.compute_device_type = "OPTIX"
-            prefs.get_devices()
-            for d in prefs.devices:
-                d.use = True
-            cycles.device = "GPU"
-        except Exception:  # no supported GPU: render on the CPU
-            cycles.device = "CPU"
+        kit.use_cycles(scene, opts.samples or kit.RENDER_SAMPLES)
     elif opts.engine == "workbench":
+        # The engine enum lists what's registered at runtime; the stubs only know EEVEE.
         cast(Any, scene.render).engine = "BLENDER_WORKBENCH"
     else:
         scene.render.engine = "BLENDER_EEVEE"

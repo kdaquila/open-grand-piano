@@ -821,14 +821,53 @@ def setup_world(scene: bpy.types.Scene) -> None:
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
+RENDER_SAMPLES = 128  # a still (F12, or --render): denoised, so this is plenty
+VIEWPORT_SAMPLES = 64  # the Rendered view stops refining here; denoised, it's already clean
+GPU_TYPES = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")  # Cycles' GPU back ends, best first
+
+
+def gpu_ready() -> bool:
+    """Whether Cycles can render on a GPU. If Blender's preferences haven't chosen a GPU back
+    end yet, picks the first that finds a GPU and turns on its GPUs (not the CPU, which would
+    slow a GPU down). A back end chosen in the preferences is left as it is."""
+    addon = cast(Any, bpy.context.preferences).addons.get("cycles")
+    if addon is None:
+        return False
+    prefs = addon.preferences  # Cycles' preferences come from its add-on, not in the stubs
+    prefs.refresh_devices()  # so the device list isn't reallocated under the loop below
+    if prefs.get_compute_device_type() == "NONE":
+        for t in GPU_TYPES:
+            devices = prefs.get_devices_for_type(t)
+            if any(d.type == t for d in devices):
+                prefs.compute_device_type = t
+                for d in devices:
+                    d.use = d.type == t
+                break
+    return bool(prefs.has_active_device())
+
+
+def use_cycles(scene: bpy.types.Scene, samples: int = RENDER_SAMPLES) -> None:
+    """Cycles renders the scene, in the viewport's Rendered view and in stills, denoised both
+    ways, on a GPU if there is one and on the CPU otherwise."""
+    # The engine enum lists what's registered at runtime; the stubs only know EEVEE.
+    cast(Any, scene.render).engine = "CYCLES"
+    cycles = cast(Any, scene).cycles  # Cycles' settings come from its add-on, not in the stubs
+    cycles.samples = samples
+    cycles.use_denoising = True
+    cycles.preview_samples = VIEWPORT_SAMPLES
+    cycles.use_preview_denoising = True
+    cycles.device = "GPU" if gpu_ready() else "CPU"
+
+
 def setup_scene(scene: bpy.types.Scene) -> None:
-    """Centimetres and degrees in the UI, and the room's light."""
+    """Centimetres and degrees in the UI, the room's light, and Cycles to render it."""
     scene.unit_settings.system = "METRIC"
     # Its choices depend on the unit system, so the stubs can't list them.
     cast(Any, scene.unit_settings).length_unit = "CENTIMETERS"
     scene.unit_settings.scale_length = 1.0
     scene.unit_settings.system_rotation = "DEGREES"
     setup_world(scene)
+    use_cycles(scene)
 
 
 # ---------- Building and rebuilding ----------
@@ -1075,6 +1114,7 @@ def make_classes(model: Model) -> list[type]:
         bl_label = ""
         bl_idname = "PIANO_PT_checks"
         bl_parent_id = "PIANO_PT_main"
+        bl_options = {"DEFAULT_CLOSED"}  # its heading still counts the failures
 
         def draw_header(self, context: bpy.types.Context) -> None:
             # The heading counts the failures, so they show with the panel folded.
