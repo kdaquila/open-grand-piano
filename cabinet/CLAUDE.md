@@ -4,6 +4,7 @@ Cabinet designs for a digital piano, built as 3D models by Python scripts that B
 
 ## Read first
 - [README.md](README.md): the concepts, the decisions so far, and how the models are built, opened and checked
+- [docs/plan/](docs/plan/README.md): the roadmap and the next milestone's steps
 
 ## The quality gate
 `uv run cabinet check` checks formatting, lints with ruff and type-checks with mypy (strict, against stubs of Blender's API). It must pass before work is handed over. It doesn't need Blender.
