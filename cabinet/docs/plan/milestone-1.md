@@ -20,7 +20,12 @@ Before modelling real objects, the model gets the renderer and the materials the
   - **Wear:** smoother, shinier spots where hands touch, along exposed edges.
   - **Dust:** a faint layer on upward faces, more in corners.
   - **Fine bump:** a surface's own texture, such as moulded plastic.
-- **First use: the phone and the tablet on the music desk,** whose plain bodies and screens are the simplest real things in the model: a plastic or metal body, and a glass screen with fingerprints on it.
+- **The sliders live in a Materials panel** in the Piano tab, a folder per material. They are parameters like the others (so the self-test, `--set` and `--inspect` cover them), but each sets a Value node inside its material, so the look changes live, with no rebuild.
+- **First use: the phone and the tablet on the music desk,** whose plain bodies and screens are the simplest real things in the model. Decided with the owner:
+  - **Real devices, at their published sizes:** the phone is a Motorola One 5G Ace (166.1 × 76.1 × 9.9 mm; plastic back and frame, the back clear-coated to look like frosted glass), the tablet an iPad, 9th generation (250.6 × 174.1 × 7.5 mm; aluminium back and frame). The owner owns both, so the photos show the same models.
+  - **Still plain boxes,** each with a cover glass over its whole face and the real screen and bezel sizes behind it. Rounded corners, camera bumps and buttons wait for step 3.1's rounded edges.
+  - **The screens are off:** dark glass, where fingerprints show best. Content on the screen is for later.
+- **Reference photos, as a trial of the process later objects need:** the owner photographs both devices with a ruler in frame (front, back, an edge, the screen and back at a low angle, a worn corner). They are committed in `references/<object>/`, shrunk to about 2000 px with their metadata (such as GPS) removed, and each folder's README lists what each photo shows. Images found online are references only, linked, never committed. The layers are tuned against the photos once they arrive.
 
 **Acceptance checks**
 - The self-test sets every material slider to its minimum and maximum, as it does the other parameters.
