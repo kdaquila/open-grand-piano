@@ -4,7 +4,7 @@ Furniture for a digital piano: a cabinet that holds a MIDI keyboard, a small PC,
 
 The designs are 3D models built by scripts: **the script is the source of truth**. Claude writes and changes the scripts; the owner looks at the model, changes it and points at things in Blender itself, and Claude folds those changes back into the scripts.
 
-There are two concepts: the **upright**, and a **short grand**, a newer candidate that is still being shaped. Neither has replaced the other yet.
+There are two concepts: the **upright**, and a **short grand**, a newer candidate that is still being shaped. Neither has replaced the other, but the work now goes into the short grand; the upright is paused, kept as it is so it can be revived. What comes next is in the [plan](docs/plan/README.md).
 
 ## Setup
 On Windows:
@@ -70,7 +70,7 @@ The upright: a piece of living-room furniture that looks like an upright piano. 
 - One-button power (turning everything on and off in order) is left for a later version.
 
 ## The Blender models
-The cabinet models are moving from three.js to Blender, so that the design can be worked on in both directions: Claude writes the scripts that build a model, and the owner looks at it, changes it and points at things in Blender itself. The short grand has moved; the upright is next, and its three.js model (below) stays until then.
+The cabinet models are moving from three.js to Blender, so that the design can be worked on in both directions: Claude writes the scripts that build a model, and the owner looks at it, changes it and points at things in Blender itself. The short grand has moved. The upright is paused: its three.js model (below) stays as it is until the upright is revived.
 
 **The script is the source of truth.** Everything in the scene is built by [models/](models/): [kit.py](models/kit.py), the toolbox the models share (parameters, the Piano tab, geometry, materials, the room), and one file per model ([grand.py](models/grand.py)). A saved `.blend` file is never the design, only a way to show a change: Claude reads what changed and folds it into the script, as parameters or new parts.
 
