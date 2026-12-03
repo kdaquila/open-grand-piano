@@ -37,4 +37,4 @@ Before modelling real objects, the model gets the renderer and the materials the
 - `uv run cabinet check` and `uv run cabinet grand --selftest` pass.
 
 ## Open questions
-- **The photographed textures** (the wood veneers, the floor, the speaker fabric, the brass) are photo scans today. Whether each moves to procedural is decided when its part comes up: the floor with the room in milestone 2, the wood and the brass with the piano's own detail in milestone 3, and the speaker fabric with the speakers in step 4.4.
+- **The photographed textures** (the wood veneers, the floor, the speaker fabric, the brass) are photo scans today. Whether each moves to procedural is decided when its part comes up: the floor in step 2.1, the wood in step 3.2, the brass in step 3.4, and the speaker fabric with the speakers in step 4.4.
