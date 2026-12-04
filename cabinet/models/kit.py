@@ -639,8 +639,10 @@ def plain(
 MATERIALS_FOLDER = "Materials/"
 DUST_COLOUR = 0xB5AEA2  # household dust: fibres and skin flakes, a pale grey-beige
 FINGERPRINT_RIDGES = 0.0005  # m: the spacing of a fingerprint's ridges
-# A smudge pulls the colour towards this dim grey: oil lightens dark surfaces a little, darkens light ones.
-SMUDGE_LIGHTEN = 0.03
+# An oil film scatters a little light back (a grey haze, which shows on dark surfaces from any
+# angle) and absorbs a little: a full smudge turns a colour c into c x SMUDGE_KEEP + SMUDGE_HAZE.
+SMUDGE_KEEP = 0.9
+SMUDGE_HAZE = 0.04
 
 
 @dataclass(frozen=True)
@@ -659,7 +661,7 @@ class Layered:
     worn_colour: int | None = None  # where it's worn through (None: the same colour)
     worn_rough: float = 0.15  # worn spots are rubbed smoother
     smudges: float = 30.0  # %: how much of the surface has fingerprints and smears
-    smudge_strength: float = 25.0  # %: how much rougher a smudge is
+    smudge_strength: float = 50.0  # %: how thick a smudge's oil is (hazier and rougher)
     print_size: float = 1.6  # cm: a fingertip's print
     wear: float = 20.0  # %
     wear_width: float = 0.6  # mm
@@ -673,19 +675,19 @@ LAYERED: list[Layered] = [
     # glass ("Frosted Silver") under a glossy clear coat that shows fingerprints readily.
     Layered(
         "phone-body", "Phone body", "phoneBody", colour=0xA9ACB0, rough=35, metal=0.0, coat=1.0, coat_rough=0.04,
-        worn_colour=0x8E9094, worn_rough=0.2, smudges=35, smudge_strength=30, wear=15, bump=10, bump_size=0.2,
+        worn_colour=0x8E9094, worn_rough=0.2, smudges=35, smudge_strength=50, wear=15, bump=10, bump_size=0.2,
     ),
     # The iPad (9th generation): bead-blasted, anodised aluminium (silver). Aluminium reflects about
     # 91% of light, nearly evenly across colours; the bead blasting makes it matt. Wear polishes it.
     Layered(
         "tablet-body", "Tablet body", "tabletBody", colour=0xE8E9EA, rough=45, metal=1.0,
-        worn_colour=0xF2F2F2, worn_rough=0.2, smudges=30, smudge_strength=20, wear=20, bump=20, bump_size=0.05,
+        worn_colour=0xF2F2F2, worn_rough=0.2, smudges=30, smudge_strength=40, wear=20, bump=20, bump_size=0.05,
     ),
     # The cover glass over a switched-off screen: black, glossy (glass reflects about 4% of light
     # head-on), the surface fingerprints show on most.
     Layered(
         "screen", "Screens", "screen", colour=0x050506, rough=2, coat=0.0, worn_rough=0.02,
-        smudges=40, smudge_strength=35, print_size=1.6, wear=0, dust=8, bump=0,
+        smudges=40, smudge_strength=60, print_size=1.6, wear=0, dust=8, bump=0,
     ),
 ]  # fmt: skip
 
@@ -863,8 +865,8 @@ def layered(spec: Layered, P: Params) -> bpy.types.Material:
     base = srgb(spec.colour)
     worn_colour = srgb(spec.worn_colour) if spec.worn_colour is not None else base
     colour = n.mix_colour(worn, base, worn_colour)
-    lift = SMUDGE_LIGHTEN
-    colour = n.mix_colour(n.math("MULTIPLY", smudge, lift * 4), colour, (lift, lift, lift, 1.0))
+    hazed = (*(c * SMUDGE_KEEP + SMUDGE_HAZE for c in base[:3]), 1.0)
+    colour = n.mix_colour(smudge, colour, hazed)
     colour = n.mix_colour(dusty, colour, srgb(DUST_COLOUR))
     r = n.mix(worn, rough, spec.worn_rough)
     r = n.clamp01(n.math("ADD", r, smudge))
