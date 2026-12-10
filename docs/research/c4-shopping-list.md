@@ -32,8 +32,8 @@ piano are starting points, not claims about that piano.
 |---|---|---|---|---|
 | 6 | Front termination at C4 | found | an agraffe: agraffes serve the bass and middle, a capo bar the upper treble. **Gap:** the note where a concert grand changes over | A: [Yamaha]; B: [White] ch. X |
 | 7 | Agraffe: hole, height, where the speaking length starts | partial | the speaking length starts about 1.5 mm inside the agraffe (early Steinway grands); the hole rises toward the tuning pins, and the string bears on its top. **Gap:** the hole's diameter and its height above the plate | B: [Shull]; B: [White] ch. X |
-| 8 | Front segment: length, and the angle the wire comes down to the agraffe | partial | in plan, agraffe to tuning pin: 75–180 mm (Steinway D), 115–160 mm (Bösendorfer 290), 105–145 mm (Yamaha S7). Only that the tuning pins sit higher than the agraffes. **Gap:** the angle | D: [Photos]; B: [White] ch. X |
-| 9 | Counter-bearing and understring felt: where they sit | partial | felt 25–60 mm (Steinway D), 50–90 mm (Bösendorfer), 5–50 mm (Yamaha) in front of the agraffe. The counter-bearing sets the wire's angle at the pin. **Gap:** the counter-bearing's position and height | D: [Photos]; C: [PTG coils] |
+| 8 | Front segment: length, and the angle the wire comes down to the agraffe | partial | in plan, agraffe to tuning pin: 90–155 mm (Steinway D, its three pins), 115–160 mm (Bösendorfer 290), 105–145 mm (Yamaha S7). Only that the tuning pins sit higher than the agraffes. **Gap:** the angle | D: [Photos]; B: [White] ch. X |
+| 9 | Counter-bearing and understring felt: where they sit | partial | felt 15–60 mm (Steinway D), 50–90 mm (Bösendorfer), 5–50 mm (Yamaha) in front of the agraffe. The counter-bearing sets the wire's angle at the pin. **Gap:** the counter-bearing's position and height | D: [Photos]; C: [PTG coils] |
 | 10 | Tuning pin: diameter, height, distance from the agraffe | partial | standard sizes 7.0–7.8 mm (0.276–0.307 in); a 7.1 mm pin used to restring what is probably a Steinway D. **Gap:** height and distance | B: [Pin sizes]; C: [PTG coils] |
 
 ## The hammer and the damper
@@ -43,15 +43,15 @@ piano are starting points, not claims about that piano.
 | 12 | Hammer mass | found, as a model | 8.71 g, from RT-425's fitted formula, not a weighed hammer. Grands range from about 12 g (bass) to 6 g (treble) | A: [RT-425] §3.1; A: [Hall] |
 | 13 | Hammer head: felt height and width, striking face | partial | heads 12 mm wide and 75–85 mm long (Renner's hammers for Steinway C and D). **Gap:** felt height and thickness, and the striking face's radius | B: [Renner] |
 | 14 | Blow distance, let-off, shank | found | blow distance 46 mm and let-off 1.0–1.5 mm in the middle (Shigeru Kawai grands); 45–47 mm is typical. **Gap:** the shank's length to the strike point | A: [Kawai] p. 15–17; A: [Askenfelt timing] |
-| 15 | Damper: where it touches the string, and its felt | partial | damper heads span 70–150 mm (Steinway D), 50–150 mm (Bösendorfer), 75–150 mm (Yamaha) behind the agraffe. Dampers start to lift when the hammer is 23 mm (half the blow distance) from the string. **Gap:** the exact contact and the felt's size | D: [Photos]; A: [Kawai] p. 23–25 |
+| 15 | Damper: where it touches the string, and its felt | partial | damper heads span 50–170 mm (Steinway D), 50–150 mm (Bösendorfer), 75–150 mm (Yamaha) behind the agraffe. Dampers start to lift when the hammer is 23 mm (half the blow distance) from the string. **Gap:** the exact contact and the felt's size | D: [Photos]; A: [Kawai] p. 23–25 |
 
 ## The bridge and behind it
 | # | Value | Status | What was found | Source |
 |---|---|---|---|---|
 | 16 | Bridge: height and cap width at C4 | partial | treble bridges are usually 3–4 cm high and 2.5–3.5 cm wide; Steinway's are vertically laminated maple with a solid maple cap. On all three photos the cap is graphited, notched note by note | A: [Ege] §1; A: [Steinway]; D: [Photos] |
-| 17 | Bridge pins: diameter, spacing, side bearing | partial | side bearing about 15°, pins driven about 15° from vertical, pin sets 2.0–3.1 mm. **Gap:** which diameter the middle register uses, and the spacing between pins | C: [Dain]; B: [WNG parts] |
+| 17 | Bridge pins: diameter, spacing, side bearing | partial | front and back pins about 20 mm apart along middle C's string (Steinway D photo); side bearing about 15°, pins driven about 15° from vertical, pin sets 2.0–3.1 mm. **Gap:** which diameter the middle register uses | D: [Photos]; C: [Dain]; B: [WNG parts] |
 | 18 | Downbearing | found | tenor 0.8–1.2° and treble 1–1.5° (Steinway's targets, as a technician recalls them); 1° at the middle of the long bridge (one rebuilder's target) | C: [PTG downbearing] |
-| 19 | Rear segment: length, and its felt | partial | back of the bridge to the hitch pin, in plan: about 110 mm (Steinway D, a tuned rear duplex there), 110–170 mm (Bösendorfer), about 100 mm (Yamaha, red felt woven through it) | D: [Photos] |
+| 19 | Rear segment: length, and its felt | partial | back of the bridge to the hitch pin, in plan: about 180 mm (Steinway D; its tuned rear duplex bears on an aliquot about 155 mm behind the bridge), 110–170 mm (Bösendorfer), about 100 mm (Yamaha, red felt woven through it) | D: [Photos] |
 | 20 | Hitch pin: diameter and height | gap | | |
 
 ## Heights
@@ -64,13 +64,13 @@ piano are starting points, not claims about that piano.
 Measured by us on 2026-12-10, from top-down photos of three concert and semi-concert grands. All distances are in plan, along middle C's string.
 - **Scale:** each photo's scale comes from the case's published length and, independently, from the keys (one octave is about 165 mm). The two agree within about 2%.
 - **Finding middle C:** middle C was found by counting dampers from the bass end, not by its key. Strings sit about one or two notes toward the treble from their keys, so going by the key reads a longer string.
-- **Resolution:** about 1.5 mm per pixel (Steinway), 2.4 mm (Bösendorfer) and 3 mm (Yamaha). Readings are good to about ±5–10 mm, plus a few percent for perspective. Where middle C's three strings go to staggered pin rows, the range covers all the rows.
-- **The method was checked against a published value:** the Steinway D's speaking length reads 620–660 mm, and RT-425 gives 657 mm. Read the same way, the Bösendorfer 290 gives about 735 mm and the Yamaha about 550 mm.
+- **Resolution:** about 0.63 mm per pixel (Steinway, the poster at full resolution: each note's agraffe, three strings and bridge pins are visible), 2.4 mm (Bösendorfer) and 3 mm (Yamaha). Readings are good to about ±5–10 mm, plus a few percent for perspective. Where middle C's three strings go to staggered pin rows, the range covers all the rows.
+- **The method was checked against a published value:** the Steinway D's speaking length reads 636–641 mm (agraffe hole to the front bridge pin), and RT-425 gives 657 mm: 3% short, about half a semitone's change in length. Counting dampers places middle C to within one note; the neighbouring B3 would read about 5% longer. Read the same way, the Bösendorfer 290 gives about 735 mm and the Yamaha about 550 mm.
 - **The Yamaha photo** is on a dealer's page for the S5X, but the plate is stamped "S7", so it's treated as an S7.
 
-| Piano | Speaking length | Felt, before the agraffe | Tuning pins, from the agraffe | Dampers, behind the agraffe | Bridge cap, along the string | Rear segment |
+| Piano | Speaking length | Felt, before the agraffe | Tuning pins, from the agraffe | Dampers, behind the agraffe | Bridge, along the string | Rear segment |
 |---|---|---|---|---|---|---|
-| Steinway D (274 cm) | 620–660 mm | 25–60 mm | 75–180 mm | 70–150 mm | about 45 mm | about 110 mm (tuned duplex) |
+| Steinway D (274 cm) | 636–641 mm | 15–60 mm | 90–155 mm | 50–170 mm | pins about 20 mm apart | about 180 mm to the hitch pin (aliquot at about 155 mm) |
 | Bösendorfer 290 Imperial | about 735 mm | 50–90 mm | 115–160 mm | 50–150 mm | about 50 mm | 110–170 mm |
 | Yamaha S7 (about 227 cm) | about 550 mm | 5–50 mm | 105–145 mm | 75–150 mm | about 50 mm | about 100 mm |
 
