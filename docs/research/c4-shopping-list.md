@@ -31,7 +31,7 @@ piano are starting points, not claims about that piano.
 | # | Value | Status | What was found | Source |
 |---|---|---|---|---|
 | 6 | Front termination at C4 | found | an agraffe: agraffes serve the bass and middle, a capo bar the upper treble. **Gap:** the note where a concert grand changes over | A: [Yamaha]; B: [White] ch. X |
-| 7 | Agraffe: hole, height, where the speaking length starts | partial | the speaking length starts about 1.5 mm inside the agraffe (early Steinway grands); the hole rises toward the tuning pins, and the string bears on its top. **Gap:** the hole's diameter and its height above the plate | B: [Shull]; B: [White] ch. X |
+| 7 | Agraffe: hole, height, where the speaking length starts | partial | the speaking length starts about 1.5 mm inside the agraffe (early Steinway grands); the hole rises toward the tuning pins, and the string bears on its top. Petrof sells threaded grand agraffes with one, two and three holes, but lists no dimensions. **Gap:** the hole's diameter and its height above the plate | B: [Shull]; B: [White] ch. X; B: [Petrof parts] p. 1–2 |
 | 8 | Front segment: length, and the angle the wire comes down to the agraffe | partial | in plan, agraffe to tuning pin: 90–155 mm (Steinway D, its three pins), 115–160 mm (Bösendorfer 290), 105–145 mm (Yamaha S7). Only that the tuning pins sit higher than the agraffes. **Gap:** the angle | D: [Photos]; B: [White] ch. X |
 | 9 | Counter-bearing and understring felt: where they sit | partial | felt 15–60 mm (Steinway D), 50–90 mm (Bösendorfer), 5–50 mm (Yamaha) in front of the agraffe. The counter-bearing sets the wire's angle at the pin. **Gap:** the counter-bearing's position and height | D: [Photos]; C: [PTG coils] |
 | 10 | Tuning pin: diameter, height, distance from the agraffe | partial | standard sizes 7.0–7.8 mm (0.276–0.307 in); a 7.1 mm pin used to restring what is probably a Steinway D. **Gap:** height and distance | B: [Pin sizes]; C: [PTG coils] |
@@ -41,9 +41,9 @@ piano are starting points, not claims about that piano.
 |---|---|---|---|---|
 | 11 | Strike point | found, with a caveat | 79 mm (Steinway D), 1/8.3 of the speaking length; RT-425 doesn't say what it's measured from. The usual practice: 1/7 to 1/9 of the speaking length, measured from the agraffe's centre, in the lower half of the compass | A: [RT-425]; B: [WNG] p. 13; A: [Conklin strike] |
 | 12 | Hammer mass | found, as a model | 8.71 g, from RT-425's fitted formula, not a weighed hammer. Grands range from about 12 g (bass) to 6 g (treble) | A: [RT-425] §3.1; A: [Hall] |
-| 13 | Hammer head: felt height and width, striking face | partial | heads 12 mm wide and 75–85 mm long (Renner's hammers for Steinway C and D). **Gap:** felt height and thickness, and the striking face's radius | B: [Renner] |
-| 14 | Blow distance, let-off, shank | found | blow distance 46 mm and let-off 1.0–1.5 mm in the middle (Shigeru Kawai grands); 45–47 mm is typical. **Gap:** the shank's length to the strike point | A: [Kawai] p. 15–17; A: [Askenfelt timing] |
-| 15 | Damper: where it touches the string, and its felt | partial | damper heads span 50–170 mm (Steinway D), 50–150 mm (Bösendorfer), 75–150 mm (Yamaha) behind the agraffe. Dampers start to lift when the hammer is 23 mm (half the blow distance) from the string. **Gap:** the exact contact and the felt's size | D: [Photos]; A: [Kawai] p. 23–25 |
+| 13 | Hammer head: felt height and width, striking face | partial | Renner's Hamburg-style hammers for Steinway C and D: 12 mm wide; 75 mm long in the treble set (85 mm bass); bore, striking point to the shank's centre, 46–55 mm in the treble set (54–64 mm bass); 21 bass and 69 treble heads per set. **Gap:** felt height and thickness, and the striking face's radius | B: [Renner]; B: [Renner cat] p. 21 |
+| 14 | Blow distance, let-off, shank | found | blow distance 46 mm and let-off 1.0–1.5 mm in the middle (Shigeru Kawai grands); 45–47 mm is typical. Steinway shanks: 15.5 mm (original), 16.2 mm or 17 mm (Hamburg, post-1970, and current D) from the flange's centre pin to the knuckle's centre. **Gap:** the shank's length to the strike point | A: [Kawai] p. 15–17; A: [Askenfelt timing]; B: [Renner cat] p. 8 |
+| 15 | Damper: where it touches the string, and its felt | partial | damper heads span 50–170 mm (Steinway D), 50–150 mm (Bösendorfer), 75–150 mm (Yamaha) behind the agraffe. Dampers start to lift when the hammer is 23 mm (half the blow distance) from the string. felt for plain-wire trichords: a wedge 9.5 mm wide and 11 mm high; Renner's pre-cut Steinway D set has 8 single, 7 double and 7 trichord bass dampers, then 32 trichord, 13+13 combination and 50 flat. **Gap:** the exact contact | D: [Photos]; A: [Kawai] p. 23–25; B: [Renner cat] p. 28–29 |
 
 ## The bridge and behind it
 | # | Value | Status | What was found | Source |
@@ -102,6 +102,8 @@ Measured by us on 2026-12-10, from top-down photos of three concert and semi-con
 - [Hall]: D. Hall, "Piano string excitation", in *Five Lectures*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/hall/hall.html
 - [Askenfelt timing]: A. Askenfelt, E. Jansson, "Timing in the piano action", in *Five Lectures*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/askenflt/timing.html
 - [Renner]: Renner USA, *Renner new Hamburg hammers C/D*. https://rennerusa.com/online-store/Renner-NEW-Hamburg-hammers-C-D-p548455277
+- [Renner cat]: Renner USA, *Master catalog 2026*: shanks and flanges p. 8, grand hammer specifications p. 20–21, damper felts p. 28–29. https://rennerusa.com/renner-usa-master-catalog-2026.pdf
+- [Petrof parts]: Petrof, *Upright and grand piano spare parts* (names and pictures only). https://www.petrof.com/data/filecache/ec/Upright-and-grand-piano-spare-parts.pdf
 - [Kawai]: Kawai, *Grand Piano Regulation Manual* (Shigeru Kawai), English edition. https://portal.kawaius.com/api/media/file/Kawai_Grand_Piano_Regulation_Manual_EN.pdf
 - [Ege]: K. Ege, X. Boutillon, M. Rébillat, "Vibroacoustics of the piano soundboard", *J. Sound Vib.*, 2013. arXiv:1212.2323
 - [Steinway]: Steinway & Sons, model S page (bridge construction).
