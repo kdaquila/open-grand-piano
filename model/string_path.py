@@ -165,13 +165,14 @@ WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
 # The hammer (see the hammer parameters and docs/research/c4-shopping-list.md, item 13).
 HEAD_LENGTH = 75.0  # crown to tail (Renner, treble set)
-HEAD_BREADTH = 30.0  # across the felt, along the string (Renner's to-scale drawing, scaled)
-CROWN = 11.0  # the felt's crown radius (Renner's drawing)
+HEAD_BREADTH = 30.0  # across the felt at its widest, along the string (Renner's to-scale drawing, scaled);
+# with WIDEST_AT this gives the crown its 11 mm radius (15 squared over 20), as on Renner's drawing
 UNDERFELT = 2.5  # of the crown's felt (Renner's drawing)
-SIDE_FELT = 4.0  # the felt's thickness on the head's sides (estimate)
-FELT_DOWN = 18.0  # how far the felt reaches down the head's sides, past the molding's top (estimate)
-MOLDING_TOP = 10.0  # the molding's rounded top, its radius (estimate)
-MOLDING_WAIST = 7.0  # the molding's half-width at the shank (estimate)
+# The profile, as hammer photos show it (the felt a teardrop, the molding a wedge inside it; estimates):
+WIDEST_AT = 20.0  # the felt's widest, back from the crown
+FELT_END = 46.0  # where the felt ends on the molding's tail, back from the crown
+MOLDING_HALF = 7.0  # the molding's half-width at its widest, inside the felt
+TAIL_HALF = 6.0  # the tail's half-width, where the shank goes through
 SHANK = 10.0  # the shank's thickness (estimate)
 KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
 KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
@@ -419,40 +420,40 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         other = [(D - w, B - a) for a, w in reversed(pts) if w > 0]
         return Poly(tuple(g.hammer(u, n) for u, n in side + other), m)
 
-    def rounded(a: float, top: float, radius: float, half: float, end: float) -> float:
-        """A half-width that rounds over from top with the radius, then runs straight out to half at end."""
-        d = a - top
-        if d <= radius:
-            return math.sqrt(max(0.0, 2 * radius * d - d * d))
-        return radius + (half - radius) * (d - radius) / (end - top - radius)
+    def teardrop(a: float, top: float, half: float, end_half: float) -> float:
+        """A half-width that rounds out from top to half at WIDEST_AT (a quarter ellipse), then tapers
+        smoothly in to end_half at FELT_END, and stays there."""
+        if a <= top:
+            return 0.0
+        if a <= WIDEST_AT:
+            k = (WIDEST_AT - a) / (WIDEST_AT - top)
+            return half * math.sqrt(max(0.0, 1 - k * k))
+        if a <= FELT_END:
+            k = (a - WIDEST_AT) / (FELT_END - WIDEST_AT)
+            return end_half + (half - end_half) * (1 + math.cos(math.pi * k)) / 2
+        return end_half
 
-    felt_end = hf + FELT_DOWN
-    half = HEAD_BREADTH / 2
-    steps = [felt_end * i / 40 for i in range(41)]
-    top_felt = head([(a, rounded(a, 0.0, CROWN, half, felt_end)) for a in steps], "felt")
+    # The felt is most of the head: a teardrop round the molding's top. The molding is a smaller
+    # wedge inside it, capped with the underfelt; its tail comes out of the felt, and the shank
+    # goes through the tail.
+    felt_a = sorted({FELT_END * i / 60 for i in range(61)} | {WIDEST_AT})
+    top_felt = head([(a, teardrop(a, 0.0, HEAD_BREADTH / 2, TAIL_HALF)) for a in felt_a], "felt")
     under_top = hf - UNDERFELT
     under = head(
-        [(a, rounded(a, under_top, MOLDING_TOP + UNDERFELT, half - SIDE_FELT + UNDERFELT, felt_end))
-         for a in sorted({*steps, under_top}) if a >= under_top],
+        [(a, teardrop(a, under_top, MOLDING_HALF + UNDERFELT, TAIL_HALF)) for a in [under_top, *felt_a]
+         if a >= under_top],
         "felt_under",
     )  # fmt: skip
-    top_half = half - SIDE_FELT
-    waist_to = B - 6.0  # the molding curves in to its waist just above the shank
+    tail = HEAD_LENGTH - TAIL_HALF  # the tail's end is rounded off
 
     def molding_half(a: float) -> float:
-        if a <= felt_end:
-            return rounded(a, hf, MOLDING_TOP, top_half, felt_end)
-        if a < waist_to:
-            k = (a - felt_end) / (waist_to - felt_end)
-            return MOLDING_WAIST + (top_half - MOLDING_WAIST) * (1 + math.cos(math.pi * k)) / 2
-        tail = HEAD_LENGTH - MOLDING_WAIST  # the tail is rounded off with the waist's radius
         if a <= tail:
-            return MOLDING_WAIST
-        return math.sqrt(max(0.0, MOLDING_WAIST**2 - (a - tail) ** 2))
+            return teardrop(a, hf, MOLDING_HALF, TAIL_HALF)
+        return math.sqrt(max(0.0, TAIL_HALF**2 - (a - tail) ** 2))
 
-    molding_a = sorted({hf + (HEAD_LENGTH - hf) * i / 80 for i in range(81)} | {felt_end})
+    molding_a = sorted({hf + (HEAD_LENGTH - hf) * i / 80 for i in range(81)} | {WIDEST_AT, FELT_END, tail})
     molding = head([(a, molding_half(a)) for a in molding_a], "maple")
-    shank_end = D + MOLDING_WAIST
+    shank_end = D + TAIL_HALF
     shank = Poly(
         tuple(g.hammer(u, n) for u, n in ((0.0, -SHANK / 2), (shank_end, -SHANK / 2), (shank_end, SHANK / 2),
                                           (0.0, SHANK / 2))),
