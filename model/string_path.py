@@ -170,8 +170,9 @@ HEAD_BREADTH = 30.0  # across the felt at its widest, along the string (Renner's
 UNDERFELT = 2.5  # of the crown's felt (Renner's drawing)
 # The profile, as hammer photos show it (the felt a teardrop, the molding a wedge inside it; estimates):
 WIDEST_AT = 20.0  # the felt's widest, back from the crown
-FELT_END = 46.0  # where the felt ends on the molding's tail, back from the crown
-MOLDING_HALF = 7.0  # the molding's half-width at its widest, inside the felt
+FELT_END = 50.0  # where the felt ends on the molding's tail, back from the crown
+MOLDING_HALF = 6.0  # the molding's half-width at its widest, inside the felt (as wide as its tail)
+MOLDING_WIDEST_AT = 30.0  # where the molding reaches its widest, back from the crown
 TAIL_HALF = 6.0  # the tail's half-width, where the shank goes through
 SHANK = 10.0  # the shank's thickness (estimate)
 KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
@@ -420,6 +421,14 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         other = [(D - w, B - a) for a, w in reversed(pts) if w > 0]
         return Poly(tuple(g.hammer(u, n) for u, n in side + other), m)
 
+    def ring(outer: list[tuple[float, float]], inner: list[tuple[float, float]], m: str) -> Poly:
+        """The felt between two outlines of the head (each as (down from the crown, half-width), in
+        order down from its top, both ending where the felt ends on the tail): it wraps the inner one
+        without covering it."""
+        out = [(D + w, B - a) for a, w in reversed(outer)] + [(D - w, B - a) for a, w in outer if w > 0]
+        inn = [(D - w, B - a) for a, w in reversed(inner[:-1])] + [(D + w, B - a) for a, w in inner[1:-1]]
+        return Poly(tuple(g.hammer(u, n) for u, n in out + inn), m)
+
     def teardrop(a: float, top: float, half: float, end_half: float) -> float:
         """A half-width that rounds out from top to half at WIDEST_AT (a quarter ellipse), then tapers
         smoothly in to end_half at FELT_END, and stays there."""
@@ -436,22 +445,44 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     # The felt is most of the head: a teardrop round the molding's top. The molding is a smaller
     # wedge inside it, capped with the underfelt; its tail comes out of the felt, and the shank
     # goes through the tail.
-    felt_a = sorted({FELT_END * i / 60 for i in range(61)} | {WIDEST_AT})
-    top_felt = head([(a, teardrop(a, 0.0, HEAD_BREADTH / 2, TAIL_HALF)) for a in felt_a], "felt")
+    def wedge(a: float, top: float, half: float) -> float:
+        """A half-width that comes to a point at top and widens to half at MOLDING_WIDEST_AT (a parabola,
+        sharp at the point and smooth at its widest), then tapers smoothly to TAIL_HALF at FELT_END."""
+        if a <= top:
+            return 0.0
+        if a <= MOLDING_WIDEST_AT:
+            k = 1 - (a - top) / (MOLDING_WIDEST_AT - top)
+            return half * (1 - k * k)
+        if a <= FELT_END:
+            k = (a - MOLDING_WIDEST_AT) / (FELT_END - MOLDING_WIDEST_AT)
+            return TAIL_HALF + (half - TAIL_HALF) * (1 + math.cos(math.pi * k)) / 2
+        return TAIL_HALF
+
+    # The felt is most of the head: a teardrop round the molding's top. The molding is a narrower
+    # wedge inside it, coming to a point under the crown, capped with the underfelt; its tail comes
+    # out of the felt, and the shank goes through the tail. The felts are drawn as bands round what
+    # they wrap, so they never hide the wood.
     under_top = hf - UNDERFELT
-    under = head(
-        [(a, teardrop(a, under_top, MOLDING_HALF + UNDERFELT, TAIL_HALF)) for a in [under_top, *felt_a]
-         if a >= under_top],
-        "felt_under",
-    )  # fmt: skip
+
+    def points(top: float, f: Callable[[float], float]) -> list[tuple[float, float]]:
+        a_s = sorted({top + (FELT_END - top) * i / 60 for i in range(61)} | {WIDEST_AT, MOLDING_WIDEST_AT})
+        return [(a, f(a)) for a in a_s if a >= top]
+
+    felt_out = points(0.0, lambda a: teardrop(a, 0.0, HEAD_BREADTH / 2, TAIL_HALF))
+    under_out = points(under_top, lambda a: wedge(a, under_top, MOLDING_HALF + UNDERFELT))
+    wood_top = points(hf, lambda a: wedge(a, hf, MOLDING_HALF))
+    top_felt = ring(felt_out, under_out, "felt")
+    under = ring(under_out, wood_top, "felt_under")
     tail = HEAD_LENGTH - TAIL_HALF  # the tail's end is rounded off
 
     def molding_half(a: float) -> float:
         if a <= tail:
-            return teardrop(a, hf, MOLDING_HALF, TAIL_HALF)
+            return wedge(a, hf, MOLDING_HALF)
         return math.sqrt(max(0.0, TAIL_HALF**2 - (a - tail) ** 2))
 
-    molding_a = sorted({hf + (HEAD_LENGTH - hf) * i / 80 for i in range(81)} | {WIDEST_AT, FELT_END, tail})
+    molding_a = sorted(
+        {hf + (HEAD_LENGTH - hf) * i / 80 for i in range(81)} | {a for a, _ in wood_top} | {MOLDING_WIDEST_AT, tail}
+    )
     molding = head([(a, molding_half(a)) for a in molding_a], "maple")
     shank_end = D + TAIL_HALF
     shank = Poly(
