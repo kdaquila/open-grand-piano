@@ -30,6 +30,10 @@ Kind = Literal["sourced", "designed"]
 RT425 = "J. Chabassier, M. Duruflé, Physical parameters for piano modeling, INRIA RT-0425, 2012, app. A"
 PIO = "M. Igrec, Pianos Inside Out, Inside Out Publishing, 2013"
 POSTER = "Steinway Model D poster, yost.com/art/steinway (measured, read 2026-12-09)"
+RENNER_CAT = "Renner USA, Master catalog 2026, rennerusa.com/renner-usa-master-catalog-2026.pdf (read 2026-12-10)"
+RENNER_DIAGRAM = (
+    "Renner USA, Selecting Replacement Hammers, grand hammer diagram, rennerusa.com/?p=290 (measured, read 2026-12-10)"
+)
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
 
 
@@ -83,7 +87,8 @@ PARAMS: list[Param] = [
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param(
         "damperAt", "Damper, behind the agraffe", 115, 95, 200, "mm", "designed", POSTER,
-        "clear of the hammer's head (the strike point, 79 mm, plus half its 30 mm), inside the photographed "
+        "clear of the hammer's head at the default strike point (79 mm, plus half its 30 mm; it doesn't follow "
+        "the strikePoint slider), inside the photographed "
         "50-170 mm",
     ),
     Param(
@@ -120,11 +125,11 @@ PARAMS: list[Param] = [
         "the flange's centre pin to the head's axis (the molding's middle)",
     ),
     Param(
-        "bore", "Hammer bore, crown to the shank", 54, 46, 64, "mm", "sourced", "Renner catalogue, p. 21",
+        "bore", "Hammer bore, crown to the shank", 54, 46, 64, "mm", "sourced", f"{RENNER_CAT}, p. 21",
         "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4",
     ),
     Param(
-        "hammerFelt", "Hammer felt at the crown", 12, 8, 16, "mm", "designed", "Renner USA, grand hammer diagram",
+        "hammerFelt", "Hammer felt at the crown", 12, 8, 16, "mm", "designed", RENNER_DIAGRAM,
         "top felt and underfelt; measured 10.5 mm at note 44 on Renner's to-scale drawing, nudged to note 40 "
         "and scaled 10% up for a concert grand",
     ),
@@ -411,7 +416,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     def head(pts: list[tuple[float, float]], m: str) -> Poly:
         """An outline of the head given as (down from the crown, half-width), mirrored about its axis."""
         side = [(D + w, B - a) for a, w in pts]
-        other = [(D - w, B - a) for a, w in reversed(pts)]
+        other = [(D - w, B - a) for a, w in reversed(pts) if w > 0]
         return Poly(tuple(g.hammer(u, n) for u, n in side + other), m)
 
     def rounded(a: float, top: float, radius: float, half: float, end: float) -> float:
