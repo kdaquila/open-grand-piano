@@ -22,15 +22,15 @@ piano are starting points, not claims about that piano.
 | # | Value | Status | What was found | Source |
 |---|---|---|---|---|
 | 1 | Speaking length | found | 657 mm (Steinway D) | A: [RT-425] app. A |
-| 2 | Wire diameter | found | 1.006 mm, steel (Steinway D) | A: [RT-425] app. A |
+| 2 | Wire diameter | found | 1.006 mm, steel (Steinway D) The Steinway D poster's plate is stamped "18" by middle C's tuning pins: European wire size 18, half a size above 17.5 (1.000 mm), so about 1.025 mm. | A: [RT-425] app. A; D: [Photos]; C: [Wire sizes] |
 | 3 | Tension | found | 741 N (Steinway D) | A: [RT-425] app. A |
-| 4 | Strings in the unison, and their spacing | partial | three strings in the tenor and treble; spacing **gap** | A: [Yamaha] |
-| 5 | Note-to-note spacing (C4's share of the string band) | partial | about 13.2 mm between notes on a bridge (Steinway L or O, register not given) | C: [Yun] |
+| 4 | Strings in the unison, and their spacing | found | three strings; on the Steinway D poster, about 3 mm apart (centre to centre) at the agraffe, widening to about 4.7 mm at the bridge | A: [Yamaha]; D: [Photos] |
+| 5 | Note-to-note spacing (C4's share of the string band) | found | about 13.9 mm from note to note at the agraffes and about 16.8 mm at the bridge, around middle C (Steinway D poster). About 13.2 mm between notes on a bridge (Steinway L or O, register not given) | D: [Photos]; C: [Yun] |
 
 ## In front of the speaking length
 | # | Value | Status | What was found | Source |
 |---|---|---|---|---|
-| 6 | Front termination at C4 | found | an agraffe: agraffes serve the bass and middle, a capo bar the upper treble. **Gap:** the note where a concert grand changes over | A: [Yamaha]; B: [White] ch. X |
+| 6 | Front termination at C4 | found | an agraffe: agraffes serve the bass and middle, a capo bar the upper treble. On the Steinway D poster, agraffes run up to about C5 (note 52, within a note), at the strut; the capo bar takes over from about C♯5 | A: [Yamaha]; B: [White] ch. X; D: [Photos] |
 | 7 | Agraffe: hole, height, where the speaking length starts | partial | the speaking length starts about 1.5 mm inside the agraffe (early Steinway grands); the hole rises toward the tuning pins, and the string bears on its top. Petrof sells threaded grand agraffes with one, two and three holes, but lists no dimensions. Measured on a supplier's photo of Steinway trichord agraffes (part 4053-S07), scaled by the thread (1/4" or 7/32"): hole centres about 3 mm above the bottom of the square head, and 6–7 mm above the bottom of the round collar beneath it; holes about 1 mm across at their narrowest, countersunk to about 2 mm; head about 10–11 mm high and wide. Plates have drilled pockets for agraffes; if the collar sits in one, the square head rests on the plate and the string bears about 3–3.5 mm above it (the owner's reading of installed agraffes: about 3 wire thicknesses). But a close-up of a Petrof grand's bass agraffes shows the round collar standing on the plate, not in a pocket, which favours the 6.5–7.5 mm reading there; seating may differ by maker. **Gap:** how a concert grand's middle agraffes are seated | B: [Shull]; B: [White] ch. X; B: [Petrof parts] p. 1–2; D: [Agraffe photo] |
 | 8 | Front segment: length, and the angle the wire comes down to the agraffe | partial | in plan, agraffe to tuning pin: 90–155 mm (Steinway D, its three pins), 115–160 mm (Bösendorfer 290), 105–145 mm (Yamaha S7). Only that the tuning pins sit higher than the agraffes. The coil sits low on the pin, not at its top: about 8 wire thicknesses (about 8 mm) above the plate, by the owner's estimate from photos. With the string about 3–3.5 mm up at the agraffe (collar in a pocket), the wire drops about 4.5–5 mm over the front segment: about 2–3°. If the collar sat on the plate instead (6.5–7.5 mm), the drop would be under 1°. **Gap:** a measured coil height, and whether a counter-bearing changes the path | D: [Photos]; D: [Agraffe photo]; D: owner's estimate; B: [White] ch. X |
 | 9 | Counter-bearing and understring felt: where they sit | partial | felt 15–60 mm (Steinway D), 50–90 mm (Bösendorfer), 5–50 mm (Yamaha) in front of the agraffe. The counter-bearing sets the wire's angle at the pin. On a Petrof grand (bass), it's a rounded ridge of the plate between the understring felt and the agraffes, and the wires pass over its top, so the front path bends there rather than running straight from coil to agraffe. **Gap:** the counter-bearing's position and height at middle C | D: [Photos]; D: [Petrof photo]; C: [PTG coils] |
@@ -51,8 +51,8 @@ piano are starting points, not claims about that piano.
 | 16 | Bridge: height and cap width at C4 | partial | treble bridges are usually 3–4 cm high and 2.5–3.5 cm wide; Steinway's are vertically laminated maple with a solid maple cap. On all three photos the cap is graphited, notched note by note | A: [Ege] §1; A: [Steinway]; D: [Photos] |
 | 17 | Bridge pins: diameter, spacing, side bearing | partial | front and back pins about 20 mm apart along middle C's string (Steinway D photo); side bearing about 15°, pins driven about 15° from vertical, pin sets 2.0–3.1 mm. **Gap:** which diameter the middle register uses | D: [Photos]; C: [Dain]; B: [WNG parts] |
 | 18 | Downbearing | found | tenor 0.8–1.2° and treble 1–1.5° (Steinway's targets, as a technician recalls them); 1° at the middle of the long bridge (one rebuilder's target) | C: [PTG downbearing] |
-| 19 | Rear segment: length, and its felt | partial | back of the bridge to the hitch pin, in plan: about 180 mm (Steinway D; its tuned rear duplex bears on an aliquot about 155 mm behind the bridge), 110–170 mm (Bösendorfer), about 100 mm (Yamaha, red felt woven through it) | D: [Photos] |
-| 20 | Hitch pin: diameter and height | gap | | |
+| 19 | Rear segment: length, and its felt | partial | back of the bridge to the hitch pin, in plan: about 180 mm (Steinway D; its tuned rear duplex bears on an aliquot about 155 mm behind the bridge), 110–170 mm (Bösendorfer), about 100 mm (Yamaha, red felt woven through it) On a Steinway D's bass, red felt is woven through the rear segments to mute them. | D: [Photos]; D: [Hitch photo] |
+| 20 | Hitch pin: diameter and height | partial | about 3 mm across (Steinway D poster, ±0.7 mm). On the D, one wire loops round each hitch pin and makes two strings. At the hitch pins the wire sits almost on the plate (owner's observation on a Steinway D, bass), so its height is about the wire's own radius above the plate | D: [Photos]; D: [Hitch photo] |
 
 ## Heights
 | # | Value | Status | What was found | Source |
@@ -106,6 +106,8 @@ Measured by us on 2026-12-10, from top-down photos of three concert and semi-con
 - [Petrof parts]: Petrof, *Upright and grand piano spare parts* (names and pictures only). https://www.petrof.com/data/filecache/ec/Upright-and-grand-piano-spare-parts.pdf
 - [Agraffe photo]: a piano-supply product page, *Steinway agraffes (complete set)*, part 4053-S07, Pianos Bolduc. https://shop.pianosbolduc.com/products/steinway-agraffes-complete-set
 - [Petrof photo]: a close-up of a Petrof grand's bass agraffes and counter-bearing (link to be added).
+- [Hitch photo]: Chupps Piano Service, Steinway Model D 272743, hitch pins. https://www.chuppspianos.com/wp-content/uploads/2021/04/Steinway-Model-D-Concert-Grand-Piano-272743-CD180-Concert-and-Artist-Grand-Fully-Restored-by-Chupps-Piano-Service-Hitch-Pins.jpg
+- [Wire sizes]: pianotech group, *String size chart* (Röslau 1.000 mm is European size 17.5). https://groups.google.com/g/pianotech/c/Lg8OTukDdq8
 - [Kawai]: Kawai, *Grand Piano Regulation Manual* (Shigeru Kawai), English edition. https://portal.kawaius.com/api/media/file/Kawai_Grand_Piano_Regulation_Manual_EN.pdf
 - [Ege]: K. Ege, X. Boutillon, M. Rébillat, "Vibroacoustics of the piano soundboard", *J. Sound Vib.*, 2013. arXiv:1212.2323
 - [Steinway]: Steinway & Sons, model S page (bridge construction).
