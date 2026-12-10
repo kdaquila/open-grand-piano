@@ -2,15 +2,18 @@
 
 Every part has a unique id and a name, belongs to a known system, hangs from a known anchor, has
 shapes in known materials whose outlines are real (at least three points, some area), and says
-where its dimensions come from; and the glossary's parts tables list exactly the parts, with
-their names. Exits 1 and lists the problems if there are any.
+where its dimensions come from, at the parameters' defaults and at each one's minimum and maximum;
+the string path's parameters are well formed; and the glossary's parts tables list exactly the
+parts, with their names. Exits 1 and lists the problems if there are any.
 """
 
 import sys
 from pathlib import Path
 
+from model import string_path
 from model.materials import MATERIALS
-from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets
+from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets, parts
+from model.section_types import Part
 from model.shapes import Line, loop_area, outlines
 
 # Each outline of a part sits a little nearer the viewer than the last (blender/kit.py: LAYER, SHAPE_LAYER):
@@ -19,12 +22,37 @@ MAX_OUTLINES = 9
 
 
 def problems() -> list[str]:
+    found = part_problems(PARTS, "")
+    for prm in string_path.PARAMS:
+        if not prm.lo <= prm.value <= prm.hi:
+            found.append(f"parameter {prm.key}: its default {prm.value} is outside {prm.lo}-{prm.hi}")
+        if not prm.src.strip() or not prm.label.strip():
+            found.append(f"parameter {prm.key}: no label or source")
+        for v in (prm.lo, prm.hi):
+            at = f" (with {prm.key}={v:g})"
+            try:
+                ps = parts({prm.key: v})
+            except ValueError as e:
+                found.append(f"the string path{at}: {e}")
+                continue
+            found.extend(part_problems(ps, at))
+    keys = [prm.key for prm in string_path.PARAMS]
+    if len(set(keys)) != len(keys) or set(keys) & {a.key for a in ANCHORS}:
+        found.append("the string path's parameters repeat a key")
+    plate = {a.key: a for a in ANCHORS}["plate"]
+    if abs(string_path.PLATE_Y - (plate.drawn + {a.key: a for a in ANCHORS}[plate.parent].drawn)) > 1e-9:
+        found.append("string_path.PLATE_Y isn't the plate anchor's drawn height above the floor")
+    return found + anchor_problems()
+
+
+def part_problems(ps: list[Part], at: str) -> list[str]:
+    """What's wrong with a list of parts; at says which parameters drew them."""
     found: list[str] = []
     systems = {key for key, _ in SYSTEMS}
     anchors = {"floor"} | {a.key for a in ANCHORS}
     seen: set[str] = set()
-    for p in PARTS:
-        where = f"part {p.id} ({p.name})"
+    for p in ps:
+        where = f"part {p.id} ({p.name}){at}"
         if p.id in seen:
             found.append(f"{where}: the id is used twice")
         seen.add(p.id)
@@ -51,6 +79,12 @@ def problems() -> list[str]:
                     found.append(f"{where}, shape {i + 1}: an outline with no area")
             if isinstance(s, Line) and s.w <= 0:
                 found.append(f"{where}, shape {i + 1}: a line with no width")
+    return found
+
+
+def anchor_problems() -> list[str]:
+    found: list[str] = []
+    anchors = {"floor"} | {a.key for a in ANCHORS}
     for a in ANCHORS:
         if a.parent not in anchors or a.parent == a.key:
             found.append(f"anchor {a.key}: no parent {a.parent!r}")

@@ -1,18 +1,22 @@
 """The section: a slice through the grand piano along one string, drawn flat.
 
 The axes are in millimetres: x from the front face of the key slip towards the tail, y up from the
-floor. The parts (section_parts.py) are fixed shapes for now, ported from the first prototype;
-each hangs from one of the anchors below and moves with it. Later steps replace parts, system by
-system, with shapes drawn from cited parameters.
+floor. Most parts (section_parts.py) are still the fixed shapes ported from the first prototype;
+middle C's string path (string_path.py) is drawn from parameters. Every part hangs from one of the
+anchors below and moves with it. Later steps replace the ported parts, system by system, with
+shapes drawn from cited parameters.
 """
 
 from dataclasses import dataclass
 
-from model.section_parts import PARTS
+from model import string_path
+from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Loop, outlines
 
-__all__ = ["ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "part_outlines", "sourced"]
+__all__ = [
+    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "counts", "part_outlines", "parts",
+]  # fmt: skip
 
 NOTE = "C4"  # the string the section is cut along: middle C, note 40 of 88 (as the FEM studies)
 
@@ -52,10 +56,33 @@ ANCHORS: list[Anchor] = [
     Anchor("keyBed", "Key bed", "floor", "the top of the key bed, above the floor", 651.6, 500, 800),
     Anchor("keyboard", "White keys", "keyBed", "the top of a white key at its front, above the key bed", 80.8, 40, 120),
     Anchor(
-        "strings", "Strings", "keyBed", "the string where it leaves the agraffe, above the key bed", 211.5, 150, 300
+        "plate", "Plate", "keyBed", "the plate's flat top along the string's front, above the key bed", 211.5, 150, 300
     ),
     Anchor("lid", "Lid", "keyBed", "the top of the closed lid, above the key bed", 348.7, 250, 450),
 ]
+
+
+# Where the string path's parts go in the drawing order (later parts are drawn over earlier
+# ones): after these ported parts, as the prototype drew them.
+AFTER: dict[str, tuple[str, ...]] = {
+    "82": ("80", "73", "73B"),
+    "74": ("77", "62", "62A", "62B", "63", "64", "79", "60", "61"),
+}
+
+
+def parts(values: dict[str, float]) -> list[Part]:
+    """Every part, in drawing order, with the string path drawn from the values (the Piano tab's
+    parameters, by key; any missing take their defaults)."""
+    drawn = string_path.parts(string_path.defaults() | {k: v for k, v in values.items() if k in KEYS})
+    out: list[Part] = []
+    for p in PORTED:
+        out.append(p)
+        out.extend(drawn[i] for i in AFTER.get(p.id, ()))
+    return out
+
+
+KEYS = {p.key for p in string_path.PARAMS}
+PARTS: list[Part] = parts({})  # at the defaults
 
 
 def anchor_offsets(values: dict[str, float]) -> dict[str, float]:
@@ -80,6 +107,8 @@ def part_outlines(part: Part, dy: float) -> list[tuple[str, Loop]]:
     return [(s.m, [(x, y + dy) for x, y in loop]) for s in part.shapes for loop in outlines(s)]
 
 
-def sourced(parts: list[Part] = PARTS) -> int:
-    """How many parts have a cited source instead of an estimate."""
-    return sum(1 for p in parts if p.src != "estimate")
+def counts(ps: list[Part] = PARTS) -> tuple[int, int, int]:
+    """How many parts are cited, designed and estimated (src: a citation, "design" or "estimate")."""
+    designed = sum(1 for p in ps if p.src == "design")
+    estimated = sum(1 for p in ps if p.src == "estimate")
+    return len(ps) - designed - estimated, designed, estimated
