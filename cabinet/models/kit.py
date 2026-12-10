@@ -18,6 +18,7 @@ import json
 import math
 import os
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, Literal, Protocol, TypedDict, cast
 
@@ -98,7 +99,7 @@ def set_rotation(obj: bpy.types.Object, rx: float = 0.0, ry: float = 0.0, rz: fl
 
 # ---------- Parameters ----------
 # Units: 'cm' is a length (stored in metres, shown in the scene's units), '°' an angle (stored
-# in radians, shown in degrees) and '%' a percentage (stored as shown).
+# in radians, shown in degrees), '%' a percentage and 'mm' a small length (both stored as shown).
 
 
 def to_stored(unit: str, v: float) -> float:
@@ -121,7 +122,11 @@ def to_shown(unit: str, v: float) -> float:
 
 def to_model(unit: str, v: float) -> float:
     """A stored value in model units: metres, radians, fractions."""
-    return v / 100 if unit == "%" else v
+    if unit == "%":
+        return v / 100
+    if unit == "mm":
+        return v / 1000
+    return v
 
 
 def defaults(schema: list[SchemaEntry]) -> dict[str, float]:
@@ -612,7 +617,6 @@ def plain(
     metal: float = 0.0,
     coat: float = 0.0,
     coat_rough: float = 0.03,
-    emission: int | None = None,
 ) -> bpy.types.Material:
     """A material of one colour, with no textures."""
     m, _, b = material(name)
@@ -621,11 +625,284 @@ def plain(
     set_input(b, "Metallic", metal)
     set_input(b, "Coat Weight", coat)
     set_input(b, "Coat Roughness", coat_rough)
-    if emission is not None:
-        set_input(b, "Emission Color", srgb(emission))
-        set_input(b, "Emission Strength", 1.0)
     set_viewport_colour(m, srgb(colour))
     return m
+
+
+# ---------- Layered materials ----------
+# A physical base (colour, roughness, metal, clear coat) with procedural layers on top, built from
+# Blender's texture nodes: smudges and fingerprints, wear on the edges, dust, and a fine bump.
+# Their sliders are parameters like the others (in the folder "Materials/<label>"), but each is a
+# Value node in the material, named by its key, so moving one changes the material live, with no
+# rebuild (see set_material_value).
+
+MATERIALS_FOLDER = "Materials/"
+DUST_COLOUR = 0xB5AEA2  # household dust: fibres and skin flakes, a pale grey-beige
+FINGERPRINT_RIDGES = 0.0005  # m: the spacing of a fingerprint's ridges
+# An oil film scatters a little light back (a grey haze, which shows on dark surfaces from any
+# angle) and absorbs a little: a full smudge turns a colour c into c x SMUDGE_KEEP + SMUDGE_HAZE.
+SMUDGE_KEEP = 0.9
+SMUDGE_HAZE = 0.04
+
+
+@dataclass(frozen=True)
+class Layered:
+    """A layered material: its physical base, what wear turns it into, and its sliders' defaults
+    (in panel units: % and mm, the fingerprint size in cm)."""
+
+    name: str  # the material's name, as the parts use it
+    label: str  # its panel in the Piano tab
+    key: str  # its sliders' keys start with this
+    colour: int  # sRGB
+    rough: float  # % (Principled roughness x 100)
+    metal: float = 0.0
+    coat: float = 0.0  # a clear coat's weight
+    coat_rough: float = 0.03
+    worn_colour: int | None = None  # where it's worn through (None: the same colour)
+    worn_rough: float = 0.15  # worn spots are rubbed smoother
+    smudges: float = 30.0  # %: how much of the surface has fingerprints and smears
+    smudge_strength: float = 50.0  # %: how thick a smudge's oil is (hazier and rougher)
+    print_size: float = 1.6  # cm: a fingertip's print
+    wear: float = 20.0  # %
+    wear_width: float = 0.6  # mm
+    dust: float = 10.0  # %
+    bump: float = 15.0  # %
+    bump_size: float = 0.3  # mm: the size of the surface's own grain
+
+
+LAYERED: list[Layered] = [
+    # The Motorola One 5G Ace: plastic back and frame. The back is painted to look like frosted
+    # glass ("Frosted Silver") under a glossy clear coat that shows fingerprints readily.
+    Layered(
+        "phone-body", "Phone body", "phoneBody", colour=0xA9ACB0, rough=35, metal=0.0, coat=1.0, coat_rough=0.04,
+        worn_colour=0x8E9094, worn_rough=0.2, smudges=35, smudge_strength=50, wear=15, bump=10, bump_size=0.2,
+    ),
+    # The iPad (9th generation): bead-blasted, anodised aluminium (silver). Aluminium reflects about
+    # 91% of light, nearly evenly across colours; the bead blasting makes it matt. Wear polishes it.
+    Layered(
+        "tablet-body", "Tablet body", "tabletBody", colour=0xE8E9EA, rough=45, metal=1.0,
+        worn_colour=0xF2F2F2, worn_rough=0.2, smudges=30, smudge_strength=40, wear=20, bump=20, bump_size=0.05,
+    ),
+    # The cover glass over a switched-off screen: black, glossy (glass reflects about 4% of light
+    # head-on), the surface fingerprints show on most.
+    Layered(
+        "screen", "Screens", "screen", colour=0x050506, rough=2, coat=0.0, worn_rough=0.02,
+        smudges=40, smudge_strength=60, print_size=1.6, wear=0, dust=8, bump=0,
+    ),
+]  # fmt: skip
+
+# The sliders of a layered material: (key suffix, label, default's field, min, max, step, unit).
+LAYER_SLIDERS: list[tuple[str, str, str, float, float, float, str]] = [
+    ("Rough", "Roughness", "rough", 0, 100, 1, "%"),
+    ("Smudges", "Smudges", "smudges", 0, 100, 1, "%"),
+    ("SmudgeStrength", "Smudge strength", "smudge_strength", 0, 100, 1, "%"),
+    ("PrintSize", "Fingerprint size", "print_size", 0.5, 4, 0.1, "cm"),
+    ("Wear", "Wear", "wear", 0, 100, 1, "%"),
+    ("WearWidth", "Wear width", "wear_width", 0.1, 5, 0.1, "mm"),
+    ("Dust", "Dust", "dust", 0, 100, 1, "%"),
+    ("Bump", "Bump", "bump", 0, 100, 1, "%"),
+    ("BumpSize", "Bump size", "bump_size", 0.02, 2, 0.01, "mm"),
+]
+
+
+def material_schema() -> list[SchemaEntry]:
+    """The layered materials' sliders, as schema entries (a model adds them to its SCHEMA)."""
+    return [
+        [MATERIALS_FOLDER + spec.label, spec.key + suffix, label, getattr(spec, field), lo, hi, step, unit]
+        for spec in LAYERED
+        for suffix, label, field, lo, hi, step, unit in LAYER_SLIDERS
+    ]
+
+
+Socket = Any  # a node socket (the stubs type outputs loosely)
+Input = Socket | float
+
+
+class Nodes:
+    """Writes a node tree in a few words: maths on sockets or numbers."""
+
+    def __init__(self, nt: bpy.types.ShaderNodeTree) -> None:
+        self.nt = nt
+
+    def node(self, kind: str, inputs: dict[str | int, Input] | None = None, **props: Any) -> bpy.types.Node:
+        n = self.nt.nodes.new(kind)
+        for k, v in props.items():
+            setattr(n, k, v)
+        for name, v in (inputs or {}).items():
+            self.feed(n.inputs[name], v)
+        return n
+
+    def feed(self, socket: Socket, v: Input) -> None:
+        if isinstance(v, (int, float, tuple)):
+            socket.default_value = v
+        else:
+            self.nt.links.new(v, socket)
+
+    def math(self, op: str, a: Input, b: Input = 0.0, c: Input = 0.0) -> Socket:
+        return self.node("ShaderNodeMath", {0: a, 1: b, 2: c}, operation=op, use_clamp=False).outputs[0]
+
+    def clamp01(self, a: Input) -> Socket:
+        return self.node("ShaderNodeClamp", {"Value": a}).outputs[0]
+
+    def mix(self, fac: Input, a: Input, b: Input) -> Socket:
+        """a, turning into b as fac goes from 0 to 1."""
+        return self.math("ADD", a, self.math("MULTIPLY", fac, self.math("SUBTRACT", b, a)))
+
+    def mix_colour(self, fac: Input, a: Socket | Colour, b: Socket | Colour) -> Socket:
+        n = self.nt.nodes.new("ShaderNodeMix")
+        cast(Any, n).data_type = "RGBA"
+        self.feed(n.inputs["Factor"], fac)
+        for name, v in (("A", a), ("B", b)):
+            sock = n.inputs[name]
+            if isinstance(v, tuple):
+                cast(Any, sock).default_value = v
+            else:
+                self.nt.links.new(v, sock)
+        return n.outputs["Result"]
+
+    def ramp(self, v: Input, lo: Input, hi: Input) -> Socket:
+        """0 below lo, rising smoothly to 1 at hi (falling, if hi < lo)."""
+        n = self.node(
+            "ShaderNodeMapRange", {"Value": v, "From Min": lo, "From Max": hi, "To Min": 0.0, "To Max": 1.0},
+            interpolation_type="SMOOTHSTEP",
+        )  # fmt: skip
+        return n.outputs["Result"]
+
+    def noise(self, vector: Socket, scale: Input, detail: float = 4.0, roughness: float = 0.5) -> Socket:
+        n = self.node(
+            "ShaderNodeTexNoise", {"Vector": vector, "Scale": scale, "Detail": detail, "Roughness": roughness}
+        )
+        return n.outputs["Fac"]
+
+
+def layered(spec: Layered, P: Params) -> bpy.types.Material:
+    """A layered material, its sliders' values read from P (in model units)."""
+    m, nt, bsdf = material(spec.name)
+    n = Nodes(nt)
+
+    def value(suffix: str) -> Socket:
+        key = spec.key + suffix
+        node = nt.nodes.new("ShaderNodeValue")
+        node.name = node.label = key
+        node.outputs[0].default_value = getattr(P, key)  # type: ignore[attr-defined]
+        return node.outputs[0]
+
+    rough, smudges, smudge_strength, print_size = (
+        value("Rough"), value("Smudges"), value("SmudgeStrength"), value("PrintSize")
+    )  # fmt: skip
+    wear, wear_width, dust, bump, bump_size = (
+        value("Wear"), value("WearWidth"), value("Dust"), value("Bump"), value("BumpSize")
+    )  # fmt: skip
+    # Object coordinates: in metres, and fixed to the part, so the smudges move with it.
+    obj = n.node("ShaderNodeTexCoord").outputs["Object"]
+    geo = n.node("ShaderNodeNewGeometry")
+
+    # Fingerprints: the space is cut into cells (Voronoi) about 1.6 prints across; in a share of
+    # them (as many as Smudges asks), a print sits round the cell's centre, its ridges rings
+    # wobbled by noise. (The cells are in 3D, so a face only shows the prints whose centres lie
+    # near it.) Smears: larger, softer patches of the same oil.
+    cell = n.math("MULTIPLY", print_size, 1.6)
+    in_cells = n.node("ShaderNodeVectorMath", {0: obj}, operation="SCALE")
+    n.feed(in_cells.inputs["Scale"], n.math("DIVIDE", 1.0, cell))
+    vor = n.node("ShaderNodeTexVoronoi", {"Vector": in_cells.outputs[0], "Scale": 1.0, "Randomness": 1.0})
+    from_centre = n.node(
+        "ShaderNodeVectorMath", {0: in_cells.outputs[0], 1: vor.outputs["Position"]}, operation="SUBTRACT"
+    )
+    from_centre_m = n.node("ShaderNodeVectorMath", {0: from_centre.outputs[0]}, operation="SCALE")
+    n.feed(from_centre_m.inputs["Scale"], cell)
+    # Wave rings: n = 20 x scale x distance, one ridge per 2 pi of n.
+    rings = n.node(
+        "ShaderNodeTexWave", {"Vector": from_centre_m.outputs[0], "Scale": 2 * math.pi / (20 * FINGERPRINT_RIDGES),
+                              "Distortion": 6.0, "Detail": 2.0, "Detail Scale": 0.5},
+        wave_type="RINGS",
+    ).outputs["Fac"]  # fmt: skip
+    pick = n.node("ShaderNodeSeparateColor", {"Color": vor.outputs["Color"]}).outputs["Red"]
+    chosen = n.math("LESS_THAN", pick, smudges)
+    # A print is an oval a print's width across (0.31 of a cell from its centre), its edge fading,
+    # and often only partly there (a finger presses unevenly).
+    oval = n.node("ShaderNodeVectorMath", {0: from_centre.outputs[0], 1: (1.0, 0.8, 1.0)}, operation="MULTIPLY")
+    dist = n.node("ShaderNodeVectorMath", {0: oval.outputs[0]}, operation="LENGTH").outputs["Value"]
+    inside = n.ramp(dist, 0.31, 0.2)
+    pressed = n.ramp(n.noise(obj, n.math("DIVIDE", 1.4, print_size), detail=2.0), 0.32, 0.55)
+    # The ridges are finer than most views can resolve, so they only add a little texture.
+    ridged = n.math("ADD", 0.85, n.math("MULTIPLY", 0.15, rings))
+    prints = n.math("MULTIPLY", n.math("MULTIPLY", chosen, n.math("MULTIPLY", inside, pressed)), ridged)
+    smear_noise = n.noise(obj, n.math("DIVIDE", 0.25, print_size), detail=3.0)
+    smear_at = n.math("SUBTRACT", 0.75, n.math("MULTIPLY", 0.2, smudges))
+    smears = n.math("MULTIPLY", n.ramp(smear_noise, smear_at, n.math("ADD", smear_at, 0.12)),
+                    n.math("MULTIPLY", 0.6, n.math("MINIMUM", 1.0, n.math("MULTIPLY", 4.0, smudges))))  # fmt: skip
+    smudge = n.math("MULTIPLY", n.math("MAXIMUM", prints, smears), smudge_strength)
+    smudge.node.name = "smudge mask"  # each layer's mask is named, to look at it on its own
+
+    # Wear: on edges, found by comparing the surface's normal with Cycles' Bevel normal (which
+    # rounds edges within Wear width); broken up by noise so it comes in rubbed patches.
+    bevel = n.node("ShaderNodeBevel", {"Radius": wear_width}, samples=8)
+    facing = n.node(
+        "ShaderNodeVectorMath", {0: bevel.outputs["Normal"], 1: geo.outputs["Normal"]}, operation="DOT_PRODUCT"
+    ).outputs["Value"]
+    edge = n.ramp(facing, 0.995, 0.85)
+    rubbed = n.ramp(n.noise(obj, 400.0, detail=6.0), 0.35, 0.6)
+    worn = n.clamp01(n.math("MULTIPLY", n.math("MULTIPLY", edge, rubbed), n.math("MULTIPLY", wear, 2.0)))
+    worn.node.name = "wear mask"
+
+    # Dust: settles on faces that look up, more in inside corners (where the Ambient Occlusion
+    # node finds other surfaces close by), as a faint haze and separate specks. The more dust, the
+    # more of the noise's peaks rise above the threshold that makes a speck.
+    up = n.node("ShaderNodeSeparateXYZ", {"Vector": geo.outputs["Normal"]}).outputs["Z"]
+    upward = n.ramp(up, 0.0, 1.0)
+    ao = n.node("ShaderNodeAmbientOcclusion", {"Distance": 0.01}, only_local=True).outputs["AO"]
+    corners = n.math("SUBTRACT", 1.0, ao)
+    density = n.clamp01(n.math("MULTIPLY", dust, n.math("ADD", upward, corners)))
+    speck_at = n.math("SUBTRACT", 0.78, n.math("MULTIPLY", 0.3, density))
+    specks = n.ramp(n.noise(obj, 2500.0, detail=2.0, roughness=0.6), speck_at, n.math("ADD", speck_at, 0.04))
+    haze = n.math("MULTIPLY", density, 0.25)
+    dusty = n.clamp01(
+        n.math("ADD", haze, n.math("MULTIPLY", specks, n.math("MINIMUM", 1.0, n.math("MULTIPLY", density, 10.0))))
+    )
+    dusty.node.name = "dust mask"
+
+    # The base, then each layer over it.
+    base = srgb(spec.colour)
+    worn_colour = srgb(spec.worn_colour) if spec.worn_colour is not None else base
+    colour = n.mix_colour(worn, base, worn_colour)
+    hazed = (*(c * SMUDGE_KEEP + SMUDGE_HAZE for c in base[:3]), 1.0)
+    colour = n.mix_colour(smudge, colour, hazed)
+    colour = n.mix_colour(dusty, colour, srgb(DUST_COLOUR))
+    r = n.mix(worn, rough, spec.worn_rough)
+    r = n.clamp01(n.math("ADD", r, smudge))
+    r = n.mix(dusty, r, 1.0)
+    nt.links.new(colour, bsdf.inputs["Base Color"])
+    nt.links.new(r, bsdf.inputs["Roughness"])
+    n.feed(bsdf.inputs["Metallic"], n.mix(dusty, spec.metal, 0.0))
+    n.feed(bsdf.inputs["Coat Weight"], n.mix(dusty, spec.coat, 0.0))
+    # A smudge on a clear coat is on the coat.
+    n.feed(bsdf.inputs["Coat Roughness"], n.clamp01(n.math("ADD", spec.coat_rough, smudge)))
+
+    # Bump: the surface's own fine grain (moulding, bead blasting).
+    grain = n.noise(obj, n.math("DIVIDE", 1.0, bump_size), detail=2.0)
+    bumped = n.node("ShaderNodeBump", {"Height": grain, "Strength": bump, "Distance": 0.0002})
+    nt.links.new(bumped.outputs["Normal"], bsdf.inputs["Normal"])
+
+    set_viewport_colour(m, base)
+    return m
+
+
+def set_material_value(model: "Model", scene: bpy.types.Scene, key: str) -> None:
+    """Sets a layered material's slider in the material (its Value node), with no rebuild, and
+    records it as built (the parts don't change, so a saved file isn't out of date)."""
+    unit = next(e[7] for e in model.SCHEMA if e[1] == key)
+    stored = getattr(getattr(scene, prop_name(model)), key)
+    v = round(to_model(unit, stored), 7)
+    for m in bpy.data.materials:
+        nt = m.node_tree
+        node = nt.nodes.get(key) if nt is not None else None
+        if node is not None and node.type == "VALUE":
+            node.outputs[0].default_value = v
+    raw = scene.get("piano_built_params")
+    if isinstance(raw, str):
+        built = json.loads(raw)
+        built[key] = stored
+        scene["piano_built_params"] = json.dumps(built)
 
 
 def apply_finish(mats: dict[str, bpy.types.Material], finish: str) -> None:
@@ -659,10 +936,12 @@ def apply_finish(mats: dict[str, bpy.types.Material], finish: str) -> None:
     mats["fabric"] = m
 
 
-def make_materials(finish: str) -> dict[str, bpy.types.Material]:
+def make_materials(finish: str, P: Params) -> dict[str, bpy.types.Material]:
     """Every material the models use, by name."""
     mats: dict[str, bpy.types.Material] = {}
     apply_finish(mats, finish)
+    for spec in LAYERED:
+        mats[spec.name] = layered(spec, P)
     mats["white-key"] = plain("white-key", 0xF2EFE6, 0.35, coat=1.0, coat_rough=0.06)
     mats["black-key"] = plain("black-key", 0x0D0D0E, 0.4, coat=1.0, coat_rough=0.08)
     # Polished, lacquered brass: fully metallic, lightly brushed, a thin clear coat.
@@ -687,8 +966,6 @@ def make_materials(finish: str) -> dict[str, bpy.types.Material]:
     mats["pc"] = plain("pc", 0x2A2A2D, 0.5)
     mats["amp"] = plain("amp", 0x9A9CA0, 0.35, metal=0.7)
     mats["interface"] = plain("interface", 0xB3121B, 0.4, metal=0.3)
-    mats["device"] = plain("device", 0x111111, 0.3)
-    mats["screen"] = plain("screen", 0x000000, 0.05, coat=1.0, coat_rough=0.02, emission=0x2A4A70)
     mats["paper"] = plain("paper", 0xF7F4EA, 0.9)
     mats["wall"] = plain("wall", 0xE4E1DA, 1.0)
     m, nt, b = material("floor")
@@ -754,6 +1031,9 @@ CAMERAS: dict[str, tuple[Vec3, Vec3, float]] = {
     "Front": ((0, 0.75, 3.6), (0, 0.65, 0), 40),
     "Side (treble)": ((3.2, 0.75, 0.05), (0, 0.6, 0.05), 40),
     "Top": ((0, 4.0, 0.001), (0, 0, 0), 40),
+    # A close look at what's on the music desk, a little from the side, so its surface catches
+    # the light.
+    "Music desk": ((0.12, 1.22, 0.48), (0, 1.036, 0.072), 50),
 }
 
 
@@ -908,8 +1188,8 @@ def build(model: Model, scene: bpy.types.Scene) -> Report:
         root = bpy.data.collections.new(ROOT)
         scene.collection.children.link(root)
     view = getattr(scene, state_name(model))
-    mats = make_materials(view.finish)
     P = read_params(model, scene)
+    mats = make_materials(view.finish, P)
     m = model.build(P, Parts(mats), Group(root))
     build_room(root, mats, m["WALL_Z"])
     report = model.measure(P, m)
@@ -985,20 +1265,34 @@ def make_classes(model: Model) -> list[type]:
     schema = model.SCHEMA
     stored_defaults = defaults(schema)
 
+    def live(key: str) -> Callable[[Any, bpy.types.Context], None]:
+        def update(self: Any, context: bpy.types.Context) -> None:
+            set_material_value(model, scene_of(context), key)
+
+        return update
+
     def prop(entry: SchemaEntry) -> Any:
-        _, key, label, d, lo, hi, _, unit = entry
+        folder, key, label, d, lo, hi, step, unit = entry
+        # A layered material's sliders change the material as they move; the others wait for Rebuild.
+        extra: dict[str, Any] = {"update": live(key)} if folder.startswith(MATERIALS_FOLDER) else {}
         if unit == "cm":
+            # One decimal, or two for a size given to the tenth of a millimetre.
             return bpy.props.FloatProperty(
-                name=label, default=stored_defaults[key], min=lo / 100, max=hi / 100, step=1, precision=1,
-                subtype='DISTANCE', unit='LENGTH',
+                name=label, default=stored_defaults[key], min=lo / 100, max=hi / 100, step=1,
+                precision=2 if step < 0.1 else 1, subtype='DISTANCE', unit='LENGTH', **extra,
             )  # fmt: skip
         if unit == "°":
             return bpy.props.FloatProperty(
                 name=label, default=stored_defaults[key], min=math.radians(lo), max=math.radians(hi), step=1,
-                precision=1, subtype='ANGLE', unit='ROTATION',
+                precision=1, subtype='ANGLE', unit='ROTATION', **extra,
             )  # fmt: skip
+        if unit == "mm":
+            # (A FloatProperty's step is in hundredths.)
+            return bpy.props.FloatProperty(
+                name=f"{label} (mm)", default=d, min=lo, max=hi, step=step * 100, precision=2, **extra
+            )
         return bpy.props.FloatProperty(
-            name=label, default=d, min=lo, max=hi, step=100, precision=0, subtype="PERCENTAGE"
+            name=label, default=d, min=lo, max=hi, step=100, precision=0, subtype="PERCENTAGE", **extra
         )
 
     params_cls = type(
@@ -1166,17 +1460,42 @@ def make_classes(model: Model) -> list[type]:
 
         return draw
 
+    def no_draw(self: Any, context: bpy.types.Context) -> None:
+        pass  # a panel that only holds other panels
+
+    # A folder "Parent/Child" is a panel inside the panel "Parent".
     folder_panels: list[type] = []
+    parents: dict[str, str] = {}
     folders = list(dict.fromkeys(e[0] for e in schema))
     for i, folder in enumerate(folders):
+        parent_id = "PIANO_PT_main"
+        label = folder
+        if "/" in folder:
+            parent, _, label = folder.partition("/")
+            if parent not in parents:
+                parents[parent] = f"PIANO_PT_group_{len(parents)}"
+                folder_panels.append(
+                    type(
+                        parents[parent],
+                        (PianoPanel,),
+                        {
+                            "bl_label": parent,
+                            "bl_idname": parents[parent],
+                            "bl_parent_id": "PIANO_PT_main",
+                            "bl_options": {"DEFAULT_CLOSED"},
+                            "draw": no_draw,
+                        },
+                    )
+                )
+            parent_id = parents[parent]
         folder_panels.append(
             type(
                 f"PIANO_PT_params_{i}",
                 (PianoPanel,),
                 {
-                    "bl_label": folder,
+                    "bl_label": label,
                     "bl_idname": f"PIANO_PT_params_{i}",
-                    "bl_parent_id": "PIANO_PT_main",
+                    "bl_parent_id": parent_id,
                     "bl_options": {"DEFAULT_CLOSED"},
                     "draw": folder_drawer([e[1] for e in schema if e[0] == folder]),
                 },

@@ -89,20 +89,31 @@ uv run cabinet grand D:\designs\my-idea.blend
 
 ### The Piano tab
 - **Rebuild** builds the model again from the parameters, replacing every part (and any hand edits to them). Changing a parameter doesn't rebuild by itself, so hand edits aren't lost by accident. **Reset parameters** puts every parameter back to its default (then Rebuild).
-- **View:** the moving parts (**Fallboard** open or closed, **Lid** closed or open on its prop, **Music desk** up or folded down), what stands **On the music desk** (nothing, a phone, a tablet or sheet music), the **Finish** (walnut, silver oak or polished black) and **Show wall**. These change the model at once, without a rebuild. The camera buttons look through the named cameras: three-quarter, player, front, side and top.
+- **View:** the moving parts (**Fallboard** open or closed, **Lid** closed or open on its prop, **Music desk** up or folded down), what stands **On the music desk** (nothing, a phone, a tablet or sheet music), the **Finish** (walnut, silver oak or polished black) and **Show wall**. These change the model at once, without a rebuild. The camera buttons look through the named cameras: three-quarter, player, front, side, top, and a close look at the music desk.
 - **Checks** turn the design rules into margins, such as "the tablet fits the music desk": the margin first, then the minimum wanted, then the rule. A failing check turns red, and the heading counts the failures, so the panel starts folded: open it to see which. **Derived** lists the dimensions that follow from the parameters. Both update on Rebuild.
 - **The parameter folders** (Case, Bent side, Arms and keyslip, ...): every design dimension, in the scene's units (centimetres) and degrees. Right-click a value and choose *Reset to Default Value* to put one back.
+- **Materials:** a folder per layered material (below), with its sliders. Unlike the dimensions, these change the material as they move, with no Rebuild; watch them in the Rendered view.
 
 Blender's own tools do the rest: X-ray (Alt+Z) to see inside, the Material Preview and Rendered views, F12 to render a still, and measuring with the Measure tool.
 
 The scene renders with **Cycles**, Blender's path tracer, whose physically traced light shows surfaces truthfully: the Rendered view and F12 alike, both denoised (the Rendered view stops refining at 64 samples, a still takes 128). It uses a GPU if Blender finds one it supports (NVIDIA, AMD, Intel Arc or Apple), picking it in Blender's preferences unless they already name one, and the CPU otherwise. On the CPU the Rendered view takes a few seconds to clear after each change; Material Preview stays quick.
+
+### Layered materials
+Some materials are built from first principles rather than photos: a physical base (colour, roughness, metal, a clear coat, as the real material has them) with procedural layers on top, each made from Blender's texture nodes and each with sliders in the Piano tab's **Materials** panel:
+- **Roughness:** the base's own.
+- **Smudges:** fingerprints (ovals with faint ridges, often only partly pressed) and larger smears of the same oil, which make the surface rougher where they are, so they show mostly where light glances off. *Smudges* sets how many, *Smudge strength* how much rougher, *Fingerprint size* how big.
+- **Wear:** rubbed, smoother patches along the edges, found by Cycles' Bevel node, within *Wear width* of an edge.
+- **Dust:** a faint haze and specks on faces that look up, more in inside corners.
+- **Bump:** the surface's own fine grain (moulding, bead blasting), its depth and size.
+
+So far they are the phone (a Motorola One 5G Ace: glossy, clear-coated plastic, Frosted Silver), the tablet (an iPad, 9th generation: bead-blasted silver aluminium) and their screens (black glass, switched off). They are tuned against the owner's photos of the real things, in [references/](references/README.md). Wear needs Cycles: EEVEE doesn't support the Bevel node, so it shows no wear.
 
 ### Showing Claude a change
 Change anything: parameters, or the parts themselves (move, rotate or scale a part, edit its vertices, delete it, add a new one, even a rough box standing in for an idea). Then save the file anywhere (outside the repository, or in a folder git ignores) and give Claude its path, with a screenshot if it helps. Claude runs `--inspect` on it (below), which lists every parameter changed from its default (and any not yet rebuilt), then every part that was moved, turned, scaled, reshaped, deleted or added, with the numbers, compared with what the script builds.
 
 ### How the scripts are written
 The scripts keep to the parts of Blender whose result Claude can know exactly from the text:
-- **Used:** meshes whose vertices and faces the script writes out (boxes, outlines extruded into flat parts, profiles extruded sideways, solids of revolution, rods), empties as hinges with the moving parts parented to them, collections to group the parts, plain Principled BSDF materials with image textures, named cameras, custom properties for the parameters, and the Piano tab's panels and operators.
+- **Used:** meshes whose vertices and faces the script writes out (boxes, outlines extruded into flat parts, profiles extruded sideways, solids of revolution, rods), empties as hinges with the moving parts parented to them, collections to group the parts, Principled BSDF materials with image textures or with procedural node trees written out in the script (Blender's texture nodes: noise, Voronoi, wave; maths, map range, mix, bump, bevel and ambient occlusion), named cameras, custom properties for the parameters, and the Piano tab's panels and operators.
 - **Not used:** modifiers (bevel, boolean, subdivision, array, mirror ...), Geometry Nodes, constraints and drivers. Their result depends on evaluation the script can't see.
 - **Type-checked:** `uv run cabinet check` checks the scripts with ruff and with mypy in strict mode, against [fake-bpy-module](https://github.com/nutti/fake-bpy-module)'s stubs of Blender's Python API (pinned in [pyproject.toml](pyproject.toml); `uv run cabinet format` formats them). A misspelled or misused Blender API call fails the gate without Blender being installed. There is no 5.3-specific stub package yet, so the stubs come from a Blender daily build close to 5.3; the headless runs remain the final word on what 5.3 accepts. Where the stubs can't know a value (enums Blender fills at runtime, such as colour spaces and render engines), the scripts say so in a comment.
 - Every part's origin is the middle of its bounding box, and its faces shade smooth except where they meet at more than 30 degrees, which become sharp edges: set in the mesh data, not by a modifier.
@@ -116,7 +127,8 @@ For agents, the same command runs headless (the options are listed in [main.py](
 - **Headless:**
   - Every view switch and finish, each checked by posing again: nothing may move.
   - The scene renders with Cycles, denoised in stills and in the Rendered view, and the Checks panel starts folded.
-  - Every parameter at its minimum and at its maximum. Each build must finish with no mesh Blender had to repair, no coordinates that aren't numbers and no faces of no area.
+  - Every layered material has its layers' masks and a Value node for each of its sliders, and its panel sits inside the folded Materials panel.
+  - Every parameter at its minimum and at its maximum. Each build must finish with no mesh Blender had to repair, no coordinates that aren't numbers and no faces of no area. A material slider must also reach its material at once, before any rebuild, and still hold after one.
   - Rebuild, Reset parameters and the camera buttons.
   - Every panel drawn against a stand-in layout that checks each property, operator, icon and argument against what Blender declares.
   - An `--inspect` round trip through a saved file: an unedited copy shows no differences, and an edited one exactly its edits.
@@ -130,7 +142,7 @@ For agents, the same command runs headless (the options are listed in [main.py](
 
 The panels' folded parameter sections aren't opened in the window test (Blender has no handle on a panel's header), so their sliders are covered by the headless half.
 
-Not carried over from the three.js model, all cosmetic: the 1 mm rounding on box edges, the drawn plugin screen on the phone and tablet (now a plain glowing screen) and the staves on the sheet music (now plain pages).
+Not carried over from the three.js model, all cosmetic: the 1 mm rounding on box edges, the drawn plugin screen on the phone and tablet (now switched off: dark glass) and the staves on the sheet music (now plain pages).
 
 ## The upright's three.js model
 [cabinet-model.html](cabinet-model.html) is an interactive three.js model of the upright concept, until it moves to Blender. It keeps its own settings in the browser. Drag to orbit, scroll to zoom, right- or middle-drag to pan. Like Blender's *Auto Depth*, orbiting turns around the surface point under the cursor, and zooming heads towards it. Its panel switches:

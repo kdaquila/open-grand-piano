@@ -29,6 +29,7 @@ from kit import (
     extrude_x_part,
     frustum_part,
     lathe_x_part,
+    material_schema,
     set_rotation,
     show,
 )
@@ -148,12 +149,16 @@ SCHEMA: list[SchemaEntry] = [
     ["Electronics", "interfaceHeight", "Interface height", 4.5, 1, 15, 0.1, "cm"],
     ["Electronics", "interfaceDepth", "Interface depth", 10, 5, 30, 0.1, "cm"],
     ["Electronics", "interfaceBack", "Interface gap from the back", 23.6, 0, 40, 0.1, "cm"],
-    ["On the music desk", "phoneWidth", "Phone width", 7.4, 5, 10, 0.1, "cm"],
-    ["On the music desk", "phoneHeight", "Phone height", 16, 10, 20, 0.1, "cm"],
-    ["On the music desk", "tabletWidth", "Tablet width (landscape)", 25, 15, 35, 0.1, "cm"],
-    ["On the music desk", "tabletHeight", "Tablet height (landscape)", 17.8, 10, 25, 0.1, "cm"],
+    # The phone is a Motorola One 5G Ace, the tablet an iPad (9th generation), at their published sizes.
+    ["On the music desk", "phoneWidth", "Phone width", 7.61, 5, 10, 0.01, "cm"],
+    ["On the music desk", "phoneHeight", "Phone height", 16.61, 10, 20, 0.01, "cm"],
+    ["On the music desk", "phoneThickness", "Phone thickness", 0.99, 0.5, 1.5, 0.01, "cm"],
+    ["On the music desk", "tabletWidth", "Tablet width (landscape)", 25.06, 15, 35, 0.01, "cm"],
+    ["On the music desk", "tabletHeight", "Tablet height (landscape)", 17.41, 10, 25, 0.01, "cm"],
+    ["On the music desk", "tabletThickness", "Tablet thickness", 0.75, 0.5, 1.5, 0.01, "cm"],
     ["On the music desk", "pageWidth", "Sheet music page width", 21.5, 15, 30, 0.1, "cm"],
     ["On the music desk", "pageHeight", "Sheet music page height", 28, 20, 35, 0.1, "cm"],
+    *material_schema(),
 ]
 
 # The view switches for the moving parts: [key, label, [(value, label), ...], default].
@@ -682,13 +687,26 @@ def build(P: Params, parts: Parts, root: Group) -> dict[str, Any]:
     # On the desk: a phone, a tablet or sheet music, leaning on it and standing on the lid.
     DEV_Z = DESK_T + 0.002
 
-    def device(name: str, w: float, h: float, bezel: float) -> None:
-        d = desk.sub(name, at=(0, -foot, DEV_Z))
-        parts.box(f"{name}-body", "device", (-w / 2, 0, 0), (w / 2, h, 0.008), d)
-        parts.box(f"{name}-screen", "screen", (-w / 2 + bezel, bezel, 0.008), (w / 2 - bezel, h - bezel, 0.0085), d)
+    # Each is a body (back and frame) with a cover glass over its whole face: the screen, and the
+    # bezel round it (black under the glass). Bezels (m) are from the published screen sizes.
+    GLASS = 0.0008
 
-    device("phone", P.phoneWidth, P.phoneHeight, 0.003)
-    device("tablet", P.tabletWidth, P.tabletHeight, 0.008)
+    def device(name: str, w: float, h: float, t: float, side: float, bottom: float, top: float) -> None:
+        d = desk.sub(name, at=(0, -foot, DEV_Z))
+        parts.box(f"{name}-body", f"{name}-body", (-w / 2, 0, 0), (w / 2, h, t - GLASS), d)
+        z0 = t - GLASS
+        parts.box(f"{name}-screen", "screen", (-w / 2 + side, bottom, z0), (w / 2 - side, h - top, t), d)
+        bezel = Mesh()
+        bezel.add(*box_part((-w / 2, 0, z0), (w / 2, bottom, t)))
+        bezel.add(*box_part((-w / 2, h - top, z0), (w / 2, h, t)))
+        bezel.add(*box_part((-w / 2, bottom, z0), (-w / 2 + side, h - top, t)))
+        bezel.add(*box_part((w / 2 - side, bottom, z0), (w / 2, h - top, t)))
+        parts.add(f"{name}-bezel", "screen", bezel, d)
+
+    # The phone's 6.7" 20:9 screen is 69.8 x 155.1 mm, with a deeper chin below it.
+    device("phone", P.phoneWidth, P.phoneHeight, P.phoneThickness, 0.0032, 0.0065, 0.0045)
+    # The iPad's 10.2" 4:3 screen is 207.4 x 155.5 mm: lying on its side, the wide bezels are at the ends.
+    device("tablet", P.tabletWidth, P.tabletHeight, P.tabletThickness, 0.0216, 0.0093, 0.0093)
     music = desk.sub("sheet-music", at=(0, -foot, DEV_Z))
     for k, side in ((-1, "left"), (1, "right")):
         page = music.sub(f"page-{side} hinge")

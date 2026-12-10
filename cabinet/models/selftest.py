@@ -110,6 +110,20 @@ def mesh_errors() -> list[str]:
     return bad
 
 
+def material_value_errors(key: str, want: float) -> list[str]:
+    """The materials whose Value node for a material slider doesn't hold `want` (or, if no
+    material has one, a note saying so)."""
+    found, wrong = 0, list[str]()
+    for m in bpy.data.materials:
+        node = m.node_tree.nodes.get(key) if m.node_tree is not None else None
+        if node is not None:
+            found += 1
+            got = cast(Any, node.outputs[0]).default_value
+            if abs(got - want) > 1e-5:
+                wrong.append(f"{m.name} ({got:g}, want {want:g})")
+    return wrong if found else [f"no material has {key}"]
+
+
 def report_errors(report: kit.Report) -> list[str]:
     """The report's numbers that aren't finite."""
     rows = [(r[0], r[1]) for r in report["derived"]] + [(r[0], r[1]) for r in report["checks"]]
@@ -263,9 +277,30 @@ def headless(model: kit.Model, scene: bpy.types.Scene, classes: list[type]) -> i
     r.check(cycles.use_preview_denoising, "the Rendered view isn't denoised")
     r.check(cycles.preview_samples == kit.VIEWPORT_SAMPLES, f"the Rendered view takes {cycles.preview_samples} samples")
 
+    print("Selftest: the layered materials", flush=True)
+    for spec in kit.LAYERED:
+        m = bpy.data.materials.get(spec.name)
+        nt = m.node_tree if m is not None else None
+        if not r.check(nt is not None, f"{spec.name}: no material"):
+            continue
+        assert nt is not None
+        for mask in ("smudge mask", "wear mask", "dust mask"):
+            r.check(mask in nt.nodes, f"{spec.name}: no {mask!r} node")
+        for suffix, *_ in kit.LAYER_SLIDERS:
+            r.check(spec.key + suffix in nt.nodes, f"{spec.name}: no Value node for {spec.key + suffix}")
+
     print("Selftest: the panels", flush=True)
     folded = {c.__name__ for c in classes if "DEFAULT_CLOSED" in getattr(c, "bl_options", set())}
     r.check("PIANO_PT_checks" in folded, "the Checks panel doesn't start folded")
+    by_label = {getattr(c, "bl_label", ""): c for c in classes}
+    materials = by_label.get("Materials")
+    r.check(materials is not None and materials.__name__ in folded, "no Materials panel, folded")
+    for spec in kit.LAYERED:
+        sub = by_label.get(spec.label)
+        r.check(
+            sub is not None and materials is not None and getattr(sub, "bl_parent_id", "") == materials.__name__,
+            f"the {spec.label} panel isn't inside the Materials panel",
+        )
     draw_panels(r, classes)
     report = scene.pop("piano_report", None)  # as in a file saved before any build
     draw_panels(r, [c for c in classes if "checks" in c.__name__ or "derived" in c.__name__])
@@ -276,12 +311,22 @@ def headless(model: kit.Model, scene: bpy.types.Scene, classes: list[type]) -> i
     start = time.perf_counter()
     for e in model.SCHEMA:
         key, lo, hi, unit = e[1], e[4], e[5], e[7]
+        live = e[0].startswith(kit.MATERIALS_FOLDER)
         for v in (lo, hi):
             what = f"{key}={v:g} {unit}"
             try:
                 setattr(group, key, kit.to_stored(unit, v))
+                if live:
+                    # A material slider changes its material at once, with no rebuild, and the
+                    # build's record follows (so --inspect doesn't call it "not rebuilt").
+                    wrong = material_value_errors(key, kit.to_model(unit, kit.to_stored(unit, v)))
+                    r.check(not wrong, f"{what}: not set live in {wrong}")
+                    recorded = json.loads(scene["piano_built_params"])[key]
+                    r.check(abs(recorded - getattr(group, key)) < 1e-6, f"{what}: not recorded as built")
                 built = kit.build(model, scene)
                 bad = mesh_errors() + report_errors(built)
+                if live:
+                    bad += material_value_errors(key, kit.to_model(unit, kit.to_stored(unit, v)))
                 r.check(not bad, f"{what}: {bad[:5]}")
             except Exception:
                 r.crashed(what)

@@ -13,14 +13,21 @@ Before modelling real objects, the model gets the renderer and the materials the
 - `uv run cabinet check` and `uv run cabinet grand --selftest` pass.
 
 ## 1.2 A procedural material kit
+**Status (2026-12-09): merged unfinished.** The kit, the Materials panel and the two devices are in; the owner's photos and the tuning against them are still to do, whenever the work comes back to this step.
+
 - **The rule widens:** the scripts may build shader node trees with Blender's procedural texture nodes (noise, Voronoi, gradients, colour ramps, maths, bump), still written out in the script, so the result is known from the text. `.claude/rules/blender-models.md` and the README's *Used* list say so.
 - **Base materials from physical values:** colour, roughness and reflectivity as the real material has them (most plastics reflect about 4% of light head-on, for example).
 - **Layers on top**, each a helper in the kit that any material can take, each with sliders for its strength, scale and where it sits:
-  - **Smudges and fingerprints:** patches where the roughness changes, which show only where light glances off.
+  - **Smudges and fingerprints:** patches of oil that are rougher and scatter a faint grey haze, so on dark glass they show from most angles, and most where light glances off.
   - **Wear:** smoother, shinier spots where hands touch, along exposed edges.
   - **Dust:** a faint layer on upward faces, more in corners.
   - **Fine bump:** a surface's own texture, such as moulded plastic.
-- **First use: the phone and the tablet on the music desk,** whose plain bodies and screens are the simplest real things in the model: a plastic or metal body, and a glass screen with fingerprints on it.
+- **The sliders live in a Materials panel** in the Piano tab, a folder per material. They are parameters like the others (so the self-test, `--set` and `--inspect` cover them), but each sets a Value node inside its material, so the look changes live, with no rebuild.
+- **First use: the phone and the tablet on the music desk,** whose plain bodies and screens are the simplest real things in the model. Decided with the owner:
+  - **Real devices, at their published sizes:** the phone is a Motorola One 5G Ace (166.1 × 76.1 × 9.9 mm; plastic back and frame, the back clear-coated to look like frosted glass), the tablet an iPad, 9th generation (250.6 × 174.1 × 7.5 mm; aluminium back and frame). The owner owns both, so the photos show the same models.
+  - **Still plain boxes,** each with a cover glass over its whole face and the real screen and bezel sizes behind it. Rounded corners, camera bumps and buttons wait for step 3.1's rounded edges.
+  - **The screens are off:** dark glass, where fingerprints show best. Content on the screen is for later.
+- **Reference photos, as a trial of the process later objects need:** the owner photographs both devices with a ruler in frame (front, back, an edge, the screen and back at a low angle, a worn corner). They are committed in `references/<object>/`, shrunk to about 2000 px with their metadata (such as GPS) removed, and each folder's README lists what each photo shows. Images found online are references only, linked, never committed. The layers are tuned against the photos once they arrive.
 
 **Acceptance checks**
 - The self-test sets every material slider to its minimum and maximum, as it does the other parameters.
