@@ -65,6 +65,8 @@ ANCHORS: list[Anchor] = [
 # Where the string path's parts go in the drawing order (later parts are drawn over earlier
 # ones): after these ported parts, as the prototype drew them.
 AFTER: dict[str, tuple[str, ...]] = {
+    "42A": ("44",),
+    "45": ("46", "47", "48"),
     "82": ("80", "73", "73B"),
     "74": ("77", "62", "62A", "62B", "63", "64", "79", "60", "61"),
 }

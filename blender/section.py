@@ -22,6 +22,7 @@ CAMERAS: kit.Cameras = {
     "String path": (780.0, 850.0, 1150.0),
     "String's front": (370.0, 862.0, 260.0),
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
+    "Hammer and string": (440.0, 835.0, 240.0),
     "Pedals": (500.0, 330.0, 1150.0),
 }
 
@@ -64,7 +65,6 @@ def measure(P: kit.Params) -> kit.Report:
     for a in ANCHORS:
         derived.append([f"{a.label}, above the floor", drawn_height(a.key) + moved[a.key], "mm"])
     derived.extend(string_path.measured(values))
-    derived.append(["Blow distance as drawn (the ported hammer to the string)", blow_distance(values, moved), "mm"])
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:
@@ -84,13 +84,3 @@ def drawn_height(key: str) -> float:
         return 0.0
     a = next(a for a in ANCHORS if a.key == key)
     return a.drawn + drawn_height(a.parent)
-
-
-def blow_distance(values: dict[str, float], moved: dict[str, float]) -> float:
-    """From the ported hammer's top (part 48, which hangs from the white keys) up to the string at
-    the strike point. The hammer is drawn from sources in a later step; until then this shows how far
-    the ported action is from the string path."""
-    hammer = next(p for p in section.PARTS if p.id == "48")
-    top = max(y for s in hammer.shapes for loop in outlines(s) for _, y in loop) + moved[hammer.anchor]
-    g = string_path.geometry(string_path.defaults() | {k: v for k, v in values.items() if k in section.KEYS})
-    return g.speaking_y(g.A[0] + string_path.STRIKE) + moved["plate"] - top

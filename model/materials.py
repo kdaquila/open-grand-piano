@@ -18,6 +18,7 @@ MATERIALS: dict[str, tuple[int, str]] = {
     "brass": (0xD5B057, "brass"),
     "lead": (0x7B7F86, "lead"),
     "felt": (0xEFE9DC, "wool felt"),
+    "felt_under": (0xD8CBAE, "underfelt, the firmer felt under a hammer's top felt"),
     "felt_red": (0xC4554A, "red felt or cloth"),
     "felt_green": (0x5D8E65, "green felt or cloth"),
     "cloth_red": (0xB54A43, "red woven cloth"),
