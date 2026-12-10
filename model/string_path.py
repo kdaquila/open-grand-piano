@@ -56,8 +56,9 @@ PARAMS: list[Param] = [
     Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
     Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
     Param(
-        "frontLength", "Front segment, to the tuning pin", 120, 80, 200, "mm", "designed", POSTER,
-        "the middle of the unison's three pins; 90-160 mm on a Steinway D, Bösendorfer 290 and Yamaha S7",
+        "frontLength", "Front segment, to the tuning pin", 120, 100, 200, "mm", "designed", POSTER,
+        "the middle of the unison's three pins; 90-160 mm on a Steinway D, Bösendorfer 290 and Yamaha S7. At "
+        "least 100 mm, so the nearest pin stays behind the understring felt",
     ),
     Param(
         "coilHeight", "Coil above the plate", 5, 2, 10, "mm", "sourced", f"{PIO}, p. 427",

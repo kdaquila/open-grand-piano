@@ -18,11 +18,11 @@ The 2D section along middle C, first ported as it was from the prototype, then m
 - **The research:** what can be found for C4's string path, item by item, with its sources, in [docs/research/c4-shopping-list.md](../research/c4-shopping-list.md): published values (Chabassier and Duruflé's RT-425 for the Steinway D's string; Igrec's *Pianos Inside Out*), makers' catalogues, and measured photos. The gaps are filled by designs, each with its reason.
 - **The string's line, from parameters:** the tuning pins, the counter-bearing and the understring felt, the agraffe, the damper, the bridge and its pins, the rear felt and the hitch pin, placed along C4's string from its speaking length, front and rear segments, and its heights above the plate. 16 sliders in a String path folder, each sourced or designed; the build reports the angles and heights they work out to.
 - **The plate's top along the string,** flat in front (the plate anchor) and under the hitch pin where the string path puts it; the rest of the plate stays ported until 1.3. The bridge moves to the new speaking length; the struts, the nose bolt and the soundboard's ribs stay where the prototype drew them until 1.3.
-- **Out of this step:** the hammer and the damper's action (milestone 2): the ported hammer stays, and the build reports its blow distance against the string path's.
+- **Out of this step:** the hammer and the damper's action (milestone 2): the ported hammer stays, and the build reports its blow distance against the string path's; the ported damper wire stops short of the damper head, which now sits on the string.
 
 **Acceptance checks**
 - Renders of the string path and its two ends show the string resting on each contact point: the coil, the counter-bearing through its felt, the agraffe's hole, the bridge's cap and pins, the hitch pin on the plate.
-- The model's data validates at every parameter's minimum and maximum; the self-test builds each and finds every part where the model puts it.
+- The model's data validates at every parameter's minimum and maximum, one parameter at a time (extreme combinations, such as a low bridge with a steep downbearing and a long rear segment, can put the hitch pin's plate below the soundboard); the self-test builds each and finds every part where the model puts it.
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.3 The frame and the soundboard
