@@ -31,17 +31,20 @@ Colour = tuple[float, float, float, float]
 OperatorResult = set[Literal["RUNNING_MODAL", "CANCELLED", "FINISHED", "PASS_THROUGH", "INTERFACE"]]
 
 # A schema entry: [folder, key, label, default, min, max, step, unit]; unit "mm" is a length
-# (stored in metres, shown in the scene's unit, millimetres).
+# (stored in metres, shown in the scene's unit, millimetres), "deg" an angle in degrees (stored as
+# it's shown).
 SchemaEntry = list[Any]
 # A camera: name -> (centre x mm, centre y mm, width mm), in the section's axes.
 Cameras = dict[str, tuple[float, float, float]]
 
 
 class Report(TypedDict):
-    """What a build measured: [label, value, unit] rows, and how many parts are sourced."""
+    """What a build measured: [label, value, unit] rows, and how many parts are cited (sourced)
+    and designed."""
 
     derived: list[list[Any]]
     sourced: int
+    designed: int
     parts: int
 
 
@@ -345,7 +348,10 @@ def stored_report(scene: bpy.types.Scene) -> Report | None:
 
 def report_text(report: Report) -> str:
     """The report as text, for the terminal."""
-    lines = [f"Parts with a cited source: {report['sourced']} of {report['parts']}", "Measured:"]
+    lines = [
+        f"Parts with a cited source: {report['sourced']} of {report['parts']}; designed: {report.get('designed', 0)}",
+        "Measured:",
+    ]
     for label, v, unit in report["derived"]:
         lines.append(f"  {label}: {v:.1f} {unit}")
     return "\n".join(lines)
@@ -403,7 +409,12 @@ def make_classes(drawing: Drawing) -> list[type]:
 
     def prop(entry: SchemaEntry) -> Any:
         _folder, key, label, _d, lo, hi, _step, unit = entry
-        assert unit == "mm", f"{key}: no unit {unit!r}"
+        assert unit in ("mm", "deg"), f"{key}: no unit {unit!r}"
+        if unit == "deg":
+            # Kept in degrees, not as Blender's radians-backed angle, so the model reads it as it's shown.
+            return bpy.props.FloatProperty(
+                name=f"{label} (°)", default=stored_defaults[key], min=lo, max=hi, step=1, precision=2
+            )
         # With units, precision counts significant digits: 4 shows 651.6 mm.
         return bpy.props.FloatProperty(
             name=label, default=stored_defaults[key], min=lo * MM, max=hi * MM, step=1, precision=4,
@@ -482,6 +493,7 @@ def make_classes(drawing: Drawing) -> list[type]:
             r = stored_report(scene_of(context))
             if r is not None:
                 layout.label(text=f"Parts with a cited source: {r['sourced']} of {r['parts']}", icon="BOOKMARKS")
+                layout.label(text=f"Parts designed: {r.get('designed', 0)}", icon="TOOL_SETTINGS")
 
     class PIANO_PT_part(PianoPanel):
         bl_label = "Selected part"

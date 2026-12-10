@@ -1,0 +1,432 @@
+"""Middle C's string path, drawn from parameters: the string from its tuning pin to its hitch pin,
+and the parts it touches.
+
+The heights are measured from the plate's flat top along the string's front (the plate anchor in
+section.py), and the lengths along the string from where it leaves the agraffe. Every parameter
+says what kind of value it is:
+
+- sourced: read from a cited source (a book, a maker's specification, a measured photo);
+- designed: chosen for this piano, inside what the sources allow, with the reason in its note.
+
+The research behind each value, and the gaps the designs fill, are in
+docs/research/c4-shopping-list.md. The shapes are drawn where the plate anchor's drawn height puts
+them (PLATE_Y); the anchor moves them with the rest of the strings.
+"""
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+from model.section_parts import PARTS as PORTED
+from model.section_types import Part
+from model.shapes import Line, Path, Point, Poly, Rect, Shape, outlines
+
+__all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
+
+Kind = Literal["sourced", "designed"]
+
+# The citations the parameters use, by the short keys of docs/research/c4-shopping-list.md.
+RT425 = "J. Chabassier, M. Duruflé, Physical parameters for piano modeling, INRIA RT-0425, 2012, app. A"
+PIO = "M. Igrec, Pianos Inside Out, Inside Out Publishing, 2013"
+POSTER = "Steinway Model D poster, yost.com/art/steinway (measured, read 2026-12-09)"
+PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
+
+
+@dataclass(frozen=True)
+class Param:
+    """A parameter of the string path, and its slider in the Piano tab's String path folder.
+
+    unit: "mm" for a length, "deg" for an angle. kind: sourced or designed (see the module's
+    docstring); src: the citation, or for a design the sources it was chosen within.
+    """
+
+    key: str
+    label: str
+    value: float
+    lo: float
+    hi: float
+    unit: Literal["mm", "deg"]
+    kind: Kind
+    src: str
+    note: str = ""
+
+
+PARAMS: list[Param] = [
+    Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
+    Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
+    Param(
+        "frontLength", "Front segment, to the tuning pin", 120, 100, 200, "mm", "designed", POSTER,
+        "the middle of the unison's three pins; 90-160 mm on a Steinway D, Bösendorfer 290 and Yamaha S7. At "
+        "least 100 mm, so the nearest pin stays behind the understring felt",
+    ),
+    Param(
+        "coilHeight", "Coil above the plate", 5, 2, 10, "mm", "sourced", f"{PIO}, p. 427",
+        "the restringing target, 4-6 mm: its middle",
+    ),
+    Param(
+        "agraffeHeight", "String above the plate at the agraffe", 7, 5, 12, "mm", "designed",
+        f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
+        "the owner's choice: the agraffe seats on its collar, which puts the hole's top 6.5-7.5 mm up",
+    ),
+    Param(
+        "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 20, 70, "mm", "designed",
+        f"{PIO}, pp. 452, 498",
+        "under the understring felt, between the agraffe and the tuning pin, where Igrec places it",
+    ),
+    Param(
+        "counterBearingHeight", "String above the plate at the counter-bearing", 9, 5, 15, "mm", "designed",
+        f"{PIO}, p. 452",
+        "above both the coil and the agraffe, so the wire climbs to it from the pin (as Igrec describes)",
+    ),
+    Param("feltFrom", "Understring felt, from", 15, 5, 35, "mm", "sourced", POSTER, "in front of the agraffe"),
+    Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
+    Param(
+        "damperAt", "Damper, behind the agraffe", 115, 95, 200, "mm", "designed", POSTER,
+        "clear of the hammer's head (the strike point, 79 mm, plus half its 30 mm), inside the photographed "
+        "50-170 mm",
+    ),
+    Param(
+        "damperLength", "Damper felt's length", 25, 10, 40, "mm", "designed", "estimate",
+        "along the string; the wedge felt is 9.5 mm wide across the strings (Renner)",
+    ),
+    Param(
+        "bridgePinSpacing", "Bridge pins, front to back", 20, 10, 30, "mm", "sourced", POSTER, "Steinway D, C4"
+    ),
+    Param("bridgeWidth", "Bridge width", 38, 25, 45, "mm", "sourced", f"{PIO}, p. 36", "a usual width"),
+    Param(
+        "bridgeHeight", "Bridge height", 35, 25, 45, "mm", "designed",
+        "J. Ege, treble bridges 3-4 cm high (see the shopping list)",
+        "the middle of the usual treble range; the hitch pin's height follows from it and the downbearing",
+    ),
+    Param(
+        "downbearing", "Downbearing (composite)", 1.0, 0.0, 2.5, "deg", "sourced",
+        f"{PIO}, pp. 48-49, 418; {PTG_DOWNBEARING}",
+        "front plus rear bend at the bridge; 0.5° in the tenor to 1.5° in the treble, about 1° on average",
+    ),
+    Param("rearLength", "Rear segment, to the hitch pin", 180, 50, 300, "mm", "sourced", POSTER, "Steinway D, C4"),
+]  # fmt: skip
+
+# The plate anchor's drawn height (section.ANCHORS: the key bed's 651.6 mm plus the plate's 211.5),
+# from the floor: the flat top of the plate along the string's front, in the drawing. validate.py
+# checks the two agree.
+PLATE_Y = 863.1
+AGRAFFE_X = 409.9  # mm: where the string leaves the agraffe, as the prototype drew it (estimate)
+
+# Values not worth a slider. All in mm.
+TUNING_PIN = 7.10  # diameter: size 2/0, American originals (Igrec p. 525)
+TUNING_PIN_UP = 20.0  # how far the pin stands above the plate (estimate: room for the tuning hammer)
+TUNING_PIN_LENGTH = 64.0  # Igrec p. 421
+TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
+PIN_STAGGER = 19.0  # between the unison's three tuning pins, along the string (as the prototype drew it)
+BRIDGE_PIN = 2.44  # No. 8, the tenor (Igrec p. 477)
+HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
+FELT = 3.0  # the understring felt's thickness (estimate)
+REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
+COLLAR = 12.0  # the agraffe's round collar, across (estimate from the Bolduc photo)
+HEAD = 10.5  # the agraffe's square head, across and high (measured on the Bolduc photo)
+HOLE_UP = 3.5  # the agraffe's hole above the head's bottom, to the string's centre (Bolduc photo)
+RIDGE = 12.0  # the counter-bearing's width at the plate (estimate)
+WEB_BEFORE = 40.0  # the plate's hitch-pin web starts this far in front of the hitch pin (estimate)
+WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
+DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
+
+
+# The parts drawn here, as the prototype named them: (name, also called, system, what it does).
+NAMES: dict[str, tuple[str, str, str, str]] = {
+    "80": ("Bridge", "", "strings", "Hardwood rail glued to the soundboard; carries string vibration into it."),
+    "73": (
+        "Plate", "", "strings", "The cast-iron frame that takes the strings' combined tension (around 20 tons)."
+    ),
+    "77": ("Hitch pin", "", "strings", "Pin in the plate that anchors the back end of the string."),
+    "62": (
+        "String", "", "strings", "Steel music wire, stretched from the hitch pin over the bridge to the tuning pin."
+    ),
+    "62A": (
+        "Understring felt", "", "strings",
+        "Felt under the strings between the tuning pins and the agraffe that mutes the front segment.",
+    ),
+    "63": ("Agraffe", "", "strings", "Brass stud that sets the string's front speaking point and height."),
+    "64": ("Tuning pin", "", "strings", "Steel pin in the pinblock that the string winds around; turned to tune."),
+    "79": (
+        "Bridge pin", "", "strings",
+        "Pins in the bridge that hold each string in place and pass its vibration to the bridge.",
+    ),
+    "60": ("Damper head", "", "dampers", "Wooden block that carries the damper felts."),
+    "61": (
+        "Damper felts", "", "dampers",
+        "Felt that rests on the strings and stops them sounding when the key is released.",
+    ),
+}  # fmt: skip
+
+# The damper head as the prototype drew it; its front bottom corner (487.1, 858.3) sits on the felt.
+DAMPER_HEAD = "M 555.4,858.3 L 555.4,867.8 C 555.4,873.8 549.4,876.1 542.3,876.1 L 487.1,876.1 L 487.1,858.3 Z"
+
+
+def defaults() -> dict[str, float]:
+    """Each parameter at its default."""
+    return {p.key: float(p.value) for p in PARAMS}
+
+
+@dataclass(frozen=True)
+class Geometry:
+    """Where the string path's points fall, in the section's axes (mm), with the plate at PLATE_Y.
+
+    Points are on the string's centre line: T where it leaves the middle tuning pin's coil, C at
+    the counter-bearing, A at the agraffe, F and R at the front and rear bridge pins, H at the hitch
+    pin. plate_hitch: the plate's top under the hitch pin; cap: the bridge's top; soundboard: the
+    soundboard's top under the bridge's middle.
+    """
+
+    T: Point
+    C: Point
+    A: Point
+    F: Point
+    R: Point
+    H: Point
+    r: float
+    plate_hitch: float
+    cap: float
+    soundboard: float
+
+    def front_y(self, x: float) -> float:
+        """The string's centre height between the tuning pin and the agraffe."""
+        (x0, y0), (x1, y1) = (self.T, self.C) if x <= self.C[0] else (self.C, self.A)
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+
+    def speaking_y(self, x: float) -> float:
+        """The string's centre height along the speaking length."""
+        return self.A[1] + (self.F[1] - self.A[1]) * (x - self.A[0]) / (self.F[0] - self.A[0])
+
+    def rear_y(self, x: float) -> float:
+        """The string's centre height between the rear bridge pin and the hitch pin."""
+        return self.R[1] + (self.H[1] - self.R[1]) * (x - self.R[0]) / (self.H[0] - self.R[0])
+
+
+def surface(part_id: str, x: float) -> float:
+    """The top of a ported part's outlines at x (the highest crossing), in its drawn position."""
+    part = next(p for p in PORTED if p.id == part_id)
+    ys: list[float] = []
+    for shape in part.shapes:
+        for loop in outlines(shape):
+            for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1], strict=True):
+                if min(x0, x1) <= x <= max(x0, x1) and x0 != x1:
+                    ys.append(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+    if not ys:
+        raise ValueError(f"part {part_id} doesn't reach x = {x:.1f} mm")
+    return max(ys)
+
+
+def geometry(v: dict[str, float]) -> Geometry:
+    """The string path's points, from the parameters."""
+    r = v["wireDiameter"] / 2
+    A = (AGRAFFE_X, PLATE_Y + v["agraffeHeight"])
+    T = (AGRAFFE_X - v["frontLength"], PLATE_Y + v["coilHeight"])
+    C = (AGRAFFE_X - v["counterBearingAt"], PLATE_Y + v["counterBearingHeight"])
+    xF = AGRAFFE_X + v["speakingLength"]
+    xR = xF + v["bridgePinSpacing"]
+    soundboard = surface("81", (xF + xR) / 2)
+    cap = soundboard + v["bridgeHeight"]
+    yB = cap + r  # the string rests on the cap
+    # The front segment arrives at the bridge at angle a1 (up towards the tail when positive); the
+    # rear leaves bent down by the composite downbearing.
+    a1 = math.atan2(yB - A[1], v["speakingLength"])
+    a2 = a1 - math.radians(v["downbearing"])
+    xH = xR + v["rearLength"]
+    yH = yB + math.tan(a2) * v["rearLength"]
+    return Geometry(T, C, A, (xF, yB), (xR, yB), (xH, yH), r, yH - r, cap, soundboard)
+
+
+def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: float) -> Poly:
+    """A pin through (x, y) on its axis, standing up above it and down below, its top leaning
+    back (towards the keys) by tilt degrees."""
+    ax, ay = -math.sin(math.radians(tilt)), math.cos(math.radians(tilt))  # along the axis, upwards
+    nx, ny = ay * width / 2, -ax * width / 2  # across it
+    top, bottom = (x + ax * up, y + ay * up), (x - ax * down, y - ay * down)
+    return Poly(
+        ((bottom[0] - nx, bottom[1] - ny), (bottom[0] + nx, bottom[1] + ny), (top[0] + nx, top[1] + ny),
+         (top[0] - nx, top[1] - ny)),
+        "steel",
+    )  # fmt: skip
+
+
+def bump(x: float, w: float, base: float, top: float, m: str) -> Path:
+    """A rounded ridge w wide on a surface at height base, peaking at top over x."""
+    # A cubic's middle sits 3/4 of the way to its control points' height.
+    c = base + (top - base) / 0.75
+    return Path(
+        f"M {x - w / 2:.4f},{base:.4f} C {x - w / 4:.4f},{c:.4f} {x + w / 4:.4f},{c:.4f} {x + w / 2:.4f},{base:.4f} Z",
+        m,
+    )
+
+
+def band(f: Callable[[float], float], xs: list[float], below: float, above: float, m: str) -> Poly:
+    """A strip following the string through the points xs (its ends and any bend between them),
+    from below to above its centre line, as f gives it."""
+    return Poly((*((x, f(x) - below) for x in xs), *((x, f(x) + above) for x in reversed(xs))), m)
+
+
+def like(part_id: str, shapes: tuple[Shape, ...], src: str, note: str) -> Part:
+    """A part the prototype drew, drawn from parameters now: the same number, names and system."""
+    name, aka, system, desc = NAMES[part_id]
+    return Part(part_id, name, aka, system, "plate", desc, shapes, src, note)
+
+
+def parts(v: dict[str, float]) -> dict[str, Part]:
+    """The string path's parts, by number, drawn from the parameters."""
+    g = geometry(v)
+    xA, yA = g.A
+    xT, yT = g.T
+    xC, yC = g.C
+    xF, xR, xH = g.F[0], g.R[0], g.H[0]
+    r = g.r
+
+    # The unison's three tuning pins, staggered along the string; the string leaves the middle one.
+    pins = tuple(
+        tilted_pin(xT + k * PIN_STAGGER, PLATE_Y, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP, TUNING_PIN,
+                   TUNING_PIN_TILT)
+        for k in (-1, 0, 1)
+    )  # fmt: skip
+    # Where the middle pin's axis is at the coil's height (it leans back).
+    x_coil = xT - math.tan(math.radians(TUNING_PIN_TILT)) * (yT - PLATE_Y)
+
+    felt_x = sorted(
+        {xA - v["feltTo"], xA - v["feltFrom"]}
+        | ({xC} if v["feltFrom"] < v["counterBearingAt"] < v["feltTo"] else set())
+    )
+    on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
+    ridge_top = yC - r - (FELT if on_felt else 0.0)
+
+    x_web = xH - WEB_BEFORE
+    plate_front = Poly(
+        ((463.3, 820.3), (463.3, PLATE_Y), (245.3, PLATE_Y), (239.4, 852.4), (350.5, 851.2), (350.5, 820.3)), "iron"
+    )
+    plate_rear = Poly(
+        ((x_web, g.plate_hitch - 14.0), (1670.9, 820.3), (1670.9, 832.2), (xH + WEB_AFTER, g.plate_hitch),
+         (x_web, g.plate_hitch)),
+        "iron",
+    )  # fmt: skip
+
+    xc = (xF + xR) / 2
+    w = v["bridgeWidth"]
+    bridge = Poly(
+        ((xc - w / 2, surface("81", xc - w / 2)), (xc + w / 2, surface("81", xc + w / 2)), (xc + w / 2, g.cap),
+         (xc - w / 2, g.cap)),
+        "maple",
+    )  # fmt: skip
+    bridge_pins = tuple(Rect(x - BRIDGE_PIN / 2, g.cap - 8.0, BRIDGE_PIN, 13.0, "steel") for x in (xR, xF))
+
+    x_rear_felt = (xR + xH) / 2
+    rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
+
+    # The damper: its felt sits on the string, its head (the prototype's shape) on the felt.
+    xd = xA + v["damperAt"] - v["damperLength"] / 2
+    yd = g.speaking_y(xA + v["damperAt"]) + r
+    dx, dy = xd - 487.1, yd + DAMPER_FELT_UP - 858.3
+    moved_head = Path(" ".join(shift(tok, dx, dy) for tok in DAMPER_HEAD.split()), "birch")
+
+    return {
+        "73": like(
+            "73",
+            (plate_rear, plate_front),
+            "estimate",
+            "Ported from the prototype, except its top along the string: flat at the plate anchor in front, and "
+            "under the hitch pin where the string path puts it. Drawn from sources in step 1.3.",
+        ),
+        "73B": Part(
+            "73B",
+            "Counter-bearing",
+            "",
+            "strings",
+            "plate",
+            "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
+            "through the understring felt.",
+            (bump(xC, RIDGE, PLATE_Y, ridge_top, "iron"),),
+            "design",
+            f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
+        ),
+        "80": like(
+            "80",
+            (bridge,),
+            f"{PIO}, p. 36 (width)",
+            "Its height is a design (the bridgeHeight parameter); it stands on the soundboard as ported.",
+        ),
+        "77": like(
+            "77",
+            (Rect(xH - HITCH_PIN / 2, g.plate_hitch - 6.0, HITCH_PIN, 10.5, "steel"),),
+            POSTER,
+            f"Diameter measured on the poster; the string seats on the plate ({PIO}, p. 229).",
+        ),
+        "62": like(
+            "62",
+            (Line(((x_coil, yT), (xC, yC), g.A, g.F, g.R, g.H), v["wireDiameter"], "steel"),),
+            f"{RT425} (length, wire); {PIO} (heights, downbearing)",
+            "Its heights at the counter-bearing and the agraffe are designs; see the string path's parameters.",
+        ),
+        "62A": like(
+            "62A",
+            (band(g.front_y, felt_x, r + FELT, -r, "felt_red"),),
+            POSTER,
+            f"Its span is measured on the poster; its thickness ({FELT:g} mm) is an estimate.",
+        ),
+        "62B": Part(
+            "62B",
+            "Rear felt",
+            "",
+            "strings",
+            "plate",
+            "Felt woven through the strings behind the bridge to mute the rear segment.",
+            (rear_felt,),
+            "design",
+            "Muted rear segment (the owner's choice); its size is an estimate.",
+        ),
+        "63": like(
+            "63",
+            (
+                Rect(xA - COLLAR / 2, PLATE_Y, COLLAR, yA - HOLE_UP - PLATE_Y, "brass"),
+                Rect(xA - HEAD / 2, yA - HOLE_UP, HEAD, HEAD, "brass", 1.2),
+            ),
+            f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
+            "Seated on its collar (the owner's choice).",
+        ),
+        "64": like(
+            "64", pins, f"{PIO}, pp. 421, 427, 452, 525", "The pins' stagger and how far they stand up are estimates."
+        ),
+        "79": like("79", bridge_pins, f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)", ""),
+        "60": like("60", (moved_head,), "estimate", "The prototype's head, moved onto the damper's felt."),
+        "61": like(
+            "61",
+            (Rect(xd, yd, v["damperLength"], DAMPER_FELT_UP, "felt"),),
+            "design",
+            "Its place along the string is a design (the damperAt parameter); its height is an estimate.",
+        ),
+    }
+
+
+def shift(token: str, dx: float, dy: float) -> str:
+    """A path token, moved if it's a point."""
+    if "," not in token:
+        return token
+    x, y = (float(t) for t in token.split(","))
+    return f"{x + dx:.4f},{y + dy:.4f}"
+
+
+STRIKE = 79.0  # mm behind the agraffe: the strike point (RT-425, app. A); RT-425 doesn't say from where
+
+
+def measured(v: dict[str, float]) -> list[list[object]]:
+    """What the string path's parameters work out to, as [label, value, unit] rows."""
+    g = geometry(v)
+
+    def angle(a: Point, b: Point) -> float:
+        return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+    return [
+        ["Wire, coil up to the counter-bearing", angle(g.T, g.C), "°"],
+        ["Wire, counter-bearing down to the agraffe", -angle(g.C, g.A), "°"],
+        ["Speaking length's slope (up towards the tail)", angle(g.A, g.F), "°"],
+        ["Rear segment's slope (up towards the tail)", angle(g.R, g.H), "°"],
+        ["String above the soundboard at the bridge", g.F[1] - g.soundboard, "mm"],
+        ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
+        ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],
+    ]

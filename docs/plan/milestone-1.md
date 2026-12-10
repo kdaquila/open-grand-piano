@@ -5,7 +5,7 @@ The 2D section along middle C, first ported as it was from the prototype, then m
 ## 1.1 The port
 - **The repository:** licenses, README, glossary, plan, rules, and the tooling (`uv run piano check`, `--selftest`, `--render`, `--report`).
 - **All 159 parts,** with their shapes in millimetres exactly as the prototype drew them, as Python data in `model/section_parts.py`, each with its number, names, system, description, `src` ("estimate") and the anchor it hangs from.
-- **Four anchors,** each a slider: the key bed above the floor, and the white keys, the strings and the lid above the key bed. The parts hanging from one move with it.
+- **Four anchors,** each a slider: the key bed above the floor, and the white keys, the strings (the plate, from step 1.2) and the lid above the key bed. The parts hanging from one move with it.
 - **Blender draws each part flat,** in its material's colour, in its system's collection, with its facts as custom properties; the Piano tab shows the selected part's facts, the views and what the build measured.
 - **The glossary** names every part (checked against the data), and the string-path research note is filed in `docs/research/`.
 
@@ -15,9 +15,15 @@ The 2D section along middle C, first ported as it was from the prototype, then m
 - `uv run piano check` (with the model's data and the glossary) and `uv run piano section --selftest` pass.
 
 ## 1.2 The string path at C4
-- **The string's line, from cited values:** the tuning pin, the counter-bearing (understring felt), the agraffe, the strike point, the damper, the bridge and its pins, the backscale bearing (duplex or felt) and the hitch pin, placed along C4's string from its speaking length, strike point and backscale, and its height from the plate.
-- **C4's register, settled with sources:** its wire (plain steel, gauge), its unison (three strings), its front termination, its damper's felt (wedge or flat) and whether its backscale is duplexed on a Model M.
-- The prototype's string looks foreshortened: about 370 mm from agraffe to bridge, where a grand's C4 commonly speaks over something like 600 to 650 mm (to be sourced in this step). So the bridge, the plate's struts and the soundboard's ribs move with the new lengths.
+- **The research:** what can be found for C4's string path, item by item, with its sources, in [docs/research/c4-shopping-list.md](../research/c4-shopping-list.md): published values (Chabassier and Duruflé's RT-425 for the Steinway D's string; Igrec's *Pianos Inside Out*), makers' catalogues, and measured photos. The gaps are filled by designs, each with its reason.
+- **The string's line, from parameters:** the tuning pins, the counter-bearing and the understring felt, the agraffe, the damper, the bridge and its pins, the rear felt and the hitch pin, placed along C4's string from its speaking length, front and rear segments, and its heights above the plate. 16 sliders in a String path folder, each sourced or designed; the build reports the angles and heights they work out to.
+- **The plate's top along the string,** flat in front (the plate anchor) and under the hitch pin where the string path puts it; the rest of the plate stays ported until 1.3. The bridge moves to the new speaking length; the struts, the nose bolt and the soundboard's ribs stay where the prototype drew them until 1.3.
+- **Out of this step:** the hammer and the damper's action (milestone 2): the ported hammer stays, and the build reports its blow distance against the string path's; the ported damper wire stops short of the damper head, which now sits on the string.
+
+**Acceptance checks**
+- Renders of the string path and its two ends show the string resting on each contact point: the coil, the counter-bearing through its felt, the agraffe's hole, the bridge's cap and pins, the hitch pin on the plate.
+- The model's data validates at every parameter's minimum and maximum, one parameter at a time (extreme combinations, such as a low bridge with a steep downbearing and a long rear segment, can put the hitch pin's plate below the soundboard); the self-test builds each and finds every part where the model puts it.
+- `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.3 The frame and the soundboard
 - The plate, its struts and bolts, the pinblock, the bridge, the soundboard and its ribs, drawn from cited thicknesses, heights and positions, joined to the string path of 1.2.

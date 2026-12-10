@@ -8,8 +8,9 @@ One name for each thing, used everywhere: in the model's data, the Blender panel
 
 - **Section:** the drawing of the piano cut along one string and seen from the bass side, keyboard on the right. Its axes are in millimetres: x from the front face of the key slip towards the tail, y up from the floor.
 - **The cut:** the string the section follows, middle C (C4, note 40 of 88), the same string the FEM studies model. Lengths along the string (speaking length, strike point, backscale) are true for this note only.
-- **Anchor:** a height that a group of parts hangs from, measured from its parent anchor (or the floor), such as the key bed above the floor. A part not yet drawn from parameters of its own moves with its anchor.
-- **Source:** where a value comes from: a citation (title, publisher, page or URL), or *estimate* when it has none yet. A **note** gives the caveats, such as "Model M only" or "a typical range".
+- **Anchor:** a height that a group of parts hangs from, measured from its parent anchor (or the floor), such as the key bed above the floor. Every part moves with its anchor; a part drawn from parameters is placed relative to it (the string path, relative to the plate's flat top).
+- **Source:** where a value comes from: a citation (title, publisher, page or URL); *design* when it's chosen for this piano within what the sources allow, the reason in its note; or *estimate* when it has neither yet. A **note** gives the caveats, such as "Model M only" or "a typical range".
+- **Parameter:** a value a part is drawn from, with a slider in the Piano tab; each is *sourced* (cited) or *designed* (chosen, with its reason).
 - **System:** the group a part belongs to: case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs.
 
 ## Along a string
@@ -18,12 +19,13 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 
 - **Speaking length:** the part of the string that sounds, from the front termination to the bridge.
 - **Front termination:** where the speaking length starts: an **agraffe** (a brass stud screwed into the plate, the string passing through its hole) or the **capo d'astro bar** (*also* capo bar: a ridge on the underside of the plate that the string presses up against).
-- **Counter-bearing:** what the string rests on between the tuning pin and the front termination: understring felt, or a bare bearing that leaves a short **front duplex** segment free to ring.
+- **Front segment:** the string between the tuning pin and the front termination. **Muted** by understring felt, or **tuned** to ring (*also* front duplex).
+- **Counter-bearing:** a raised ridge or bar of the plate between the tuning pin and the front termination that the front segment bears on (through felt, when it's muted); the wire climbs to it from the coil.
 - **Strike point:** where the hammer meets the string. The **strike line** is the line of strike points across the keyboard.
 - **Bridge:** the hardwood rail on the soundboard where the speaking length ends; the string is bent sideways round its **bridge pins**.
-- **Backscale:** the string behind the bridge, up to the hitch pin. A **duplex bar** (*also* aliquot) gives it a tuned, ringing segment; otherwise felt mutes it.
+- **Rear segment** (*also* backscale, rear duplex): the string behind the bridge, up to the hitch pin. **Muted** by felt woven through it, or **tuned** by a bearing (a duplex bar or aliquot) that sets a ringing length.
 - **Hitch pin:** the pin in the plate that the string's far end is looped round or tied to.
-- **Downbearing:** how hard the strings press down on the bridge, set by the small angle they bend through over it.
+- **Downbearing:** how hard the strings press down on the bridge, set by the small angle they bend through over it; the **composite** downbearing adds the front and rear bends.
 - **Crown:** the soundboard's upward arch.
 
 ## Registers
@@ -35,11 +37,11 @@ The same contact points run the length of the keyboard, but four of them change 
 - **Treble:** plain steel, three per note; agraffes in the lower treble, the capo bar above.
 - **Top treble:** plain steel under the capo bar, with no dampers.
 
-Where the boundaries fall depends on the piano's design, so the notes at each boundary (and C4's own register details, such as its damper's felt and whether its backscale is duplexed) are cited per piano.
+Where the boundaries fall depends on the piano's design, so the notes at each boundary (and C4's own register details, such as its damper's felt and whether its rear segment is muted or tuned) are cited per piano.
 
 ## Parts
 
-Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it). This list must match the model's data (`model/section_parts.py`); `uv run piano check` compares them.
+Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it). This list must match the model's data (`model/section_parts.py` and `model/string_path.py`); `uv run piano check` compares them.
 
 ### Case
 
@@ -182,17 +184,18 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 |---|---|---|
 | 62 | String |  |
 | 62A | Understring felt |  |
+| 62B | Rear felt |  |
 | 63 | Agraffe |  |
 | 64 | Tuning pin |  |
 | 71 | Pinblock | Wrest plank |
 | 72 | Bellymen felt |  |
 | 73 | Plate |  |
 | 73A | Plate strut | Crossbar |
+| 73B | Counter-bearing |  |
 | 74 | Nose bolt nut |  |
 | 75 | Plate bolt |  |
 | 76 | Plate support dowel |  |
 | 77 | Hitch pin |  |
-| 78 | Duplex termination |  |
 | 79 | Bridge pin |  |
 | 80 | Bridge |  |
 | 81 | Soundboard |  |

@@ -8,8 +8,9 @@ It starts as a 2D section (a slice through the piano along one string) and grows
 
 ## Where it stands
 
-- **The section, ported:** all 159 parts of a grand piano, from the key slip to the tail and from the floor to the lid, drawn flat in Blender. They come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and **every shape is still an estimate**. The Piano tab says how many parts have a cited source (none yet).
-- **Next:** the parts along the string are drawn from sourced, cited parameters, starting with what the FEM studies need. See [the plan](docs/plan/README.md).
+- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, drawn flat in Blender. Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
+- **Middle C's string path, from parameters:** the string from its tuning pin to its hitch pin, and the parts it touches (the pins, the counter-bearing and felts, the agraffe, the damper, the bridge), drawn from 16 parameters, each sourced or designed. It's a concert-size string (657 mm speaking length) for a piano of its own design, with both its front and rear segments muted. The research behind every value is in [docs/research/c4-shopping-list.md](docs/research/c4-shopping-list.md).
+- **Next:** the frame and soundboard that carry the string, then the shell and the keys. See [the plan](docs/plan/README.md).
 
 ## What's in the repository
 
@@ -25,7 +26,8 @@ It starts as a 2D section (a slice through the piano along one string) and grows
 
 ## Sources and honesty
 
-- **Every part has a source:** a citation (title, publisher, page or URL) or the word *estimate*. A note gives the caveats, such as "Model M only" or "a typical range". Estimates are fine; unmarked guesses are not.
+- **Every part has a source:** a citation (title, publisher, page or URL), the word *design* (chosen for this piano within what the sources allow, the reason in its note), or the word *estimate*. A note gives the caveats, such as "Model M only" or "a typical range". Estimates are fine; unmarked guesses are not.
+- **Its own design.** The reference piano isn't any maker's piano. Makers' published measurements are starting points; where none is published, the value is designed, and the FEM studies test the ones that matter.
 - **Original drawings only.** The parts are drawn from dimensions, never traced from a book's or a maker's illustration. Books and online pictures are references: they're cited or linked, never copied into the repository. Only the owner's own photos are committed (see [references/README.md](references/README.md)).
 - **One name per part.** The [glossary](docs/glossary.md) sets the names, with the other names each part goes by.
 
@@ -35,7 +37,7 @@ A slice along middle C (C4), the string the FEM studies model, seen from the bas
 
 - **Axes:** millimetres; x from the front face of the key slip towards the tail, y up from the floor. In Blender (metres) the section lies in the plane x = 0, with y towards the tail and z up, so the 3D model can grow around it.
 - **Systems:** case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs. Each is a collection in Blender's Outliner, so it can be hidden on its own.
-- **Anchors:** each part hangs from an anchor (the key bed, the white keys, the strings or the lid, each measured from the one below, or the floor) and moves with it until it's drawn from parameters of its own. Moving an anchor before its neighbours are parametric opens gaps in the drawing; that's expected, and it shows what still has to be tied together.
+- **Anchors:** each part hangs from an anchor (the key bed, the white keys, the plate or the lid, each measured from the one below, or the floor) and moves with it. The string path is drawn from its parameters relative to the plate anchor, the plate's flat top along the string's front. Moving an anchor before its neighbours are parametric opens gaps in the drawing; that's expected, and it shows what still has to be tied together.
 
 ## Opening it
 
@@ -47,11 +49,12 @@ uv run piano section
 
 Blender opens with the section built and the **Piano tab** in the sidebar (press N if it's hidden):
 
-- **Rebuild** and **Reset parameters**, and how many parts have a cited source.
+- **Rebuild** and **Reset parameters**, and how many parts have a cited source and how many are designed.
 - **Anchors:** the sliders, in millimetres. Change one, then Rebuild.
+- **String path (C4):** the string path's parameters (lengths in millimetres, the downbearing in degrees).
 - **Selected part:** click a part in the drawing to see its number, names, system, anchor, source and what it does.
-- **Views:** the whole piano, the keys and action, the string path, the pedals.
-- **Measured:** what the build measured: the anchors' heights above the floor, the overall length and height.
+- **Views:** the whole piano, the keys and action, the string path and close-ups of its two ends, the pedals.
+- **Measured:** what the build measured: the anchors' heights above the floor, what the string path's parameters work out to (its angles, the string's height over the soundboard, the plate's drop to the hitch pin), the blow distance as the ported action draws it, and the overall length and height.
 
 Headless, for a picture or the numbers:
 
@@ -67,8 +70,8 @@ The options are listed in [blender/main.py](blender/main.py). Blender is found u
 
 ## Checking it
 
-- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines, a source on every part, and a glossary that matches.
-- `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless and then in a window driven by simulated input. Every slider at its minimum and maximum must build valid parts and move exactly the parts hanging from it.
+- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines (at the defaults and at every parameter's minimum and maximum), a source on every part, and a glossary that matches.
+- `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless and then in a window driven by simulated input. Every slider at its minimum and maximum must build valid parts, change the drawing, and put every part where the model puts it.
 - `uv run piano format`: formats the Python.
 
 ## Used and not used in Blender

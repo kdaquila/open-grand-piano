@@ -3,9 +3,10 @@ which runs Blender twice:
 
 - **Headless** (`headless`): the scene's settings, every part of the model drawn once, in its
   system's collection, with its facts and materials; every parameter at its minimum and maximum
-  (each build must finish, leave valid meshes, and move exactly the parts hanging from that
-  anchor, by exactly its change); the Piano tab's operators; and every panel drawn against a
-  stand-in layout that checks each property, operator, icon and argument it's given.
+  (each build must finish, leave valid meshes, change the drawing, and put every part where the
+  model puts it: moved with its anchor, and the string path drawn from its parameters); the Piano
+  tab's operators; and every panel drawn against a stand-in layout that checks each property,
+  operator, icon and argument it's given.
 - **In the window** (`window`), with Blender's simulated events (--enable-event-simulate): the
   Piano tab's own sliders are found with WindowManager.try_activate_rna_button and worked with
   simulated keys and the mouse wheel; the operators run from the F3 search, as a person would find
@@ -29,7 +30,9 @@ from typing import Any, cast
 import bpy
 
 import kit
-from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets
+from model import section
+from model.section import PARTS, SYSTEMS, anchor_offsets
+from model.shapes import outlines
 
 # Where the window test saves its screenshots.
 SHOTS = os.path.join(tempfile.gettempdir(), "open-grand-piano-selftest")
@@ -76,9 +79,21 @@ def part_objects() -> dict[str, bpy.types.Object]:
     return {str(o["part_id"]): o for o in objects if o.get("part_id") is not None}
 
 
-def heights() -> dict[str, float]:
-    """Each part's height (its origin's z, in mm), by part number."""
-    return {pid: o.location.z / kit.MM for pid, o in part_objects().items()}
+def positions() -> dict[str, tuple[float, float]]:
+    """Each part's origin in the section's axes (mm), by part number."""
+    return {pid: (o.location.y / kit.MM, o.location.z / kit.MM) for pid, o in part_objects().items()}
+
+
+def expected(values: dict[str, float]) -> dict[str, tuple[float, float]]:
+    """Where the model puts each part's origin (the middle of its outlines' bounding box, as
+    kit.flat_object sets it), by part number."""
+    moved = anchor_offsets(values)
+    out: dict[str, tuple[float, float]] = {}
+    for p in section.parts(values):
+        pts = [pt for s in p.shapes for loop in outlines(s) for pt in loop]
+        xs, ys = [x for x, _ in pts], [y for _, y in pts]
+        out[p.id] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2 + moved[p.anchor])
+    return out
 
 
 def mesh_errors() -> list[str]:
@@ -264,6 +279,7 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     print("Selftest: the panels", flush=True)
     by_label = {getattr(c, "bl_label", ""): c for c in classes}
     r.check("Anchors" in by_label, "no Anchors panel")
+    r.check(any(label.startswith("String path") for label in by_label), "no String path panel")
     measured = by_label.get("Measured (no sliders)")
     r.check(
         measured is not None and "DEFAULT_CLOSED" in getattr(measured, "bl_options", set()), "Measured isn't folded"
@@ -281,7 +297,8 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     print("Selftest: each parameter at its minimum and maximum", flush=True)
     start = time.perf_counter()
     kit.build(drawing, scene)
-    before = heights()
+    before = positions()
+    default_parts = section.parts(kit.read_params(drawing, scene).as_dict())
     for e in drawing.SCHEMA:
         key, lo, hi, unit = e[1], e[4], e[5], e[7]
         for v in (lo, hi):
@@ -291,16 +308,18 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
                 built = kit.build(drawing, scene)
                 bad = mesh_errors() + [str(row[0]) for row in built["derived"] if not math.isfinite(row[1])]
                 r.check(not bad, f"{what}: {bad[:5]}")
-                moved = anchor_offsets(kit.read_params(drawing, scene).as_dict())
-                after = heights()
-                wrong = [p.id for p in PARTS if abs(after[p.id] - before[p.id] - moved[p.anchor]) > 1e-3]
-                r.check(not wrong, f"{what}: parts not moved with their anchor: {wrong[:5]}")
-                r.check(any(abs(moved[a.key]) > 1 for a in ANCHORS), f"{what}: moved nothing")
+                values = kit.read_params(drawing, scene).as_dict()
+                after, model = positions(), expected(values)
+                wrong = [p for p in model if math.dist(after[p], model[p]) > 1e-3]
+                r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
+                moved = anchor_offsets(values)
+                changed = any(abs(m) > 1 for m in moved.values()) or section.parts(values) != default_parts
+                r.check(changed, f"{what}: changed nothing")
             except Exception:
                 r.crashed(what)
         setattr(group, key, defaults[key])
     kit.build(drawing, scene)
-    r.check(heights() == before, "the defaults don't build the same drawing again")
+    r.check(positions() == before, "the defaults don't build the same drawing again")
     print(f"  ({2 * len(drawing.SCHEMA)} builds in {time.perf_counter() - start:.1f} s)", flush=True)
 
     print("Selftest: the operators", flush=True)
