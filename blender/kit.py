@@ -1,0 +1,577 @@
+"""The toolbox for drawing the reference piano in Blender: parameters, materials, flat parts,
+cameras and the Piano tab.
+
+A drawing (section.py) is a module with its parameters (SCHEMA), its cameras (CAMERAS), and its
+build and measurements (build, measure). This file turns those into a Blender scene, and main.py
+runs it, either in the Blender window or headless.
+
+Deliberately plain Blender: every part is a mesh whose vertices are written out here. No
+modifiers, Geometry Nodes, constraints or drivers, so the script alone says what each object is.
+
+Axes: Blender's own, in metres, laid out the way the 3D model will use them: x across the
+keyboard (towards the treble), y away from the player (towards the tail), z up. The section lies
+in the plane x = 0 and is seen from the bass side (looking along +x), with the keyboard on the
+right, as in Igrec's drawing. A point of the section, (x mm towards the tail, y mm up), is at
+Blender (depth, x / 1000, y / 1000), where the depth sets which part is drawn over which.
+"""
+
+import json
+from collections.abc import Callable, Sequence
+from typing import Any, Literal, Protocol, TypedDict, cast
+
+import bpy
+from mathutils import Vector
+
+from model.materials import MATERIALS
+from model.shapes import Loop, loop_area
+
+Vec3 = tuple[float, float, float]
+Colour = tuple[float, float, float, float]
+# What an operator's execute() returns, as Blender declares it.
+OperatorResult = set[Literal["RUNNING_MODAL", "CANCELLED", "FINISHED", "PASS_THROUGH", "INTERFACE"]]
+
+# A schema entry: [folder, key, label, default, min, max, step, unit]; unit "mm" is a length
+# (stored in metres, shown in the scene's unit, millimetres).
+SchemaEntry = list[Any]
+# A camera: name -> (centre x mm, centre y mm, width mm), in the section's axes.
+Cameras = dict[str, tuple[float, float, float]]
+
+
+class Report(TypedDict):
+    """What a build measured: [label, value, unit] rows, and how many parts are sourced."""
+
+    derived: list[list[Any]]
+    sourced: int
+    parts: int
+
+
+class Params:
+    """The parameters in model units (millimetres), by name: P.keyBed, P.strings ..."""
+
+    def __init__(self, values: dict[str, float]) -> None:
+        self._values = values
+
+    def __getattr__(self, name: str) -> float:
+        try:
+            return self.__dict__["_values"][name]  # type: ignore[no-any-return]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def as_dict(self) -> dict[str, float]:
+        return dict(self.__dict__["_values"])
+
+
+class Drawing(Protocol):
+    """What a drawing module (section.py) provides."""
+
+    NAME: str
+    TITLE: str
+    SCHEMA: list[SchemaEntry]
+    CAMERAS: Cameras
+
+    def build(self, P: Params, root: bpy.types.Collection) -> None: ...
+
+    def measure(self, P: Params) -> Report: ...
+
+
+# ---------- Coordinates ----------
+
+MM = 0.001  # metres in a millimetre
+LAYER = 0.1  # mm of depth between one part and the next drawn over it
+SHAPE_LAYER = 0.01  # mm of depth between one shape of a part and the next
+
+
+def at(x: float, y: float, depth: float = 0.0) -> Vec3:
+    """A point of the section (mm) in Blender's axes (metres); depth in mm, towards the viewer."""
+    return (-depth * MM, x * MM, y * MM)
+
+
+# ---------- Parameters ----------
+
+
+def to_stored(unit: str, v: float) -> float:
+    """A value as the panel shows it (mm), as Blender stores it (metres)."""
+    return v * MM if unit == "mm" else v
+
+
+def to_shown(unit: str, v: float) -> float:
+    """A stored value as the panel shows it."""
+    return v / MM if unit == "mm" else v
+
+
+def defaults(schema: list[SchemaEntry]) -> dict[str, float]:
+    """Each parameter's default, as Blender stores it."""
+    return {e[1]: to_stored(e[7], e[3]) for e in schema}
+
+
+def prop_name(drawing: Drawing) -> str:
+    """The Scene property holding the drawing's parameters."""
+    return f"piano_{drawing.NAME}"
+
+
+def read_params(drawing: Drawing, scene: bpy.types.Scene) -> Params:
+    """The scene's parameters, in model units (mm).
+
+    Blender keeps float properties in single precision, so values are rounded as they're read, to
+    a thousandth of a millimetre: the panel and the build then see the same numbers.
+    """
+    group = getattr(scene, prop_name(drawing))
+    return Params({e[1]: round(to_shown(e[7], getattr(group, e[1])), 3) for e in drawing.SCHEMA})
+
+
+# ---------- Materials ----------
+# One plain material per drawing material (model/materials.py), rebuilt on every build so the
+# script stays their only source. The drawing is flat, so only the colour matters.
+
+
+def srgb(hex_colour: int) -> Colour:
+    """An sRGB hex colour as linear RGBA."""
+
+    def lin(c: float) -> float:
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    return (lin((hex_colour >> 16) & 255), lin((hex_colour >> 8) & 255), lin(hex_colour & 255), 1.0)
+
+
+FLOOR_COLOUR = 0x8C8984
+BACKGROUND = 0xF6F5F2
+
+
+def material(name: str, hex_colour: int) -> bpy.types.Material:
+    """A material of one flat colour (in the Solid view, Workbench renders and EEVEE alike)."""
+    old = bpy.data.materials.get(name)
+    if old is not None:
+        bpy.data.materials.remove(old)
+    m = bpy.data.materials.new(name)
+    colour = srgb(hex_colour)
+    cast(Any, m).diffuse_color = colour  # the Solid view's and Workbench's colour (an array in the stubs)
+    m.roughness = 0.8
+    m.use_nodes = True
+    nt = m.node_tree
+    assert nt is not None
+    bsdf = nt.nodes.get("Principled BSDF")
+    assert bsdf is not None
+    cast(Any, bsdf.inputs["Base Color"]).default_value = colour
+    cast(Any, bsdf.inputs["Roughness"]).default_value = 0.8
+    return m
+
+
+def make_materials() -> dict[str, bpy.types.Material]:
+    """Every drawing material, by name, plus the floor."""
+    mats = {name: material(name, colour) for name, (colour, _) in MATERIALS.items()}
+    mats["floor"] = material("floor", FLOOR_COLOUR)
+    return mats
+
+
+# ---------- Flat parts ----------
+
+
+def flat_object(
+    name: str,
+    loops: Sequence[tuple[str, Loop]],
+    depth: float,
+    mats: dict[str, bpy.types.Material],
+    collection: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Writes out a part's outlines (each with its material, in drawing order) as one object of
+    flat faces facing the viewer, its origin in the middle of its bounding box. Each later outline
+    sits a little nearer the viewer, so it's drawn over the earlier ones."""
+    verts: list[Vec3] = []
+    faces: list[list[int]] = []
+    slots: list[str] = []
+    indices: list[int] = []
+    for i, (mat, loop) in enumerate(loops):
+        # Faces wound clockwise in the section's axes face the viewer (towards -x).
+        pts = loop if loop_area(loop) < 0 else list(reversed(loop))
+        base = len(verts)
+        verts.extend(at(x, y, depth + i * SHAPE_LAYER) for x, y in pts)
+        faces.append(list(range(base, base + len(pts))))
+        if mat not in slots:
+            slots.append(mat)
+        indices.append(slots.index(mat))
+    lo = Vector(tuple(min(v[k] for v in verts) for k in range(3)))
+    hi = Vector(tuple(max(v[k] for v in verts) for k in range(3)))
+    centre = (lo + hi) / 2
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(v[0] - centre.x, v[1] - centre.y, v[2] - centre.z) for v in verts], [], faces)
+    if me.validate(clean_customdata=False):  # True when the mesh was broken and had to be repaired
+        REPAIRED.append(name)
+        print(f"Warning: the {name} mesh was broken (repeated or degenerate faces) and Blender repaired it")
+    for slot in slots:
+        me.materials.append(mats[slot])
+    for poly, index in zip(me.polygons, indices, strict=True):
+        poly.material_index = index
+    obj = bpy.data.objects.new(name, me)
+    collection.objects.link(obj)
+    obj.location = centre
+    return obj
+
+
+# The parts of the last build whose meshes Blender had to repair: a bug in their shape.
+REPAIRED: list[str] = []
+
+
+# ---------- The scene: units, the floor, the background, cameras, the renderer ----------
+
+
+def setup_scene(scene: bpy.types.Scene) -> None:
+    """Millimetres in the UI, colours as given (no tone mapping), a light background, and
+    Workbench's flat shading for renders."""
+    scene.unit_settings.system = "METRIC"
+    # Its choices depend on the unit system, so the stubs can't list them.
+    cast(Any, scene.unit_settings).length_unit = "MILLIMETERS"
+    scene.unit_settings.scale_length = 1.0
+    # The choices are the colour management config's, known only at runtime (the stubs list only NONE).
+    cast(Any, view_settings_of(scene)).view_transform = "Standard"
+    world = scene.world or bpy.data.worlds.new("World")
+    scene.world = world
+    background = srgb(BACKGROUND)
+    world.color = background[:3]  # Workbench's background
+    world.use_nodes = True
+    nt = world.node_tree
+    assert nt is not None
+    bg = nt.nodes.get("Background")
+    if bg is not None:  # EEVEE's light: an even white all round, so colours read as given
+        cast(Any, bg.inputs["Color"]).default_value = background
+        cast(Any, bg.inputs["Strength"]).default_value = 1.0
+    use_workbench(scene)
+
+
+def use_workbench(scene: bpy.types.Scene) -> None:
+    """Renders with Workbench: flat, in the materials' own colours."""
+    # The engine enum lists what's registered at runtime; the stubs only know EEVEE.
+    cast(Any, scene.render).engine = "BLENDER_WORKBENCH"
+    shading = display_shading_of(scene)
+    shading.light = "FLAT"
+    shading.color_type = "MATERIAL"
+
+
+def view_settings_of(scene: bpy.types.Scene) -> bpy.types.ColorManagedViewSettings:
+    """The scene's colour management (always there)."""
+    settings = scene.view_settings
+    assert settings is not None
+    return settings
+
+
+def display_shading_of(scene: bpy.types.Scene) -> bpy.types.View3DShading:
+    """The shading Workbench renders with (always there)."""
+    display = scene.display
+    assert display is not None and display.shading is not None
+    return display.shading
+
+
+def look_from_bass_side(obj: bpy.types.Object, centre: Vec3, distance: float) -> None:
+    """Puts a camera (or anything) on the bass side of a point, looking along +x at it."""
+    obj.location = Vector(centre) - Vector((distance, 0.0, 0.0))
+    obj.rotation_euler = Vector((1.0, 0.0, 0.0)).to_track_quat("-Z", "Y").to_euler()
+
+
+def make_cameras(cameras: Cameras, collection: bpy.types.Collection) -> None:
+    """The named orthographic cameras, each framing a width of the section about a centre."""
+    for name, (x, y, width) in cameras.items():
+        data = bpy.data.cameras.new(name)
+        data.type = "ORTHO"
+        data.ortho_scale = width * MM
+        data.clip_start = 0.01
+        data.clip_end = 10.0
+        cam = bpy.data.objects.new(name, data)
+        collection.objects.link(cam)
+        cam.hide_viewport = True  # its frame would clutter the drawing; looking through it still works
+        look_from_bass_side(cam, at(x, y), 3.0)
+
+
+def make_floor(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection, x0: float, x1: float) -> None:
+    """The floor under the piano, as a band below y = 0."""
+    loop: Loop = [(x0, -12.0), (x1, -12.0), (x1, 0.0), (x0, 0.0)]
+    flat_object("Floor", [("floor", loop)], 0.0, mats, collection)
+
+
+# ---------- Building and rebuilding ----------
+
+ROOT = "Piano"
+
+
+def clear() -> None:
+    """Removes the drawing (everything under the Piano collection) and its data."""
+    root = bpy.data.collections.get(ROOT)
+    if root is None:
+        return
+
+    def walk(c: bpy.types.Collection) -> None:
+        for child in list(c.children):
+            walk(child)
+            bpy.data.collections.remove(child)
+        for o in list(c.objects):
+            data = o.data
+            bpy.data.objects.remove(o)
+            if data is not None and data.users == 0:
+                if isinstance(data, bpy.types.Mesh):
+                    bpy.data.meshes.remove(data)
+                elif isinstance(data, bpy.types.Camera):
+                    bpy.data.cameras.remove(data)
+
+    walk(root)
+
+
+def build(drawing: Drawing, scene: bpy.types.Scene) -> Report:
+    """Builds the drawing from the scene's parameters, replacing what was there. Returns what it
+    measured."""
+    clear()
+    REPAIRED.clear()
+    root = bpy.data.collections.get(ROOT)
+    if root is None:
+        root = bpy.data.collections.new(ROOT)
+        scene.collection.children.link(root)
+    P = read_params(drawing, scene)
+    drawing.build(P, root)
+    report = drawing.measure(P)
+    scene["piano_report"] = json.dumps(report)
+    # The parameters this build used: a saved file's parts match these, even if the panel's
+    # values were changed afterwards without a rebuild.
+    group = getattr(scene, prop_name(drawing))
+    scene["piano_built_params"] = json.dumps({e[1]: getattr(group, e[1]) for e in drawing.SCHEMA})
+    scene["piano_drawing"] = drawing.NAME
+    if scene.camera is None:
+        scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
+    return report
+
+
+def stored_report(scene: bpy.types.Scene) -> Report | None:
+    """The report of the scene's last build, if there was one."""
+    raw = scene.get("piano_report")
+    return json.loads(raw) if isinstance(raw, str) else None
+
+
+def report_text(report: Report) -> str:
+    """The report as text, for the terminal."""
+    lines = [f"Parts with a cited source: {report['sourced']} of {report['parts']}", "Measured:"]
+    for label, v, unit in report["derived"]:
+        lines.append(f"  {label}: {v:.1f} {unit}")
+    return "\n".join(lines)
+
+
+# ---------- The Piano tab ----------
+
+
+def scene_of(context: bpy.types.Context) -> bpy.types.Scene:
+    """The context's scene (always there for the Piano tab's panels and operators)."""
+    scene = context.scene
+    assert scene is not None
+    return scene
+
+
+def layout_of(panel: bpy.types.Panel) -> bpy.types.UILayout:
+    """A panel's layout (always there while it draws)."""
+    layout = panel.layout
+    assert layout is not None
+    return layout
+
+
+# A part's facts, as custom properties on its object: (property, label).
+PART_FACTS = [
+    ("part_id", "Number"),
+    ("part_name", "Name"),
+    ("part_aka", "Also called"),
+    ("part_system", "System"),
+    ("part_anchor", "Hangs from"),
+    ("part_src", "Source"),
+    ("part_note", "Note"),
+    ("part_desc", "What it does"),
+]
+
+
+def wrap(text: str, width: int) -> list[str]:
+    """Text cut into lines of at most `width` characters, at spaces (a panel label doesn't wrap)."""
+    lines: list[str] = []
+    line = ""
+    for word in text.split():
+        if line and len(line) + 1 + len(word) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = f"{line} {word}" if line else word
+    if line:
+        lines.append(line)
+    return lines
+
+
+def make_classes(drawing: Drawing) -> list[type]:
+    """The property group, operators and panels for one drawing."""
+    schema = drawing.SCHEMA
+    stored_defaults = defaults(schema)
+
+    def prop(entry: SchemaEntry) -> Any:
+        _folder, key, label, _d, lo, hi, _step, unit = entry
+        assert unit == "mm", f"{key}: no unit {unit!r}"
+        # With units, precision counts significant digits: 4 shows 651.6 mm.
+        return bpy.props.FloatProperty(
+            name=label, default=stored_defaults[key], min=lo * MM, max=hi * MM, step=1, precision=4,
+            subtype="DISTANCE", unit="LENGTH",
+        )  # fmt: skip
+
+    params_cls = type(
+        f"PIANO_PG_{drawing.NAME}", (bpy.types.PropertyGroup,), {"__annotations__": {e[1]: prop(e) for e in schema}}
+    )
+
+    class PIANO_OT_rebuild(bpy.types.Operator):
+        """Rebuild the drawing from the parameters (replaces any hand edits to its parts)"""
+
+        bl_idname = "piano.rebuild"
+        bl_label = "Rebuild"
+        bl_options = {"REGISTER", "UNDO"}
+
+        def execute(self, context: bpy.types.Context) -> OperatorResult:
+            build(drawing, scene_of(context))
+            return {"FINISHED"}
+
+    class PIANO_OT_reset(bpy.types.Operator):
+        """Set every parameter back to its default (then Rebuild to see it)"""
+
+        bl_idname = "piano.reset_params"
+        bl_label = "Reset parameters"
+        bl_options = {"REGISTER", "UNDO"}
+
+        def execute(self, context: bpy.types.Context) -> OperatorResult:
+            group = getattr(scene_of(context), prop_name(drawing))
+            for key, v in stored_defaults.items():
+                setattr(group, key, v)
+            return {"FINISHED"}
+
+    def camera_execute(self: Any, context: bpy.types.Context) -> OperatorResult:
+        cam = bpy.data.objects.get(self.name)
+        if cam is None:
+            return {"CANCELLED"}
+        scene_of(context).camera = cam
+        screen = context.screen
+        for area in screen.areas if screen else []:
+            space = area.spaces.active
+            if isinstance(space, bpy.types.SpaceView3D) and space.region_3d is not None:
+                space.region_3d.view_perspective = "CAMERA"
+        return {"FINISHED"}
+
+    # Built with type(), like the property group: Blender reads properties from __annotations__.
+    camera_cls = type(
+        "PIANO_OT_camera",
+        (bpy.types.Operator,),
+        {
+            "__doc__": "Look through one of the named views",
+            "__annotations__": {"name": bpy.props.StringProperty()},
+            "bl_idname": "piano.camera",
+            "bl_label": "View",
+            "execute": camera_execute,
+        },
+    )
+
+    class PianoPanel(bpy.types.Panel):
+        # A base for the tab's panels (not registered itself): the sidebar's Piano tab.
+        bl_space_type = "VIEW_3D"
+        bl_region_type = "UI"
+        bl_category = "Piano"
+
+    class PIANO_PT_main(PianoPanel):
+        bl_label = drawing.TITLE
+        bl_idname = "PIANO_PT_main"
+
+        def draw(self, context: bpy.types.Context) -> None:
+            layout = layout_of(self)
+            col = layout.column(align=True)
+            col.scale_y = 1.3
+            col.operator("piano.rebuild", icon="FILE_REFRESH")
+            layout.operator("piano.reset_params", icon="LOOP_BACK")
+            r = stored_report(scene_of(context))
+            if r is not None:
+                layout.label(text=f"Parts with a cited source: {r['sourced']} of {r['parts']}", icon="BOOKMARKS")
+
+    class PIANO_PT_part(PianoPanel):
+        bl_label = "Selected part"
+        bl_idname = "PIANO_PT_part"
+        bl_parent_id = "PIANO_PT_main"
+
+        def draw(self, context: bpy.types.Context) -> None:
+            layout = layout_of(self)
+            obj = context.active_object
+            if obj is None or obj.get("part_id") is None:
+                layout.label(text="Click a part to see what it is")
+                return
+            col = layout.column(align=True)
+            for key, label in PART_FACTS:
+                value = str(obj.get(key, ""))
+                if not value:
+                    continue
+                lines = wrap(value, 26)
+                row = col.split(factor=0.32)
+                row.label(text=label)
+                row.label(text=lines[0])
+                for more in lines[1:]:
+                    row = col.split(factor=0.32)
+                    row.label(text="")
+                    row.label(text=more)
+
+    class PIANO_PT_views(PianoPanel):
+        bl_label = "Views"
+        bl_idname = "PIANO_PT_views"
+        bl_parent_id = "PIANO_PT_main"
+
+        def draw(self, context: bpy.types.Context) -> None:
+            grid = layout_of(self).grid_flow(columns=2, align=True)
+            for name in drawing.CAMERAS:
+                op = grid.operator("piano.camera", text=name)
+                cast(Any, op).name = name  # the operator's own property
+
+    class PIANO_PT_measured(PianoPanel):
+        bl_label = "Measured (no sliders)"
+        bl_idname = "PIANO_PT_measured"
+        bl_parent_id = "PIANO_PT_main"
+        bl_options = {"DEFAULT_CLOSED"}
+
+        def draw(self, context: bpy.types.Context) -> None:
+            r = stored_report(scene_of(context))
+            if not r:
+                layout_of(self).label(text="Rebuild to measure")
+                return
+            col = layout_of(self).column(align=True)
+            for label, v, unit in r["derived"]:
+                row = col.split(factor=0.7)
+                row.label(text=label)
+                row.label(text=f"{v:.1f} {unit}")
+
+    def folder_drawer(keys: list[str]) -> Callable[[Any, bpy.types.Context], None]:
+        def draw(self: Any, context: bpy.types.Context) -> None:
+            group = getattr(scene_of(context), prop_name(drawing))
+            layout = layout_of(self)
+            layout.use_property_split = True
+            layout.use_property_decorate = False
+            col = layout.column(align=True)
+            for k in keys:
+                col.prop(group, k)
+
+        return draw
+
+    folders = list(dict.fromkeys(e[0] for e in schema))
+    folder_panels = [
+        type(
+            f"PIANO_PT_params_{i}",
+            (PianoPanel,),
+            {
+                "bl_label": folder,
+                "bl_idname": f"PIANO_PT_params_{i}",
+                "bl_parent_id": "PIANO_PT_main",
+                "draw": folder_drawer([e[1] for e in schema if e[0] == folder]),
+            },
+        )
+        for i, folder in enumerate(folders)
+    ]
+    return [
+        params_cls, PIANO_OT_rebuild, PIANO_OT_reset, camera_cls,
+        PIANO_PT_main, *folder_panels, PIANO_PT_part, PIANO_PT_views, PIANO_PT_measured,
+    ]  # fmt: skip
+
+
+def register(drawing: Drawing) -> list[type]:
+    """Registers the drawing's Piano tab and its Scene property. Returns the registered classes."""
+    classes = make_classes(drawing)
+    for c in classes:
+        bpy.utils.register_class(c)
+    setattr(bpy.types.Scene, prop_name(drawing), bpy.props.PointerProperty(type=classes[0]))
+    return classes

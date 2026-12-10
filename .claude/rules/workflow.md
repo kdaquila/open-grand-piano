@@ -1,0 +1,8 @@
+# Working agreements (every session)
+
+- One plan step at a time, on its own branch with its own PR, in a sibling worktree (the owner's main checkout stays on `main`). Stop for the owner's review, and never merge without their go-ahead.
+- Before handing over a PR that changes code, run `/code-review` on it, after `uv run piano check` and `uv run piano section --selftest` pass. Fix what it finds that's real, rerun both, and say in the handover what it found and what changed. Docs-only PRs don't need it.
+- Discuss assumptions and open decisions before implementing, **one question at a time**, each with a recommendation.
+- When a step settles or changes a decision, update the README and `docs/plan/` in the same PR.
+- Check facts about pianos, Blender, its Python API and other tools against current sources before stating them.
+- Commits use the repo's git config (GitHub noreply email). Never commit secrets.
