@@ -13,10 +13,12 @@ Before modelling real objects, the model gets the renderer and the materials the
 - `uv run cabinet check` and `uv run cabinet grand --selftest` pass.
 
 ## 1.2 A procedural material kit
+**Status (2026-12-09): merged unfinished.** The kit, the Materials panel and the two devices are in; the owner's photos and the tuning against them are still to do, whenever the work comes back to this step.
+
 - **The rule widens:** the scripts may build shader node trees with Blender's procedural texture nodes (noise, Voronoi, gradients, colour ramps, maths, bump), still written out in the script, so the result is known from the text. `.claude/rules/blender-models.md` and the README's *Used* list say so.
 - **Base materials from physical values:** colour, roughness and reflectivity as the real material has them (most plastics reflect about 4% of light head-on, for example).
 - **Layers on top**, each a helper in the kit that any material can take, each with sliders for its strength, scale and where it sits:
-  - **Smudges and fingerprints:** patches where the roughness changes, which show only where light glances off.
+  - **Smudges and fingerprints:** patches of oil that are rougher and scatter a faint grey haze, so on dark glass they show from most angles, and most where light glances off.
   - **Wear:** smoother, shinier spots where hands touch, along exposed edges.
   - **Dust:** a faint layer on upward faces, more in corners.
   - **Fine bump:** a surface's own texture, such as moulded plastic.
