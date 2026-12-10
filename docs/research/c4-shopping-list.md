@@ -1,0 +1,88 @@
+# Middle C's shopping list
+
+Every value step 1.2 needs to draw middle C's string path (C4, note 40), and what the first search found
+(2026-12-10). Each value ends up **sourced** (a publication, with the piano it was measured on), **designed**
+(our choice, with the reason) or an **estimate** (still open).
+
+The reference piano is our own design, starting from a concert-size grand. Values measured on a maker's
+piano are starting points, not claims about that piano.
+
+**How strong each source is:**
+- **A:** a research publication, or a maker's own specification
+- **B:** a supplier's catalogue or guide, or a historical text
+- **C:** a technician's forum post, or a background statement in a patent
+
+**Status:**
+- **found:** a value for C4, or for the middle register of a grand
+- **partial:** a general range, or a value from another piano or register
+- **gap:** nothing citable yet
+
+## The string
+| # | Value | Status | What was found | Source |
+|---|---|---|---|---|
+| 1 | Speaking length | found | 657 mm (Steinway D) | A: [RT-425] app. A |
+| 2 | Wire diameter | found | 1.006 mm, steel (Steinway D) | A: [RT-425] app. A |
+| 3 | Tension | found | 741 N (Steinway D) | A: [RT-425] app. A |
+| 4 | Strings in the unison, and their spacing | partial | three strings in the tenor and treble; spacing **gap** | A: [Yamaha] |
+| 5 | Note-to-note spacing (C4's share of the string band) | partial | about 13.2 mm between notes on a bridge (Steinway L or O, register not given) | C: [Yun] |
+
+## In front of the speaking length
+| # | Value | Status | What was found | Source |
+|---|---|---|---|---|
+| 6 | Front termination at C4 | found | an agraffe: agraffes serve the bass and middle, a capo bar the upper treble. **Gap:** the note where a concert grand changes over | A: [Yamaha]; B: [White] ch. X |
+| 7 | Agraffe: hole, height, where the speaking length starts | partial | the speaking length starts about 1.5 mm inside the agraffe (early Steinway grands); the hole rises toward the tuning pins, and the string bears on its top. **Gap:** the hole's diameter and its height above the plate | B: [Shull]; B: [White] ch. X |
+| 8 | Front segment: length, and the angle the wire comes down to the agraffe | gap | only that the tuning pins sit higher than the agraffes | B: [White] ch. X |
+| 9 | Counter-bearing and understring felt: where they sit | gap | only that the counter-bearing sets the wire's angle at the pin | C: [PTG coils] |
+| 10 | Tuning pin: diameter, height, distance from the agraffe | partial | standard sizes 7.0–7.8 mm (0.276–0.307 in); a 7.1 mm pin used to restring what is probably a Steinway D. **Gap:** height and distance | B: [Pin sizes]; C: [PTG coils] |
+
+## The hammer and the damper
+| # | Value | Status | What was found | Source |
+|---|---|---|---|---|
+| 11 | Strike point | found, with a caveat | 79 mm (Steinway D), 1/8.3 of the speaking length; RT-425 doesn't say what it's measured from. The usual practice: 1/7 to 1/9 of the speaking length, measured from the agraffe's centre, in the lower half of the compass | A: [RT-425]; B: [WNG] p. 13; A: [Conklin strike] |
+| 12 | Hammer mass | found, as a model | 8.71 g, from RT-425's fitted formula, not a weighed hammer. Grands range from about 12 g (bass) to 6 g (treble) | A: [RT-425] §3.1; A: [Hall] |
+| 13 | Hammer head: felt height and width, striking face | partial | heads 12 mm wide and 75–85 mm long (Renner's hammers for Steinway C and D). **Gap:** felt height and thickness, and the striking face's radius | B: [Renner] |
+| 14 | Blow distance, let-off, shank | found | blow distance 46 mm and let-off 1.0–1.5 mm in the middle (Shigeru Kawai grands); 45–47 mm is typical. **Gap:** the shank's length to the strike point | A: [Kawai] p. 15–17; A: [Askenfelt timing] |
+| 15 | Damper: where it touches the string, and its felt | gap | only its timing: dampers start to lift when the hammer is 23 mm (half the blow distance) from the string | A: [Kawai] p. 23–25 |
+
+## The bridge and behind it
+| # | Value | Status | What was found | Source |
+|---|---|---|---|---|
+| 16 | Bridge: height and cap width at C4 | partial | treble bridges are usually 3–4 cm high and 2.5–3.5 cm wide; Steinway's are vertically laminated maple with a solid maple cap | A: [Ege] §1; A: [Steinway] |
+| 17 | Bridge pins: diameter, spacing, side bearing | partial | side bearing about 15°, pins driven about 15° from vertical, pin sets 2.0–3.1 mm. **Gap:** which diameter the middle register uses, and the spacing between pins | C: [Dain]; B: [WNG parts] |
+| 18 | Downbearing | found | tenor 0.8–1.2° and treble 1–1.5° (Steinway's targets, as a technician recalls them); 1° at the middle of the long bridge (one rebuilder's target) | C: [PTG downbearing] |
+| 19 | Rear segment: length, and its felt | gap | only for a rebuilt Steinway D's tuned treble, which doesn't reach C4 | |
+| 20 | Hitch pin: diameter and height | gap | | |
+
+## Heights
+| # | Value | Status | What was found | Source |
+|---|---|---|---|---|
+| 21 | The string plane's height above the key bed | found | 194 mm (7-5/8 in) on a Steinway D, near note 62, quoted as the maker's figure; some Ds were measured at 197 mm in the middle. The prototype has 211.5 mm | C: [PTG stack height] |
+| 22 | The string's height above the soundboard at the bridge | gap | follows from the bridge's height (16) once the pins are known | |
+
+## Leads not followed yet
+- **Conklin, "Design and tone in the mechanoacoustic piano", parts I–III,** JASA 1996. Paywalled; probably the best published source on scale design.
+- **Askenfelt and Jansson's JASA papers** on the action and hammers (1990–93), and **Reblitz, *Piano Servicing, Tuning, and Rebuilding*** (lending only).
+- **Steinway's regulation guide**, said to give a blow distance of 1-7/8 in (47.6 mm) for models C and D. The page refused to load, so it's unconfirmed.
+- **The Smithsonian's Steinway Diary,** said to cover where capo bars replaced agraffes on 1878–84 Ds. The site was down.
+- **Igrec, *Pianos Inside Out*** (owner's copy): likely to cover the agraffe, the counter-bearing, the bridge and the dampers.
+
+## Sources
+- [RT-425]: J. Chabassier, M. Duruflé, *Physical parameters for piano modeling*, INRIA technical report RT-0425, 2012. hal-00688679.
+- [Yamaha]: Yamaha, *Musical Instrument Guide: the structure of the piano*. https://www.yamaha.com/en/musical_instrument_guide/piano/mechanism/mechanism004.html
+- [White]: W. B. White, *Theory and Practice of Piano Construction*, 1906, ch. X. Project Gutenberg 57354.
+- [Shull]: Shull Piano, *Data collection sheet*. http://www.shullpiano.com/html/body_data_collection_sheet.html
+- [Yun]: Yun's Piano Service, *Bridge pin marking and drilling*, 2023. https://www.yunspianoservice.com/shop-notes/bridge-pin-pattern-and-drilling
+- [Pin sizes]: Steve's Piano Service, tuning pin size chart. https://stevespianoservice.com/pinsize.htm
+- [PTG coils]: PTG forum, *Coils… and more coils*, 2022. https://my.ptg.org/discussion/coilsand-more-coils
+- [WNG]: Wessell, Nickel & Gross, *Key and action scale stick from the strings at the strike line* (PDF guide).
+- [WNG parts]: Wessell, Nickel & Gross, technicians' parts catalogue. https://technicians.wessellnickelandgross.com/other-parts/
+- [Conklin strike]: H. Conklin, "Where should the hammer strike?", in A. Askenfelt (ed.), *Five Lectures on the Acoustics of the Piano*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/conklin/whereshould.html
+- [Hall]: D. Hall, "Piano string excitation", in *Five Lectures*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/hall/hall.html
+- [Askenfelt timing]: A. Askenfelt, E. Jansson, "Timing in the piano action", in *Five Lectures*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/askenflt/timing.html
+- [Renner]: Renner USA, *Renner new Hamburg hammers C/D*. https://rennerusa.com/online-store/Renner-NEW-Hamburg-hammers-C-D-p548455277
+- [Kawai]: Kawai, *Grand Piano Regulation Manual* (Shigeru Kawai), English edition. https://portal.kawaius.com/api/media/file/Kawai_Grand_Piano_Regulation_Manual_EN.pdf
+- [Ege]: K. Ege, X. Boutillon, M. Rébillat, "Vibroacoustics of the piano soundboard", *J. Sound Vib.*, 2013. arXiv:1212.2323
+- [Steinway]: Steinway & Sons, model S page (bridge construction).
+- [Dain]: R. J. Dain, US patent 7,884,271 B2, 2011 (background section).
+- [PTG downbearing]: PTG forum, *downbearing heresy*, posts by D. Love and T. Wright, 2026.
+- [PTG stack height]: PTG forum, *action stack height*, posts by N. Gravagne and K. Roeder, 2023.
