@@ -4,6 +4,10 @@ Ported as they were from the first prototype (an original SVG drawing laid out l
 section in Mario Igrec's *Pianos Inside Out*, pp. 22-23), so every shape is still a fixed estimate. Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it until it is made parametric.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
+
+A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as
+the axes say. It goes when the shell is drawn from sourced dimensions (plan step 1.4); until then,
+measure along x from the key slip's face, not from 0.
 """
 
 from model.section_types import Part

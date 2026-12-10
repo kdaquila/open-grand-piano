@@ -78,7 +78,7 @@ class Drawing(Protocol):
 
 MM = 0.001  # metres in a millimetre
 LAYER = 0.1  # mm of depth between one part and the next drawn over it
-SHAPE_LAYER = 0.01  # mm of depth between one shape of a part and the next
+SHAPE_LAYER = 0.01  # mm of depth between one outline of a part and the next (so at most 9: model/validate.py)
 
 
 def at(x: float, y: float, depth: float = 0.0) -> Vec3:

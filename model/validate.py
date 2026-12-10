@@ -13,6 +13,10 @@ from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets
 from model.shapes import Line, loop_area, outlines
 
+# Each outline of a part sits a little nearer the viewer than the last (blender/kit.py: LAYER, SHAPE_LAYER):
+# more than this many would reach the next part's depth.
+MAX_OUTLINES = 9
+
 
 def problems() -> list[str]:
     found: list[str] = []
@@ -34,6 +38,8 @@ def problems() -> list[str]:
             found.append(f"{where}: no source (write 'estimate' if it has none)")
         if not p.shapes:
             found.append(f"{where}: no shapes")
+        if sum(len(outlines(s)) for s in p.shapes) > MAX_OUTLINES:
+            found.append(f"{where}: more than {MAX_OUTLINES} outlines (split it, or space the parts further apart)")
         for i, s in enumerate(p.shapes):
             if s.m not in MATERIALS:
                 found.append(f"{where}, shape {i + 1}: no material {s.m!r}")

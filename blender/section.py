@@ -64,7 +64,7 @@ def measure(P: kit.Params) -> kit.Report:
                 xs.extend(x for x, _ in loop)
                 ys.extend(y + moved[part.anchor] for _, y in loop)
     derived.append(["Length, key slip to tail", max(xs) - min(xs), "mm"])
-    derived.append(["Height, floor to the top of the lid", max(ys), "mm"])
+    derived.append(["Height, floor to the highest point (the lid hinge)", max(ys), "mm"])
     return {"derived": derived, "sourced": section.sourced(), "parts": len(PARTS)}
 
 

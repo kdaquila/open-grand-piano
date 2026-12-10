@@ -119,15 +119,19 @@ TOKEN = re.compile(r"[MLQCZ]|-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?")
 
 def path_loops(d: str) -> list[Loop]:
     """A path's subpaths as point lists, its curves cut into straight steps."""
+    if re.search(r"[^MLQCZ\d\s,.\-]", d) or not d.lstrip().startswith("M"):
+        raise ValueError(f"a path must start with M and use only M, L, Q, C and Z with x,y pairs: {d}")
     loops: list[Loop] = []
     command = ""
     points: list[Point] = []
     for token in TOKEN.findall(d):
         if token in "MLQCZ":
             command = token
-            # A subpath starts at M; after Z, any further points start a new one.
-            if command == "M" or (command == "Z" and loops and loops[-1]):
+            if command == "M":
                 loops.append([])
+            elif command == "Z" and loops and loops[-1]:
+                # After Z, drawing goes on from the subpath's start, as a new subpath.
+                loops.append([loops[-1][0]])
             continue
         x, y = (float(v) for v in token.split(","))
         points.append((x, y))
@@ -141,9 +145,8 @@ def path_loops(d: str) -> list[Loop]:
             start = loop[-1]
             loop.extend(bezier([start, *points], CURVE_STEPS)[1:])
         points = []
-    if re.search(r"[^MLQCZ\d\s,.\-]", d):
-        raise ValueError(f"path has commands outside M, L, Q, C and Z: {d}")
-    return [loop for loop in loops if loop]
+    # (A Z at the very end leaves a subpath holding only its start point: not a loop.)
+    return [loop for loop in loops if len(loop) > 1]
 
 
 def bezier(control: list[Point], steps: int) -> list[Point]:
