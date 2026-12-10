@@ -1,0 +1,24 @@
+# Python: the environment uv makes, caches and bytecode
+.venv/
+__pycache__/
+.ruff_cache/
+.mypy_cache/
+
+# Blender files: a .blend is a proposal, never the design
+*.blend
+*.blend1
+
+# Renders and screenshots made while working (pictures that belong in the repo are added by name)
+*.png
+*.jpg
+
+# Claude Code: personal settings and notes (shared settings, rules and CLAUDE.md are committed)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
