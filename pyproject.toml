@@ -1,0 +1,57 @@
+# The reference piano's tools. Blender draws the model (blender/) with its own bundled Python (3.13
+# in Blender 5.3), so nothing here is installed into Blender. This environment holds the command
+# line (`uv run piano ...`, src/grandpiano) and the checks: formatting and linting with ruff, types
+# with mypy against stubs of Blender's Python API (fake-bpy-module), and the model's own data.
+[project]
+name = "open-grand-piano"
+version = "0.1.0"
+description = "An open, cited, parametric model of a grand piano: a 2D section first, then 3D"
+license = "MIT AND CC-BY-4.0"
+license-files = ["LICENSE", "LICENSE-MODEL.txt"]
+requires-python = "==3.13.*"
+dependencies = []
+
+[project.scripts]
+piano = "grandpiano.cli:main"
+
+[dependency-groups]
+dev = [
+    # Stubs from Blender's daily build (there is no 5.3-specific package yet); the headless
+    # runs remain the final word on what 5.3 accepts.
+    "fake-bpy-module==20261031",
+    "mypy==2.4.1",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "grandpiano"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL"]
+# Geometry code: many arguments, branches and statements, and magic numbers (the model's own
+# dimensions) are the point. RUF012: Blender's classes declare bl_options as plain class sets.
+ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC0415", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+# The parts' data: a path's outline is one string, however long.
+"model/section_parts.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+# blender/ modules import each other by bare name, as Blender runs them from their folder.
+known-first-party = ["kit", "section", "main", "selftest", "grandpiano", "model"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+# blender/ modules import each other by bare name (Blender runs main.py with blender/ on sys.path),
+# and import the model as the package `model` (the repository's root is on sys.path too).
+mypy_path = "blender"
+files = ["model", "blender/kit.py", "blender/section.py", "blender/selftest.py", "blender/main.py", "src/grandpiano"]

@@ -1,5 +1,76 @@
 # open-grand-piano
 
-An open, cited, parametric model of a grand piano: a 2D section first, then 3D.
+An open, cited, parametric model of a grand piano.
 
-Licensing: the code is MIT ([LICENSE](LICENSE)); the model itself, its dimensions, drawings, renders and docs are [CC BY 4.0](LICENSE-MODEL.txt).
+The grand piano is more than three centuries old, yet the details of how one is built are surprisingly hard to find. Makers keep their scale designs as trade secrets, published sources each cover one corner of the instrument, and most of the know-how lives with a small community of rebuilders and technicians. This project gathers what can be found into one open reference piano. Every part is drawn, every dimension says where it comes from, and anyone can use it, check it and improve it.
+
+It starts as a 2D section (a slice through the piano along one string) and grows into a 3D model. The same dimensions feed physical simulations of the instrument (finite-element models of its strings and soundboard) and, one day, a virtual instrument built from them.
+
+## Where it stands
+
+- **The section, ported:** all 159 parts of a grand piano, from the key slip to the tail and from the floor to the lid, drawn flat in Blender. They come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and **every shape is still an estimate**. The Piano tab says how many parts have a cited source (none yet).
+- **Next:** the parts along the string are drawn from sourced, cited parameters, starting with what the FEM studies need. See [the plan](docs/plan/README.md).
+
+## What's in the repository
+
+| Folder | What it holds | License |
+|---|---|---|
+| `model/` | The piano's definition: its parts, their shapes in millimetres, the anchors they hang from, and where each value comes from. Plain Python with no Blender, so anything can read it. | CC BY 4.0 |
+| `blender/` | Draws the model in Blender, with a Piano tab of sliders, and tests it. | MIT |
+| `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
+| `docs/` | The [glossary](docs/glossary.md), the [plan](docs/plan/README.md), and [research notes](docs/research/). | CC BY 4.0 |
+| `references/` | The owner's own reference photos (see its README). | CC BY 4.0 |
+
+**Licensing:** the code is MIT ([LICENSE](LICENSE)). The model itself (its dimensions, drawings, renders and docs) is [CC BY 4.0](LICENSE-MODEL.txt): use it for anything, commercial work included, as long as you credit this project. Bare measurements are facts and belong to no one; the license covers the drawings and the way the model is put together.
+
+## Sources and honesty
+
+- **Every part has a source:** a citation (title, publisher, page or URL) or the word *estimate*. A note gives the caveats, such as "Model M only" or "a typical range". Estimates are fine; unmarked guesses are not.
+- **Original drawings only.** The parts are drawn from dimensions, never traced from a book's or a maker's illustration. Books and online pictures are references: they're cited or linked, never copied into the repository. Only the owner's own photos are committed (see [references/README.md](references/README.md)).
+- **One name per part.** The [glossary](docs/glossary.md) sets the names, with the other names each part goes by.
+
+## The section
+
+A slice along middle C (C4), the string the FEM studies model, seen from the bass side with the keyboard on the right.
+
+- **Axes:** millimetres; x from the front face of the key slip towards the tail, y up from the floor. In Blender (metres) the section lies in the plane x = 0, with y towards the tail and z up, so the 3D model can grow around it.
+- **Systems:** case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs. Each is a collection in Blender's Outliner, so it can be hidden on its own.
+- **Anchors:** each part hangs from an anchor (the key bed, the white keys, the strings or the lid, each measured from the one below, or the floor) and moves with it until it's drawn from parameters of its own. Moving an anchor before its neighbours are parametric opens gaps in the drawing; that's expected, and it shows what still has to be tied together.
+
+## Opening it
+
+You need [Blender](https://www.blender.org/) 5.3 or newer and [uv](https://docs.astral.sh/uv/). From the repository:
+
+```powershell
+uv run piano section
+```
+
+Blender opens with the section built and the **Piano tab** in the sidebar (press N if it's hidden):
+
+- **Rebuild** and **Reset parameters**, and how many parts have a cited source.
+- **Anchors:** the sliders, in millimetres. Change one, then Rebuild.
+- **Selected part:** click a part in the drawing to see its number, names, system, anchor, source and what it does.
+- **Views:** the whole piano, the keys and action, the string path, the pedals.
+- **Measured:** what the build measured: the anchors' heights above the floor, the overall length and height.
+
+Headless, for a picture or the numbers:
+
+```powershell
+uv run piano section --render out.png --view "String path"
+```
+
+```powershell
+uv run piano section --report --set keyBed=660
+```
+
+The options are listed in [blender/main.py](blender/main.py). Blender is found under Program Files, or through the `BLENDER` environment variable.
+
+## Checking it
+
+- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines, a source on every part, and a glossary that matches.
+- `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless and then in a window driven by simulated input. Every slider at its minimum and maximum must build valid parts and move exactly the parts hanging from it.
+- `uv run piano format`: formats the Python.
+
+## Used and not used in Blender
+
+The script is the only source of truth: every part is a mesh whose vertices it writes out. No modifiers, Geometry Nodes, constraints or drivers, so the script says exactly what each object is. A `.blend` file is never committed.
