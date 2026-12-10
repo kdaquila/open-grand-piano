@@ -104,7 +104,11 @@ PARAMS: list[Param] = [
         f"{PIO}, pp. 48-49, 418; {PTG_DOWNBEARING}",
         "front plus rear bend at the bridge; 0.5° in the tenor to 1.5° in the treble, about 1° on average",
     ),
-    Param("rearLength", "Rear segment, to the hitch pin", 180, 50, 300, "mm", "sourced", POSTER, "Steinway D, C4"),
+    Param(
+        "rearLength", "Rear segment, to the hitch pin", 130, 50, 300, "mm", "designed", POSTER,
+        "the rear bridge pin to the hitch pin: about 180 mm on a Steinway D (a tuned duplex), 110-170 mm on a "
+        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them",
+    ),
 ]  # fmt: skip
 
 # The plate anchor's drawn height (section.ANCHORS: the key bed's 651.6 mm plus the plate's 211.5),
@@ -126,7 +130,7 @@ REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mi
 COLLAR = 12.0  # the agraffe's round collar, across (estimate from the Bolduc photo)
 HEAD = 10.5  # the agraffe's square head, across and high (measured on the Bolduc photo)
 HOLE_UP = 3.5  # the agraffe's hole above the head's bottom, to the string's centre (Bolduc photo)
-RIDGE = 12.0  # the counter-bearing's width at the plate (estimate)
+RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
 WEB_BEFORE = 40.0  # the plate's hitch-pin web starts this far in front of the hitch pin (estimate)
 WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
@@ -250,14 +254,16 @@ def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: f
     )  # fmt: skip
 
 
-def bump(x: float, w: float, base: float, top: float, m: str) -> Path:
-    """A rounded ridge w wide on a surface at height base, peaking at top over x."""
-    # A cubic's middle sits 3/4 of the way to its control points' height.
-    c = base + (top - base) / 0.75
-    return Path(
-        f"M {x - w / 2:.4f},{base:.4f} C {x - w / 4:.4f},{c:.4f} {x + w / 4:.4f},{c:.4f} {x + w / 2:.4f},{base:.4f} Z",
-        m,
-    )
+def hump(x: float, centre: float, w: float, h: float) -> float:
+    """A smooth rib's height at x: h at the centre, falling to 0 (with no step or kink) w/2 either side."""
+    d = abs(x - centre)
+    return h * (1 + math.cos(math.pi * d / (w / 2))) / 2 if d < w / 2 else 0.0
+
+
+def samples(x0: float, x1: float, keep: tuple[float, ...] = (), step: float = 1.0) -> list[float]:
+    """Points from x0 to x1 about step apart, plus any in keep that fall between them."""
+    n = max(1, math.ceil((x1 - x0) / step))
+    return sorted({x0 + (x1 - x0) * i / n for i in range(n + 1)} | {k for k in keep if x0 < k < x1})
 
 
 def band(f: Callable[[float], float], xs: list[float], below: float, above: float, m: str) -> Poly:
@@ -290,12 +296,20 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     # Where the middle pin's axis is at the coil's height (it leans back).
     x_coil = xT - math.tan(math.radians(TUNING_PIN_TILT)) * (yT - PLATE_Y)
 
-    felt_x = sorted(
-        {xA - v["feltTo"], xA - v["feltFrom"]}
-        | ({xC} if v["feltFrom"] < v["counterBearingAt"] < v["feltTo"] else set())
-    )
+    # The counter-bearing: a rounded rib cast into the plate. The understring felt lies on the plate
+    # and over the rib, and the string bears on the felt at the rib's crest.
     on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
-    ridge_top = yC - r - (FELT if on_felt else 0.0)
+    rib_h = yC - r - (FELT if on_felt else 0.0) - PLATE_Y
+
+    def plate_top(x: float) -> float:
+        return PLATE_Y + hump(x, xC, RIDGE, rib_h)
+
+    rib_x = samples(xC - RIDGE / 2, xC + RIDGE / 2, (xC,))
+    rib = Poly(tuple((x, plate_top(x)) for x in rib_x), "iron")
+    felt_x = samples(xA - v["feltTo"], xA - v["feltFrom"], (xC,))
+    felt = Poly(
+        (*((x, plate_top(x)) for x in felt_x), *((x, plate_top(x) + FELT) for x in reversed(felt_x))), "felt_red"
+    )
 
     x_web = xH - WEB_BEFORE
     plate_front = Poly(
@@ -341,7 +355,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
             "plate",
             "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
             "through the understring felt.",
-            (bump(xC, RIDGE, PLATE_Y, ridge_top, "iron"),),
+            (rib,),
             "design",
             f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
         ),
@@ -365,7 +379,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         ),
         "62A": like(
             "62A",
-            (band(g.front_y, felt_x, r + FELT, -r, "felt_red"),),
+            (felt,),
             POSTER,
             f"Its span is measured on the poster; its thickness ({FELT:g} mm) is an estimate.",
         ),
