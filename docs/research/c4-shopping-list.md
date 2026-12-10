@@ -104,7 +104,7 @@ Measured by us on 2026-12-10, from top-down photos of three concert and semi-con
 - [Renner]: Renner USA, *Renner new Hamburg hammers C/D*. https://rennerusa.com/online-store/Renner-NEW-Hamburg-hammers-C-D-p548455277
 - [Renner cat]: Renner USA, *Master catalog 2026*: shanks and flanges p. 8, grand hammer specifications p. 20–21, damper felts p. 28–29. https://rennerusa.com/renner-usa-master-catalog-2026.pdf
 - [Petrof parts]: Petrof, *Upright and grand piano spare parts* (names and pictures only). https://www.petrof.com/data/filecache/ec/Upright-and-grand-piano-spare-parts.pdf
-- [Agraffe photo]: a piano-supply product page, *Steinway agraffes (complete set)*, part 4053-S07 (link to be added).
+- [Agraffe photo]: a piano-supply product page, *Steinway agraffes (complete set)*, part 4053-S07, Pianos Bolduc. https://shop.pianosbolduc.com/products/steinway-agraffes-complete-set
 - [Kawai]: Kawai, *Grand Piano Regulation Manual* (Shigeru Kawai), English edition. https://portal.kawaius.com/api/media/file/Kawai_Grand_Piano_Regulation_Manual_EN.pdf
 - [Ege]: K. Ege, X. Boutillon, M. Rébillat, "Vibroacoustics of the piano soundboard", *J. Sound Vib.*, 2013. arXiv:1212.2323
 - [Steinway]: Steinway & Sons, model S page (bridge construction).
