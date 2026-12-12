@@ -22,8 +22,19 @@ CAMERAS: kit.Cameras = {
     "String path": (780.0, 850.0, 1150.0),
     "String's front": (370.0, 862.0, 260.0),
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
+    "Hammer and string": (430.0, 812.0, 270.0),
+    "String path and hammer": (950.0, 818.0, 1500.0),
     "Pedals": (500.0, 330.0, 1150.0),
 }
+
+# The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
+# on, and the hammer with its shank and flange.
+VIEW_PARTS: kit.ViewParts = {
+    "String path and hammer": {
+        "44", "45", "46", "47", "48", "48A", "62", "62A", "62B", "63", "64", "71", "73", "73B", "77", "79", "80",
+        "81", "82",
+    },
+}  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 
@@ -38,9 +49,16 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
         c = bpy.data.collections.new(label)
         root.children.link(c)
         collections[key] = c
+    objects: dict[str, bpy.types.Object] = {}
     for i, part in enumerate(section.parts(P.as_dict())):
         loops = section.part_outlines(part, moved[part.anchor])
         obj = kit.flat_object(f"{part.id} {part.name}", loops, i * kit.LAYER, mats, collections[part.system])
+        objects[part.id] = obj
+        if part.parent:
+            # Fixed to its parent (the hammer's head and felt to its shank), staying where it's drawn.
+            parent = objects[part.parent]
+            obj.parent = parent
+            obj.matrix_parent_inverse = parent.matrix_basis.inverted()  # matrix_world is stale until an update
         facts = {
             "part_id": part.id, "part_name": part.name, "part_aka": part.aka,
             "part_system": dict(SYSTEMS)[part.system], "part_anchor": ANCHOR_LABELS[part.anchor],
@@ -64,7 +82,6 @@ def measure(P: kit.Params) -> kit.Report:
     for a in ANCHORS:
         derived.append([f"{a.label}, above the floor", drawn_height(a.key) + moved[a.key], "mm"])
     derived.extend(string_path.measured(values))
-    derived.append(["Blow distance as drawn (the ported hammer to the string)", blow_distance(values, moved), "mm"])
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:
@@ -84,13 +101,3 @@ def drawn_height(key: str) -> float:
         return 0.0
     a = next(a for a in ANCHORS if a.key == key)
     return a.drawn + drawn_height(a.parent)
-
-
-def blow_distance(values: dict[str, float], moved: dict[str, float]) -> float:
-    """From the ported hammer's top (part 48, which hangs from the white keys) up to the string at
-    the strike point. The hammer is drawn from sources in a later step; until then this shows how far
-    the ported action is from the string path."""
-    hammer = next(p for p in section.PARTS if p.id == "48")
-    top = max(y for s in hammer.shapes for loop in outlines(s) for _, y in loop) + moved[hammer.anchor]
-    g = string_path.geometry(string_path.defaults() | {k: v for k, v in values.items() if k in section.KEYS})
-    return g.speaking_y(g.A[0] + string_path.STRIKE) + moved["plate"] - top

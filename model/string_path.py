@@ -20,7 +20,7 @@ from typing import Literal
 
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Line, Path, Point, Poly, Rect, Shape, outlines
+from model.shapes import Circle, Line, Path, Point, Poly, Rect, Shape, outlines
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -30,6 +30,11 @@ Kind = Literal["sourced", "designed"]
 RT425 = "J. Chabassier, M. Duruflé, Physical parameters for piano modeling, INRIA RT-0425, 2012, app. A"
 PIO = "M. Igrec, Pianos Inside Out, Inside Out Publishing, 2013"
 POSTER = "Steinway Model D poster, yost.com/art/steinway (measured, read 2026-12-09)"
+OWNER = "the owner's design, 2026-12-11"
+RENNER_CAT = "Renner USA, Master catalog 2026, rennerusa.com/renner-usa-master-catalog-2026.pdf (read 2026-12-10)"
+RENNER_DIAGRAM = (
+    "Renner USA, Selecting Replacement Hammers, grand hammer diagram, rennerusa.com/?p=290 (measured, read 2026-12-10)"
+)
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
 
 
@@ -83,7 +88,8 @@ PARAMS: list[Param] = [
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param(
         "damperAt", "Damper, behind the agraffe", 115, 95, 200, "mm", "designed", POSTER,
-        "clear of the hammer's head (the strike point, 79 mm, plus half its 30 mm), inside the photographed "
+        "clear of the hammer's head at the default strike point (79 mm, plus half its 30 mm; it doesn't follow "
+        "the strikePoint slider), inside the photographed "
         "50-170 mm",
     ),
     Param(
@@ -104,7 +110,51 @@ PARAMS: list[Param] = [
         f"{PIO}, pp. 48-49, 418; {PTG_DOWNBEARING}",
         "front plus rear bend at the bridge; 0.5° in the tenor to 1.5° in the treble, about 1° on average",
     ),
-    Param("rearLength", "Rear segment, to the hitch pin", 180, 50, 300, "mm", "sourced", POSTER, "Steinway D, C4"),
+    Param(
+        "strikePoint", "Strike point, behind the agraffe", 79, 50, 120, "mm", "sourced", RT425,
+        "app. A (Steinway D, C4): 1/8.3 of the speaking length, inside Igrec's 1/8-1/15 for the middle "
+        f"({PIO}, p. 73)",
+    ),
+    Param(
+        "blowDistance", "Blow distance, the hammer at rest", 47, 40, 55, "mm", "sourced",
+        f"{PIO}, pp. 170-172 (Table 6); Kawai regulation manual, pp. 15-17 (46 mm)",
+        "from the crown to the string, 45-48 mm in grands",
+    ),
+    Param(
+        "hammerDistance", "Hammer, out along the shank", 131.5, 115, 150, "mm", "sourced",
+        f"{PIO}, pp. 170-172 (Table 6)",
+        "the flange's centre pin to the head's axis (the molding's middle)",
+    ),
+    Param(
+        "bore", "Hammer bore, crown to the shank", 54, 46, 64, "mm", "sourced", f"{RENNER_CAT}, p. 21",
+        "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4",
+    ),
+    Param(
+        "shankThickness", "Hammer shank, square", 12.7, 8, 16, "mm", "designed", OWNER,
+        "1/2 inch square, edges rounded over; soft maple",
+    ),
+    Param(
+        "headLength", "Hammer head, length", 63.5, 55, 80, "mm", "designed", OWNER,
+        "2 1/2 inches, rear face to the end's tip, so the bore comes out at the sourced 54 mm",
+    ),
+    Param(
+        "headThickness", "Hammer head, thickness along the string", 12.7, 8, 20, "mm", "designed", OWNER,
+        "1/2 inch; its striking end is a half-round of half this",
+    ),
+    Param(
+        "feltThickness", "Hammer felt, thickness", 9.5, 5, 15, "mm", "designed", OWNER,
+        "3/8 inch, before it's wrapped; with the head's half-round end it gives the crown a 15.9 mm radius, "
+        "blunter than the about 11 mm of commercial hammers",
+    ),
+    Param(
+        "feltLength", "Hammer felt, length before the wrap", 63.5, 45, 90, "mm", "designed", OWNER,
+        "2 1/2 inches along the felt's middle: round the end, then straight down both sides of the head",
+    ),
+    Param(
+        "rearLength", "Rear segment, to the hitch pin", 130, 50, 300, "mm", "designed", POSTER,
+        "the rear bridge pin to the hitch pin: about 180 mm on a Steinway D (a tuned duplex), 110-170 mm on a "
+        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them",
+    ),
 ]  # fmt: skip
 
 # The plate anchor's drawn height (section.ANCHORS: the key bed's 651.6 mm plus the plate's 211.5),
@@ -126,10 +176,23 @@ REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mi
 COLLAR = 12.0  # the agraffe's round collar, across (estimate from the Bolduc photo)
 HEAD = 10.5  # the agraffe's square head, across and high (measured on the Bolduc photo)
 HOLE_UP = 3.5  # the agraffe's hole above the head's bottom, to the string's centre (Bolduc photo)
-RIDGE = 12.0  # the counter-bearing's width at the plate (estimate)
+RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
 WEB_BEFORE = 40.0  # the plate's hitch-pin web starts this far in front of the hitch pin (estimate)
 WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
+# The hammer, the owner's design (2026-12-11): a soft-maple shank, square with rounded edges, with a
+# bridle-joint yoke on the centre pin at one end and a tenon glued into a mortise in the head at the
+# other, pinned across; the head a rectangular block of soft maple, its edges rounded over, its
+# striking end a half-round; the felt a strip wrapped round that end in a U and glued on.
+EDGE_ROUND = 1.6  # every edge of the head and shank rounded over (1/16 inch; estimate)
+YOKE_END = 9.5  # the shank's yoke end, beyond the centre pin (3/8 inch; estimate)
+CROSS_PIN = 1.6  # the steel pin across the tenon, its diameter (1/16 inch; estimate)
+# For the 3D step (the section is cut through the middle, so these don't show in it yet):
+HEAD_WIDTH = 12.7  # the head across the strings (1/2 inch; concert hammers are up to 12 mm, PIO p. 73)
+MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
+KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
+KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
+KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -151,6 +214,18 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     "79": (
         "Bridge pin", "", "strings",
         "Pins in the bridge that hold each string in place and pass its vibration to the bridge.",
+    ),
+    "44": ("Hammer shank flange", "", "action", "Hinge that holds each hammer shank to the hammer rail."),
+    "46": ("Hammer shank", "", "action", "Wooden stick joining the hammer head to its flange."),
+    "47": (
+        "Knuckle", "", "action", "Leather-covered roller under the shank; the jack and repetition lever push on it."
+    ),
+    "48": (
+        "Hammer head", "", "action",
+        "Soft-maple block, half-round at its striking end, glued and pinned onto the shank's tenon; carries the felt.",
+    ),
+    "48A": (
+        "Hammer felt", "", "action", "Felt strip wrapped round the head's end in a U and glued on; strikes the strings."
     ),
     "60": ("Damper head", "", "dampers", "Wooden block that carries the damper felts."),
     "61": (
@@ -188,6 +263,17 @@ class Geometry:
     plate_hitch: float
     cap: float
     soundboard: float
+    pivot: Point  # the hammer flange's centre pin
+    swing: float  # the hammer's turn from rest up to the string, in degrees
+    slope: float  # the speaking length's slope, in radians (up towards the tail)
+
+    def hammer(self, u: float, n: float) -> Point:
+        """A point of the hammer at rest, given where it is at the strike: u along the string (towards the
+        tail) and n square to it (up), from the flange's centre pin."""
+        t = math.radians(self.swing)
+        u, n = u * math.cos(t) + n * math.sin(t), -u * math.sin(t) + n * math.cos(t)
+        c, s = math.cos(self.slope), math.sin(self.slope)
+        return (self.pivot[0] + u * c - n * s, self.pivot[1] + u * s + n * c)
 
     def front_y(self, x: float) -> float:
         """The string's centre height between the tuning pin and the agraffe."""
@@ -234,7 +320,19 @@ def geometry(v: dict[str, float]) -> Geometry:
     a2 = a1 - math.radians(v["downbearing"])
     xH = xR + v["rearLength"]
     yH = yB + math.tan(a2) * v["rearLength"]
-    return Geometry(T, C, A, (xF, yB), (xR, yB), (xH, yH), r, yH - r, cap, soundboard)
+    # The hammer: at the strike its head stands square to the string, its crown on the string's
+    # underside, so the flange's centre pin is hammerDistance back along the string and bore below it.
+    # At rest it has turned down about the pin until the crown is blowDistance below the string.
+    D, B = v["hammerDistance"], v["bore"]
+    xS = A[0] + v["strikePoint"]
+    yS = A[1] + math.tan(a1) * v["strikePoint"] - r / math.cos(a1)
+    c, s = math.cos(a1), math.sin(a1)
+    pivot = (xS - D * c + B * s, yS - D * s - B * c)
+    reach = math.hypot(D, B)
+    if not 0 < v["blowDistance"] < B + reach:
+        raise ValueError("the hammer can't reach that blow distance")
+    swing = math.degrees(math.acos((B - v["blowDistance"]) / reach) - math.atan2(D, B))
+    return Geometry(T, C, A, (xF, yB), (xR, yB), (xH, yH), r, yH - r, cap, soundboard, pivot, swing, a1)
 
 
 def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: float) -> Poly:
@@ -250,14 +348,16 @@ def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: f
     )  # fmt: skip
 
 
-def bump(x: float, w: float, base: float, top: float, m: str) -> Path:
-    """A rounded ridge w wide on a surface at height base, peaking at top over x."""
-    # A cubic's middle sits 3/4 of the way to its control points' height.
-    c = base + (top - base) / 0.75
-    return Path(
-        f"M {x - w / 2:.4f},{base:.4f} C {x - w / 4:.4f},{c:.4f} {x + w / 4:.4f},{c:.4f} {x + w / 2:.4f},{base:.4f} Z",
-        m,
-    )
+def hump(x: float, centre: float, w: float, h: float) -> float:
+    """A smooth rib's height at x: h at the centre, falling to 0 (with no step or kink) w/2 either side."""
+    d = abs(x - centre)
+    return h * (1 + math.cos(math.pi * d / (w / 2))) / 2 if d < w / 2 else 0.0
+
+
+def samples(x0: float, x1: float, keep: tuple[float, ...] = (), step: float = 1.0) -> list[float]:
+    """Points from x0 to x1 about step apart, plus any in keep that fall between them."""
+    n = max(1, math.ceil((x1 - x0) / step))
+    return sorted({x0 + (x1 - x0) * i / n for i in range(n + 1)} | {k for k in keep if x0 < k < x1})
 
 
 def band(f: Callable[[float], float], xs: list[float], below: float, above: float, m: str) -> Poly:
@@ -266,10 +366,47 @@ def band(f: Callable[[float], float], xs: list[float], below: float, above: floa
     return Poly((*((x, f(x) - below) for x in xs), *((x, f(x) + above) for x in reversed(xs))), m)
 
 
-def like(part_id: str, shapes: tuple[Shape, ...], src: str, note: str) -> Part:
+def like(part_id: str, shapes: tuple[Shape, ...], src: str, note: str, parent: str = "") -> Part:
     """A part the prototype drew, drawn from parameters now: the same number, names and system."""
     name, aka, system, desc = NAMES[part_id]
-    return Part(part_id, name, aka, system, "plate", desc, shapes, src, note)
+    return Part(part_id, name, aka, system, "plate", desc, shapes, src, note, parent)
+
+
+def arc(cx: float, cy: float, r: float, a0: float, a1: float, n: int = 12) -> list[Point]:
+    """Points along a circle's arc from angle a0 to a1 (degrees, anticlockwise from +u)."""
+    return [
+        (
+            cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+            cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n)),
+        )
+        for i in range(n + 1)
+    ]
+
+
+@dataclass(frozen=True)
+class HammerProfile:
+    """The hammer head's and felt's sizes along its axis, at the strike, in n above the shank's axis."""
+
+    radius: float  # the head's half-round end
+    felt: float  # the felt's thickness
+    centre: float  # the half-round's centre
+    rear: float  # the head's rear face
+    leg: float  # how far the felt runs down each side of the head, below the half-round's centre
+
+
+def hammer_profile(v: dict[str, float]) -> HammerProfile:
+    """The head and felt, placed so the crown (the felt's top) is the bore above the shank's axis."""
+    R, F, S = v["headThickness"] / 2, v["feltThickness"], v["shankThickness"]
+    centre = v["bore"] - F - R
+    rear = centre + R - v["headLength"]
+    leg = (v["feltLength"] - math.pi * (R + F / 2)) / 2  # the felt's middle is the length it was cut to
+    if leg < 0:
+        raise ValueError("the hammer felt is too short to wrap round the head's end")
+    if centre - leg < rear:
+        raise ValueError("the hammer felt runs past the head's rear face")
+    if not rear + S / 2 <= 0 <= centre - S / 2:
+        raise ValueError("the hammer shank doesn't fit in the head's straight part")
+    return HammerProfile(R, F, centre, rear, leg)
 
 
 def parts(v: dict[str, float]) -> dict[str, Part]:
@@ -290,12 +427,20 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     # Where the middle pin's axis is at the coil's height (it leans back).
     x_coil = xT - math.tan(math.radians(TUNING_PIN_TILT)) * (yT - PLATE_Y)
 
-    felt_x = sorted(
-        {xA - v["feltTo"], xA - v["feltFrom"]}
-        | ({xC} if v["feltFrom"] < v["counterBearingAt"] < v["feltTo"] else set())
-    )
+    # The counter-bearing: a rounded rib cast into the plate. The understring felt lies on the plate
+    # and over the rib, and the string bears on the felt at the rib's crest.
     on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
-    ridge_top = yC - r - (FELT if on_felt else 0.0)
+    rib_h = yC - r - (FELT if on_felt else 0.0) - PLATE_Y
+
+    def plate_top(x: float) -> float:
+        return PLATE_Y + hump(x, xC, RIDGE, rib_h)
+
+    rib_x = samples(xC - RIDGE / 2, xC + RIDGE / 2, (xC,))
+    rib = Poly(tuple((x, plate_top(x)) for x in rib_x), "iron")
+    felt_x = samples(xA - v["feltTo"], xA - v["feltFrom"], (xC,))
+    felt = Poly(
+        (*((x, plate_top(x)) for x in felt_x), *((x, plate_top(x) + FELT) for x in reversed(felt_x))), "felt_red"
+    )
 
     x_web = xH - WEB_BEFORE
     plate_front = Poly(
@@ -325,7 +470,75 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     dx, dy = xd - 487.1, yd + DAMPER_FELT_UP - 858.3
     moved_head = Path(" ".join(shift(tok, dx, dy) for tok in DAMPER_HEAD.split()), "birch")
 
+    # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
+    # head's axis u = D), then turned down to rest.
+    hp = hammer_profile(v)
+    D, R, S, E = v["hammerDistance"], hp.radius, v["shankThickness"], EDGE_ROUND
+
+    def poly(pts: list[Point], m: str) -> Poly:
+        return Poly(tuple(g.hammer(u, n) for u, n in pts), m)
+
+    head = poly(
+        [
+            *arc(D + R - E, hp.rear + E, E, -90, 0),
+            *arc(D, hp.centre, R, 0, 180),
+            *arc(D - R + E, hp.rear + E, E, 180, 270),
+        ],
+        "maple_soft",
+    )
+    hammer_felt = poly(
+        [(D + R + hp.felt, hp.centre - hp.leg), *arc(D, hp.centre, R + hp.felt, 0, 180),
+         (D - R - hp.felt, hp.centre - hp.leg), (D - R, hp.centre - hp.leg), *arc(D, hp.centre, R, 180, 0),
+         (D + R, hp.centre - hp.leg)],
+        "felt",
+    )  # fmt: skip
+    # The shank runs from its yoke end, past the centre pin, through the head's mortise to its far face.
+    u0, u1 = -YOKE_END, D + R
+    shank = poly(
+        [*arc(u1 - E, -S / 2 + E, E, -90, 0), *arc(u1 - E, S / 2 - E, E, 0, 90), *arc(u0 + E, S / 2 - E, E, 90, 180),
+         *arc(u0 + E, -S / 2 + E, E, 180, 270)],
+        "maple_soft",
+    )  # fmt: skip
+    cross_pin = Circle(*g.hammer(D, 0.0), CROSS_PIN / 2, "steel")
+    kx, ky = g.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
+    px, py = g.pivot
+
     return {
+        "44": like(
+            "44",
+            (Rect(px - 20.0, py - 7.7, 28.5, 15.4, "maple", 1.8),),
+            "estimate",
+            "The prototype's flange, moved to the centre pin the hammer swings on.",
+        ),
+        "46": like(
+            "46",
+            (shank,),
+            "design",
+            "The owner's design: square, soft maple, a bridle-joint yoke on the centre pin and a tenon glued and "
+            f"pinned into the head. Its length follows the hammerDistance parameter ({PIO}, pp. 170-172, Table 6).",
+        ),
+        "47": like(
+            "47",
+            (Circle(kx, ky, KNUCKLE, "leather"),),
+            f"{PIO}, pp. 170-172 (Table 6)",
+            "16 mm out from the centre pin (Table 6); its size and drop below the shank are estimates.",
+            "46",
+        ),
+        "48": like(
+            "48",
+            (head, cross_pin),
+            "design",
+            "The owner's design, drawn at rest, swung down from the strike, where it stands square to the string. "
+            "The section is cut through its middle; its width and the mortise are kept for the 3D step.",
+            "46",
+        ),
+        "48A": like(
+            "48A",
+            (hammer_felt,),
+            "design",
+            "The owner's design: one felt, no underfelt, wrapped in a U round the head's end.",
+            "46",
+        ),
         "73": like(
             "73",
             (plate_rear, plate_front),
@@ -341,7 +554,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
             "plate",
             "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
             "through the understring felt.",
-            (bump(xC, RIDGE, PLATE_Y, ridge_top, "iron"),),
+            (rib,),
             "design",
             f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
         ),
@@ -365,7 +578,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         ),
         "62A": like(
             "62A",
-            (band(g.front_y, felt_x, r + FELT, -r, "felt_red"),),
+            (felt,),
             POSTER,
             f"Its span is measured on the poster; its thickness ({FELT:g} mm) is an estimate.",
         ),
@@ -411,12 +624,10 @@ def shift(token: str, dx: float, dy: float) -> str:
     return f"{x + dx:.4f},{y + dy:.4f}"
 
 
-STRIKE = 79.0  # mm behind the agraffe: the strike point (RT-425, app. A); RT-425 doesn't say from where
-
-
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
+    hp = hammer_profile(v)
 
     def angle(a: Point, b: Point) -> float:
         return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
@@ -429,4 +640,11 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["String above the soundboard at the bridge", g.F[1] - g.soundboard, "mm"],
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
         ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],
+        ["Hammer's swing, from rest up to the string", g.swing, "°"],
+        ["Hammer shank's length, yoke end to the head's far face", YOKE_END + v["hammerDistance"] + hp.radius, "mm"],
+        ["Hammer shank's centre, above the head's rear face", -hp.rear, "mm"],
+        ["Hammer felt's legs, down the head's sides", hp.leg, "mm"],
+        ["Hammer crown's radius (the felt's outside)", hp.radius + hp.felt, "mm"],
+        ["Hammer's centre pin, behind the key slip's face (x)", g.pivot[0], "mm"],
+        ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
     ]

@@ -336,7 +336,11 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
             r.check(piano_ops().camera(name=name) == {"FINISHED"}, f"View {name}: didn't finish")
             cam = scene.camera
             r.check(cam is not None and cam.name == name, f"View {name}: not the scene's camera")
+            shown = {pid for pid, o in part_objects().items() if not o.hide_get()}
+            want = drawing.VIEW_PARTS.get(name, {p.id for p in PARTS})
+            r.check(shown == want, f"View {name}: shows {sorted(shown ^ want)[:5]} wrongly")
         scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
+        piano_ops().camera(name=next(iter(drawing.CAMERAS)))  # every part shown again
     except Exception:
         r.crashed("the operators")
     return r.summary("headless")
@@ -537,7 +541,7 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
     print("Selftest: a part, selected, in the Selected part panel", flush=True)
     view_layer = bpy.context.view_layer
     assert view_layer is not None
-    hammer = next(o for o in part_objects().values() if o["part_name"] == "Hammer")
+    hammer = part_objects()["48"]  # the hammer head, by its number (names can change)
     view_layer.objects.active = hammer
     hammer.select_set(True)
     yield from shot("part-selected")

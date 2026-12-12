@@ -107,7 +107,10 @@ def clear_default_scene() -> None:
 
 
 def find_camera(drawing: kit.Drawing, name: str) -> bpy.types.Object:
-    """A named view's camera, by the start of its name (case doesn't matter)."""
+    """A named view's camera: its whole name, or else the start of it (case doesn't matter)."""
+    exact = bpy.data.objects.get(next((c for c in drawing.CAMERAS if c.lower() == name.lower()), ""))
+    if exact is not None:
+        return exact
     for o in bpy.data.objects:
         if o.type == "CAMERA" and o.name.lower().startswith(name.lower()):
             return o
@@ -121,6 +124,10 @@ def render(drawing: kit.Drawing, scene: bpy.types.Scene, opts: Options) -> None:
     scene.render.resolution_x, scene.render.resolution_y = int(w), int(h)
     scene.render.resolution_percentage = 100
     scene.camera = find_camera(drawing, opts.view or next(iter(drawing.CAMERAS)))
+    shown = drawing.VIEW_PARTS.get(scene.camera.name)  # a limited view renders only its parts
+    for obj in scene.objects:
+        if obj.get("part_id") is not None:
+            obj.hide_render = shown is not None and str(obj["part_id"]) not in shown
     if opts.engine == "workbench":
         kit.use_workbench(scene)
     else:

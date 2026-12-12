@@ -8,6 +8,7 @@ MATERIALS: dict[str, tuple[int, str]] = {
     "lacquer": (0x55504C, "the case's finish (painted or lacquered wood)"),
     "lacquer2": (0x6F6862, "the case's finish, a second shade to set parts apart"),
     "maple": (0xE2BF8C, "hard maple"),
+    "maple_soft": (0xD9B07A, "soft maple"),
     "birch": (0xD1A773, "birch"),
     "spruce": (0xF2E1B0, "spruce"),
     "basswood": (0xEFD8A9, "basswood"),

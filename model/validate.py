@@ -55,6 +55,8 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
         where = f"part {p.id} ({p.name}){at}"
         if p.id in seen:
             found.append(f"{where}: the id is used twice")
+        if p.parent and p.parent not in seen:
+            found.append(f"{where}: its parent {p.parent!r} isn't drawn before it")
         seen.add(p.id)
         if not p.name.strip() or not p.desc.strip():
             found.append(f"{where}: no name or description")
