@@ -1,6 +1,8 @@
 """Draws the model's section (model/section.py) in Blender: each part a flat object in its
 system's collection, moved with its anchor, with its facts as custom properties."""
 
+import math
+
 import bpy
 
 import kit
@@ -52,7 +54,14 @@ ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 FLOOR_FROM, FLOOR_TO = -150.0, 1900.0  # mm: the floor's band, a little past the piano at each end
 
 
+# The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
+POSE_KEYS = {section.KEY_DEPTH}
+SHELL = {dict(SYSTEMS)["case"], dict(SYSTEMS)["lid"]}  # what "Hide the case and lid" hides
+PIVOT = "Pivot: "  # the pivots' object names: "Pivot: key", "Pivot: wippen" ...
+
+
 def build(P: kit.Params, root: bpy.types.Collection) -> None:
+    """Builds every part at rest, the moving ones on pivots that pose() turns."""
     mats = kit.make_materials()
     moved = section.anchor_offsets(P.as_dict())
     collections: dict[str, bpy.types.Collection] = {}
@@ -70,7 +79,8 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
         solid_collections[key] = c
     objects: dict[str, bpy.types.Object] = {}
     solid_objects: dict[str, bpy.types.Object] = {}
-    for i, part in enumerate(section.parts(P.as_dict())):
+    rest = P.as_dict() | {section.KEY_DEPTH: 0.0}
+    for i, part in enumerate(section.parts(rest)):
         dy = moved[part.anchor]
         facts = {
             "part_name": part.name, "part_aka": part.aka,
@@ -95,6 +105,7 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
             fix_to(obj, objects[part.parent])
         for key, value in {"part_id": part.id, **facts}.items():
             obj[key] = value
+    make_pivots(rest, root, objects, solid_objects)
     room = bpy.data.collections.new("Floor and views")
     root.children.link(room)
     kit.make_floor(mats, room, FLOOR_FROM, FLOOR_TO)["view_kind"] = "section"
@@ -106,6 +117,47 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
 # The floor under the piano in 3D: a slab a little past the case all round.
 FLOOR_3D = Solid("xz", [(-1500.0, -2600.0), (3600.0, -2600.0), (3600.0, 2600.0), (-1500.0, 2600.0)], -12.0, 0.0,
                  "floor")  # fmt: skip
+
+
+def make_pivots(
+    values: dict[str, float],
+    root: bpy.types.Collection,
+    objects: dict[str, bpy.types.Object],
+    solid_objects: dict[str, bpy.types.Object],
+) -> None:
+    """An empty at each moving body's pin (action.BODY), nested as the bodies ride on each other, with
+    the body's parts fixed to it (or to their parent part, which is)."""
+    rig, rest = section.posed_rig(values)
+    moved = section.anchor_offsets(values)
+    c = bpy.data.collections.new("Pivots")
+    root.children.link(c)
+    pivots: dict[str, bpy.types.Object] = {}
+    for body, ((x, y), _) in action.body_turns(rig, rest).items():
+        e = bpy.data.objects.new(f"{PIVOT}{body}", None)
+        e.empty_display_size = 0.005
+        e["pivot"] = body
+        dy = moved["plate" if body == "hammer" else "keyboard"]
+        e.location = kit.at(x, y + dy)
+        c.objects.link(e)
+        pivots[body] = e
+    for body, parent in action.BODY_PARENT.items():
+        if parent:
+            fix_to(pivots[body], pivots[parent])
+    for pid, body in action.BODY.items():
+        for objs in (objects, solid_objects):
+            obj = objs.get(pid)
+            if obj is not None and obj.parent is None:
+                fix_to(obj, pivots[body])
+
+
+def pose(values: dict[str, float]) -> None:
+    """Turns the pivots to the pose the values give (the parameters the drawing was built with, and
+    the Pose sliders' values)."""
+    rig, p = section.posed_rig(values)
+    for body, (_, angle) in action.body_turns(rig, p).items():
+        e = bpy.data.objects.get(f"{PIVOT}{body}")
+        if e is not None:
+            e.rotation_euler = (math.radians(angle), 0.0, 0.0)  # the section's anticlockwise: about Blender's x
 
 
 def fix_to(obj: bpy.types.Object, parent: bpy.types.Object) -> None:

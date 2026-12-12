@@ -125,7 +125,7 @@ def render(drawing: kit.Drawing, scene: bpy.types.Scene, opts: Options) -> None:
     scene.render.resolution_percentage = 100
     scene.camera = find_camera(drawing, opts.view or next(iter(drawing.CAMERAS)))
     for obj in scene.objects:  # the section's flat parts or the solids, and only a limited view's parts
-        obj.hide_render = kit.view_hides(drawing, scene.camera.name, obj)
+        obj.hide_render = kit.view_hides(drawing, scene.camera.name, obj, bool(getattr(scene, kit.SHELL_PROP)))
     if opts.engine == "workbench":
         kit.use_workbench(scene)
         if kit.is_3d(drawing, scene.camera.name):

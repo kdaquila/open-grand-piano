@@ -16,6 +16,7 @@ Blender (depth, x / 1000, y / 1000), where the depth sets which part is drawn ov
 """
 
 import json
+import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, TypedDict, cast
@@ -89,8 +90,12 @@ class Drawing(Protocol):
     SCHEMA: list[SchemaEntry]
     CAMERAS: Cameras
     VIEW_PARTS: ViewParts
+    POSE_KEYS: set[str]  # the sliders that only pose the drawing: they call pose(), with no rebuild
+    SHELL: set[str]  # the systems (by label) that "Hide the case and lid" hides
 
     def build(self, P: Params, root: bpy.types.Collection) -> None: ...
+
+    def pose(self, values: dict[str, float]) -> None: ...
 
     def measure(self, P: Params) -> Report: ...
 
@@ -369,9 +374,14 @@ def is_3d(drawing: Drawing, view: str) -> bool:
     return isinstance(drawing.CAMERAS.get(view), Look)
 
 
-def view_hides(drawing: Drawing, view: str, obj: bpy.types.Object) -> bool:
+def view_hides(drawing: Drawing, view: str, obj: bpy.types.Object, hide_shell: bool = False) -> bool:
     """Whether a view hides an object: the section's flat parts in a 3D view and the solids in a
-    section view, and in a limited view (VIEW_PARTS) every part it doesn't list."""
+    section view, in a limited view (VIEW_PARTS) every part it doesn't list, the shell's parts
+    (Drawing.SHELL) if hide_shell, and always the pivots the parts turn on."""
+    if obj.get("pivot") is not None:
+        return True
+    if hide_shell and obj.get("part_system") in drawing.SHELL:
+        return True
     kind = obj.get("view_kind")  # the floors: one for the section, one for 3D
     if kind is not None:
         return bool(kind == "3d") != is_3d(drawing, view)
@@ -437,9 +447,71 @@ def build(drawing: Drawing, scene: bpy.types.Scene) -> Report:
     group = getattr(scene, prop_name(drawing))
     scene["piano_built_params"] = json.dumps({e[1]: getattr(group, e[1]) for e in drawing.SCHEMA})
     scene["piano_drawing"] = drawing.NAME
+    pose(drawing, scene)
+    apply_view(drawing, scene)
     if scene.camera is None:
         scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
     return report
+
+
+def pose(drawing: Drawing, scene: bpy.types.Scene) -> None:
+    """Poses the built drawing to the Pose sliders, with the parameters it was built with (not any
+    slider moved since, which the next rebuild takes up)."""
+    raw = scene.get("piano_built_params")
+    if not isinstance(raw, str):
+        return  # not built yet
+    built = json.loads(raw)
+    units = {e[1]: e[7] for e in drawing.SCHEMA}
+    values = {k: round(to_shown(units[k], v), 3) for k, v in built.items() if k in units}
+    now = read_params(drawing, scene).as_dict()
+    drawing.pose(values | {k: now[k] for k in drawing.POSE_KEYS})
+
+
+def apply_view(drawing: Drawing, scene: bpy.types.Scene) -> None:
+    """Shows and hides the parts for the scene's camera (its view) and the "Hide the case and lid" switch."""
+    if scene.camera is None or scene.camera.name not in drawing.CAMERAS:
+        return
+    shell = bool(getattr(scene, SHELL_PROP, False))
+    for obj in scene.objects:
+        obj.hide_set(view_hides(drawing, scene.camera.name, obj, shell))
+
+
+SHELL_PROP = "piano_hide_shell"  # the Scene's "Hide the case and lid" switch
+GEOMETRY_WAIT = 0.25  # s: how often the timer looks for moved sliders, and how long they must rest
+
+
+def geometry_moved(drawing: Drawing, scene: bpy.types.Scene) -> dict[str, float] | None:
+    """The sliders that change the drawing's shapes (not the Pose ones), if any differ from the
+    build's."""
+    raw = scene.get("piano_built_params")
+    group = getattr(scene, prop_name(drawing), None)
+    if not isinstance(raw, str) or group is None or scene.get("piano_drawing") != drawing.NAME:
+        return None
+    built = json.loads(raw)
+    now = {e[1]: getattr(group, e[1]) for e in drawing.SCHEMA if e[1] not in drawing.POSE_KEYS}
+    return now if any(abs(v - built.get(k, v + 1.0)) > 1e-9 for k, v in now.items()) else None
+
+
+def start_auto_rebuild(drawing: Drawing) -> None:
+    """Rebuilds the drawing by itself when a shape slider has moved and come to rest for a moment
+    (so a drag isn't held up by a rebuild at every step). Undo and Reset are taken up the same way."""
+    last: list[dict[str, float] | None] = [None]
+    failed: list[dict[str, float] | None] = [None]  # values whose build failed: not tried again
+
+    def tick() -> float:
+        scene = bpy.context.scene
+        now = geometry_moved(drawing, scene) if scene is not None else None
+        if scene is not None and now is not None and now == last[0] and now != failed[0]:
+            try:
+                build(drawing, scene)
+                now = None
+            except Exception:  # the timer must survive a failed build; the error is shown once
+                traceback.print_exc()
+                failed[0] = now
+        last[0] = now
+        return GEOMETRY_WAIT
+
+    bpy.app.timers.register(tick, first_interval=GEOMETRY_WAIT, persistent=True)
 
 
 def stored_report(scene: bpy.types.Scene) -> Report | None:
@@ -512,15 +584,16 @@ def make_classes(drawing: Drawing) -> list[type]:
     def prop(entry: SchemaEntry) -> Any:
         _folder, key, label, _d, lo, hi, _step, unit = entry
         assert unit in ("mm", "deg"), f"{key}: no unit {unit!r}"
+        update = (lambda _self, context: pose(drawing, scene_of(context))) if key in drawing.POSE_KEYS else None
         if unit == "deg":
             # Kept in degrees, not as Blender's radians-backed angle, so the model reads it as it's shown.
             return bpy.props.FloatProperty(
-                name=f"{label} (°)", default=stored_defaults[key], min=lo, max=hi, step=1, precision=2
+                name=f"{label} (°)", default=stored_defaults[key], min=lo, max=hi, step=1, precision=2, update=update
             )
         # With units, precision counts significant digits: 4 shows 651.6 mm.
         return bpy.props.FloatProperty(
             name=label, default=stored_defaults[key], min=lo * MM, max=hi * MM, step=1, precision=4,
-            subtype="DISTANCE", unit="LENGTH",
+            subtype="DISTANCE", unit="LENGTH", update=update,
         )  # fmt: skip
 
     params_cls = type(
@@ -557,8 +630,7 @@ def make_classes(drawing: Drawing) -> list[type]:
             return {"CANCELLED"}
         scene_of(context).camera = cam
         # A section view shows the flat parts, a 3D view the solids; a limited view only its parts.
-        for obj in scene_of(context).objects:
-            obj.hide_set(view_hides(drawing, self.name, obj))
+        apply_view(drawing, scene_of(context))
         screen = context.screen
         for area in screen.areas if screen else []:
             space = area.spaces.active
@@ -633,7 +705,9 @@ def make_classes(drawing: Drawing) -> list[type]:
         bl_parent_id = "PIANO_PT_main"
 
         def draw(self, context: bpy.types.Context) -> None:
-            grid = layout_of(self).grid_flow(columns=2, align=True)
+            layout = layout_of(self)
+            layout.prop(scene_of(context), SHELL_PROP, icon="HIDE_ON")
+            grid = layout.grid_flow(columns=2, align=True)
             for name in drawing.CAMERAS:
                 op = grid.operator("piano.camera", text=name)
                 cast(Any, op).name = name  # the operator's own property
@@ -693,4 +767,14 @@ def register(drawing: Drawing) -> list[type]:
     for c in classes:
         bpy.utils.register_class(c)
     setattr(bpy.types.Scene, prop_name(drawing), bpy.props.PointerProperty(type=classes[0]))
+    setattr(
+        bpy.types.Scene,
+        SHELL_PROP,
+        bpy.props.BoolProperty(
+            name="Hide the case and lid",
+            description="Hide the case and the lid, in every view, to see the action and strings inside",
+            update=lambda _self, context: apply_view(drawing, scene_of(context)),
+        ),
+    )
+    start_auto_rebuild(drawing)
     return classes

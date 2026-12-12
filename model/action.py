@@ -691,16 +691,50 @@ def front_rail(rig: Rig) -> dict[str, tuple[Shape, ...]]:
     }
 
 
+# Every part a press moves, by the rigid body it rides on. The hammer's parts are drawn by
+# string_path, in the plate's frame; the rest in the keyboard's.
+BODY: dict[str, str] = {
+    **{i: "key" for i in (*ON_KEY, "21", "22", "23")},
+    **{i: "wippen" for i in ("28", "29", "32", "32A", "33", "34", "36A", "37")},
+    **{i: "jack" for i in ("30", "31")},
+    **{i: "rep" for i in ("35", "36", "38", "39")},
+    **{i: "hammer" for i in ("46", "47", "48", "48A")},
+}
+BODY_PARENT: dict[str, str | None] = {"key": None, "wippen": None, "jack": "wippen", "rep": "wippen", "hammer": None}
+
+
+def body_turns(rig: Rig, p: Pose) -> dict[str, tuple[Point, float]]:
+    """Each body's pin (in its frame, at rest) and its turn in degrees (anticlockwise) from rest,
+    relative to its parent body (BODY_PARENT). The hammer's pin is in the plate's frame."""
+    wippen_pin, jack_pin, rep_pin = pins(rig)
+    return {
+        "key": (BALANCE, p.key),
+        "wippen": (wippen_pin, p.wippen),
+        "jack": (jack_pin, p.jack),
+        "rep": (rep_pin, p.rep),
+        "hammer": (rig.g.pivot, rig.g.swing - p.swing),  # a larger swing turns it down, clockwise
+    }
+
+
+def body_moves(rig: Rig, p: Pose) -> dict[str, Moves]:
+    """Each body's moves from rest: its own turn, then its parent's."""
+    turns = body_turns(rig, p)
+
+    def moves(body: str) -> Moves:
+        parent = BODY_PARENT[body]
+        return (turns[body], *(moves(parent) if parent else ()))
+
+    return {b: moves(b) for b in turns}
+
+
 def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     """The redrawn action parts, posed."""
     v = dict(rig.v)
     kx = rig.knuckle[0]
     sx, sy = rig.shift
-    key = key_moves(rig, p.key)
-    wip = wippen_moves(rig, p.wippen)
-    _, jack_pin, rep_pin = pins(rig)
-    jack = ((jack_pin, p.jack), *wip)
-    rep = ((rep_pin, p.rep), *wip)
+    bodies = body_moves(rig, p)
+    key, wip, jack, rep = bodies["key"], bodies["wippen"], bodies["jack"], bodies["rep"]
+    rep_pin = pins(rig)[2]
 
     def on(moves: Moves, *shapes: Shape) -> tuple[Shape, ...]:
         return tuple(moved_shape(s, moves) for s in shapes)
@@ -713,8 +747,8 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     screw_x = seat_x + 2.5
     screw_top = rep_top(rig, screw_x + 1.5) - CLOTH + 1.0
     spring_bottom = (at(SPRING_X, 0)[0], at(0, 742.9)[1] + 0.5)
-    spring_top = moved_loop([(spring_bottom[0], rep_top(rig, spring_bottom[0]) - CLOTH - REP_WOOD - 0.5)],
-                           ((rep_pin, p.rep),))[0]  # fmt: skip
+    # Drawn as at rest and carried by the wippen: a rigid body, like every moving part (BODY).
+    spring_top = (spring_bottom[0], rep_top(rig, spring_bottom[0]) - CLOTH - REP_WOOD - 0.5)
     spring = moved_shape(Line(zigzag(spring_bottom, spring_top), 1.0, "steel"), wip)
     post_x = rep_pin[0] - 4.0
     felt_x = at(REST_RAIL_X + 2.0, 0)[0]
@@ -786,7 +820,7 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
 def posed(part: Part, rig: Rig, p: Pose, front: dict[str, tuple[Shape, ...]]) -> Part:
     """A ported part, turned with the key if it rides on it, or with its shapes redrawn (the front rail)."""
     if part.id in ON_KEY:
-        return replace(part, shapes=tuple(moved_shape(s, key_moves(rig, p.key)) for s in part.shapes))
+        return replace(part, shapes=tuple(moved_shape(s, body_moves(rig, p)["key"]) for s in part.shapes))
     if part.id in front:
         return replace(
             part,

@@ -83,8 +83,31 @@ FLAT = {p.id for p in PARTS if section.part_outlines(p, 0.0)}
 
 
 def positions() -> dict[str, tuple[float, float]]:
-    """Each part's origin in the section's axes (mm), by part number."""
-    return {pid: (o.location.y / kit.MM, o.location.z / kit.MM) for pid, o in part_objects().items()}
+    """The middle of each part's bounding box in the section's axes (mm), as drawn (posed by its
+    pivot, if it has one), by part number."""
+    view_layer = bpy.context.view_layer
+    assert view_layer is not None
+    view_layer.update()  # matrix_world is stale until the scene is evaluated
+    out: dict[str, tuple[float, float]] = {}
+    for pid, o in part_objects().items():
+        me = o.data
+        assert isinstance(me, bpy.types.Mesh)
+        pts = [o.matrix_world @ v.co for v in me.vertices]
+        ys, zs = [p.y / kit.MM for p in pts], [p.z / kit.MM for p in pts]
+        out[pid] = ((min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2)
+    return out
+
+
+def first_shape_key(drawing: kit.Drawing) -> str:
+    """The first slider that changes the drawing's shapes (not a Pose one)."""
+    return str(next(e[1] for e in drawing.SCHEMA if e[1] not in drawing.POSE_KEYS))
+
+
+def placed(r: "Results", values: dict[str, float], what: str) -> None:
+    """Checks every part is drawn where the model puts it, for the values."""
+    after, model = positions(), expected(values)
+    wrong = [p for p in model if math.dist(after[p], model[p]) > 1e-3]
+    r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
 
 
 def expected(values: dict[str, float]) -> dict[str, tuple[float, float]]:
@@ -327,9 +350,7 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
                 bad = mesh_errors() + [str(row[0]) for row in built["derived"] if not math.isfinite(row[1])]
                 r.check(not bad, f"{what}: {bad[:5]}")
                 values = kit.read_params(drawing, scene).as_dict()
-                after, model = positions(), expected(values)
-                wrong = [p for p in model if math.dist(after[p], model[p]) > 1e-3]
-                r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
+                placed(r, values, what)
                 moved = anchor_offsets(values)
                 changed = any(abs(m) > 1 for m in moved.values()) or section.parts(values) != default_parts
                 # (A slider whose end is its default, as the key's depth at rest, needn't change anything there.)
@@ -341,9 +362,37 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     r.check(positions() == before, "the defaults don't build the same drawing again")
     print(f"  ({2 * len(drawing.SCHEMA)} builds in {time.perf_counter() - start:.1f} s)", flush=True)
 
+    print("Selftest: the Pose sliders, live", flush=True)
+    try:
+        kit.build(drawing, scene)
+        made = {pid: o.as_pointer() for pid, o in part_objects().items()}
+        for key in drawing.POSE_KEYS:
+            unit = next(e[7] for e in drawing.SCHEMA if e[1] == key)
+            for v in (0.37 * next(e[5] for e in drawing.SCHEMA if e[1] == key), 9.3, 0.0):
+                setattr(group, key, kit.to_stored(unit, v))  # its update poses the drawing
+                placed(r, kit.read_params(drawing, scene).as_dict(), f"{key}={v:g} {unit}, posed live")
+        r.check(made == {pid: o.as_pointer() for pid, o in part_objects().items()}, "posing rebuilt the parts")
+    except Exception:
+        r.crashed("the Pose sliders")
+
+    print("Selftest: Hide the case and lid", flush=True)
+    try:
+        piano_ops().camera(name=next(iter(drawing.CAMERAS)))
+        for hide in (True, False):
+            setattr(scene, kit.SHELL_PROP, hide)  # its update shows and hides the parts
+            for o in part_objects().values():
+                shell = o.get("part_system") in drawing.SHELL
+                r.check(
+                    o.hide_get() == (hide and shell), f"hide the case and lid={hide}: {o.name} hidden={o.hide_get()}"
+                )
+        pivots = [o for o in bpy.data.objects if o.get("pivot") is not None]
+        r.check(len(pivots) > 0 and all(o.hide_get() for o in pivots), "the pivots aren't there, or show")
+    except Exception:
+        r.crashed("Hide the case and lid")
+
     print("Selftest: the operators", flush=True)
     try:
-        key = drawing.SCHEMA[0][1]
+        key = first_shape_key(drawing)
         setattr(group, key, defaults[key] * 1.01)
         r.check(piano_ops().rebuild() == {"FINISHED"}, "Rebuild: didn't finish")
         built_params = json.loads(scene["piano_built_params"])
@@ -544,7 +593,7 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
         yield None
         r.check(abs(getattr(group(), key) - defaults[key]) < 1e-7, f"{key}: Backspace didn't reset it")
 
-    print("Selftest: Rebuild and Reset, from the F3 search", flush=True)
+    print("Selftest: rebuilt by itself; Rebuild and Reset, from the F3 search", flush=True)
 
     def search(text: str) -> Step:
         e.move(*centre)
@@ -555,19 +604,19 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
         e.tap("RET")
         yield 0.5
 
-    key = drawing.SCHEMA[0][1]
+    key = first_shape_key(drawing)
     default = defaults[key]
-    group_before = built()[key]
     setattr(group(), key, default * 1.05)
-    yield from search("Rebuild")
-    r.check(abs(built()[key] - default * 1.05) < 1e-6, "Rebuild (F3): didn't build from the changed parameter")
+    ok = yield from idle_until(lambda: abs(built()[key] - default * 1.05) < 1e-6, timeout=10)
+    r.check(ok, f"{key}, changed: the drawing didn't rebuild by itself")
     yield from shot("key-bed-raised")
-    e.tap("Z", ctrl=True)
-    yield 0.5
-    r.check(abs(built()[key] - group_before) < 1e-6, "Rebuild, then Ctrl+Z: the build wasn't undone")
-    setattr(group(), key, default * 1.05)
+    setattr(group(), key, default * 1.1)
+    yield from search("Rebuild")
+    r.check(abs(built()[key] - default * 1.1) < 1e-6, "Rebuild (F3): didn't build from the changed parameter")
     yield from search("Reset parameters")
     r.check(abs(getattr(group(), key) - default) < 1e-6, "Reset parameters (F3): not back to the default")
+    ok = yield from idle_until(lambda: abs(built()[key] - default) < 1e-6, timeout=10)
+    r.check(ok, "Reset parameters: the drawing didn't rebuild by itself")
 
     print("Selftest: a part, selected, in the Selected part panel", flush=True)
     view_layer = bpy.context.view_layer

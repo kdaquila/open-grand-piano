@@ -79,9 +79,7 @@ def parts(values: dict[str, float]) -> list[Part]:
     parameters, by key; any missing take their defaults) and the key pressed to the values' keyDepth
     (mm at its touch point; 0, at rest, if missing), the action following it."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
-    moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
-    rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
-    pose = action.pose(rig, values.get(KEY_DEPTH, 0.0))
+    rig, pose = posed_rig(values)
     drawn = string_path.parts(v, pose.swing) | action.parts(rig, pose)
     front = action.front_rail(rig)
     out: list[Part] = []
@@ -89,6 +87,15 @@ def parts(values: dict[str, float]) -> list[Part]:
         out.append(placement.place(action.posed(p, rig, pose, front), BY_ID))
         out.extend(placement.place(drawn[i], BY_ID) for i in AFTER.get(p.id, ()))
     return out
+
+
+def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
+    """The action's rig for the values (the string path's and anchors' parameters; any missing take
+    their defaults), and its pose at their keyDepth."""
+    v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
+    moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
+    rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
+    return rig, action.pose(rig, values.get(KEY_DEPTH, 0.0))
 
 
 BY_ID = {p.id: p for p in PORTED}
