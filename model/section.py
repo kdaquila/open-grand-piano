@@ -66,9 +66,9 @@ ANCHORS: list[Anchor] = [
 # Where the string path's parts go in the drawing order (later parts are drawn over earlier
 # ones): after these ported parts, as the prototype drew them.
 AFTER: dict[str, tuple[str, ...]] = {
-    "42A": ("44",),
-    "45": ("46", "47", "48", "48A"),
+    "42A": ("44", "45", "46", "47", "48", "48A"),
     "82": ("80", "73", "73B"),
+    "73A": ("71",),
     "74": ("77", "62", "62A", "62B", "63", "64", "79", "60", "61"),
 }
 
@@ -79,11 +79,12 @@ def parts(values: dict[str, float]) -> list[Part]:
     drawn = string_path.parts(string_path.defaults() | {k: v for k, v in values.items() if k in KEYS})
     out: list[Part] = []
     for p in PORTED:
-        out.append(placement.place(p))
+        out.append(placement.place(p, BY_ID))
         out.extend(drawn[i] for i in AFTER.get(p.id, ()))
     return out
 
 
+BY_ID = {p.id: p for p in PORTED}
 KEYS = {p.key for p in string_path.PARAMS}
 PARTS: list[Part] = parts({})  # at the defaults
 

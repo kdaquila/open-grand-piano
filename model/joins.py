@@ -1,0 +1,105 @@
+"""Where two parts are meant to occupy the same space: a pin driven into a rail, a screw in its part, a
+hinge's two halves on one centre pin. The solids are plain prisms with no holes drilled, so these
+pairs overlap in 3D; every other overlap fails the check (overlaps.py), and so does a join that no
+longer overlaps.
+
+Each join names its two parts by number and how they meet.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Join:
+    a: str
+    b: str
+    how: str
+
+
+JOINS: list[Join] = [
+    # The case.
+    Join("101", "100A", "the beam's end notched into the inner rim"),
+    Join("69B", "68", "let into a recess in the end block"),
+    Join("69A", "69B", "the fallboard's pivot pin in its flange"),
+    Join("69A", "69", "the pivot pin set into the fallboard's end"),
+    Join("69A", "68", "the pivot pin in the flange's recess in the end block"),
+    # The keys.
+    Join("8", "6", "the balance pin driven into the balance rail"),
+    Join("8", "9", "the balance pin through the balance rail bearing"),
+    Join("8", "15", "the balance pin in the key's balance hole"),
+    Join("8", "19", "the balance pin through the key button"),
+    Join("4", "3", "the front key pin driven into the front rail"),
+    Join("4", "5", "the front key pin through the front rail punching"),
+    Join("4", "15", "the front key pin in the key's front mortise"),
+    Join("15A", "15", "the key lead set into the key"),
+    Join("18", "15", "the front key bushing glued into the key's front mortise"),
+    Join("20", "15", "the balance key bushing glued into the key's balance hole"),
+    Join("21", "15", "the capstan screwed into the key"),
+    Join("23", "15", "the backcheck wire screwed into the key"),
+    # The action.
+    Join("41", "25", "the let-off rail screwed to the action bracket"),
+    Join("27", "26", "the wippen flange screwed to the wippen rail"),
+    Join("28", "27", "the wippen hinged on its centre pin in the flange"),
+    Join("30", "28", "the jack hinged on its centre pin in the wippen"),
+    Join("31", "30", "the jack tender glued into the jack's toe"),
+    Join("30", "35", "the jack through the window in the repetition lever"),
+    Join("35", "34", "the repetition lever hinged on its centre pin in the post"),
+    Join("36", "35", "the regulating screw through the repetition lever"),
+    Join("22", "23", "the backcheck on its wire"),
+    Join("45", "44", "the drop screw through the hammer flange"),
+    Join("46", "44", "the shank's yoke on the flange's centre pin"),
+    Join("47", "46", "the knuckle glued under the shank"),
+    Join("48", "46", "the shank's tenon in the head's mortise"),
+    # The dampers.
+    Join("53A", "53", "the lead set into the underlever"),
+    Join("52", "53", "the underlever hinged on its centre pin in the flange"),
+    Join("55", "54", "the damper wire screw in the top flange"),
+    Join("58", "54", "the damper wire through the top flange"),
+    Join("66", "65", "the sostenuto rod in its bracket"),
+    Join("49A", "49", "the end pin through the underlever tray"),
+    # The strings and the plate.
+    Join("64", "71", "the tuning pin driven into the pinblock"),
+    Join("64", "73", "the tuning pin through its hole in the plate"),
+    Join("62", "64", "the string coiled round its tuning pin"),
+    Join("62", "77", "the string tied round its hitch pin"),
+    Join("62", "62B", "the rear felt woven through the strings"),
+    Join("77", "73", "the hitch pin driven into the plate"),
+    Join("75", "73", "the plate bolt through the plate"),
+    Join("79", "80", "the bridge pin driven into the bridge"),
+    Join("76", "100A", "the plate support dowel set into the inner rim"),
+    Join("76", "81", "the plate support dowel through its hole in the soundboard"),
+    # The lid and the music desk.
+    Join("107B", "106", "the music rack hinge screwed to the frame"),
+    Join("107C", "106", "the prop's hinge screwed to the frame"),
+    Join("107C", "107", "the prop's hinge screwed to the music rack"),
+    Join("107A", "107", "the button set into the music rack"),
+    Join("108B", "108A", "the lid prop hinge screwed to the short prop"),
+    # The pedals.
+    Join("87D", "87A", "the lyre brace bolted to the lyre post"),
+    Join("88A", "87B", "the pedal through its slot into the lyre box"),
+    Join("88A", "88", "the pedal through the pedal plate's slot"),
+    Join("88B", "87B", "the pedal rest felt inside the lyre box"),
+    Join("88C", "88A", "the boot on the pedal's end"),
+    Join("89", "88C", "the pedal rod's foot in its boot"),
+    Join("89", "87E", "the pedal rod through the guide rail"),
+    Join("90", "92", "the trapwork lever in the block's slot"),
+    Join("92A", "92", "the pivot pin through the trapwork block"),
+    Join("92A", "90", "the pivot pin through the trapwork lever"),
+    Join("92B", "92A", "the washer on the pivot pin"),
+    Join("92B", "92", "the washer in the block's slot"),
+    Join("92B", "90", "the washer against the lever, in the slot"),
+    Join("90A", "1", "the trapwork spring seated in the key bed"),
+    Join("90A", "90", "the trapwork spring seated in the lever"),
+    Join("91", "1", "the trapwork hook screwed into the key bed"),
+    Join("91", "90", "the trapwork hook through the lever"),
+    Join("93", "1", "the pitman dowel through its hole in the key bed"),
+    # The legs.
+    Join("96A", "96", "the wedge in the leg plate's dovetail"),
+    Join("96A", "95A", "the wedge against the leg top"),
+    Join("96A", "95B", "the wedge against the leg-top block"),
+]
+
+
+def joined(a: str, b: str) -> bool:
+    """Whether two parts are a declared join."""
+    return any({j.a, j.b} == {a, b} for j in JOINS)

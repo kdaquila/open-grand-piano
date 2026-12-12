@@ -1,45 +1,60 @@
-"""Which parts' solids overlap in 3D: `python -m model.overlaps [--list]` counts them, or lists them (part
-of `uv run piano check`, which reports how many but doesn't yet fail on them: step 3.2 resolves them and
-makes it fail).
+"""Which parts' solids overlap in 3D: `python -m model.overlaps [--list]` fails if any pair overlaps that
+isn't a declared join (joins.py), or if a declared join no longer overlaps; `--list` names every
+overlapping pair. Part of `uv run piano check`.
 
 Two solids swept across the keyboard overlap where their bands overlap and their outlines in the
-section do. A solid drawn in plan (the rim, the lid) is compared with one swept across the keyboard
-by the other's box in plan (its outline's x span by its band) and their heights: a little
-conservative, enough for the case's placeholder. Solids that only touch don't overlap.
+section do. A solid drawn in plan (the rim, the lid, the back bottom) and one swept across the
+keyboard overlap where the first, cut down to the second's box in plan (its outline's x span by its
+band), reaches the second's outline in the section between the first's heights: a little
+conservative where the plan solid curves.
+
+Outlines overlap where their common area is more than AREA_EPS: less is the drawing's rounding,
+parts that touch.
 """
 
 import itertools
+import math
 import sys
 from itertools import pairwise
 
+from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
 from model.shapes import Loop, Solid
 
-EPS = 1e-6  # mm: closer than this is touching, not overlapping
+EPS = 1e-6  # mm: bands closer than this touch
+AREA_EPS = 0.01  # mm²: outlines sharing less than this (a 0.1 mm square) touch
 
 
-def edges(loop: Loop) -> list[tuple[tuple[float, float], tuple[float, float]]]:
-    return list(pairwise([*loop, loop[0]]))
+def signed_area(loop: Loop) -> float:
+    """The loop's area, positive when it runs anticlockwise (x right, y up)."""
+    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairwise([*loop, loop[0]])) / 2 if loop else 0.0
 
 
-def crosses(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float], d: tuple[float, float]) -> bool:
-    """Whether segments ab and cd cross properly (not only touching)."""
-
-    def side(p: tuple[float, float], q: tuple[float, float], r: tuple[float, float]) -> float:
-        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-
-    return side(c, d, a) * side(c, d, b) < -EPS and side(a, b, c) * side(a, b, d) < -EPS
+def anticlockwise(loop: Loop) -> Loop:
+    return loop if signed_area(loop) >= 0 else loop[::-1]
 
 
-def inside(p: tuple[float, float], loop: Loop) -> bool:
-    """Whether a point is inside a loop (even-odd)."""
-    x, y = p
-    found = False
-    for (x0, y0), (x1, y1) in edges(loop):
-        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
-            found = not found
-    return found
+def clip(subject: Loop, window: Loop) -> Loop:
+    """The part of a loop inside a convex, anticlockwise window (Sutherland and Hodgman). The subject
+    may be concave: the result's stray edges along the window's sides enclose no area."""
+
+    def left(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+    out = subject
+    for a, b in pairwise([*window, window[0]]):
+        if not out:
+            break
+        pts, out = out, []
+        for p, q in pairwise([*pts, pts[0]]):
+            sp, sq = left(p, a, b), left(q, a, b)
+            if sp >= 0:
+                out.append(p)
+            if (sp >= 0) != (sq >= 0):
+                t = sp / (sp - sq)
+                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+    return out
 
 
 def box(loop: Loop) -> tuple[float, float, float, float]:
@@ -47,39 +62,45 @@ def box(loop: Loop) -> tuple[float, float, float, float]:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def loops_overlap(a: Loop, b: Loop) -> bool:
-    """Whether two outlines overlap (an edge of one crosses the other's, or one is inside the other)."""
+def rect(x0: float, y0: float, x1: float, y1: float) -> Loop:
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def common_area(a: Loop, b: Loop) -> float:
+    """The area two outlines share. b is cut into a fan of triangles from its first point, each counted
+    with its turn's sign, so concave outlines need no splitting into convex pieces."""
     ax0, ay0, ax1, ay1 = box(a)
     bx0, by0, bx1, by1 = box(b)
-    if ax1 <= bx0 + EPS or bx1 <= ax0 + EPS or ay1 <= by0 + EPS or by1 <= ay0 + EPS:
-        return False
-    if any(crosses(p, q, r, s) for p, q in edges(a) for r, s in edges(b)):
-        return True
-    return inside(centre(a), b) or inside(centre(b), a) or inside(a[0], b) or inside(b[0], a)
-
-
-def centre(loop: Loop) -> tuple[float, float]:
-    """The average of a loop's points."""
-    return sum(x for x, _ in loop) / len(loop), sum(y for _, y in loop) / len(loop)
+    if min(ax1, bx1) <= max(ax0, bx0) or min(ay1, by1) <= max(ay0, by0):
+        return 0.0
+    a, b = anticlockwise(a), anticlockwise(b)
+    total = 0.0
+    for p, q in pairwise(b[1:]):
+        tri = [b[0], p, q]
+        turn = signed_area(tri)
+        if abs(turn) > 1e-12:
+            total += math.copysign(1.0, turn) * signed_area(clip(a, tri if turn > 0 else tri[::-1]))
+    return total
 
 
 def spans_overlap(a0: float, a1: float, b0: float, b1: float) -> bool:
     return min(a1, b1) - max(a0, b0) > EPS
 
 
-def in_plan(s: Solid) -> tuple[Loop, float, float]:
-    """A solid as an outline in plan, (x, z), with its heights."""
-    if s.plane == "xz":
-        return s.loop, s.lo, s.hi
-    x0, y0, x1, y1 = box(s.loop)
-    return [(x0, s.lo), (x1, s.lo), (x1, s.hi), (x0, s.hi)], y0, y1
+def plan_and_section(plan: Solid, s: Solid) -> bool:
+    """Whether a solid drawn in plan overlaps one swept across the keyboard."""
+    x0, _, x1, _ = box(s.loop)
+    inside = clip(anticlockwise(plan.loop), rect(x0, s.lo, x1, s.hi))
+    if abs(signed_area(inside)) <= AREA_EPS:
+        return False
+    xa, _, xb, _ = box(inside)
+    return common_area(s.loop, rect(xa, plan.lo, xb, plan.hi)) > AREA_EPS
 
 
 def solids_overlap(a: Solid, b: Solid) -> bool:
-    if a.plane == b.plane == "xy":
-        return spans_overlap(a.lo, a.hi, b.lo, b.hi) and loops_overlap(a.loop, b.loop)
-    (pa, a0, a1), (pb, b0, b1) = in_plan(a), in_plan(b)
-    return spans_overlap(a0, a1, b0, b1) and loops_overlap(pa, pb)
+    if a.plane == b.plane:
+        return spans_overlap(a.lo, a.hi, b.lo, b.hi) and common_area(a.loop, b.loop) > AREA_EPS
+    return plan_and_section(a, b) if a.plane == "xz" else plan_and_section(b, a)
 
 
 def overlaps(parts: list[Part]) -> list[tuple[Part, Part]]:
@@ -93,12 +114,31 @@ def overlaps(parts: list[Part]) -> list[tuple[Part, Part]]:
     ]
 
 
+def problems(parts: list[Part]) -> list[str]:
+    """Overlaps that aren't declared joins, and declared joins that don't overlap."""
+    found = overlaps(parts)
+    ids = {p.id for p in parts}
+    out = [f"{a.id} {a.name} overlaps {b.id} {b.name}" for a, b in found if not joined(a.id, b.id)]
+    pairs = {frozenset((a.id, b.id)) for a, b in found}
+    for j in JOINS:
+        if not {j.a, j.b} <= ids:
+            out.append(f"join {j.a}-{j.b}: no such part")
+        elif frozenset((j.a, j.b)) not in pairs:
+            out.append(f"join {j.a}-{j.b} ({j.how}): they don't overlap, so it isn't needed")
+    return out
+
+
 def main() -> None:
-    found = overlaps(PARTS)
     if "--list" in sys.argv[1:]:
-        for a, b in found:
-            print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}")
-    print(f"Overlaps: {len(found)} pairs of parts (reported, not yet failing: step 3.2; --list names them)")
+        for a, b in overlaps(PARTS):
+            how = next((j.how for j in JOINS if {j.a, j.b} == {a.id, b.id}), "NOT A JOIN")
+            print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}: {how}")
+    found = problems(PARTS)
+    for line in found:
+        print(f"  {line}")
+    print(f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared")
+    if found:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
