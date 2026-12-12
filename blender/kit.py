@@ -737,7 +737,15 @@ def make_classes(drawing: Drawing) -> list[type]:
             layout.use_property_decorate = False
             col = layout.column(align=True)
             for k in keys:
-                col.prop(group, k)
+                if k in drawing.POSE_KEYS:
+                    # A pose slider as a bar the panel's full width, its label inside: a drag maps
+                    # across the bar, in small steps (a number field's drag runs a range this short
+                    # from end to end in a few dozen pixels).
+                    row = col.row()
+                    row.use_property_split = False
+                    row.prop(group, k, slider=True)
+                else:
+                    col.prop(group, k)
 
         return draw
 

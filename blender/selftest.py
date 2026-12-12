@@ -452,6 +452,15 @@ class Events:
         if ctrl:
             w.event_simulate(type="LEFT_CTRL", value="RELEASE", x=x, y=y)
 
+    def drag(self, dx: int) -> None:
+        """Presses the left button where the mouse is, moves it dx pixels across in small steps, lets go."""
+        w, x, y = self.window, self.x, self.y
+        w.event_simulate(type="LEFTMOUSE", value="PRESS", x=x, y=y)
+        for i in range(1, abs(dx) + 1):
+            w.event_simulate(type="MOUSEMOVE", value="NOTHING", x=x + (i if dx > 0 else -i), y=y)
+        self.x = x + dx
+        w.event_simulate(type="LEFTMOUSE", value="RELEASE", x=self.x, y=y)
+
     def type_text(self, text: str) -> None:
         """Types text, as characters (the way Blender's own UI tests do)."""
         for ch in text:
@@ -592,6 +601,21 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
         e.tap("BACK_SPACE")
         yield None
         r.check(abs(getattr(group(), key) - defaults[key]) < 1e-7, f"{key}: Backspace didn't reset it")
+
+    print("Selftest: the Pose sliders, dragged in small steps", flush=True)
+    for key in drawing.POSE_KEYS:
+        entry = next(e for e in drawing.SCHEMA if e[1] == key)
+        span = entry[5] - entry[4]
+        if button(group(), key) is None:
+            continue
+        before = kit.to_shown(entry[7], getattr(group(), key))
+        e.drag(20)
+        yield 0.3
+        step = (kit.to_shown(entry[7], getattr(group(), key)) - before) / 20
+        print(f"  {key}: {step:.3f} {entry[7]} a pixel", flush=True)
+        r.check(0 < step < span / 50, f"{key}: a drag moves {step:.3f} {entry[7]} a pixel, not small steps")
+        setattr(group(), key, kit.defaults(drawing.SCHEMA)[key])
+        yield 0.3
 
     print("Selftest: rebuilt by itself; Rebuild and Reset, from the F3 search", flush=True)
 

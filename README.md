@@ -50,7 +50,7 @@ uv run piano section
 Blender opens with the section built and the **Piano tab** in the sidebar (press N if it's hidden):
 
 - **Rebuild** and **Reset parameters**, and how many parts have a cited source and how many are designed. The drawing rebuilds by itself a moment after a slider stops moving; Rebuild is for putting back parts you've edited by hand.
-- **Pose:** the key's depth at its touch point, 0 to 10 mm: the action follows live as you drag, pressed slowly (`model/action.py`), the hammer tripping 1.5 mm from the string. Each moving body turns on its own pivot, so posing rebuilds nothing.
+- **Pose:** the key's depth at its touch point, 0 to 10 mm, a bar across the panel: the action follows live as you drag, pressed slowly (`model/action.py`), the hammer tripping 1.5 mm from the string. Each moving body turns on its own pivot, so posing rebuilds nothing.
 - **Anchors:** the sliders, in millimetres.
 - **String path (C4):** the string path's parameters (lengths in millimetres, the downbearing in degrees).
 - **Selected part:** click a part in the drawing to see its number, names, system, anchor, source and what it does.
