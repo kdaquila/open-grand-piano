@@ -56,7 +56,7 @@ FLOOR_FROM, FLOOR_TO = -150.0, 1900.0  # mm: the floor's band, a little past the
 
 # The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
 POSE_KEYS = {section.KEY_DEPTH}
-SHELL = {dict(SYSTEMS)["case"], dict(SYSTEMS)["lid"]}  # what "Hide the case and lid" hides
+SHELL = {dict(SYSTEMS)["case"], dict(SYSTEMS)["lid"]}  # the parts "Hide the case, lid and floor" hides
 PIVOT = "Pivot: "  # the pivots' object names: "Pivot: key", "Pivot: wippen" ...
 
 

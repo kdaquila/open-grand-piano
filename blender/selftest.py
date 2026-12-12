@@ -375,7 +375,7 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     except Exception:
         r.crashed("the Pose sliders")
 
-    print("Selftest: Hide the case and lid", flush=True)
+    print("Selftest: Hide the case, lid and floor", flush=True)
     try:
         piano_ops().camera(name=next(iter(drawing.CAMERAS)))
         for hide in (True, False):
@@ -383,12 +383,17 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
             for o in part_objects().values():
                 shell = o.get("part_system") in drawing.SHELL
                 r.check(
-                    o.hide_get() == (hide and shell), f"hide the case and lid={hide}: {o.name} hidden={o.hide_get()}"
+                    o.hide_get() == (hide and shell),
+                    f"hide the case, lid and floor={hide}: {o.name} hidden={o.hide_get()}",
                 )
+            floors = [o for o in bpy.data.objects if o.get("view_kind") is not None]
+            r.check(len(floors) == 2, f"{len(floors)} floors, not 2")
+            if hide:
+                r.check(all(o.hide_get() for o in floors), "hide the case, lid and floor: a floor shows")
         pivots = [o for o in bpy.data.objects if o.get("pivot") is not None]
         r.check(len(pivots) > 0 and all(o.hide_get() for o in pivots), "the pivots aren't there, or show")
     except Exception:
-        r.crashed("Hide the case and lid")
+        r.crashed("Hide the case, lid and floor")
 
     print("Selftest: the operators", flush=True)
     try:
@@ -410,6 +415,12 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
             r.check(shown == (set() if in_3d else want & FLAT), f"View {name}: shows {sorted(shown)[:5]} flat")
             shown = {pid for pid, o in part_objects("solid_of").items() if not o.hide_get()}
             r.check(shown == (want if in_3d else set()), f"View {name}: shows {sorted(shown ^ want)[:5]} solids")
+        view_3d = next(n for n in drawing.CAMERAS if kit.is_3d(drawing, n))
+        piano_ops().camera(name=view_3d)
+        kit.build(drawing, scene)
+        cam = scene.camera
+        r.check(cam is not None and cam.name == view_3d, f"a rebuild in {view_3d!r} left the view")
+        r.check(not any(not o.hide_get() for o in part_objects().values()), f"a rebuild in {view_3d!r} shows 2D parts")
         scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
         piano_ops().camera(name=next(iter(drawing.CAMERAS)))  # every part shown again
     except Exception:
@@ -433,13 +444,17 @@ class Events:
         self.x, self.y = x, y
         self.window.event_simulate(type="MOUSEMOVE", value="NOTHING", x=x, y=y)
 
-    def tap(self, key: str, ctrl: bool = False, text: str | None = None) -> None:
-        """Presses and releases a key (with Ctrl held, if asked)."""
+    def tap(self, key: str, ctrl: bool = False, text: str | None = None, shift: bool = False) -> None:
+        """Presses and releases a key (with Ctrl or Shift held, if asked)."""
         w, x, y = self.window, self.x, self.y
         if ctrl:
             w.event_simulate(type="LEFT_CTRL", value="PRESS", x=x, y=y, ctrl=True)
-        w.event_simulate(type=cast(Any, key), value="PRESS", x=x, y=y, ctrl=ctrl, unicode=text)
-        w.event_simulate(type=cast(Any, key), value="RELEASE", x=x, y=y, ctrl=ctrl)
+        if shift:
+            w.event_simulate(type="LEFT_SHIFT", value="PRESS", x=x, y=y, ctrl=ctrl, shift=True)
+        w.event_simulate(type=cast(Any, key), value="PRESS", x=x, y=y, ctrl=ctrl, shift=shift, unicode=text)
+        w.event_simulate(type=cast(Any, key), value="RELEASE", x=x, y=y, ctrl=ctrl, shift=shift)
+        if shift:
+            w.event_simulate(type="LEFT_SHIFT", value="RELEASE", x=x, y=y, ctrl=ctrl)
         if ctrl:
             w.event_simulate(type="LEFT_CTRL", value="RELEASE", x=x, y=y)
 
@@ -634,6 +649,29 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
     ok = yield from idle_until(lambda: abs(built()[key] - default * 1.05) < 1e-6, timeout=10)
     r.check(ok, f"{key}, changed: the drawing didn't rebuild by itself")
     yield from shot("key-bed-raised")
+
+    def agree() -> bool:
+        return kit.geometry_moved(drawing, scene()) is None
+
+    # A change by hand is an undo step (its new value, the old drawing), the rebuild another: Ctrl+Z
+    # and redo carry on through the first to where the sliders and the drawing agree.
+    setattr(group(), key, default)
+    ok = yield from idle_until(agree, timeout=10)
+    if button(group(), key) is not None:
+        e.wheel(down=False, ctrl=True)
+        yield 0.3
+        changed = getattr(group(), key)
+        ok = yield from idle_until(lambda: agree() and abs(built()[key] - changed) < 1e-6, timeout=10)
+        r.check(ok and abs(changed - default) > 1e-6, f"{key}, Ctrl+wheel: the drawing didn't rebuild by itself")
+        e.move(*centre)
+        e.tap("Z", ctrl=True)
+        yield 1.0
+        ok = yield from idle_until(lambda: agree() and abs(getattr(group(), key) - default) < 1e-6, timeout=10)
+        r.check(ok, f"{key}, rebuilt by itself, then Ctrl+Z: not back to the default, built")
+        e.tap("Z", ctrl=True, shift=True)
+        yield 1.0
+        ok = yield from idle_until(lambda: agree() and abs(getattr(group(), key) - changed) < 1e-6, timeout=10)
+        r.check(ok, f"{key}: then Ctrl+Shift+Z: not forward to the change, built")
     setattr(group(), key, default * 1.1)
     yield from search("Rebuild")
     r.check(abs(built()[key] - default * 1.1) < 1e-6, "Rebuild (F3): didn't build from the changed parameter")
