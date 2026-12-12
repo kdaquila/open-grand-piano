@@ -1,5 +1,5 @@
-"""The toolbox for drawing the reference piano in Blender: parameters, materials, flat parts,
-cameras and the Piano tab.
+"""The toolbox for drawing the reference piano in Blender: parameters, materials, solids, cameras
+and the Piano tab.
 
 A drawing (section.py) is a module with its parameters (SCHEMA), its cameras (CAMERAS), and its
 build and measurements (build, measure). This file turns those into a Blender scene, and main.py
@@ -8,11 +8,11 @@ runs it, either in the Blender window or headless.
 Deliberately plain Blender: every part is a mesh whose vertices are written out here. No
 modifiers, Geometry Nodes, constraints or drivers, so the script alone says what each object is.
 
-Axes: Blender's own, in metres, laid out the way the 3D model will use them: x across the
-keyboard (towards the treble), y away from the player (towards the tail), z up. The section lies
-in the plane x = 0 and is seen from the bass side (looking along +x), with the keyboard on the
-right, as in Igrec's drawing. A point of the section, (x mm towards the tail, y mm up), is at
-Blender (depth, x / 1000, y / 1000), where the depth sets which part is drawn over which.
+Axes: Blender's own, in metres: x across the keyboard (towards the treble), y away from the player
+(towards the tail), z up. A point of the model (x mm towards the tail, y mm up, z mm across the
+keyboard from middle C's plane) is at Blender (z / 1000, x / 1000, y / 1000). The section views look
+at the solids from the bass side (along +x), with the keyboard on the right as in Igrec's drawing,
+cut at middle C's plane (make_cameras).
 """
 
 import json
@@ -27,7 +27,7 @@ from bpy.app.handlers import persistent
 from mathutils import Vector
 
 from model.materials import MATERIALS
-from model.shapes import Loop, Solid, loop_area
+from model.shapes import Solid, plan_cut
 
 Vec3 = tuple[float, float, float]
 Colour = tuple[float, float, float, float]
@@ -92,7 +92,7 @@ class Drawing(Protocol):
     CAMERAS: Cameras
     VIEW_PARTS: ViewParts
     POSE_KEYS: set[str]  # the sliders that only pose the drawing: they call pose(), with no rebuild
-    SHELL: set[str]  # the systems (by label) that "Hide the case, lid and floor" hides
+    SHELL: set[str]  # the systems (by label) that "Hide the case, lid, legs and floor" hides
 
     def build(self, P: Params, root: bpy.types.Collection) -> None: ...
 
@@ -104,8 +104,6 @@ class Drawing(Protocol):
 # ---------- Coordinates ----------
 
 MM = 0.001  # metres in a millimetre
-LAYER = 0.1  # mm of depth between one part and the next drawn over it
-SHAPE_LAYER = 0.005  # mm of depth between one outline of a part and the next (so at most 19: model/validate.py)
 
 
 def at3(x: float, y: float, z: float) -> Vec3:
@@ -113,9 +111,9 @@ def at3(x: float, y: float, z: float) -> Vec3:
     return (z * MM, x * MM, y * MM)
 
 
-def at(x: float, y: float, depth: float = 0.0) -> Vec3:
-    """A point of the section (mm) in Blender's axes (metres); depth in mm, towards the viewer."""
-    return (-depth * MM, x * MM, y * MM)
+def at(x: float, y: float) -> Vec3:
+    """A point in middle C's plane (mm) in Blender's axes (metres)."""
+    return at3(x, y, 0.0)
 
 
 # ---------- Parameters ----------
@@ -196,55 +194,20 @@ def make_materials() -> dict[str, bpy.types.Material]:
     return mats
 
 
-# ---------- Flat parts ----------
-
-
-def flat_object(
-    name: str,
-    loops: Sequence[tuple[str, Loop]],
-    depth: float,
-    mats: dict[str, bpy.types.Material],
-    collection: bpy.types.Collection,
-) -> bpy.types.Object:
-    """Writes out a part's outlines (each with its material, in drawing order) as one object of
-    flat faces facing the viewer, its origin in the middle of its bounding box. Each later outline
-    sits a little nearer the viewer, so it's drawn over the earlier ones."""
-    verts: list[Vec3] = []
-    faces: list[list[int]] = []
-    slots: list[str] = []
-    indices: list[int] = []
-    for i, (mat, loop) in enumerate(loops):
-        # Faces wound clockwise in the section's axes face the viewer (towards -x).
-        pts = loop if loop_area(loop) < 0 else list(reversed(loop))
-        base = len(verts)
-        verts.extend(at(x, y, depth + i * SHAPE_LAYER) for x, y in pts)
-        faces.append(list(range(base, base + len(pts))))
-        if mat not in slots:
-            slots.append(mat)
-        indices.append(slots.index(mat))
-    lo = Vector(tuple(min(v[k] for v in verts) for k in range(3)))
-    hi = Vector(tuple(max(v[k] for v in verts) for k in range(3)))
-    centre = (lo + hi) / 2
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([(v[0] - centre.x, v[1] - centre.y, v[2] - centre.z) for v in verts], [], faces)
-    if me.validate(clean_customdata=False):  # True when the mesh was broken and had to be repaired
-        REPAIRED.append(name)
-        print(f"Warning: the {name} mesh was broken (repeated or degenerate faces) and Blender repaired it")
-    for slot in slots:
-        me.materials.append(mats[slot])
-    for poly, index in zip(me.polygons, indices, strict=True):
-        poly.material_index = index
-    obj = bpy.data.objects.new(name, me)
-    collection.objects.link(obj)
-    obj.location = centre
-    return obj
+# ---------- Parts ----------
 
 
 def solid_object(
-    name: str, solids: Sequence[Solid], mats: dict[str, bpy.types.Material], collection: bpy.types.Collection
+    name: str,
+    solids: Sequence[Solid],
+    mats: dict[str, bpy.types.Material],
+    collection: bpy.types.Collection,
+    cap: float | None = None,
 ) -> bpy.types.Object:
     """Writes out a part's solids (prisms, model/shapes.py) as one object, its origin in the middle of
-    its bounding box, its faces facing out."""
+    its bounding box, its faces facing out. With cap (z, mm), each solid that crosses that plane gets a
+    face there too, inside it: the section views, clipped just beyond it, see it as the part's cut
+    (sealed inside the solid, it never shows in 3D)."""
     verts: list[Vec3] = []
     faces: list[list[int]] = []
     slots: list[str] = []
@@ -260,6 +223,8 @@ def solid_object(
             verts.extend(at3(x, sol.hi, z) for x, z in sol.loop)
         new = [list(range(base, base + n))[::-1], list(range(base + n, base + 2 * n))]
         new += [[base + i, base + (i + 1) % n, base + n + (i + 1) % n, base + n + i] for i in range(n)]
+        if cap is not None:
+            new += cap_faces(sol, cap, verts)
         faces.extend(new)
         if sol.m not in slots:
             slots.append(sol.m)
@@ -286,6 +251,21 @@ def solid_object(
     collection.objects.link(obj)
     obj.location = centre
     return obj
+
+
+def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
+    """A solid's cut by the plane at z (mm), as faces whose vertices are added to verts: none if the
+    solid doesn't cross it."""
+    out: list[list[int]] = []
+    if sol.plane == "xy":
+        if sol.lo < z < sol.hi:
+            out.append(list(range(len(verts), len(verts) + len(sol.loop))))
+            verts.extend(at3(x, y, z) for x, y in sol.loop)
+    else:
+        for x0, x1 in plan_cut(sol.loop, z):
+            out.append(list(range(len(verts), len(verts) + 4)))
+            verts.extend(at3(x, y, z) for x, y in ((x0, sol.lo), (x1, sol.lo), (x1, sol.hi), (x0, sol.hi)))
+    return out
 
 
 # The parts of the last build whose meshes Blender had to repair: a bug in their shape.
@@ -347,9 +327,14 @@ def look_from_bass_side(obj: bpy.types.Object, centre: Vec3, distance: float) ->
     obj.rotation_euler = Vector((1.0, 0.0, 0.0)).to_track_quat("-Z", "Y").to_euler()
 
 
-def make_cameras(cameras: Cameras, collection: bpy.types.Collection) -> None:
-    """The named cameras: orthographic ones each framing a width of the section about a centre, and
-    perspective ones at the solids."""
+SECTION_DISTANCE = 3.0  # m: a section camera's distance on the bass side of middle C's plane
+
+
+def make_cameras(cameras: Cameras, collection: bpy.types.Collection, cut: tuple[float, float]) -> None:
+    """The named cameras: perspective ones at the solids, and orthographic ones for the section, each
+    framing a width of it about a centre, looking from the bass side at the thin slab the cut gives
+    (z from, z to, mm), everything either side clipped away: what's left is the parts' cuts at middle
+    C's plane (solid_object's caps)."""
     for name, view in cameras.items():
         data = bpy.data.cameras.new(name)
         data.clip_start = 0.01
@@ -367,7 +352,9 @@ def make_cameras(cameras: Cameras, collection: bpy.types.Collection) -> None:
             x, y, width = view
             data.type = "ORTHO"
             data.ortho_scale = width * MM
-            look_from_bass_side(cam, at(x, y), 3.0)
+            data.clip_start = SECTION_DISTANCE + cut[0] * MM
+            data.clip_end = SECTION_DISTANCE + cut[1] * MM
+            look_from_bass_side(cam, at(x, y), SECTION_DISTANCE)
 
 
 def is_3d(drawing: Drawing, view: str) -> bool:
@@ -376,31 +363,18 @@ def is_3d(drawing: Drawing, view: str) -> bool:
 
 
 def view_hides(drawing: Drawing, view: str, obj: bpy.types.Object, hide_shell: bool = False) -> bool:
-    """Whether a view hides an object: the section's flat parts in a 3D view and the solids in a
-    section view, in a limited view (VIEW_PARTS) every part it doesn't list, the shell's parts
-    (Drawing.SHELL) and the floors if hide_shell, and always the pivots the parts turn on."""
+    """Whether a view hides an object: in a limited view (VIEW_PARTS) every part it doesn't list, the
+    shell's parts (Drawing.SHELL) and the floor if hide_shell, and always the pivots the parts turn on.
+    (A section view's camera cuts the parts at middle C's plane: those that don't reach it aren't seen.)"""
     if obj.get("pivot") is not None:
         return True
-    kind = obj.get("view_kind")  # the floors: one for the section, one for 3D
-    if hide_shell and (obj.get("part_system") in drawing.SHELL or kind is not None):
+    if hide_shell and (obj.get("part_system") in drawing.SHELL or obj.get("floor")):
         return True
-    if kind is not None:
-        return bool(kind == "3d") != is_3d(drawing, view)
-    flat, solid = obj.get("part_id"), obj.get("solid_of")
-    if flat is None and solid is None:
+    pid = obj.get("part_id")
+    if pid is None:
         return False
-    if (solid is not None) != is_3d(drawing, view):
-        return True
     shown = drawing.VIEW_PARTS.get(view)
-    return shown is not None and str(flat if flat is not None else solid) not in shown
-
-
-def make_floor(
-    mats: dict[str, bpy.types.Material], collection: bpy.types.Collection, x0: float, x1: float
-) -> bpy.types.Object:
-    """The floor under the piano, as a band below y = 0."""
-    loop: Loop = [(x0, -12.0), (x1, -12.0), (x1, 0.0), (x0, 0.0)]
-    return flat_object("Floor", [("floor", loop)], 0.0, mats, collection)
+    return shown is not None and str(pid) not in shown
 
 
 # ---------- Building and rebuilding ----------
@@ -469,7 +443,7 @@ def pose(drawing: Drawing, scene: bpy.types.Scene) -> None:
 
 
 def apply_view(drawing: Drawing, scene: bpy.types.Scene) -> None:
-    """Shows and hides the parts for the scene's camera (its view) and the "Hide the case, lid and floor" switch."""
+    """Shows and hides the parts for the scene's camera (its view) and the hide switch (SHELL_PROP)."""
     if scene.camera is None or scene.camera.name not in drawing.CAMERAS:
         return
     shell = bool(getattr(scene, SHELL_PROP, False))
@@ -477,7 +451,7 @@ def apply_view(drawing: Drawing, scene: bpy.types.Scene) -> None:
         obj.hide_set(view_hides(drawing, scene.camera.name, obj, shell))
 
 
-SHELL_PROP = "piano_hide_shell"  # the Scene's "Hide the case, lid and floor" switch
+SHELL_PROP = "piano_hide_shell"  # the Scene's "Hide the case, lid, legs and floor" switch
 GEOMETRY_WAIT = 0.25  # s: how often the timer looks for moved sliders, and how long they must rest
 
 
@@ -726,7 +700,7 @@ def make_classes(drawing: Drawing) -> list[type]:
         def draw(self, context: bpy.types.Context) -> None:
             layout = layout_of(self)
             obj = context.active_object
-            pid = None if obj is None else obj.get("part_id", obj.get("solid_of"))  # flat, or its solid
+            pid = None if obj is None else obj.get("part_id")
             if obj is None or pid is None:
                 layout.label(text="Click a part to see what it is")
                 return
@@ -824,7 +798,7 @@ def register(drawing: Drawing) -> list[type]:
         bpy.types.Scene,
         SHELL_PROP,
         bpy.props.BoolProperty(
-            name="Hide the case, lid and floor",
+            name="Hide the case, lid, legs and floor",
             description="Hide the case, the lid and the floor, in every view, to see the action and strings inside",
             update=lambda _self, context: apply_view(drawing, scene_of(context)),
         ),

@@ -8,7 +8,7 @@ It starts as a 2D section (a slice through the piano along one string) and grows
 
 ## Where it stands
 
-- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, drawn flat in Blender. Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
+- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, built as solids in Blender and seen in section where middle C's plane cuts them. Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
 - **Middle C's string path, from parameters:** the string from its tuning pin to its hitch pin, and the parts it touches (the pins, the counter-bearing and felts, the agraffe, the damper, the bridge), and the hammer that strikes it, drawn from 25 parameters, each sourced or designed. The hammer is drawn at rest on the arc it swings through to the string, so the FEM studies can follow its swing. It's a concert-size string (657 mm speaking length) for a piano of its own design, with both its front and rear segments muted. The research behind every value is in [docs/research/c4-shopping-list.md](docs/research/c4-shopping-list.md).
 - **Next:** the frame and soundboard that carry the string, then the shell and the keys. See [the plan](docs/plan/README.md).
 
@@ -54,7 +54,7 @@ Blender opens with the section built and the **Piano tab** in the sidebar (press
 - **Anchors:** the sliders, in millimetres.
 - **String path (C4):** the string path's parameters (lengths in millimetres, the downbearing in degrees).
 - **Selected part:** click a part in the drawing to see its number, names, system, anchor, source and what it does.
-- **Views:** **Hide the case, lid and floor**, to see the action and strings inside in any view; then the whole piano, the keys and action, a close-up of the action, the string path and close-ups of its two ends, the agraffe and the hammer, the pedals; and **String path and hammer**, which shows only those parts (the others are hidden until you pick another view). The **3D** views show the piano in 3D: a placeholder case with middle C's slice inside it (the whole piano; middle C's slice and the hammer and strings, without the lid).
+- **Views:** **Hide the case, lid, legs and floor**, to see the action and strings inside in any view; then the section views, which look at the solids from the bass side, cut at middle C's plane (only what that plane cuts shows: parts standing beside middle C's note, like the action's bracket, are in the 3D views): the whole piano, the keys and action, a close-up of the action, the string path and close-ups of its two ends, the agraffe and the hammer, the pedals; and **String path and hammer**, which shows only those parts (the others are hidden until you pick another view). The **3D** views show the same solids whole: a placeholder case with middle C's slice inside it (the whole piano; middle C's slice and the hammer and strings, without the lid).
 - **Measured:** what the build measured: the anchors' heights above the floor, what the string path's parameters work out to (its angles, the string's height over the soundboard, the plate's drop to the hitch pin, the hammer's swing and centre pin), the action's regulation (let-off, drop, aftertouch, its ratio, the capstan's place), and the overall length and height.
 
 Headless, for a picture or the numbers:
