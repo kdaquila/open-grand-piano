@@ -15,6 +15,8 @@ class Part:
         (ANCHORS in section.py), which moves it until it is drawn from parameters of its own.
     src: where its dimensions come from: "estimate", or a citation (title, publisher, page or URL).
     note: caveats on the source, such as "Model M only" or "a typical range".
+    parent: the part it's fixed to and moves with, if any (the hammer's felt and head on its shank),
+        drawn before it.
     """
 
     id: str
@@ -26,3 +28,4 @@ class Part:
     shapes: tuple[Shape, ...]
     src: str = "estimate"
     note: str = ""
+    parent: str = ""

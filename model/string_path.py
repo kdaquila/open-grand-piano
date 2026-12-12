@@ -30,6 +30,7 @@ Kind = Literal["sourced", "designed"]
 RT425 = "J. Chabassier, M. Duruflé, Physical parameters for piano modeling, INRIA RT-0425, 2012, app. A"
 PIO = "M. Igrec, Pianos Inside Out, Inside Out Publishing, 2013"
 POSTER = "Steinway Model D poster, yost.com/art/steinway (measured, read 2026-12-09)"
+OWNER = "the owner's design, 2026-12-11"
 RENNER_CAT = "Renner USA, Master catalog 2026, rennerusa.com/renner-usa-master-catalog-2026.pdf (read 2026-12-10)"
 RENNER_DIAGRAM = (
     "Renner USA, Selecting Replacement Hammers, grand hammer diagram, rennerusa.com/?p=290 (measured, read 2026-12-10)"
@@ -129,9 +130,25 @@ PARAMS: list[Param] = [
         "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4",
     ),
     Param(
-        "hammerFelt", "Hammer felt at the crown", 12, 8, 16, "mm", "designed", RENNER_DIAGRAM,
-        "top felt and underfelt; measured 10.5 mm at note 44 on Renner's to-scale drawing, nudged to note 40 "
-        "and scaled 10% up for a concert grand",
+        "shankThickness", "Hammer shank, square", 12.7, 8, 16, "mm", "designed", OWNER,
+        "1/2 inch square, edges rounded over; soft maple",
+    ),
+    Param(
+        "headLength", "Hammer head, length", 63.5, 55, 80, "mm", "designed", OWNER,
+        "2 1/2 inches, rear face to the end's tip, so the bore comes out at the sourced 54 mm",
+    ),
+    Param(
+        "headThickness", "Hammer head, thickness along the string", 12.7, 8, 20, "mm", "designed", OWNER,
+        "1/2 inch; its striking end is a half-round of half this",
+    ),
+    Param(
+        "feltThickness", "Hammer felt, thickness", 9.5, 5, 15, "mm", "designed", OWNER,
+        "3/8 inch, before it's wrapped; with the head's half-round end it gives the crown a 15.9 mm radius, "
+        "blunter than the about 11 mm of commercial hammers",
+    ),
+    Param(
+        "feltLength", "Hammer felt, length before the wrap", 63.5, 45, 90, "mm", "designed", OWNER,
+        "2 1/2 inches along the felt's middle: round the end, then straight down both sides of the head",
     ),
     Param(
         "rearLength", "Rear segment, to the hitch pin", 130, 50, 300, "mm", "designed", POSTER,
@@ -163,21 +180,19 @@ RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the
 WEB_BEFORE = 40.0  # the plate's hitch-pin web starts this far in front of the hitch pin (estimate)
 WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
-# The hammer (see the hammer parameters and docs/research/c4-shopping-list.md, item 13).
-HEAD_LENGTH = 75.0  # crown to tail (Renner, treble set)
-HEAD_BREADTH = 30.0  # across the felt at its widest, along the string (Renner's to-scale drawing, scaled);
-# with WIDEST_AT this gives the crown its 11 mm radius (15 squared over 20), as on Renner's drawing
-UNDERFELT = 2.5  # of the crown's felt (Renner's drawing)
-# The profile, as hammer photos show it (the felt a teardrop, the molding a wedge inside it; estimates):
-WIDEST_AT = 20.0  # the felt's widest, back from the crown
-FELT_END = 50.0  # where the felt ends on the molding's tail, back from the crown
-MOLDING_HALF = 6.0  # the molding's half-width at its widest, inside the felt (as wide as its tail)
-MOLDING_WIDEST_AT = 30.0  # where the molding reaches its widest, back from the crown
-TAIL_HALF = 6.0  # the tail's half-width, where the shank goes through
-SHANK = 10.0  # the shank's thickness (estimate)
+# The hammer, the owner's design (2026-12-11): a soft-maple shank, square with rounded edges, with a
+# bridle-joint yoke on the centre pin at one end and a tenon glued into a mortise in the head at the
+# other, pinned across; the head a rectangular block of soft maple, its edges rounded over, its
+# striking end a half-round; the felt a strip wrapped round that end in a U and glued on.
+EDGE_ROUND = 1.6  # every edge of the head and shank rounded over (1/16 inch; estimate)
+YOKE_END = 9.5  # the shank's yoke end, beyond the centre pin (3/8 inch; estimate)
+CROSS_PIN = 1.6  # the steel pin across the tenon, its diameter (1/16 inch; estimate)
+# For the 3D step (the section is cut through the middle, so these don't show in it yet):
+HEAD_WIDTH = 12.7  # the head across the strings (1/2 inch; concert hammers are up to 12 mm, PIO p. 73)
+MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
 KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
 KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
-KNUCKLE_DOWN = 8.0  # and below the shank's axis (estimate)
+KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -205,7 +220,13 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     "47": (
         "Knuckle", "", "action", "Leather-covered roller under the shank; the jack and repetition lever push on it."
     ),
-    "48": ("Hammer", "", "action", "Felt-covered head that strikes the strings."),
+    "48": (
+        "Hammer head", "", "action",
+        "Soft-maple block, half-round at its striking end, glued and pinned onto the shank's tenon; carries the felt.",
+    ),
+    "48A": (
+        "Hammer felt", "", "action", "Felt strip wrapped round the head's end in a U and glued on; strikes the strings."
+    ),
     "60": ("Damper head", "", "dampers", "Wooden block that carries the damper felts."),
     "61": (
         "Damper felts", "", "dampers",
@@ -345,10 +366,47 @@ def band(f: Callable[[float], float], xs: list[float], below: float, above: floa
     return Poly((*((x, f(x) - below) for x in xs), *((x, f(x) + above) for x in reversed(xs))), m)
 
 
-def like(part_id: str, shapes: tuple[Shape, ...], src: str, note: str) -> Part:
+def like(part_id: str, shapes: tuple[Shape, ...], src: str, note: str, parent: str = "") -> Part:
     """A part the prototype drew, drawn from parameters now: the same number, names and system."""
     name, aka, system, desc = NAMES[part_id]
-    return Part(part_id, name, aka, system, "plate", desc, shapes, src, note)
+    return Part(part_id, name, aka, system, "plate", desc, shapes, src, note, parent)
+
+
+def arc(cx: float, cy: float, r: float, a0: float, a1: float, n: int = 12) -> list[Point]:
+    """Points along a circle's arc from angle a0 to a1 (degrees, anticlockwise from +u)."""
+    return [
+        (
+            cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+            cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n)),
+        )
+        for i in range(n + 1)
+    ]
+
+
+@dataclass(frozen=True)
+class HammerProfile:
+    """The hammer head's and felt's sizes along its axis, at the strike, in n above the shank's axis."""
+
+    radius: float  # the head's half-round end
+    felt: float  # the felt's thickness
+    centre: float  # the half-round's centre
+    rear: float  # the head's rear face
+    leg: float  # how far the felt runs down each side of the head, below the half-round's centre
+
+
+def hammer_profile(v: dict[str, float]) -> HammerProfile:
+    """The head and felt, placed so the crown (the felt's top) is the bore above the shank's axis."""
+    R, F, S = v["headThickness"] / 2, v["feltThickness"], v["shankThickness"]
+    centre = v["bore"] - F - R
+    rear = centre + R - v["headLength"]
+    leg = (v["feltLength"] - math.pi * (R + F / 2)) / 2  # the felt's middle is the length it was cut to
+    if leg < 0:
+        raise ValueError("the hammer felt is too short to wrap round the head's end")
+    if centre - leg < rear:
+        raise ValueError("the hammer felt runs past the head's rear face")
+    if not rear + S / 2 <= 0 <= centre - S / 2:
+        raise ValueError("the hammer shank doesn't fit in the head's straight part")
+    return HammerProfile(R, F, centre, rear, leg)
 
 
 def parts(v: dict[str, float]) -> dict[str, Part]:
@@ -412,85 +470,37 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     dx, dy = xd - 487.1, yd + DAMPER_FELT_UP - 858.3
     moved_head = Path(" ".join(shift(tok, dx, dy) for tok in DAMPER_HEAD.split()), "birch")
 
-    # The hammer, drawn at the strike in (u, n) about the centre pin, then turned down to rest.
-    D, B, hf = v["hammerDistance"], v["bore"], v["hammerFelt"]
+    # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
+    # head's axis u = D), then turned down to rest.
+    hp = hammer_profile(v)
+    D, R, S, E = v["hammerDistance"], hp.radius, v["shankThickness"], EDGE_ROUND
 
-    def head(pts: list[tuple[float, float]], m: str) -> Poly:
-        """An outline of the head given as (down from the crown, half-width), mirrored about its axis."""
-        side = [(D + w, B - a) for a, w in pts]
-        other = [(D - w, B - a) for a, w in reversed(pts) if w > 0]
-        return Poly(tuple(g.hammer(u, n) for u, n in side + other), m)
+    def poly(pts: list[Point], m: str) -> Poly:
+        return Poly(tuple(g.hammer(u, n) for u, n in pts), m)
 
-    def ring(outer: list[tuple[float, float]], inner: list[tuple[float, float]], m: str) -> Poly:
-        """The felt between two outlines of the head (each as (down from the crown, half-width), in
-        order down from its top, both ending where the felt ends on the tail): it wraps the inner one
-        without covering it."""
-        out = [(D + w, B - a) for a, w in reversed(outer)] + [(D - w, B - a) for a, w in outer if w > 0]
-        inn = [(D - w, B - a) for a, w in reversed(inner[:-1])] + [(D + w, B - a) for a, w in inner[1:-1]]
-        return Poly(tuple(g.hammer(u, n) for u, n in out + inn), m)
-
-    def teardrop(a: float, top: float, half: float, end_half: float) -> float:
-        """A half-width that rounds out from top to half at WIDEST_AT (a quarter ellipse), then tapers
-        smoothly in to end_half at FELT_END, and stays there."""
-        if a <= top:
-            return 0.0
-        if a <= WIDEST_AT:
-            k = (WIDEST_AT - a) / (WIDEST_AT - top)
-            return half * math.sqrt(max(0.0, 1 - k * k))
-        if a <= FELT_END:
-            k = (a - WIDEST_AT) / (FELT_END - WIDEST_AT)
-            return end_half + (half - end_half) * (1 + math.cos(math.pi * k)) / 2
-        return end_half
-
-    # The felt is most of the head: a teardrop round the molding's top. The molding is a smaller
-    # wedge inside it, capped with the underfelt; its tail comes out of the felt, and the shank
-    # goes through the tail.
-    def wedge(a: float, top: float, half: float) -> float:
-        """A half-width that comes to a point at top and widens to half at MOLDING_WIDEST_AT (a parabola,
-        sharp at the point and smooth at its widest), then tapers smoothly to TAIL_HALF at FELT_END."""
-        if a <= top:
-            return 0.0
-        if a <= MOLDING_WIDEST_AT:
-            k = 1 - (a - top) / (MOLDING_WIDEST_AT - top)
-            return half * (1 - k * k)
-        if a <= FELT_END:
-            k = (a - MOLDING_WIDEST_AT) / (FELT_END - MOLDING_WIDEST_AT)
-            return TAIL_HALF + (half - TAIL_HALF) * (1 + math.cos(math.pi * k)) / 2
-        return TAIL_HALF
-
-    # The felt is most of the head: a teardrop round the molding's top. The molding is a narrower
-    # wedge inside it, coming to a point under the crown, capped with the underfelt; its tail comes
-    # out of the felt, and the shank goes through the tail. The felts are drawn as bands round what
-    # they wrap, so they never hide the wood.
-    under_top = hf - UNDERFELT
-
-    def points(top: float, f: Callable[[float], float]) -> list[tuple[float, float]]:
-        a_s = sorted({top + (FELT_END - top) * i / 60 for i in range(61)} | {WIDEST_AT, MOLDING_WIDEST_AT})
-        return [(a, f(a)) for a in a_s if a >= top]
-
-    felt_out = points(0.0, lambda a: teardrop(a, 0.0, HEAD_BREADTH / 2, TAIL_HALF))
-    under_out = points(under_top, lambda a: wedge(a, under_top, MOLDING_HALF + UNDERFELT))
-    wood_top = points(hf, lambda a: wedge(a, hf, MOLDING_HALF))
-    top_felt = ring(felt_out, under_out, "felt")
-    under = ring(under_out, wood_top, "felt_under")
-    tail = HEAD_LENGTH - TAIL_HALF  # the tail's end is rounded off
-
-    def molding_half(a: float) -> float:
-        if a <= tail:
-            return wedge(a, hf, MOLDING_HALF)
-        return math.sqrt(max(0.0, TAIL_HALF**2 - (a - tail) ** 2))
-
-    molding_a = sorted(
-        {hf + (HEAD_LENGTH - hf) * i / 80 for i in range(81)} | {a for a, _ in wood_top} | {MOLDING_WIDEST_AT, tail}
+    head = poly(
+        [
+            *arc(D + R - E, hp.rear + E, E, -90, 0),
+            *arc(D, hp.centre, R, 0, 180),
+            *arc(D - R + E, hp.rear + E, E, 180, 270),
+        ],
+        "maple_soft",
     )
-    molding = head([(a, molding_half(a)) for a in molding_a], "maple")
-    shank_end = D + TAIL_HALF
-    shank = Poly(
-        tuple(g.hammer(u, n) for u, n in ((0.0, -SHANK / 2), (shank_end, -SHANK / 2), (shank_end, SHANK / 2),
-                                          (0.0, SHANK / 2))),
-        "birch",
+    hammer_felt = poly(
+        [(D + R + hp.felt, hp.centre - hp.leg), *arc(D, hp.centre, R + hp.felt, 0, 180),
+         (D - R - hp.felt, hp.centre - hp.leg), (D - R, hp.centre - hp.leg), *arc(D, hp.centre, R, 180, 0),
+         (D + R, hp.centre - hp.leg)],
+        "felt",
     )  # fmt: skip
-    kx, ky = g.hammer(KNUCKLE_AT, -KNUCKLE_DOWN)
+    # The shank runs from its yoke end, past the centre pin, through the head's mortise to its far face.
+    u0, u1 = -YOKE_END, D + R
+    shank = poly(
+        [*arc(u1 - E, -S / 2 + E, E, -90, 0), *arc(u1 - E, S / 2 - E, E, 0, 90), *arc(u0 + E, S / 2 - E, E, 90, 180),
+         *arc(u0 + E, -S / 2 + E, E, 180, 270)],
+        "maple_soft",
+    )  # fmt: skip
+    cross_pin = Circle(*g.hammer(D, 0.0), CROSS_PIN / 2, "steel")
+    kx, ky = g.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
     px, py = g.pivot
 
     return {
@@ -503,23 +513,31 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         "46": like(
             "46",
             (shank,),
-            f"{PIO}, pp. 170-172 (Table 6)",
-            "Its length follows the hammerDistance parameter; its thickness is an estimate. Drawn in birch's "
-            "colour to set it apart from the molding (shanks are maple or hornbeam).",
+            "design",
+            "The owner's design: square, soft maple, a bridle-joint yoke on the centre pin and a tenon glued and "
+            f"pinned into the head. Its length follows the hammerDistance parameter ({PIO}, pp. 170-172, Table 6).",
         ),
         "47": like(
             "47",
             (Circle(kx, ky, KNUCKLE, "leather"),),
             f"{PIO}, pp. 170-172 (Table 6)",
             "16 mm out from the centre pin (Table 6); its size and drop below the shank are estimates.",
+            "46",
         ),
         "48": like(
             "48",
-            (top_felt, under, molding),
+            (head, cross_pin),
             "design",
-            "Drawn at rest, swung down from the strike, where its head stands square to the string. Its sizes are "
-            "designs from Renner's catalogue and to-scale drawing (see the hammer parameters and the shopping "
-            "list, item 13).",
+            "The owner's design, drawn at rest, swung down from the strike, where it stands square to the string. "
+            "The section is cut through its middle; its width and the mortise are kept for the 3D step.",
+            "46",
+        ),
+        "48A": like(
+            "48A",
+            (hammer_felt,),
+            "design",
+            "The owner's design: one felt, no underfelt, wrapped in a U round the head's end.",
+            "46",
         ),
         "73": like(
             "73",
@@ -609,6 +627,7 @@ def shift(token: str, dx: float, dy: float) -> str:
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
+    hp = hammer_profile(v)
 
     def angle(a: Point, b: Point) -> float:
         return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
@@ -622,6 +641,10 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
         ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],
         ["Hammer's swing, from rest up to the string", g.swing, "°"],
+        ["Hammer shank's length, yoke end to the head's far face", YOKE_END + v["hammerDistance"] + hp.radius, "mm"],
+        ["Hammer shank's centre, above the head's rear face", -hp.rear, "mm"],
+        ["Hammer felt's legs, down the head's sides", hp.leg, "mm"],
+        ["Hammer crown's radius (the felt's outside)", hp.radius + hp.felt, "mm"],
         ["Hammer's centre pin, behind the key slip's face (x)", g.pivot[0], "mm"],
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
     ]

@@ -22,5 +22,6 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-10: the agraffe seats on its collar** (as Igrec describes replacing them), so the string bears about 7 mm above the plate, and climbs from the coil (4-6 mm up) over the counter-bearing.
 - **2026-12-10: the plate's top along the string is drawn flat from the string path in step 1.2;** the rest of the plate waits for 1.3.
 - **2026-12-10: middle C's rear segment is 130 mm,** a design between a Yamaha S7's muted 100 mm and a Steinway D's tuned 180 mm.
+- **2026-12-11: the hammer is the owner's own design,** not a commercial teardrop: a rectangular soft-maple head, half-round at its striking end, a U of felt wrapped round it (no underfelt), on a square soft-maple shank. Its sizes keep the sourced bore (54 mm) and shank length to the head (131.5 mm).
 - **2026-12-10: the hammer is drawn on its swing in step 1.2,** ahead of the rest of the action, because the FEM studies swing it: square to the string at the strike, turned down about the flange's centre pin to the blow distance at rest.
 - **2026-12-09: original drawings only.** The section follows the layout of the Steinway Model M section in Igrec's *Pianos Inside Out*, but nothing is traced from it; the owner's scan of it is never committed.

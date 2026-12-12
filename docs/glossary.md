@@ -22,7 +22,7 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Front segment:** the string between the tuning pin and the front termination. **Muted** by understring felt, or **tuned** to ring (*also* front duplex).
 - **Counter-bearing:** a raised ridge or bar of the plate between the tuning pin and the front termination that the front segment bears on (through felt, when it's muted); the wire climbs to it from the coil.
 - **Strike point:** where the hammer meets the string. The **strike line** is the line of strike points across the keyboard.
-- **Hammer:** a wooden **molding** capped with **underfelt** and **top felt**, glued on a **shank** that swings on its **flange's centre pin**. The felt's top is the hammer's **crown** (not the soundboard's). Its **bore** is how far the crown is from the shank's centre; the **blow distance** is how far the crown rests below the string.
+- **Hammer:** a felt-covered wooden **head** (*also* molding), glued on a **shank** that swings on its **flange's centre pin**. Commercial hammers have a teardrop of **top felt** over a firmer **underfelt**; this piano's is a rectangular head, half-round at its end, with one strip of felt wrapped round that end in a U. The felt's top is the hammer's **crown** (not the soundboard's). Its **bore** is how far the crown is from the shank's centre; the **blow distance** is how far the crown rests below the string.
 - **Bridge:** the hardwood rail on the soundboard where the speaking length ends; the string is bent sideways round its **bridge pins**.
 - **Rear segment** (*also* backscale, rear duplex): the string behind the bridge, up to the hitch pin. **Muted** by felt woven through it, or **tuned** by a bearing (a duplex bar or aliquot) that sets a ringing length.
 - **Hitch pin:** the pin in the plate that the string's far end is looped round or tied to.
@@ -153,7 +153,8 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 45 | Drop screw |  |
 | 46 | Hammer shank |  |
 | 47 | Knuckle |  |
-| 48 | Hammer |  |
+| 48 | Hammer head |  |
+| 48A | Hammer felt |  |
 
 ### Dampers
 

@@ -537,7 +537,7 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
     print("Selftest: a part, selected, in the Selected part panel", flush=True)
     view_layer = bpy.context.view_layer
     assert view_layer is not None
-    hammer = next(o for o in part_objects().values() if o["part_name"] == "Hammer")
+    hammer = part_objects()["48"]  # the hammer head, by its number (names can change)
     view_layer.objects.active = hammer
     hammer.select_set(True)
     yield from shot("part-selected")

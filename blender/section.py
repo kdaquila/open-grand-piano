@@ -39,9 +39,16 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
         c = bpy.data.collections.new(label)
         root.children.link(c)
         collections[key] = c
+    objects: dict[str, bpy.types.Object] = {}
     for i, part in enumerate(section.parts(P.as_dict())):
         loops = section.part_outlines(part, moved[part.anchor])
         obj = kit.flat_object(f"{part.id} {part.name}", loops, i * kit.LAYER, mats, collections[part.system])
+        objects[part.id] = obj
+        if part.parent:
+            # Fixed to its parent (the hammer's head and felt to its shank), staying where it's drawn.
+            parent = objects[part.parent]
+            obj.parent = parent
+            obj.matrix_parent_inverse = parent.matrix_basis.inverted()  # matrix_world is stale until an update
         facts = {
             "part_id": part.id, "part_name": part.name, "part_aka": part.aka,
             "part_system": dict(SYSTEMS)[part.system], "part_anchor": ANCHOR_LABELS[part.anchor],

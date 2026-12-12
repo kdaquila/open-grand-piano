@@ -66,7 +66,7 @@ ANCHORS: list[Anchor] = [
 # ones): after these ported parts, as the prototype drew them.
 AFTER: dict[str, tuple[str, ...]] = {
     "42A": ("44",),
-    "45": ("46", "47", "48"),
+    "45": ("46", "47", "48", "48A"),
     "82": ("80", "73", "73B"),
     "74": ("77", "62", "62A", "62B", "63", "64", "79", "60", "61"),
 }
