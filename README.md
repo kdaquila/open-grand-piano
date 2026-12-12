@@ -49,12 +49,13 @@ uv run piano section
 
 Blender opens with the section built and the **Piano tab** in the sidebar (press N if it's hidden):
 
-- **Rebuild** and **Reset parameters**, and how many parts have a cited source and how many are designed.
-- **Anchors:** the sliders, in millimetres. Change one, then Rebuild.
+- **Rebuild** and **Reset parameters**, and how many parts have a cited source and how many are designed. The drawing rebuilds by itself a moment after a slider stops moving; Rebuild is for putting back parts you've edited by hand.
+- **Pose:** the key's depth at its touch point, 0 to 10 mm, a bar across the panel: the action follows live as you drag, pressed slowly (`model/action.py`), the hammer tripping 1.5 mm from the string. Each moving body turns on its own pivot, so posing rebuilds nothing.
+- **Anchors:** the sliders, in millimetres.
 - **String path (C4):** the string path's parameters (lengths in millimetres, the downbearing in degrees).
 - **Selected part:** click a part in the drawing to see its number, names, system, anchor, source and what it does.
-- **Views:** the whole piano, the keys and action, the string path and close-ups of its two ends, the agraffe and the hammer, the pedals; and **String path and hammer**, which shows only those parts (the others are hidden until you pick another view). The **3D** views show the piano in 3D: a placeholder case with middle C's slice inside it (the whole piano; middle C's slice and the hammer and strings, without the lid).
-- **Measured:** what the build measured: the anchors' heights above the floor, what the string path's parameters work out to (its angles, the string's height over the soundboard, the plate's drop to the hitch pin, the hammer's swing and centre pin), and the overall length and height.
+- **Views:** **Hide the case, lid and floor**, to see the action and strings inside in any view; then the whole piano, the keys and action, a close-up of the action, the string path and close-ups of its two ends, the agraffe and the hammer, the pedals; and **String path and hammer**, which shows only those parts (the others are hidden until you pick another view). The **3D** views show the piano in 3D: a placeholder case with middle C's slice inside it (the whole piano; middle C's slice and the hammer and strings, without the lid).
+- **Measured:** what the build measured: the anchors' heights above the floor, what the string path's parameters work out to (its angles, the string's height over the soundboard, the plate's drop to the hitch pin, the hammer's swing and centre pin), the action's regulation (let-off, drop, aftertouch, its ratio, the capstan's place), and the overall length and height.
 
 Headless, for a picture or the numbers:
 
@@ -70,8 +71,8 @@ The options are listed in [blender/main.py](blender/main.py). Blender is found u
 
 ## Checking it
 
-- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines (at the defaults and at every parameter's minimum and maximum), a source on every part, and a glossary that matches. It also fails if any two parts overlap in 3D, unless they're a declared join (`model/joins.py`: a pin in its rail, a hinge on its centre pin); `uv run python -m model.overlaps --list` names every overlapping pair.
-- `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless and then in a window driven by simulated input. Every slider at its minimum and maximum must build valid parts, change the drawing, and put every part where the model puts it.
+- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines (at the defaults and at every parameter's minimum and maximum), a source on every part, and a glossary that matches. It also fails if any two parts overlap in 3D, unless they're a declared join (`model/joins.py`: a pin in its rail, a hinge on its centre pin), with the key at rest and pressed through its stroke; `uv run python -m model.overlaps --list` names every overlapping pair at rest.
+- `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless (no window opens). Every slider at its minimum and maximum must build valid parts, change the drawing, and put every part where the model puts it, posed by its pivot; the Pose slider must pose the drawing live.
 - `uv run piano format`: formats the Python.
 
 ## Used and not used in Blender

@@ -1,16 +1,15 @@
 """The drawing's self-test, run by `uv run piano <drawing> --selftest` (see src/grandpiano/cli.py),
-which runs Blender twice:
+headless (`headless`): the scene's settings, every part of the model drawn once, in its system's
+collection, with its facts and materials; every parameter at its minimum and maximum (each build
+must finish, leave valid meshes, change the drawing, and put every part where the model puts it:
+moved with its anchor, posed by its pivot, and the string path drawn from its parameters); the
+Pose sliders posing live; the case, lid and floor hidden; the Piano tab's operators; and every
+panel drawn against a stand-in layout that checks each property, operator, icon and argument it's
+given.
 
-- **Headless** (`headless`): the scene's settings, every part of the model drawn once, in its
-  system's collection, with its facts and materials; every parameter at its minimum and maximum
-  (each build must finish, leave valid meshes, change the drawing, and put every part where the
-  model puts it: moved with its anchor, and the string path drawn from its parameters); the Piano
-  tab's operators; and every panel drawn against a stand-in layout that checks each property,
-  operator, icon and argument it's given.
-- **In the window** (`window`), with Blender's simulated events (--enable-event-simulate): the
-  Piano tab's own sliders are found with WindowManager.try_activate_rna_button and worked with
-  simulated keys and the mouse wheel; the operators run from the F3 search, as a person would find
-  them; Ctrl+Z undoes. Screenshots are saved for a look.
+There's no test in a window: it would take a place on the owner's screen. To see a problem only the
+window shows, write a throwaway script for that problem (Blender's --enable-event-simulate and
+Window.event_simulate drive it), and delete it once the problem is understood.
 
 Blender prints errors in callbacks and drawing without stopping, so the launcher also fails the run
 on any traceback or error in Blender's output.
@@ -18,12 +17,9 @@ on any traceback or error in Blender's output.
 
 import json
 import math
-import os
-import sys
-import tempfile
 import time
 import traceback
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Iterable
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -32,9 +28,6 @@ import bpy
 import kit
 from model import section
 from model.section import PARTS, SYSTEMS, anchor_offsets
-
-# Where the window test saves its screenshots.
-SHOTS = os.path.join(tempfile.gettempdir(), "open-grand-piano-selftest")
 
 
 class Results:
@@ -83,8 +76,31 @@ FLAT = {p.id for p in PARTS if section.part_outlines(p, 0.0)}
 
 
 def positions() -> dict[str, tuple[float, float]]:
-    """Each part's origin in the section's axes (mm), by part number."""
-    return {pid: (o.location.y / kit.MM, o.location.z / kit.MM) for pid, o in part_objects().items()}
+    """The middle of each part's bounding box in the section's axes (mm), as drawn (posed by its
+    pivot, if it has one), by part number."""
+    view_layer = bpy.context.view_layer
+    assert view_layer is not None
+    view_layer.update()  # matrix_world is stale until the scene is evaluated
+    out: dict[str, tuple[float, float]] = {}
+    for pid, o in part_objects().items():
+        me = o.data
+        assert isinstance(me, bpy.types.Mesh)
+        pts = [o.matrix_world @ v.co for v in me.vertices]
+        ys, zs = [p.y / kit.MM for p in pts], [p.z / kit.MM for p in pts]
+        out[pid] = ((min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2)
+    return out
+
+
+def first_shape_key(drawing: kit.Drawing) -> str:
+    """The first slider that changes the drawing's shapes (not a Pose one)."""
+    return str(next(e[1] for e in drawing.SCHEMA if e[1] not in drawing.POSE_KEYS))
+
+
+def placed(r: "Results", values: dict[str, float], what: str) -> None:
+    """Checks every part is drawn where the model puts it, for the values."""
+    after, model = positions(), expected(values)
+    wrong = [p for p in model if math.dist(after[p], model[p]) > 1e-3]
+    r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
 
 
 def expected(values: dict[str, float]) -> dict[str, tuple[float, float]]:
@@ -236,9 +252,6 @@ def draw_panels(results: Results, classes: Iterable[type]) -> None:
 # ---------- Headless ----------
 
 
-# ---------- Headless ----------
-
-
 def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) -> int:
     """The headless self-test, on a freshly built scene. Returns the exit code."""
     r = Results()
@@ -327,12 +340,11 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
                 bad = mesh_errors() + [str(row[0]) for row in built["derived"] if not math.isfinite(row[1])]
                 r.check(not bad, f"{what}: {bad[:5]}")
                 values = kit.read_params(drawing, scene).as_dict()
-                after, model = positions(), expected(values)
-                wrong = [p for p in model if math.dist(after[p], model[p]) > 1e-3]
-                r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
+                placed(r, values, what)
                 moved = anchor_offsets(values)
                 changed = any(abs(m) > 1 for m in moved.values()) or section.parts(values) != default_parts
-                r.check(changed, f"{what}: changed nothing")
+                # (A slider whose end is its default, as the key's depth at rest, needn't change anything there.)
+                r.check(changed or kit.to_stored(unit, v) == defaults[key], f"{what}: changed nothing")
             except Exception:
                 r.crashed(what)
         setattr(group, key, defaults[key])
@@ -340,9 +352,42 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     r.check(positions() == before, "the defaults don't build the same drawing again")
     print(f"  ({2 * len(drawing.SCHEMA)} builds in {time.perf_counter() - start:.1f} s)", flush=True)
 
+    print("Selftest: the Pose sliders, live", flush=True)
+    try:
+        kit.build(drawing, scene)
+        made = {pid: o.as_pointer() for pid, o in part_objects().items()}
+        for key in drawing.POSE_KEYS:
+            unit = next(e[7] for e in drawing.SCHEMA if e[1] == key)
+            for v in (0.37 * next(e[5] for e in drawing.SCHEMA if e[1] == key), 9.3, 0.0):
+                setattr(group, key, kit.to_stored(unit, v))  # its update poses the drawing
+                placed(r, kit.read_params(drawing, scene).as_dict(), f"{key}={v:g} {unit}, posed live")
+        r.check(made == {pid: o.as_pointer() for pid, o in part_objects().items()}, "posing rebuilt the parts")
+    except Exception:
+        r.crashed("the Pose sliders")
+
+    print("Selftest: Hide the case, lid and floor", flush=True)
+    try:
+        piano_ops().camera(name=next(iter(drawing.CAMERAS)))
+        for hide in (True, False):
+            setattr(scene, kit.SHELL_PROP, hide)  # its update shows and hides the parts
+            for o in part_objects().values():
+                shell = o.get("part_system") in drawing.SHELL
+                r.check(
+                    o.hide_get() == (hide and shell),
+                    f"hide the case, lid and floor={hide}: {o.name} hidden={o.hide_get()}",
+                )
+            floors = [o for o in bpy.data.objects if o.get("view_kind") is not None]
+            r.check(len(floors) == 2, f"{len(floors)} floors, not 2")
+            if hide:
+                r.check(all(o.hide_get() for o in floors), "hide the case, lid and floor: a floor shows")
+        pivots = [o for o in bpy.data.objects if o.get("pivot") is not None]
+        r.check(len(pivots) > 0 and all(o.hide_get() for o in pivots), "the pivots aren't there, or show")
+    except Exception:
+        r.crashed("Hide the case, lid and floor")
+
     print("Selftest: the operators", flush=True)
     try:
-        key = drawing.SCHEMA[0][1]
+        key = first_shape_key(drawing)
         setattr(group, key, defaults[key] * 1.01)
         r.check(piano_ops().rebuild() == {"FINISHED"}, "Rebuild: didn't finish")
         built_params = json.loads(scene["piano_built_params"])
@@ -360,231 +405,14 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
             r.check(shown == (set() if in_3d else want & FLAT), f"View {name}: shows {sorted(shown)[:5]} flat")
             shown = {pid for pid, o in part_objects("solid_of").items() if not o.hide_get()}
             r.check(shown == (want if in_3d else set()), f"View {name}: shows {sorted(shown ^ want)[:5]} solids")
+        view_3d = next(n for n in drawing.CAMERAS if kit.is_3d(drawing, n))
+        piano_ops().camera(name=view_3d)
+        kit.build(drawing, scene)
+        cam = scene.camera
+        r.check(cam is not None and cam.name == view_3d, f"a rebuild in {view_3d!r} left the view")
+        r.check(not any(not o.hide_get() for o in part_objects().values()), f"a rebuild in {view_3d!r} shows 2D parts")
         scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
         piano_ops().camera(name=next(iter(drawing.CAMERAS)))  # every part shown again
     except Exception:
         r.crashed("the operators")
     return r.summary("headless")
-
-
-# ---------- In the window ----------
-
-Step = Generator[float | None]
-
-
-class Events:
-    """Simulated input for one window (Blender's --enable-event-simulate), at a mouse position."""
-
-    def __init__(self, window: bpy.types.Window) -> None:
-        self.window = window
-        self.x, self.y = window.width // 2, window.height // 2
-
-    def move(self, x: int, y: int) -> None:
-        self.x, self.y = x, y
-        self.window.event_simulate(type="MOUSEMOVE", value="NOTHING", x=x, y=y)
-
-    def tap(self, key: str, ctrl: bool = False, text: str | None = None) -> None:
-        """Presses and releases a key (with Ctrl held, if asked)."""
-        w, x, y = self.window, self.x, self.y
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="PRESS", x=x, y=y, ctrl=True)
-        w.event_simulate(type=cast(Any, key), value="PRESS", x=x, y=y, ctrl=ctrl, unicode=text)
-        w.event_simulate(type=cast(Any, key), value="RELEASE", x=x, y=y, ctrl=ctrl)
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="RELEASE", x=x, y=y)
-
-    def wheel(self, down: bool, ctrl: bool = False) -> None:
-        """One step of the mouse wheel (which has no release)."""
-        w, x, y = self.window, self.x, self.y
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="PRESS", x=x, y=y, ctrl=True)
-        w.event_simulate(type="WHEELDOWNMOUSE" if down else "WHEELUPMOUSE", value="PRESS", x=x, y=y, ctrl=ctrl)
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="RELEASE", x=x, y=y)
-
-    def type_text(self, text: str) -> None:
-        """Types text, as characters (the way Blender's own UI tests do)."""
-        for ch in text:
-            self.tap("F24", text=ch)
-
-
-def idle_until(until: Callable[[], bool], timeout: float) -> Generator[float | None, None, bool]:
-    """Waits (letting Blender run) until `until()` holds or the time runs out; says which."""
-    end = time.monotonic() + timeout
-    while not until():
-        if time.monotonic() > end:
-            return False
-        yield 0.05
-    return True
-
-
-def run_steps(steps: Step, finish: Callable[[], None]) -> None:
-    """Runs the steps from a timer: each yield lets Blender handle the events sent so far (a few
-    ticks, as Blender's own UI tests do) or waits the seconds yielded. Calls finish() at the end,
-    or after an exception."""
-    ticks = [0]
-
-    def tick() -> float | None:
-        wm = bpy.context.window_manager
-        if ticks[0] < 4 or (wm is not None and wm.is_event_handling_break):
-            ticks[0] += 1
-            return 0.0
-        ticks[0] = 0
-        try:
-            wait = next(steps)
-        except StopIteration:
-            finish()
-            return None
-        except Exception:
-            traceback.print_exc()
-            print("FAIL the window steps stopped on an exception (traceback above)", flush=True)
-            finish()
-            return None
-        return wait or 0.0
-
-    bpy.app.timers.register(tick, first_interval=0.0, persistent=True)
-
-
-def window(drawing: kit.Drawing) -> None:
-    """Starts the window self-test; Blender quits when it's done, with exit code 1 if anything
-    failed."""
-    prefs = bpy.context.preferences
-    assert prefs is not None
-    prefs.view.show_developer_ui = True  # the F3 search lists operators outside menus only then
-    prefs.view.use_save_prompt = False
-    r = Results()
-    stopped = [True]
-
-    def steps() -> Step:
-        yield from window_steps(drawing, r)
-        stopped[0] = False
-
-    def finish() -> None:
-        if stopped[0]:
-            r.check(False, "the window steps didn't finish")
-        code = r.summary("window")
-        sys.stdout.flush()
-        sys.stderr.flush()
-        # Straight out: quitting normally would save the session for recovery (quit.blend),
-        # replacing the owner's own last session.
-        os._exit(code)
-
-    run_steps(steps(), finish)
-
-
-def window_steps(drawing: kit.Drawing, r: Results) -> Step:
-    wm = bpy.context.window_manager
-    assert wm is not None
-    win = wm.windows[0]
-    e = Events(win)
-    area = next(a for a in win.screen.areas if a.type == "VIEW_3D")
-    sidebar = next(g for g in area.regions if g.type == "UI")
-    viewport = next(g for g in area.regions if g.type == "WINDOW")
-    centre = (viewport.x + viewport.width // 2, viewport.y + viewport.height // 2)
-    os.makedirs(SHOTS, exist_ok=True)
-
-    def scene() -> bpy.types.Scene:
-        s = bpy.context.scene
-        assert s is not None
-        return s
-
-    def group() -> Any:
-        return getattr(scene(), kit.prop_name(drawing))
-
-    def built() -> dict[str, float]:
-        return cast(dict[str, float], json.loads(scene()["piano_built_params"]))
-
-    def shot(name: str) -> Step:
-        for a in win.screen.areas:
-            a.tag_redraw()
-        yield 0.5
-        path = os.path.join(SHOTS, f"{drawing.NAME}-{name}.png")
-        with bpy.context.temp_override(window=win, area=area):
-            bpy.ops.screen.screenshot(filepath=path)
-        print(f"  screenshot: {path}", flush=True)
-
-    def button(data: Any, prop: str) -> tuple[int, int] | None:
-        """Finds a property's button in the sidebar and puts the mouse on it."""
-        xy = cast(Any, wm.try_activate_rna_button(sidebar, data, prop, "HIGHLIGHT"))
-        if not r.check(bool(xy), f"no button for {prop} in the Piano tab"):
-            return None
-        e.move(int(xy[0]), int(xy[1]))
-        return int(xy[0]), int(xy[1])
-
-    print("Selftest: the Piano tab opens", flush=True)
-    ok = yield from idle_until(lambda: cast(Any, sidebar).active_panel_category == "Piano", timeout=20)
-    r.check(ok, "the sidebar didn't open on the Piano tab")
-    # Blender's splash screen takes all input until it's closed.
-    e.move(*centre)
-    e.tap("ESC")
-    yield 0.3
-    yield from shot("open")
-
-    print("Selftest: the sliders, with Ctrl+wheel and Backspace", flush=True)
-    defaults = kit.defaults(drawing.SCHEMA)
-    for entry in drawing.SCHEMA:
-        key = entry[1]
-        if button(group(), key) is None:
-            continue
-        before = getattr(group(), key)
-        e.wheel(down=False, ctrl=True)
-        yield None
-        r.check(getattr(group(), key) != before, f"{key}: Ctrl+wheel didn't change it")
-        e.tap("BACK_SPACE")
-        yield None
-        r.check(abs(getattr(group(), key) - defaults[key]) < 1e-7, f"{key}: Backspace didn't reset it")
-
-    print("Selftest: Rebuild and Reset, from the F3 search", flush=True)
-
-    def search(text: str) -> Step:
-        e.move(*centre)
-        e.tap("F3")
-        yield 0.3
-        e.type_text(text)
-        yield 0.3
-        e.tap("RET")
-        yield 0.5
-
-    key = drawing.SCHEMA[0][1]
-    default = defaults[key]
-    group_before = built()[key]
-    setattr(group(), key, default * 1.05)
-    yield from search("Rebuild")
-    r.check(abs(built()[key] - default * 1.05) < 1e-6, "Rebuild (F3): didn't build from the changed parameter")
-    yield from shot("key-bed-raised")
-    e.tap("Z", ctrl=True)
-    yield 0.5
-    r.check(abs(built()[key] - group_before) < 1e-6, "Rebuild, then Ctrl+Z: the build wasn't undone")
-    setattr(group(), key, default * 1.05)
-    yield from search("Reset parameters")
-    r.check(abs(getattr(group(), key) - default) < 1e-6, "Reset parameters (F3): not back to the default")
-
-    print("Selftest: a part, selected, in the Selected part panel", flush=True)
-    view_layer = bpy.context.view_layer
-    assert view_layer is not None
-    hammer = part_objects()["48"]  # the hammer head, by its number (names can change)
-    view_layer.objects.active = hammer
-    hammer.select_set(True)
-    yield from shot("part-selected")
-
-    print("Selftest: the views", flush=True)
-    r3d = cast(bpy.types.SpaceView3D, area.spaces.active).region_3d
-    assert r3d is not None
-    for name in drawing.CAMERAS:
-        with bpy.context.temp_override(window=win, area=area, region=viewport):
-            done = piano_ops().camera(name=name)
-        cam = scene().camera
-        r.check(done == {"FINISHED"} and cam is not None and cam.name == name, f"View {name}: not looking through it")
-        r.check(r3d.view_perspective == "CAMERA", f"View {name}: the viewport isn't looking through a camera")
-        yield from shot("view-" + "".join(c if c.isalnum() else "-" for c in name.lower()))
-    r3d.view_perspective = "ORTHO"
-
-    print("Selftest: Ctrl+Z, all the way back", flush=True)
-    e.move(*centre)
-    for _ in range(30):
-        e.tap("Z", ctrl=True)
-        yield 0.1
-    r.check(len(part_objects()) == len(FLAT), "Ctrl+Z all the way back: parts are gone")
-    r.check(len(part_objects("solid_of")) == len(PARTS), "Ctrl+Z all the way back: solids are gone")
-    r.check(scene().get("piano_built_params") is not None, "Ctrl+Z all the way back: the build's record is gone")
-    yield from shot("undone")
