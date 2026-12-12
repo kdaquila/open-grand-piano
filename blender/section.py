@@ -21,6 +21,7 @@ CAMERAS: kit.Cameras = {
     "Keys and action": (330.0, 760.0, 680.0),
     "String path": (780.0, 850.0, 1150.0),
     "String's front": (370.0, 862.0, 260.0),
+    "Agraffe": (409.9, 868.0, 24.0),
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
     "Hammer and string": (430.0, 812.0, 270.0),
     "String path and hammer": (950.0, 818.0, 1500.0),
