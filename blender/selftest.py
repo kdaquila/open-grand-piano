@@ -332,7 +332,8 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
                 r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
                 moved = anchor_offsets(values)
                 changed = any(abs(m) > 1 for m in moved.values()) or section.parts(values) != default_parts
-                r.check(changed, f"{what}: changed nothing")
+                # (A slider whose end is its default, as the key's depth at rest, needn't change anything there.)
+                r.check(changed or kit.to_stored(unit, v) == defaults[key], f"{what}: changed nothing")
             except Exception:
                 r.crashed(what)
         setattr(group, key, defaults[key])
@@ -521,6 +522,15 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
     yield from shot("open")
 
     print("Selftest: the sliders, with Ctrl+wheel and Backspace", flush=True)
+    # The whole Piano tab must fit without scrolling: Blender 5.3 crashes in try_activate_rna_button
+    # when it has to scroll the sidebar to a button (view2d_curRect_changed). Smaller text fits it;
+    # --factory-startup keeps this out of the user's preferences.
+    prefs = bpy.context.preferences
+    assert prefs is not None
+    prefs.view.ui_scale = 0.7
+    for a in win.screen.areas:
+        a.tag_redraw()
+    yield 0.5
     defaults = kit.defaults(drawing.SCHEMA)
     for entry in drawing.SCHEMA:
         key = entry[1]

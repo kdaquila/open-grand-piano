@@ -2,6 +2,9 @@
 isn't a declared join (joins.py), or if a declared join no longer overlaps; `--list` names every
 overlapping pair. Part of `uv run piano check`.
 
+The key is pressed too, through its stroke (STROKE, and either side of where the jack trips): at each
+depth the parts that have moved must still overlap nothing but their joins.
+
 Two solids swept across the keyboard overlap where their bands overlap and their outlines in the
 section do. A solid drawn in plan (the rim, the lid, the back bottom) and one swept across the
 keyboard overlap where the first, cut down to the second's box in plan (its outline's x span by its
@@ -19,12 +22,14 @@ from shapely import make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
+from model import action, section
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
 from model.shapes import Loop, Solid
 
 EPS = 1e-6  # mm: bands closer than this touch
+STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths the check presses to
 AREA_EPS = 0.01  # mm²: outlines sharing less than this (a 0.1 mm square) touch
 
 
@@ -63,15 +68,37 @@ def solids_overlap(a: Solid, b: Solid) -> bool:
     return plan_and_section(a, b) if a.plane == "xz" else plan_and_section(b, a)
 
 
-def overlaps(parts: list[Part]) -> list[tuple[Part, Part]]:
-    """Every pair of parts whose solids overlap."""
+def overlaps(parts: list[Part], involving: set[str] | None = None) -> list[tuple[Part, Part]]:
+    """Every pair of parts whose solids overlap (only pairs with a part in involving, if it's given)."""
     moved = anchor_offsets({a.key: a.drawn for a in ANCHORS})  # as drawn: the parts where the section has them
     solids = {p.id: part_solids(p, moved[p.anchor]) for p in parts}
     return [
         (a, b)
         for a, b in itertools.combinations(parts, 2)
+        if involving is None or a.id in involving or b.id in involving
         if any(solids_overlap(x, y) for x in solids[a.id] for y in solids[b.id])
     ]
+
+
+def stroke_depths() -> list[float]:
+    """The depths the check presses the key to: STROKE, and just either side of the jack tripping."""
+    trip = action.rig_of({}, 0.0).escape
+    return sorted({*STROKE, trip - 0.01, trip + 0.01})
+
+
+def stroke_problems() -> list[str]:
+    """Overlaps that aren't declared joins, between a part that moves and any other, through the stroke."""
+    rest = {p.id: p for p in PARTS}
+    out: list[str] = []
+    for depth in stroke_depths():
+        parts = section.parts({section.KEY_DEPTH: depth})
+        moving = {p.id for p in parts if p != rest[p.id]}
+        out += [
+            f"at {depth:.2f} mm: {a.id} {a.name} overlaps {b.id} {b.name}"
+            for a, b in overlaps(parts, moving)
+            if not joined(a.id, b.id)
+        ]
+    return out
 
 
 def problems(parts: list[Part]) -> list[str]:
@@ -93,10 +120,13 @@ def main() -> None:
         for a, b in overlaps(PARTS):
             how = next((j.how for j in JOINS if {j.a, j.b} == {a.id, b.id}), "NOT A JOIN")
             print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}: {how}")
-    found = problems(PARTS)
+    found = problems(PARTS) + stroke_problems()
     for line in found:
         print(f"  {line}")
-    print(f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared")
+    print(
+        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; the key pressed to "
+        f"{len(stroke_depths())} depths"
+    )
     if found:
         sys.exit(1)
 

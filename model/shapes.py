@@ -142,6 +142,37 @@ def translated(shape: Shape, dx: float, dy: float = 0.0) -> Shape:
             return replace(shape, pts=tuple((x + dx, z) for x, z in shape.pts), y0=shape.y0 + dy, y1=shape.y1 + dy)
 
 
+def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
+    """The shape, turned in the section by angle (degrees, anticlockwise: x towards the tail, y up)
+    about centre. A rectangle becomes the polygon of its corners (its rounding kept)."""
+    if isinstance(shape, Plan):
+        raise ValueError("a plan shape doesn't turn in the section")
+    cx, cy = centre
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def turn(p: Point) -> Point:
+        x, y = p[0] - cx, p[1] - cy
+        return (cx + x * c - y * s, cy + x * s + y * c)
+
+    match shape:
+        case Rect():
+            return Poly(tuple(turn(p) for p in rect_loop(shape)), shape.m, shape.z)
+        case Circle():
+            x, y = turn((shape.cx, shape.cy))
+            return replace(shape, cx=x, cy=y)
+        case Poly() | Line():
+            return replace(shape, pts=tuple(turn(p) for p in shape.pts))
+        case Path(d):
+            out = []
+            for t in TOKEN.findall(d):
+                if "," in t:
+                    x, y = turn(tuple(float(v) for v in t.split(",")))  # type: ignore[arg-type]
+                    out.append(f"{x:.4f},{y:.4f}")
+                else:
+                    out.append(t)
+            return replace(shape, d=" ".join(out))
+
+
 def plan_cut(pts: tuple[Point, ...]) -> list[tuple[float, float]]:
     """Where middle C's plane (z = 0) runs inside a plan polygon: (x0, x1) spans, front to back."""
     xs: list[float] = []

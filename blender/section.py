@@ -4,21 +4,25 @@ system's collection, moved with its anchor, with its facts as custom properties.
 import bpy
 
 import kit
-from model import section, string_path
+from model import action, section, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
 NAME = "section"
 TITLE = f"Section along {NOTE}"
 
-SCHEMA: list[kit.SchemaEntry] = [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS] + [
-    [f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS
-]
+# Pose first: the slider played with most, and in view without scrolling the sidebar.
+SCHEMA: list[kit.SchemaEntry] = (
+    [["Pose", section.KEY_DEPTH, "Key depth, at its touch point", 0.0, 0.0, action.DIP, 0.1, "mm"]]
+    + [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS]
+    + [[f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS]
+)
 
 # The views: name -> (centre x mm, centre y mm, width mm) in the section's axes, or a 3D look (kit.Look).
 CAMERAS: kit.Cameras = {
     "Whole piano": (870.0, 520.0, 1950.0),
     "Keys and action": (330.0, 760.0, 680.0),
+    "Action": (405.0, 765.0, 230.0),
     "String path": (780.0, 850.0, 1150.0),
     "String's front": (370.0, 862.0, 260.0),
     "Agraffe": (409.9, 868.0, 24.0),
@@ -111,8 +115,8 @@ def fix_to(obj: bpy.types.Object, parent: bpy.types.Object) -> None:
 
 
 def measure(P: kit.Params) -> kit.Report:
-    """The anchors' heights above the floor, the string path's derived values and the piano's
-    overall size, as built."""
+    """The anchors' heights above the floor, the string path's derived values, the action's regulation
+    and the piano's overall size, as built."""
     values = P.as_dict()
     moved = section.anchor_offsets(values)
     ps = section.parts(values)
@@ -120,6 +124,7 @@ def measure(P: kit.Params) -> kit.Report:
     for a in ANCHORS:
         derived.append([f"{a.label}, above the floor", drawn_height(a.key) + moved[a.key], "mm"])
     derived.extend(string_path.measured(values))
+    derived.extend(action.report(action.rig_of(values, moved["plate"] - moved["keyboard"])))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:

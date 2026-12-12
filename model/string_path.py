@@ -212,7 +212,6 @@ KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre p
 KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
 FLANGE_FRONT = 20.0  # the hammer flange reaches this far in front of its centre pin (as the prototype drew it)
 FLANGE_HALF = 7.7  # and this far above and below it
-DROP_SCREW = 9.1  # how far the drop screw hangs below the flange (the prototype's 13.1 mm screw, 4 mm in it)
 PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = 231.7, 812.0, 851.2  # as the prototype drew it
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
 
@@ -239,10 +238,6 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
         "Pins in the bridge that hold each string in place and pass its vibration to the bridge.",
     ),
     "44": ("Hammer shank flange", "", "action", "Hinge that holds each hammer shank to the hammer rail."),
-    "45": (
-        "Drop screw", "", "action",
-        "Sets how far the hammer drops after let-off before the repetition lever catches it.",
-    ),
     "46": ("Hammer shank", "", "action", "Wooden stick joining the hammer head to its flange."),
     "47": (
         "Knuckle", "", "action", "Leather-covered roller under the shank; the jack and repetition lever push on it."
@@ -475,9 +470,11 @@ def hammer_profile(v: dict[str, float]) -> HammerProfile:
     return HammerProfile(R, F, centre, rear, leg)
 
 
-def parts(v: dict[str, float]) -> dict[str, Part]:
-    """The string path's parts, by number, drawn from the parameters."""
+def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
+    """The string path's parts, by number, drawn from the parameters; the hammer at rest, or swung down
+    from the strike by swing (degrees) where the action holds it."""
     g = geometry(v)
+    gh = g if swing is None else replace(g, swing=swing)
     xA = g.A[0]
     xT, yT = g.T
     xC, yC = g.C
@@ -568,7 +565,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     D, R, S, E = v["hammerDistance"], hp.radius, v["shankThickness"], EDGE_ROUND
 
     def poly(pts: list[Point], m: str) -> Poly:
-        return Poly(tuple(g.hammer(u, n) for u, n in pts), m)
+        return Poly(tuple(gh.hammer(u, n) for u, n in pts), m)
 
     head = poly(
         [
@@ -591,8 +588,8 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
          *arc(u0 + E, -S / 2 + E, E, 180, 270)],
         "maple_soft",
     )  # fmt: skip
-    cross_pin = Circle(*g.hammer(D, 0.0), CROSS_PIN / 2, "steel")
-    kx, ky = g.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
+    cross_pin = Circle(*gh.hammer(D, 0.0), CROSS_PIN / 2, "steel")
+    kx, ky = gh.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
     px, py = g.pivot
 
     return across_keyboard(
@@ -602,12 +599,6 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
                 (Rect(px - FLANGE_FRONT, py - FLANGE_HALF, 28.5, 2 * FLANGE_HALF, "maple", 1.8),),
                 "estimate",
                 "The prototype's flange, moved to the centre pin the hammer swings on.",
-            ),
-            "45": like(
-                "45",
-                (Rect(px - FLANGE_FRONT + 2.0, py - FLANGE_HALF - DROP_SCREW, 3.6, DROP_SCREW + 4.0, "steel"),),
-                "estimate",
-                "The prototype's screw, moved with the flange to hang from its front, clear of the shank.",
             ),
             "46": like(
                 "46",
@@ -754,7 +745,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
 # Across the keyboard: the hammer as wide as its head, the agraffe as its head, middle C's felts and
 # damper one note's share. The rest of the string path takes its system's slice (placement.py).
 ACROSS = {
-    "44": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "45": (-2.0, 2.0), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
+    "44": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE, "62B": ONE_NOTE,
     "60": ONE_NOTE, "61": ONE_NOTE,
