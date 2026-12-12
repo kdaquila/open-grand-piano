@@ -9,13 +9,14 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass
 
-from model import string_path
+from model import placement, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Loop, outlines
+from model.shapes import Band, Loop, Plan, Solid, outlines, solids
 
 __all__ = [
-    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "counts", "part_outlines", "parts",
+    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "counts", "part_outlines",
+    "part_solids", "parts",
 ]  # fmt: skip
 
 NOTE = "C4"  # the string the section is cut along: middle C, note 40 of 88 (as the FEM studies)
@@ -78,7 +79,7 @@ def parts(values: dict[str, float]) -> list[Part]:
     drawn = string_path.parts(string_path.defaults() | {k: v for k, v in values.items() if k in KEYS})
     out: list[Part] = []
     for p in PORTED:
-        out.append(p)
+        out.append(placement.place(p))
         out.extend(drawn[i] for i in AFTER.get(p.id, ()))
     return out
 
@@ -104,9 +105,39 @@ def anchor_offsets(values: dict[str, float]) -> dict[str, float]:
     return moved
 
 
+def band_of(part: Part) -> Band:
+    """A part's band across the keyboard, for its shapes that have none of their own."""
+    return part.across or placement.system_band(part.system)
+
+
+def in_slice(band: Band) -> bool:
+    """Whether a band reaches into middle C's slice, the part of the piano the section shows."""
+    lo, hi = placement.SLICE
+    return band[0] < hi and band[1] > lo
+
+
 def part_outlines(part: Part, dy: float) -> list[tuple[str, Loop]]:
-    """A part's outlines, each with its material, moved up by dy."""
-    return [(s.m, [(x, y + dy) for x, y in loop]) for s in part.shapes for loop in outlines(s)]
+    """A part's outlines in the section, each with its material, moved up by dy: its shapes in middle C's
+    slice (a shape drawn in plan, where middle C's plane cuts it)."""
+    band = band_of(part)
+    return [
+        (s.m, [(x, y + dy) for x, y in loop])
+        for s in part.shapes
+        if isinstance(s, Plan) or in_slice(s.z or band)
+        for loop in outlines(s)
+    ]
+
+
+def part_solids(part: Part, dy: float) -> list[Solid]:
+    """A part's solids in 3D, moved up by dy."""
+    out: list[Solid] = []
+    for shape in part.shapes:
+        for sol in solids(shape, band_of(part)):
+            if sol.plane == "xy":
+                out.append(Solid("xy", [(x, y + dy) for x, y in sol.loop], sol.lo, sol.hi, sol.m))
+            else:
+                out.append(Solid("xz", sol.loop, sol.lo + dy, sol.hi + dy, sol.m))
+    return out
 
 
 def counts(ps: list[Part] = PARTS) -> tuple[int, int, int]:

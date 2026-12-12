@@ -17,13 +17,15 @@ Blender (depth, x / 1000, y / 1000), where the depth sets which part is drawn ov
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, Literal, Protocol, TypedDict, cast
 
+import bmesh
 import bpy
 from mathutils import Vector
 
 from model.materials import MATERIALS
-from model.shapes import Loop, loop_area
+from model.shapes import Loop, Solid, loop_area
 
 Vec3 = tuple[float, float, float]
 Colour = tuple[float, float, float, float]
@@ -34,8 +36,21 @@ OperatorResult = set[Literal["RUNNING_MODAL", "CANCELLED", "FINISHED", "PASS_THR
 # (stored in metres, shown in the scene's unit, millimetres), "deg" an angle in degrees (stored as
 # it's shown).
 SchemaEntry = list[Any]
-# A camera: name -> (centre x mm, centre y mm, width mm), in the section's axes.
-Cameras = dict[str, tuple[float, float, float]]
+
+
+@dataclass(frozen=True)
+class Look:
+    """A 3D view: a perspective camera at eye looking at target, both (x, y, z) in mm (the section's
+    axes, and z across the keyboard towards the treble), through a lens of this focal length (mm)."""
+
+    eye: tuple[float, float, float]
+    target: tuple[float, float, float]
+    lens: float = 35.0
+
+
+# A camera: name -> a section view, (centre x mm, centre y mm, width mm) in the section's axes,
+# looking from the bass side at middle C's slice in flat colours; or a Look, at the solids in 3D.
+Cameras = dict[str, tuple[float, float, float] | Look]
 # A view that shows only some parts: camera name -> the part numbers it shows (the other views show all).
 ViewParts = dict[str, set[str]]
 
@@ -84,7 +99,12 @@ class Drawing(Protocol):
 
 MM = 0.001  # metres in a millimetre
 LAYER = 0.1  # mm of depth between one part and the next drawn over it
-SHAPE_LAYER = 0.01  # mm of depth between one outline of a part and the next (so at most 9: model/validate.py)
+SHAPE_LAYER = 0.005  # mm of depth between one outline of a part and the next (so at most 19: model/validate.py)
+
+
+def at3(x: float, y: float, z: float) -> Vec3:
+    """A point in 3D (mm: the section's x and y, and z across the keyboard) in Blender's axes (metres)."""
+    return (z * MM, x * MM, y * MM)
 
 
 def at(x: float, y: float, depth: float = 0.0) -> Vec3:
@@ -214,6 +234,54 @@ def flat_object(
     return obj
 
 
+def solid_object(
+    name: str, solids: Sequence[Solid], mats: dict[str, bpy.types.Material], collection: bpy.types.Collection
+) -> bpy.types.Object:
+    """Writes out a part's solids (prisms, model/shapes.py) as one object, its origin in the middle of
+    its bounding box, its faces facing out."""
+    verts: list[Vec3] = []
+    faces: list[list[int]] = []
+    slots: list[str] = []
+    indices: list[int] = []
+    for sol in solids:
+        n = len(sol.loop)
+        base = len(verts)
+        if sol.plane == "xy":  # an outline in the section, swept across the keyboard
+            verts.extend(at3(x, y, sol.lo) for x, y in sol.loop)
+            verts.extend(at3(x, y, sol.hi) for x, y in sol.loop)
+        else:  # an outline in plan, swept up
+            verts.extend(at3(x, sol.lo, z) for x, z in sol.loop)
+            verts.extend(at3(x, sol.hi, z) for x, z in sol.loop)
+        new = [list(range(base, base + n))[::-1], list(range(base + n, base + 2 * n))]
+        new += [[base + i, base + (i + 1) % n, base + n + (i + 1) % n, base + n + i] for i in range(n)]
+        faces.extend(new)
+        if sol.m not in slots:
+            slots.append(sol.m)
+        indices.extend([slots.index(sol.m)] * len(new))
+    lo = Vector(tuple(min(v[k] for v in verts) for k in range(3)))
+    hi = Vector(tuple(max(v[k] for v in verts) for k in range(3)))
+    centre = (lo + hi) / 2
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(v[0] - centre.x, v[1] - centre.y, v[2] - centre.z) for v in verts], [], faces)
+    for slot in slots:
+        me.materials.append(mats[slot])
+    # Before validate(), which may drop broken faces and so change which face is which.
+    for poly, index in zip(me.polygons, indices, strict=True):
+        poly.material_index = index
+    if me.validate(clean_customdata=False):
+        REPAIRED.append(name)
+        print(f"Warning: the {name} mesh was broken (repeated or degenerate faces) and Blender repaired it")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    collection.objects.link(obj)
+    obj.location = centre
+    return obj
+
+
 # The parts of the last build whose meshes Blender had to repair: a bug in their shape.
 REPAIRED: list[str] = []
 
@@ -274,23 +342,54 @@ def look_from_bass_side(obj: bpy.types.Object, centre: Vec3, distance: float) ->
 
 
 def make_cameras(cameras: Cameras, collection: bpy.types.Collection) -> None:
-    """The named orthographic cameras, each framing a width of the section about a centre."""
-    for name, (x, y, width) in cameras.items():
+    """The named cameras: orthographic ones each framing a width of the section about a centre, and
+    perspective ones at the solids."""
+    for name, view in cameras.items():
         data = bpy.data.cameras.new(name)
-        data.type = "ORTHO"
-        data.ortho_scale = width * MM
         data.clip_start = 0.01
-        data.clip_end = 10.0
+        data.clip_end = 20.0
         cam = bpy.data.objects.new(name, data)
         collection.objects.link(cam)
         cam.hide_viewport = True  # its frame would clutter the drawing; looking through it still works
-        look_from_bass_side(cam, at(x, y), 3.0)
+        if isinstance(view, Look):
+            data.type = "PERSP"
+            data.lens = view.lens
+            cam.location = Vector(at3(*view.eye))
+            direction = Vector(at3(*view.target)) - cam.location
+            cam.rotation_euler = direction.to_track_quat("-Z", "Z").to_euler()
+        else:
+            x, y, width = view
+            data.type = "ORTHO"
+            data.ortho_scale = width * MM
+            look_from_bass_side(cam, at(x, y), 3.0)
 
 
-def make_floor(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection, x0: float, x1: float) -> None:
+def is_3d(drawing: Drawing, view: str) -> bool:
+    """Whether a view looks at the solids (a Look) rather than the flat section."""
+    return isinstance(drawing.CAMERAS.get(view), Look)
+
+
+def view_hides(drawing: Drawing, view: str, obj: bpy.types.Object) -> bool:
+    """Whether a view hides an object: the section's flat parts in a 3D view and the solids in a
+    section view, and in a limited view (VIEW_PARTS) every part it doesn't list."""
+    kind = obj.get("view_kind")  # the floors: one for the section, one for 3D
+    if kind is not None:
+        return bool(kind == "3d") != is_3d(drawing, view)
+    flat, solid = obj.get("part_id"), obj.get("solid_of")
+    if flat is None and solid is None:
+        return False
+    if (solid is not None) != is_3d(drawing, view):
+        return True
+    shown = drawing.VIEW_PARTS.get(view)
+    return shown is not None and str(flat if flat is not None else solid) not in shown
+
+
+def make_floor(
+    mats: dict[str, bpy.types.Material], collection: bpy.types.Collection, x0: float, x1: float
+) -> bpy.types.Object:
     """The floor under the piano, as a band below y = 0."""
     loop: Loop = [(x0, -12.0), (x1, -12.0), (x1, 0.0), (x0, 0.0)]
-    flat_object("Floor", [("floor", loop)], 0.0, mats, collection)
+    return flat_object("Floor", [("floor", loop)], 0.0, mats, collection)
 
 
 # ---------- Building and rebuilding ----------
@@ -457,17 +556,15 @@ def make_classes(drawing: Drawing) -> list[type]:
         if cam is None:
             return {"CANCELLED"}
         scene_of(context).camera = cam
-        # A limited view hides every part it doesn't list; any other view shows them all again.
-        shown = drawing.VIEW_PARTS.get(self.name)
+        # A section view shows the flat parts, a 3D view the solids; a limited view only its parts.
         for obj in scene_of(context).objects:
-            pid = obj.get("part_id")
-            if pid is not None:
-                obj.hide_set(shown is not None and str(pid) not in shown)
+            obj.hide_set(view_hides(drawing, self.name, obj))
         screen = context.screen
         for area in screen.areas if screen else []:
             space = area.spaces.active
             if isinstance(space, bpy.types.SpaceView3D) and space.region_3d is not None:
                 space.region_3d.view_perspective = "CAMERA"
+                space.shading.light = "STUDIO" if is_3d(drawing, self.name) else "FLAT"
         return {"FINISHED"}
 
     # Built with type(), like the property group: Blender reads properties from __annotations__.
@@ -512,12 +609,13 @@ def make_classes(drawing: Drawing) -> list[type]:
         def draw(self, context: bpy.types.Context) -> None:
             layout = layout_of(self)
             obj = context.active_object
-            if obj is None or obj.get("part_id") is None:
+            pid = None if obj is None else obj.get("part_id", obj.get("solid_of"))  # flat, or its solid
+            if obj is None or pid is None:
                 layout.label(text="Click a part to see what it is")
                 return
             col = layout.column(align=True)
             for key, label in PART_FACTS:
-                value = str(obj.get(key, ""))
+                value = str(pid if key == "part_id" else obj.get(key, ""))
                 if not value:
                     continue
                 lines = wrap(value, 26)

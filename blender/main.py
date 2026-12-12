@@ -124,12 +124,12 @@ def render(drawing: kit.Drawing, scene: bpy.types.Scene, opts: Options) -> None:
     scene.render.resolution_x, scene.render.resolution_y = int(w), int(h)
     scene.render.resolution_percentage = 100
     scene.camera = find_camera(drawing, opts.view or next(iter(drawing.CAMERAS)))
-    shown = drawing.VIEW_PARTS.get(scene.camera.name)  # a limited view renders only its parts
-    for obj in scene.objects:
-        if obj.get("part_id") is not None:
-            obj.hide_render = shown is not None and str(obj["part_id"]) not in shown
+    for obj in scene.objects:  # the section's flat parts or the solids, and only a limited view's parts
+        obj.hide_render = kit.view_hides(drawing, scene.camera.name, obj)
     if opts.engine == "workbench":
         kit.use_workbench(scene)
+        if kit.is_3d(drawing, scene.camera.name):
+            kit.display_shading_of(scene).light = "STUDIO"
     else:
         scene.render.engine = "BLENDER_EEVEE"
         eevee = scene.eevee

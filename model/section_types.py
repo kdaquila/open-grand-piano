@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from model.shapes import Shape
+from model.shapes import Band, Shape
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,8 @@ class Part:
     note: caveats on the source, such as "Model M only" or "a typical range".
     parent: the part it's fixed to and moves with, if any (the hammer's felt and head on its shank),
         drawn before it.
+    across: its band across the keyboard, (z0, z1) in mm from middle C's plane towards the treble,
+        for shapes without their own; None takes its system's (section.py).
     """
 
     id: str
@@ -29,3 +31,4 @@ class Part:
     src: str = "estimate"
     note: str = ""
     parent: str = ""
+    across: Band | None = None

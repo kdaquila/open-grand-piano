@@ -53,7 +53,7 @@ Blender opens with the section built and the **Piano tab** in the sidebar (press
 - **Anchors:** the sliders, in millimetres. Change one, then Rebuild.
 - **String path (C4):** the string path's parameters (lengths in millimetres, the downbearing in degrees).
 - **Selected part:** click a part in the drawing to see its number, names, system, anchor, source and what it does.
-- **Views:** the whole piano, the keys and action, the string path and close-ups of its two ends, the agraffe and the hammer, the pedals; and **String path and hammer**, which shows only those parts (the others are hidden until you pick another view).
+- **Views:** the whole piano, the keys and action, the string path and close-ups of its two ends, the agraffe and the hammer, the pedals; and **String path and hammer**, which shows only those parts (the others are hidden until you pick another view). The **3D** views show the piano in 3D: a placeholder case with middle C's slice inside it (the whole piano; middle C's slice and the hammer and strings, without the lid).
 - **Measured:** what the build measured: the anchors' heights above the floor, what the string path's parameters work out to (its angles, the string's height over the soundboard, the plate's drop to the hitch pin, the hammer's swing and centre pin), and the overall length and height.
 
 Headless, for a picture or the numbers:

@@ -32,7 +32,6 @@ import bpy
 import kit
 from model import section
 from model.section import PARTS, SYSTEMS, anchor_offsets
-from model.shapes import outlines
 
 # Where the window test saves its screenshots.
 SHOTS = os.path.join(tempfile.gettempdir(), "open-grand-piano-selftest")
@@ -72,11 +71,15 @@ class Results:
 # ---------- What every build must leave true ----------
 
 
-def part_objects() -> dict[str, bpy.types.Object]:
-    """The built parts' objects, by part number."""
+def part_objects(key: str = "part_id") -> dict[str, bpy.types.Object]:
+    """The built parts' flat objects (or with key "solid_of", their solids), by part number."""
     root = bpy.data.collections.get(kit.ROOT)
     objects: list[bpy.types.Object] = list(root.all_objects) if root else []
-    return {str(o["part_id"]): o for o in objects if o.get("part_id") is not None}
+    return {str(o[key]): o for o in objects if o.get(key) is not None}
+
+
+# The parts drawn in the section (the rest, like the legs, are off middle C's slice and only in 3D).
+FLAT = {p.id for p in PARTS if section.part_outlines(p, 0.0)}
 
 
 def positions() -> dict[str, tuple[float, float]]:
@@ -90,9 +93,11 @@ def expected(values: dict[str, float]) -> dict[str, tuple[float, float]]:
     moved = anchor_offsets(values)
     out: dict[str, tuple[float, float]] = {}
     for p in section.parts(values):
-        pts = [pt for s in p.shapes for loop in outlines(s) for pt in loop]
+        pts = [pt for _, loop in section.part_outlines(p, moved[p.anchor]) for pt in loop]
+        if not pts:
+            continue  # only in 3D
         xs, ys = [x for x, _ in pts], [y for _, y in pts]
-        out[p.id] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2 + moved[p.anchor])
+        out[p.id] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
     return out
 
 
@@ -250,11 +255,24 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     r.check(cast(Any, scene.unit_settings).length_unit == "MILLIMETERS", "lengths aren't shown in millimetres")
 
     print("Selftest: the parts", flush=True)
-    objects = part_objects()
-    r.check(len(objects) == len(PARTS), f"{len(objects)} part objects for {len(PARTS)} parts")
+    objects, solids = part_objects(), part_objects("solid_of")
+    r.check(len(objects) == len(FLAT), f"{len(objects)} part objects for {len(FLAT)} parts in the section")
+    r.check(len(solids) == len(PARTS), f"{len(solids)} solids for {len(PARTS)} parts")
     labels = dict(SYSTEMS)
     for part in PARTS:
+        sol = solids.get(part.id)
+        if r.check(sol is not None, f"part {part.id}: no solid"):
+            assert sol is not None
+            r.check(sol.name == f"{part.id} {part.name} (3D)", f"part {part.id}: its solid named {sol.name!r}")
+            r.check(
+                [c.name for c in sol.users_collection] == [f"{labels[part.system]} (3D)"],
+                f"part {part.id}: its solid in {[c.name for c in sol.users_collection]}",
+            )
+            r.check(sol["part_src"] == part.src, f"part {part.id}: its solid's source isn't the model's")
         o = objects.get(part.id)
+        if part.id not in FLAT:
+            r.check(o is None, f"part {part.id}: drawn in the section, though it's off middle C's slice")
+            continue
         if not r.check(o is not None, f"part {part.id}: no object"):
             continue
         assert o is not None
@@ -336,9 +354,12 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
             r.check(piano_ops().camera(name=name) == {"FINISHED"}, f"View {name}: didn't finish")
             cam = scene.camera
             r.check(cam is not None and cam.name == name, f"View {name}: not the scene's camera")
-            shown = {pid for pid, o in part_objects().items() if not o.hide_get()}
             want = drawing.VIEW_PARTS.get(name, {p.id for p in PARTS})
-            r.check(shown == want, f"View {name}: shows {sorted(shown ^ want)[:5]} wrongly")
+            in_3d = kit.is_3d(drawing, name)
+            shown = {pid for pid, o in part_objects().items() if not o.hide_get()}
+            r.check(shown == (set() if in_3d else want & FLAT), f"View {name}: shows {sorted(shown)[:5]} flat")
+            shown = {pid for pid, o in part_objects("solid_of").items() if not o.hide_get()}
+            r.check(shown == (want if in_3d else set()), f"View {name}: shows {sorted(shown ^ want)[:5]} solids")
         scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
         piano_ops().camera(name=next(iter(drawing.CAMERAS)))  # every part shown again
     except Exception:
@@ -555,7 +576,7 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
         cam = scene().camera
         r.check(done == {"FINISHED"} and cam is not None and cam.name == name, f"View {name}: not looking through it")
         r.check(r3d.view_perspective == "CAMERA", f"View {name}: the viewport isn't looking through a camera")
-        yield from shot(f"view-{name.lower().replace(' ', '-')}")
+        yield from shot("view-" + "".join(c if c.isalnum() else "-" for c in name.lower()))
     r3d.view_perspective = "ORTHO"
 
     print("Selftest: Ctrl+Z, all the way back", flush=True)
@@ -563,6 +584,7 @@ def window_steps(drawing: kit.Drawing, r: Results) -> Step:
     for _ in range(30):
         e.tap("Z", ctrl=True)
         yield 0.1
-    r.check(len(part_objects()) == len(PARTS), "Ctrl+Z all the way back: parts are gone")
+    r.check(len(part_objects()) == len(FLAT), "Ctrl+Z all the way back: parts are gone")
+    r.check(len(part_objects("solid_of")) == len(PARTS), "Ctrl+Z all the way back: solids are gone")
     r.check(scene().get("piano_built_params") is not None, "Ctrl+Z all the way back: the build's record is gone")
     yield from shot("undone")
