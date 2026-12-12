@@ -9,7 +9,10 @@ description = "An open, cited, parametric model of a grand piano: a 2D section f
 license = "MIT AND CC-BY-4.0"
 license-files = ["LICENSE", "LICENSE-MODEL.txt"]
 requires-python = "==3.13.*"
-dependencies = []
+# The overlap check (model/overlaps.py) measures shared areas with shapely; nothing Blender runs imports it.
+dependencies = [
+    "shapely==2.2.0",
+]
 
 [project.scripts]
 piano = "grandpiano.cli:main"
@@ -21,6 +24,7 @@ dev = [
     "fake-bpy-module==20261031",
     "mypy==2.4.1",
     "ruff==0.17.6",
+    "types-shapely==2.2.0.20261204",
 ]
 
 [build-system]

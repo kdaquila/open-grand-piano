@@ -13,9 +13,11 @@ parts that touch.
 """
 
 import itertools
-import math
 import sys
-from itertools import pairwise
+
+from shapely import make_valid
+from shapely.geometry import Polygon, box
+from shapely.geometry.base import BaseGeometry
 
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
@@ -26,61 +28,18 @@ EPS = 1e-6  # mm: bands closer than this touch
 AREA_EPS = 0.01  # mm²: outlines sharing less than this (a 0.1 mm square) touch
 
 
-def signed_area(loop: Loop) -> float:
-    """The loop's area, positive when it runs anticlockwise (x right, y up)."""
-    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairwise([*loop, loop[0]])) / 2 if loop else 0.0
-
-
-def anticlockwise(loop: Loop) -> Loop:
-    return loop if signed_area(loop) >= 0 else loop[::-1]
-
-
-def clip(subject: Loop, window: Loop) -> Loop:
-    """The part of a loop inside a convex, anticlockwise window (Sutherland and Hodgman). The subject
-    may be concave: the result's stray edges along the window's sides enclose no area."""
-
-    def left(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
-        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
-
-    out = subject
-    for a, b in pairwise([*window, window[0]]):
-        if not out:
-            break
-        pts, out = out, []
-        for p, q in pairwise([*pts, pts[0]]):
-            sp, sq = left(p, a, b), left(q, a, b)
-            if sp >= 0:
-                out.append(p)
-            if (sp >= 0) != (sq >= 0):
-                t = sp / (sp - sq)
-                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
-    return out
-
-
-def box(loop: Loop) -> tuple[float, float, float, float]:
-    xs, ys = [p[0] for p in loop], [p[1] for p in loop]
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def rect(x0: float, y0: float, x1: float, y1: float) -> Loop:
-    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+def polygon(loop: Loop) -> BaseGeometry:
+    """An outline as a shapely polygon, repaired if it crosses itself."""
+    return make_valid(Polygon(loop))
 
 
 def common_area(a: Loop, b: Loop) -> float:
-    """The area two outlines share. b is cut into a fan of triangles from its first point, each counted
-    with its turn's sign, so concave outlines need no splitting into convex pieces."""
-    ax0, ay0, ax1, ay1 = box(a)
-    bx0, by0, bx1, by1 = box(b)
-    if min(ax1, bx1) <= max(ax0, bx0) or min(ay1, by1) <= max(ay0, by0):
+    """The area two outlines share (none, quickly, if their boxes don't meet)."""
+    if min(x for x, _ in a) >= max(x for x, _ in b) or min(x for x, _ in b) >= max(x for x, _ in a):
         return 0.0
-    a, b = anticlockwise(a), anticlockwise(b)
-    total = 0.0
-    for p, q in pairwise(b[1:]):
-        tri = [b[0], p, q]
-        turn = signed_area(tri)
-        if abs(turn) > 1e-12:
-            total += math.copysign(1.0, turn) * signed_area(clip(a, tri if turn > 0 else tri[::-1]))
-    return total
+    if min(y for _, y in a) >= max(y for _, y in b) or min(y for _, y in b) >= max(y for _, y in a):
+        return 0.0
+    return float(polygon(a).intersection(polygon(b)).area)
 
 
 def spans_overlap(a0: float, a1: float, b0: float, b1: float) -> bool:
@@ -89,12 +48,13 @@ def spans_overlap(a0: float, a1: float, b0: float, b1: float) -> bool:
 
 def plan_and_section(plan: Solid, s: Solid) -> bool:
     """Whether a solid drawn in plan overlaps one swept across the keyboard."""
-    x0, _, x1, _ = box(s.loop)
-    inside = clip(anticlockwise(plan.loop), rect(x0, s.lo, x1, s.hi))
-    if abs(signed_area(inside)) <= AREA_EPS:
+    section = polygon(s.loop)
+    x0, _, x1, _ = section.bounds
+    inside = polygon(plan.loop).intersection(box(x0, s.lo, x1, s.hi))
+    if inside.area <= AREA_EPS:
         return False
-    xa, _, xb, _ = box(inside)
-    return common_area(s.loop, rect(xa, plan.lo, xb, plan.hi)) > AREA_EPS
+    xa, _, xb, _ = inside.bounds
+    return float(section.intersection(box(xa, plan.lo, xb, plan.hi)).area) > AREA_EPS
 
 
 def solids_overlap(a: Solid, b: Solid) -> bool:
