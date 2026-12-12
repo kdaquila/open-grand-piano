@@ -1,7 +1,7 @@
 """The command line, run through uv from anywhere in the repository:
 
     uv run piano <model> [file.blend] [options]   open a model in Blender (see blender/main.py)
-    uv run piano <model> --selftest               test it and its Piano tab in Blender
+    uv run piano <model> --selftest               test it and its Piano tab in Blender, headless
     uv run piano check                            the quality gate: formatting, lint, types, the model's data
     uv run piano format                           reformat the Python with ruff
 
@@ -122,15 +122,10 @@ def selftest_run(args: Sequence[str]) -> None:
 
 
 def selftest(model: str) -> None:
-    """Tests a model and its Piano tab twice: headless, then in a window driven by simulated input
-    (see blender/selftest.py)."""
+    """Tests a model and its Piano tab in Blender, headless (see blender/selftest.py)."""
     blender = str(find_blender())
     tail = ["--python-exit-code", "1", "--python", str(ROOT / "blender" / "main.py"), "--", model, "--selftest"]
     timed("Self-test, headless", lambda: selftest_run([blender, "--background", "--factory-startup", *tail]))
-    timed(
-        "Self-test, in the window",
-        lambda: selftest_run([blender, "--enable-event-simulate", "--factory-startup", *tail]),
-    )
 
 
 def timed(name: str, body: Callable[[], None]) -> None:
