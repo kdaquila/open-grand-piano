@@ -1,7 +1,9 @@
 """The section's parts, in drawing order (later parts are drawn over earlier ones).
 
 Ported as they were from the first prototype (an original SVG drawing laid out like the Steinway Model M
-section in Mario Igrec's *Pianos Inside Out*, pp. 22-23), so every shape is still a fixed estimate. Each
+section in Mario Igrec's *Pianos Inside Out*, pp. 22-23), so every shape is still a fixed estimate; step
+3.2 moved a few so that nothing overlaps in 3D (the key rests on its rails, felts sit on what they
+cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
@@ -24,7 +26,7 @@ PARTS: list[Part] = [
         desc="Block at each end of the keyboard; it frames the keys and supports the fallboard.",
         shapes=(
             Path(
-                "M 202.0,815.6 L 202.0,919.5 L 178.2,919.5 C 169.3,869.0 153.3,836.4 117.6,812.6 C 79.0,788.8 37.4,771.0 5.9,760.9 L 5.9,650.4 L 178.2,650.4 Z",
+                "M 202.0,815.6 L 202.0,919.5 L 178.2,919.5 C 169.3,869.0 153.3,836.4 117.6,812.6 C 79.0,788.8 37.4,771.0 5.9,760.9 L 5.9,651.6 L 178.2,651.6 Z",
                 "lacquer",
             ),
         ),
@@ -36,7 +38,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Structural beam under the soundboard that braces the rim.",
-        shapes=(Poly(((1647.2, 772.8), (632.6, 778.7), (632.6, 651.6), (1353.1, 669.4), (1647.2, 669.4)), "beam"),),
+        shapes=(Poly(((1647.2, 772.8), (632.6, 778.7), (632.6, 651.6), (1353.1, 692.0), (1647.2, 692.0)), "beam"),),
     ),
     Part(
         "99",
@@ -45,7 +47,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Bottom board at the tail of the case.",
-        shapes=(Poly(((1697.7, 692.0), (1354.3, 693.2), (1353.1, 668.2), (1697.7, 665.9)), "lacquer"),),
+        shapes=(Poly(((1697.7, 692.0), (1354.3, 692.0), (1353.1, 668.3), (1697.7, 668.3)), "lacquer"),),
     ),
     Part(
         "100",
@@ -54,7 +56,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="The bent, laminated outer wall of the case.",
-        shapes=(Poly(((1701.8, 966.4), (1673.9, 966.4), (1673.9, 692.0), (1701.8, 692.0)), "lacquer"),),
+        shapes=(Poly(((1701.8, 971.2), (1673.9, 971.2), (1673.9, 692.0), (1701.8, 692.0)), "lacquer"),),
     ),
     Part(
         "100A",
@@ -86,7 +88,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Bracket on the end block that carries the fallboard pivot.",
-        shapes=(Poly(((190.7, 753.8), (176.4, 753.8), (169.3, 651.6), (197.8, 651.6)), "steel"),),
+        shapes=(Poly(((190.7, 758.3), (176.4, 758.3), (169.3, 651.6), (197.8, 651.6)), "steel"),),
     ),
     Part(
         "85",
@@ -158,7 +160,7 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Felt beneath the back rail cloth that sets its height and softness.",
-        shapes=(Rect(429.5, 673.0, 89.1, 3.0, "felt"),),
+        shapes=(Path("M 426.5,673.0 Q 474.0,677.8 521.5,673.0 Z", "felt"),),
     ),
     Part(
         "11",
@@ -196,7 +198,7 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Adjustable insert under the balance rail that lets the technician bed the key frame firmly on the key bed.",
-        shapes=(Path("M 291.1,654.0 Q 285.1,645.7 279.2,654.0 Z", "brass"),),
+        shapes=(Path("M 291.1,654.0 Q 285.1,649.2 279.2,654.0 Z", "brass"),),
     ),
     Part(
         "12A",
@@ -216,7 +218,7 @@ PARTS: list[Part] = [
         desc="The main lid.",
         shapes=(
             Poly(
-                ((1721.4, 970.0), (1721.4, 977.7), (1681.6, 992.6), (604.1, 1000.3), (604.1, 974.8), (1692.9, 966.4)),
+                ((1721.4, 974.8), (1721.4, 1000.3), (604.1, 1000.3), (604.1, 974.8)),
                 "lacquer",
             ),
         ),
@@ -228,7 +230,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="lid",
         desc="The front flap of the lid, which folds back.",
-        shapes=(Poly(((600.5, 1000.3), (180.0, 1000.3), (139.6, 990.2), (139.6, 973.6), (600.5, 974.8)), "lacquer"),),
+        shapes=(Poly(((600.5, 1000.3), (180.0, 1000.3), (139.6, 990.2), (139.6, 974.8), (600.5, 974.8)), "lacquer"),),
     ),
     Part(
         "102A",
@@ -237,7 +239,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="lid",
         desc="Bumper under the lid where it rests on the rim.",
-        shapes=(Rect(1678.6, 962.9, 14.3, 3.6, "felt"),),
+        shapes=(Rect(1678.6, 971.2, 14.3, 3.6, "felt"),),
     ),
     Part(
         "102B",
@@ -317,7 +319,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="lid",
         desc="Bumper on the lid prop.",
-        shapes=(Path("M 643.3,897.5 Q 638.5,890.4 633.8,897.5 Z", "felt"),),
+        shapes=(Path("M 643.3,897.5 Q 638.5,892.1 633.8,897.5 Z", "felt"),),
     ),
     Part(
         "106",
@@ -347,7 +349,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="keyBed",
         desc="Stop that limits the music rack frame's travel.",
-        shapes=(Circle(582.1, 939.1, 3.6, "felt"),),
+        shapes=(Circle(582.1, 935.4, 3.6, "felt"),),
     ),
     Part(
         "107",
@@ -414,7 +416,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="keyBed",
         desc="Bumpers under the lock bar.",
-        shapes=(Rect(208.5, 931.4, 8.3, 4.8, "felt"),),
+        shapes=(Rect(208.5, 931.4, 8.3, 4.7, "felt"),),
     ),
     Part(
         "70A",
@@ -460,11 +462,11 @@ PARTS: list[Part] = [
         anchor="plate",
         desc="Ribs glued across the soundboard's underside that stiffen it and keep its crown.",
         shapes=(
-            Path("M 1531.3,807.2 L 1489.8,807.8 Q 1492.1,791.8 1510.5,790.6 Q 1529.0,791.8 1531.3,807.2 Z", "spruce"),
-            Path("M 1333.5,809.0 L 1292.0,809.6 Q 1294.3,793.6 1312.7,792.4 Q 1331.2,793.6 1333.5,809.0 Z", "spruce"),
-            Path("M 1151.2,810.8 L 1109.6,811.4 Q 1112.0,795.4 1130.4,794.2 Q 1148.8,795.4 1151.2,810.8 Z", "spruce"),
-            Path("M 970.0,812.6 L 928.4,813.2 Q 930.8,797.1 949.2,796.0 Q 967.6,797.1 970.0,812.6 Z", "spruce"),
-            Path("M 787.0,814.4 L 745.5,815.0 Q 747.8,798.9 766.3,797.7 Q 784.7,798.9 787.0,814.4 Z", "spruce"),
+            Path("M 1531.3,807.31 L 1489.8,807.73 Q 1492.1,791.8 1510.5,790.6 Q 1529.0,791.8 1531.3,807.2 Z", "spruce"),
+            Path("M 1333.5,809.32 L 1292.0,809.75 Q 1294.3,793.6 1312.7,792.4 Q 1331.2,793.6 1333.5,809.0 Z", "spruce"),
+            Path("M 1151.2,811.18 L 1109.6,811.61 Q 1112.0,795.4 1130.4,794.2 Q 1148.8,795.4 1151.2,810.8 Z", "spruce"),
+            Path("M 970.0,813.03 L 928.4,813.46 Q 930.8,797.1 949.2,796.0 Q 967.6,797.1 970.0,812.6 Z", "spruce"),
+            Path("M 787.0,814.9 L 745.5,815.32 Q 747.8,798.9 766.3,797.7 Q 784.7,798.9 787.0,814.4 Z", "spruce"),
         ),
     ),
     Part(
@@ -480,15 +482,6 @@ PARTS: list[Part] = [
                 "iron",
             ),
         ),
-    ),
-    Part(
-        "71",
-        "Pinblock",
-        aka="Wrest plank",
-        system="strings",
-        anchor="plate",
-        desc="Laminated hardwood block that grips the tuning pins.",
-        shapes=(Rect(231.7, 812.0, 118.8, 39.2, "birch"),),
     ),
     Part(
         "75",
@@ -532,7 +525,7 @@ PARTS: list[Part] = [
         system="dampers",
         anchor="plate",
         desc="Bushed rail that keeps each damper wire moving straight up and down.",
-        shapes=(Rect(526.9, 817.9, 19.0, 15.4, "maple"),),
+        shapes=(Rect(526.9, 818.0, 19.0, 15.3, "maple"),),
     ),
     Part(
         "58",
@@ -663,7 +656,7 @@ PARTS: list[Part] = [
         system="dampers",
         anchor="keyboard",
         desc="Cushion where the pitman dowel pushes up on the tray.",
-        shapes=(Rect(518.6, 670.0, 17.8, 4.2, "felt"),),
+        shapes=(Rect(521.5, 673.0, 17.8, 4.2, "felt"),),
     ),
     Part(
         "50",
@@ -675,14 +668,14 @@ PARTS: list[Part] = [
         shapes=(
             Line(
                 (
-                    (552.4, 727.6),
-                    (557.8, 731.2),
-                    (547.1, 734.8),
-                    (557.8, 738.3),
-                    (547.1, 741.9),
-                    (557.8, 745.5),
-                    (547.1, 749.0),
-                    (552.4, 753.8),
+                    (546.5, 727.6),
+                    (551.5, 731.2),
+                    (541.4, 734.8),
+                    (551.5, 738.3),
+                    (541.4, 741.9),
+                    (551.5, 745.5),
+                    (541.4, 749.0),
+                    (546.5, 753.8),
                 ),
                 1.8,
                 "steel",
@@ -696,7 +689,7 @@ PARTS: list[Part] = [
         system="dampers",
         anchor="keyboard",
         desc="Felt washer the tray spring bears on.",
-        shapes=(Rect(545.3, 754.4, 14.3, 3.0, "felt"),),
+        shapes=(Rect(540.5, 754.4, 11.9, 3.0, "felt"),),
     ),
     Part(
         "15",
@@ -707,7 +700,7 @@ PARTS: list[Part] = [
         desc="The wooden lever you press: a seesaw that lifts the action at its back end.",
         shapes=(
             Poly(
-                ((611.8, 692.0), (165.1, 703.9), (165.1, 725.3), (35.6, 727.6), (35.6, 676.0), (611.8, 668.2)),
+                ((511.6, 694.7), (165.1, 703.9), (165.1, 724.7), (35.6, 727.1), (35.6, 683.13), (511.6, 678.27)),
                 "basswood",
             ),
         ),
@@ -751,7 +744,7 @@ PARTS: list[Part] = [
         system="action",
         anchor="keyboard",
         desc="Felt on the key tail where it lifts the damper underlever.",
-        shapes=(Rect(472.2, 692.6, 53.5, 3.0, "felt"),),
+        shapes=(Rect(479.4, 695.6, 32.2, 3.0, "felt"),),
     ),
     Part(
         "19",
@@ -868,7 +861,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Rail running in front of the keys.",
-        shapes=(Rect(5.9, 650.4, 20.8, 55.8, "lacquer", r=1.8),),
+        shapes=(Rect(5.9, 651.6, 20.8, 54.6, "lacquer", r=1.8),),
     ),
     Part(
         "69",
@@ -877,7 +870,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="The lid that folds down over the keys.",
-        shapes=(Rect(11.9, 736.0, 204.9, 21.4, "lacquer", r=3.6),),
+        shapes=(Rect(11.9, 740.5, 204.9, 21.4, "lacquer", r=3.6),),
     ),
     Part(
         "69A",
@@ -886,7 +879,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Pin the fallboard swings on.",
-        shapes=(Circle(182.4, 746.7, 3.6, "steel"),),
+        shapes=(Circle(182.4, 751.2, 3.6, "steel"),),
     ),
     Part(
         "26",
@@ -895,7 +888,7 @@ PARTS: list[Part] = [
         system="action",
         anchor="keyboard",
         desc="Rail the wippens are hinged to.",
-        shapes=(Circle(433.6, 721.7, 7.1, "maple"),),
+        shapes=(Circle(438.4, 717.1, 7.1, "maple"),),
     ),
     Part(
         "27",
@@ -924,7 +917,7 @@ PARTS: list[Part] = [
         system="action",
         anchor="keyboard",
         desc="Felt pad under the wippen where the capstan pushes on it.",
-        shapes=(Rect(368.9, 719.9, 14.3, 3.0, "felt"),),
+        shapes=(Rect(368.9, 720.0, 14.3, 2.9, "felt"),),
     ),
     Part(
         "21",
@@ -996,7 +989,7 @@ PARTS: list[Part] = [
         system="action",
         anchor="keyboard",
         desc="Felt on the repetition lever's end that the drop screw meets.",
-        shapes=(Rect(348.7, 768.6, 9.5, 7.7, "felt"),),
+        shapes=(Rect(348.7, 767.9, 9.5, 7.7, "felt"),),
     ),
     Part(
         "39",
@@ -1005,7 +998,7 @@ PARTS: list[Part] = [
         system="action",
         anchor="keyboard",
         desc="Cloth on the end of the repetition lever under the knuckle.",
-        shapes=(Rect(346.3, 778.1, 5.9, 6.5, "cloth_red"),),
+        shapes=(Rect(345.7, 778.1, 5.9, 6.5, "cloth_red"),),
     ),
     Part(
         "30",
@@ -1120,15 +1113,6 @@ PARTS: list[Part] = [
         shapes=(Rect(315.4, 756.2, 9.5, 5.9, "felt_red"),),
     ),
     Part(
-        "45",
-        "Drop screw",
-        aka="",
-        system="action",
-        anchor="keyboard",
-        desc="Sets how far the hammer drops after let-off before the repetition lever catches it.",
-        shapes=(Rect(354.6, 807.2, 3.6, 13.1, "steel"),),
-    ),
-    Part(
         "86",
         "Lyre support beam",
         aka="",
@@ -1155,7 +1139,7 @@ PARTS: list[Part] = [
         desc="Upright post of the lyre.",
         shapes=(
             Path(
-                "M 436.6,530.4 L 380.2,530.4 C 387.9,376.0 393.8,227.5 390.9,111.7 L 381.9,92.1 L 435.4,92.1 L 426.5,111.7 C 424.7,227.5 429.5,376.0 436.6,530.4 Z",
+                "M 436.6,530.4 L 380.2,530.4 C 387.9,376.0 393.8,227.5 390.9,111.7 L 381.9,93.3 L 435.4,93.3 L 426.5,111.7 C 424.7,227.5 429.5,376.0 436.6,530.4 Z",
                 "lacquer",
             ),
         ),
@@ -1167,7 +1151,7 @@ PARTS: list[Part] = [
         system="pedals",
         anchor="floor",
         desc="Diagonal rod that braces the lyre against pedal pressure.",
-        shapes=(Poly(((718.7, 632.6), (702.7, 639.7), (390.9, 92.1), (406.9, 83.8)), "lacquer2"),),
+        shapes=(Poly(((707.9, 613.6), (687.84, 613.6), (391.58, 93.3), (412.3, 93.3)), "lacquer2"),),
     ),
     Part(
         "87E",
@@ -1203,7 +1187,7 @@ PARTS: list[Part] = [
         system="pedals",
         anchor="floor",
         desc="Plate on the front of the lyre box, around the pedals.",
-        shapes=(Rect(366.5, 48.1, 4.8, 45.1, "brass"),),
+        shapes=(Rect(363.5, 48.1, 4.8, 45.1, "brass"),),
     ),
     Part(
         "88A",
@@ -1317,7 +1301,7 @@ PARTS: list[Part] = [
         system="pedals",
         anchor="keyBed",
         desc="Leather under the pitman dowel.",
-        shapes=(Rect(531.0, 593.4, 15.4, 3.6, "leather"),),
+        shapes=(Rect(531.0, 592.2, 15.4, 3.6, "leather"),),
     ),
     Part(
         "91",

@@ -157,13 +157,13 @@ def stage(name: str, args: Sequence[str]) -> None:
 
 def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
-    the stubs of Blender's API, then the model's own data (model/validate.py) and how many of its parts
-    overlap (model/overlaps.py; reported, not yet failing)."""
+    the stubs of Blender's API, then the model's own data (model/validate.py) and that no two of its
+    parts overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
     stage("Model data", ["model.validate"])
-    stage("Overlaps (reported)", ["model.overlaps"])
+    stage("Overlaps", ["model.overlaps"])
 
 
 def usage() -> str:

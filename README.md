@@ -70,7 +70,7 @@ The options are listed in [blender/main.py](blender/main.py). Blender is found u
 
 ## Checking it
 
-- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines (at the defaults and at every parameter's minimum and maximum), a source on every part, and a glossary that matches.
+- `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines (at the defaults and at every parameter's minimum and maximum), a source on every part, and a glossary that matches. It also fails if any two parts overlap in 3D, unless they're a declared join (`model/joins.py`: a pin in its rail, a hinge on its centre pin); `uv run python -m model.overlaps --list` names every overlapping pair.
 - `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless and then in a window driven by simulated input. Every slider at its minimum and maximum must build valid parts, change the drawing, and put every part where the model puts it.
 - `uv run piano format`: formats the Python.
 

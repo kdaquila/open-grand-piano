@@ -17,8 +17,19 @@ The piano in 3D. Its first two steps come early, before milestone 2, because the
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 3.2 No overlaps
-- Every overlap from 3.1 resolved: joins declared (a pin in its rail, a capstan in its key), parts that sit side by side moved apart across the keyboard, and parts that don't fit redrawn.
-- Then any overlap fails the check.
+- **Joins declared:** where two parts are meant to share space (a pin driven into its rail, a screw in its part, a hinge's halves on one centre pin), `model/joins.py` names the pair and how they meet. The solids have no holes drilled, so a join is how the check knows the overlap is meant.
+- **Side by side:** parts that stand between notes in a real piano move beside middle C's note: the action's and the sostenuto rod's brackets, the key stop rail's prop, the plate's strut and its nose bolt. The key slip and the fallboard span the keyboard between the end blocks; the fallboard's flanges are let into the end blocks; the lid's two props sit side by side; the lyre has two posts, a brace behind each, with the pedal and its rod between them.
+- **Redrawn to fit** (all estimates or designs):
+  - the key rests on the balance rail's bearing and the back rail's cloth, its front 6.5 mm above the front rail's punching, and ends 1 mm in front of the damper's underlever tray instead of running under it
+  - the pinblock ends 2 mm in front of the hammer's flange, and the plate's nose behind it is 2 mm above the flange at rest and the shank at the strike; the drop screw hangs from the flange's front
+  - the bridge's cap is notched where the string falls away behind the rear pin, and the damper's felt sits on the sloping string
+  - at the tail, where the rim crosses middle C's slice on a slant, the plate and the soundboard end 1 mm inside it, the soundboard rests on the inner rim, and the beam is 50 mm wide and runs to the rim's inside; the back bottom is drawn in plan under the tail
+  - the lid is flat, resting on its buttons on the rim and on the lid prop rail's felt; the front legs are shorter, hanging under the key bed rather than the back bottom
+  - felts and small parts nudged to sit on what they touch
+- **The check:** outlines overlap where they share more than 0.01 mm² (less is the drawing's rounding); any overlap that isn't a join fails `uv run piano check`, and so does a join that no longer overlaps.
+
+**Acceptance checks**
+- `uv run piano check` passes with no overlaps; `uv run piano section --selftest` passes.
 
 ## Later
 - Real solids, note by note, and the whole keyboard, after milestone 2 and steps 1.3 to 1.5.

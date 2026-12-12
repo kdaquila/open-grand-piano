@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from model.placement import ONE_NOTE
+from model.placement import ONE_NOTE, PLATE_TAIL
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Circle, Line, Path, Point, Poly, Rect, Shape, across, outlines
@@ -210,6 +210,11 @@ MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, 
 KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
 KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
 KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
+FLANGE_FRONT = 20.0  # the hammer flange reaches this far in front of its centre pin (as the prototype drew it)
+FLANGE_HALF = 7.7  # and this far above and below it
+DROP_SCREW = 9.1  # how far the drop screw hangs below the flange (the prototype's 13.1 mm screw, 4 mm in it)
+PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = 231.7, 812.0, 851.2  # as the prototype drew it
+PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -218,6 +223,7 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     "73": (
         "Plate", "", "strings", "The cast-iron frame that takes the strings' combined tension (around 20 tons)."
     ),
+    "71": ("Pinblock", "Wrest plank", "strings", "Laminated hardwood block that grips the tuning pins."),
     "77": ("Hitch pin", "", "strings", "Pin in the plate that anchors the back end of the string."),
     "62": (
         "String", "", "strings", "Steel music wire, stretched from the hitch pin over the bridge to the tuning pin."
@@ -233,6 +239,10 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
         "Pins in the bridge that hold each string in place and pass its vibration to the bridge.",
     ),
     "44": ("Hammer shank flange", "", "action", "Hinge that holds each hammer shank to the hammer rail."),
+    "45": (
+        "Drop screw", "", "action",
+        "Sets how far the hammer drops after let-off before the repetition lever catches it.",
+    ),
     "46": ("Hammer shank", "", "action", "Wooden stick joining the hammer head to its flange."),
     "47": (
         "Knuckle", "", "action", "Leather-covered roller under the shank; the jack and repetition lever push on it."
@@ -500,20 +510,35 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     )
 
     x_web = xH - WEB_BEFORE
-    plate_front = Poly(
-        ((463.3, 820.3), (463.3, PLATE_Y), (245.3, PLATE_Y), (239.4, 852.4), (350.5, 851.2), (350.5, 820.3)), "iron"
+    # The plate's nose behind the pinblock, where the agraffes stand, clears the hammer flange at rest
+    # and the shank both at rest and at the strike.
+    flange_x, flange_top = g.pivot[0] - FLANGE_FRONT, g.pivot[1] + FLANGE_HALF
+    shank_top = max(
+        pose.hammer(u, v["shankThickness"] / 2)[1]
+        for pose in (g, replace(g, swing=0.0))
+        for u in (-YOKE_END, v["hammerDistance"])
     )
+    nose = max(flange_top, shank_top) + PLATE_CLEAR
+    pinblock_end = flange_x - PLATE_CLEAR
+    plate_front = Poly(
+        ((463.3, nose), (463.3, PLATE_Y), (245.3, PLATE_Y), (239.4, 852.4), (pinblock_end, PINBLOCK_TOP),
+         (pinblock_end, nose)),
+        "iron",
+    )  # fmt: skip
     plate_rear = Poly(
-        ((x_web, g.plate_hitch - 14.0), (1670.9, 820.3), (1670.9, 832.2), (xH + WEB_AFTER, g.plate_hitch),
+        ((x_web, g.plate_hitch - 14.0), (PLATE_TAIL, 820.3), (PLATE_TAIL, 832.2), (xH + WEB_AFTER, g.plate_hitch),
          (x_web, g.plate_hitch)),
         "iron",
     )  # fmt: skip
 
     xc = (xF + xR) / 2
     w = v["bridgeWidth"]
+    # Its cap is notched down past the pins, front and rear, where the string falls away from it.
+    x_front, x_rear = xc - w / 2, xc + w / 2
     bridge = Poly(
-        ((xc - w / 2, surface("81", xc - w / 2)), (xc + w / 2, surface("81", xc + w / 2)), (xc + w / 2, g.cap),
-         (xc - w / 2, g.cap)),
+        ((x_front, surface("81", x_front)), (x_rear, surface("81", x_rear)),
+         (x_rear, min(g.cap, g.rear_y(x_rear) - r)), (xR, g.cap), (xF, g.cap),
+         (x_front, min(g.cap, g.speaking_y(x_front) - r))),
         "maple",
     )  # fmt: skip
     # The bridge pins lean away from the bridge's middle: the front one towards the agraffe, the rear
@@ -533,7 +558,7 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
 
     # The damper: its felt sits on the string, its head (the prototype's shape) on the felt.
     xd = xA + v["damperAt"] - v["damperLength"] / 2
-    yd = g.speaking_y(xA + v["damperAt"]) + r
+    yd = max(g.speaking_y(xd), g.speaking_y(xd + v["damperLength"])) + r  # on the string, which slopes
     dx, dy = xd - 487.1, yd + DAMPER_FELT_UP - 858.3
     moved_head = Path(" ".join(shift(tok, dx, dy) for tok in DAMPER_HEAD.split()), "birch")
 
@@ -574,9 +599,15 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         {
             "44": like(
                 "44",
-                (Rect(px - 20.0, py - 7.7, 28.5, 15.4, "maple", 1.8),),
+                (Rect(px - FLANGE_FRONT, py - FLANGE_HALF, 28.5, 2 * FLANGE_HALF, "maple", 1.8),),
                 "estimate",
                 "The prototype's flange, moved to the centre pin the hammer swings on.",
+            ),
+            "45": like(
+                "45",
+                (Rect(px - FLANGE_FRONT + 2.0, py - FLANGE_HALF - DROP_SCREW, 3.6, DROP_SCREW + 4.0, "steel"),),
+                "estimate",
+                "The prototype's screw, moved with the flange to hang from its front, clear of the shank.",
             ),
             "46": like(
                 "46",
@@ -613,6 +644,12 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
                 "estimate",
                 "Ported from the prototype, except its top along the string: flat at the plate anchor in front, and "
                 "under the hitch pin where the string path puts it. Drawn from sources in step 1.3.",
+            ),
+            "71": like(
+                "71",
+                (Rect(PINBLOCK_FRONT, PINBLOCK_Y, pinblock_end - PINBLOCK_FRONT, PINBLOCK_TOP - PINBLOCK_Y, "birch"),),
+                "estimate",
+                "The prototype's block, ending 2 mm in front of the hammer's flange.",
             ),
             "73B": Part(
                 "73B",
