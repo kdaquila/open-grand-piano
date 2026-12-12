@@ -23,8 +23,18 @@ CAMERAS: kit.Cameras = {
     "String's front": (370.0, 862.0, 260.0),
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
     "Hammer and string": (430.0, 812.0, 270.0),
+    "String path and hammer": (950.0, 818.0, 1500.0),
     "Pedals": (500.0, 330.0, 1150.0),
 }
+
+# The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
+# on, and the hammer with its shank and flange.
+VIEW_PARTS: kit.ViewParts = {
+    "String path and hammer": {
+        "44", "45", "46", "47", "48", "48A", "62", "62A", "62B", "63", "64", "71", "73", "73B", "77", "79", "80",
+        "81", "82",
+    },
+}  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 

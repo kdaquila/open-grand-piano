@@ -36,6 +36,8 @@ OperatorResult = set[Literal["RUNNING_MODAL", "CANCELLED", "FINISHED", "PASS_THR
 SchemaEntry = list[Any]
 # A camera: name -> (centre x mm, centre y mm, width mm), in the section's axes.
 Cameras = dict[str, tuple[float, float, float]]
+# A view that shows only some parts: camera name -> the part numbers it shows (the other views show all).
+ViewParts = dict[str, set[str]]
 
 
 class Report(TypedDict):
@@ -71,6 +73,7 @@ class Drawing(Protocol):
     TITLE: str
     SCHEMA: list[SchemaEntry]
     CAMERAS: Cameras
+    VIEW_PARTS: ViewParts
 
     def build(self, P: Params, root: bpy.types.Collection) -> None: ...
 
@@ -454,6 +457,12 @@ def make_classes(drawing: Drawing) -> list[type]:
         if cam is None:
             return {"CANCELLED"}
         scene_of(context).camera = cam
+        # A limited view hides every part it doesn't list; any other view shows them all again.
+        shown = drawing.VIEW_PARTS.get(self.name)
+        for obj in scene_of(context).objects:
+            pid = obj.get("part_id")
+            if pid is not None:
+                obj.hide_set(shown is not None and str(pid) not in shown)
         screen = context.screen
         for area in screen.areas if screen else []:
             space = area.spaces.active
