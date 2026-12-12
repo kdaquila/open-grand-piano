@@ -12,6 +12,7 @@ where middle C's plane cuts it.
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
@@ -173,12 +174,13 @@ def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
             return replace(shape, d=" ".join(out))
 
 
-def plan_cut(pts: tuple[Point, ...]) -> list[tuple[float, float]]:
-    """Where middle C's plane (z = 0) runs inside a plan polygon: (x0, x1) spans, front to back."""
+def plan_cut(pts: Sequence[Point], z: float = 0.0) -> list[tuple[float, float]]:
+    """Where the plane at z (middle C's, z = 0, if not given) runs inside a plan polygon: (x0, x1) spans,
+    front to back."""
     xs: list[float] = []
-    for (x0, z0), (x1, z1) in zip(pts, pts[1:] + pts[:1], strict=True):
-        if (z0 > 0) != (z1 > 0):
-            xs.append(x0 + (x1 - x0) * (0 - z0) / (z1 - z0))
+    for (x0, z0), (x1, z1) in zip(pts, [*pts[1:], *pts[:1]], strict=True):
+        if (z0 > z) != (z1 > z):
+            xs.append(x0 + (x1 - x0) * (z - z0) / (z1 - z0))
     xs.sort()
     return list(pairwise(xs))[::2]
 

@@ -6,7 +6,7 @@ The reference piano is built in milestones, each a few steps, each step one bran
 |---|---|---|
 | [1. The section, sourced](milestone-1.md) | The 2D section along middle C, ported from the prototype, then its string path, its frame and soundboard, its shell and its keys drawn from cited parameters: what the FEM studies need first | in progress |
 | [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | 2.1 in review |
-| [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1 and 3.2 done; the rest later |
+| [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1 and 3.2 done; 3.3 in review; the rest later |
 
 ## Decisions
 
@@ -32,6 +32,7 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-12: the mechanism is a chain of contacts in Python.** A pose is the key pressed slowly from rest to some depth: each part falls, or is pushed, until it meets what holds it, worked out in `model/` without Blender. It's the same every time, a slider drives it like any other parameter, and the collision check can press the key through its stroke.
 - **2026-12-12: the regulation is hardcoded, not a set of sliders.** Key dip, let-off, drop and aftertouch are Igrec's figures, and the parts that set them (the front rail, the capstan's place, the let-off button, the drop screw, the backcheck) are placed to meet them whatever the string path's parameters. The only slider in step 2.1 is the key's depth; the pedals get theirs in 2.3.
 - **2026-12-12: the damper gets its own step (2.2)** after the key and action (2.1), and the pedals follow (2.3).
+- **2026-12-12: one model, no flat drawing (step 3.3).** The section views look at the 3D solids, cut at middle C's plane, rather than at a second, flat drawing: one set of objects to build, pose and select, and orbiting away from a section view shows the real model. The cut is the true one (the owner's choice): parts standing beside middle C's note, like the action's bracket, show only in the 3D views.
 - **2026-12-12: the case is a labelled placeholder** at a Steinway D's published size (274 by 156 cm), its bent side drawn to meet the section's tail; its real shape waits for step 1.4.
 - **2026-12-10: the hammer is drawn on its swing in step 1.2,** ahead of the rest of the action, because the FEM studies swing it: square to the string at the strike, turned down about the flange's centre pin to the blow distance at rest.
 - **2026-12-09: original drawings only.** The section follows the layout of the Steinway Model M section in Igrec's *Pianos Inside Out*, but nothing is traced from it; the owner's scan of it is never committed.

@@ -6,7 +6,7 @@ The 2D section along middle C, first ported as it was from the prototype, then m
 - **The repository:** licenses, README, glossary, plan, rules, and the tooling (`uv run piano check`, `--selftest`, `--render`, `--report`).
 - **All 159 parts,** with their shapes in millimetres exactly as the prototype drew them, as Python data in `model/section_parts.py`, each with its number, names, system, description, `src` ("estimate") and the anchor it hangs from.
 - **Four anchors,** each a slider: the key bed above the floor, and the white keys, the strings (the plate, from step 1.2) and the lid above the key bed. The parts hanging from one move with it.
-- **Blender draws each part flat,** in its material's colour, in its system's collection, with its facts as custom properties; the Piano tab shows the selected part's facts, the views and what the build measured.
+- **Blender draws each part** (flat until step 3.3, then as a solid cut at middle C's plane), in its material's colour, in its system's collection, with its facts as custom properties; the Piano tab shows the selected part's facts, the views and what the build measured.
 - **The glossary** names every part (checked against the data), and the string-path research note is filed in `docs/research/`.
 
 **Acceptance checks**

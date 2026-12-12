@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from model import action, placement, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Band, Loop, Plan, Solid, outlines, solids
+from model.shapes import Band, Solid, solids
 
 __all__ = [
-    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "counts", "part_outlines",
+    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "counts",
     "part_solids", "parts",
 ]  # fmt: skip
 
@@ -126,24 +126,6 @@ PARTS: list[Part] = parts({})  # at the defaults, the key at rest
 def band_of(part: Part) -> Band:
     """A part's band across the keyboard, for its shapes that have none of their own."""
     return part.across or placement.system_band(part.system)
-
-
-def in_slice(band: Band) -> bool:
-    """Whether a band reaches into middle C's slice, the part of the piano the section shows."""
-    lo, hi = placement.SLICE
-    return band[0] < hi and band[1] > lo
-
-
-def part_outlines(part: Part, dy: float) -> list[tuple[str, Loop]]:
-    """A part's outlines in the section, each with its material, moved up by dy: its shapes in middle C's
-    slice (a shape drawn in plan, where middle C's plane cuts it)."""
-    band = band_of(part)
-    return [
-        (s.m, [(x, y + dy) for x, y in loop])
-        for s in part.shapes
-        if isinstance(s, Plan) or in_slice(s.z or band)
-        for loop in outlines(s)
-    ]
 
 
 def part_solids(part: Part, dy: float) -> list[Solid]:

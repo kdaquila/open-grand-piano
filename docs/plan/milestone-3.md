@@ -31,5 +31,15 @@ The piano in 3D. Its first two steps come early, before milestone 2, because the
 **Acceptance checks**
 - `uv run piano check` passes with no overlaps; `uv run piano section --selftest` passes.
 
+## 3.3 The section, cut from the solids
+- **One model:** every part is one solid in Blender; the flat drawing, its own collections and its own floor are gone.
+- **Section views cut the solids at middle C's plane:** each solid that crosses the plane carries a sealed face there (its cut, which never shows in 3D), and the section cameras clip to a hair-thin slab round it, so they see each part's cut in its own colour. Each part's cut lies a thousandth of a millimetre nearer than the one drawn before it, so where joined parts meet, the drawing order still decides which shows.
+- **The true cut** (the owner's choice): only what middle C's plane cuts shows in the section views. Parts beside middle C's note (the action's and the sostenuto rod's brackets, the black key top, the plate's strut and nose bolt nut, a bridge pin, the key stop rail's prop, the lid props, the music rack's stop and prop hinge) and the other two strings' pins show only in 3D.
+- **Poses, the case switch and the views** work as before, on the one set of objects.
+
+**Acceptance checks**
+- The section views match the flat drawing's renders, but for the parts beside middle C's note.
+- `uv run piano check` and `uv run piano section --selftest` pass.
+
 ## Later
 - Real solids, note by note, and the whole keyboard, after milestone 2 and steps 1.3 to 1.5.
