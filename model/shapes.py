@@ -1,16 +1,23 @@
-"""The flat shapes a part of the section is drawn from, and their outlines.
+"""The shapes a part is drawn from, their outlines in the section, and their solids in 3D.
 
-All in millimetres, in the section's axes: x from the front face of the key slip towards the tail,
-y up from the floor. Every shape names its material (see materials.py).
+All in millimetres. The section's axes: x from the front face of the key slip towards the tail, y up
+from the floor; and across the keyboard, z, from middle C's plane (the middle of its three strings)
+towards the treble. Every shape names its material (see materials.py).
+
+A shape drawn in the section is a prism in 3D: its outline swept across the keyboard over its band z,
+(z0, z1); without one it takes its part's band (see section.py). A Plan shape is drawn in plan instead,
+in x and z, and swept up between two heights: the case's rim and lid. Its outline in the section is
+where middle C's plane cuts it.
 """
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 
 Point = tuple[float, float]
 Loop = list[Point]
+Band = tuple[float, float]  # (z0, z1) across the keyboard, mm
 
 ARC_STEPS = 6  # straight steps per quarter circle of a rounded corner
 CIRCLE_STEPS = 32
@@ -27,6 +34,7 @@ class Rect:
     h: float
     m: str
     r: float = 0.0
+    z: Band | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +43,7 @@ class Circle:
     cy: float
     r: float
     m: str
+    z: Band | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +52,7 @@ class Poly:
 
     pts: tuple[Point, ...]
     m: str
+    z: Band | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +61,7 @@ class Path:
 
     d: str
     m: str
+    z: Band | None = None
 
 
 @dataclass(frozen=True)
@@ -60,9 +71,85 @@ class Line:
     pts: tuple[Point, ...]
     w: float
     m: str
+    z: Band | None = None
 
 
-Shape = Rect | Circle | Poly | Path | Line
+@dataclass(frozen=True)
+class Plan:
+    """A shape drawn in plan: a polygon through (x, z) corners, swept up from y0 to y1."""
+
+    pts: tuple[Point, ...]
+    y0: float
+    y1: float
+    m: str
+
+
+Shape = Rect | Circle | Poly | Path | Line | Plan
+
+
+@dataclass(frozen=True)
+class Solid:
+    """A prism: an outline in one plane, swept between two levels along the third axis. plane "xy":
+    an outline in the section, swept across the keyboard from lo to hi (z); "xz": an outline in plan,
+    swept up from lo to hi (y)."""
+
+    plane: str
+    loop: Loop
+    lo: float
+    hi: float
+    m: str
+
+
+def solids(shape: Shape, band: Band) -> list[Solid]:
+    """The shape's solids in 3D; band is its part's, for a section shape that has none of its own."""
+    if isinstance(shape, Plan):
+        return [Solid("xz", distinct(list(shape.pts)), shape.y0, shape.y1, shape.m)]
+    z0, z1 = shape.z or band
+    return [Solid("xy", loop, z0, z1, shape.m) for loop in outlines(shape)]
+
+
+def across(shape: Shape, z0: float, z1: float) -> Shape:
+    """The shape, given its own band across the keyboard."""
+    if isinstance(shape, Plan):
+        raise ValueError("a plan shape has no band: it's drawn across the keyboard already")
+    return replace(shape, z=(z0, z1))
+
+
+def translated(shape: Shape, dx: float, dy: float = 0.0) -> Shape:
+    """The shape, moved in the section by (dx, dy)."""
+
+    def moved(pts: tuple[Point, ...]) -> tuple[Point, ...]:
+        return tuple((x + dx, y + dy) for x, y in pts)
+
+    match shape:
+        case Rect():
+            return replace(shape, x=shape.x + dx, y=shape.y + dy)
+        case Circle():
+            return replace(shape, cx=shape.cx + dx, cy=shape.cy + dy)
+        case Poly() | Line():
+            return replace(shape, pts=moved(shape.pts))
+        case Path(d):
+            tokens = TOKEN.findall(d)
+            out = []
+            for t in tokens:
+                if "," in t:
+                    x, y = (float(v) for v in t.split(","))
+                    out.append(f"{x + dx:.4f},{y + dy:.4f}")
+                else:
+                    out.append(t)
+            return replace(shape, d=" ".join(out))
+        case Plan():
+            return replace(shape, pts=tuple((x + dx, z) for x, z in shape.pts), y0=shape.y0 + dy, y1=shape.y1 + dy)
+
+
+def plan_cut(pts: tuple[Point, ...]) -> list[tuple[float, float]]:
+    """Where middle C's plane (z = 0) runs inside a plan polygon: (x0, x1) spans, front to back."""
+    xs: list[float] = []
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:] + pts[:1], strict=True):
+        if (z0 > 0) != (z1 > 0):
+            xs.append(x0 + (x1 - x0) * (0 - z0) / (z1 - z0))
+    xs.sort()
+    return list(pairwise(xs))[::2]
 
 
 def outlines(shape: Shape) -> list[Loop]:
@@ -87,6 +174,8 @@ def outlines(shape: Shape) -> list[Loop]:
             return [distinct(loop) for loop in path_loops(d)]
         case Line(pts, w):
             return [segment_loop(a, b, w) for a, b in pairwise(pts) if a != b]
+        case Plan(pts, y0, y1):
+            return [[(a, y0), (b, y0), (b, y1), (a, y1)] for a, b in plan_cut(pts)]
 
 
 def rect_loop(s: Rect) -> Loop:

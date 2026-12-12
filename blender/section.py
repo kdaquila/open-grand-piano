@@ -6,7 +6,7 @@ import bpy
 import kit
 from model import section, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
-from model.shapes import outlines
+from model.shapes import Solid, outlines
 
 NAME = "section"
 TITLE = f"Section along {NOTE}"
@@ -15,7 +15,7 @@ SCHEMA: list[kit.SchemaEntry] = [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi
     [f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS
 ]
 
-# The views: name -> (centre x mm, centre y mm, width mm) in the section's axes.
+# The views: name -> (centre x mm, centre y mm, width mm) in the section's axes, or a 3D look (kit.Look).
 CAMERAS: kit.Cameras = {
     "Whole piano": (870.0, 520.0, 1950.0),
     "Keys and action": (330.0, 760.0, 680.0),
@@ -26,6 +26,9 @@ CAMERAS: kit.Cameras = {
     "Hammer and string": (430.0, 812.0, 270.0),
     "String path and hammer": (950.0, 818.0, 1500.0),
     "Pedals": (500.0, 330.0, 1150.0),
+    "3D: whole piano": kit.Look((-1900.0, 2300.0, -2300.0), (1250.0, 650.0, 0.0), 30.0),
+    "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
+    "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -35,6 +38,9 @@ VIEW_PARTS: kit.ViewParts = {
         "44", "45", "46", "47", "48", "48A", "62", "62A", "62B", "63", "64", "71", "73", "73B", "77", "79", "80",
         "81", "82",
     },
+    # Inside the case: every part but the lid's (the lid, its props, the music desk), which would hide it.
+    "3D: middle C's slice": {p.id for p in section.PARTS if p.system != "lid"},
+    "3D: hammer and strings": {p.id for p in section.PARTS if p.system != "lid"},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
@@ -50,27 +56,58 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
         c = bpy.data.collections.new(label)
         root.children.link(c)
         collections[key] = c
+    # The solids, for the 3D views, in a collection of their own with the same systems.
+    solid_root = bpy.data.collections.new("3D")
+    root.children.link(solid_root)
+    solid_collections: dict[str, bpy.types.Collection] = {}
+    for key, label in SYSTEMS:
+        c = bpy.data.collections.new(f"{label} (3D)")
+        solid_root.children.link(c)
+        solid_collections[key] = c
     objects: dict[str, bpy.types.Object] = {}
+    solid_objects: dict[str, bpy.types.Object] = {}
     for i, part in enumerate(section.parts(P.as_dict())):
-        loops = section.part_outlines(part, moved[part.anchor])
-        obj = kit.flat_object(f"{part.id} {part.name}", loops, i * kit.LAYER, mats, collections[part.system])
-        objects[part.id] = obj
-        if part.parent:
-            # Fixed to its parent (the hammer's head and felt to its shank), staying where it's drawn.
-            parent = objects[part.parent]
-            obj.parent = parent
-            obj.matrix_parent_inverse = parent.matrix_basis.inverted()  # matrix_world is stale until an update
+        dy = moved[part.anchor]
         facts = {
-            "part_id": part.id, "part_name": part.name, "part_aka": part.aka,
+            "part_name": part.name, "part_aka": part.aka,
             "part_system": dict(SYSTEMS)[part.system], "part_anchor": ANCHOR_LABELS[part.anchor],
             "part_src": part.src, "part_note": part.note, "part_desc": part.desc,
         }  # fmt: skip
-        for key, value in facts.items():
+        solid = kit.solid_object(f"{part.id} {part.name} (3D)", section.part_solids(part, dy), mats,
+                                 solid_collections[part.system])  # fmt: skip
+        # Its number under its own key, so a part's flat object and its solid can be told apart.
+        for key, value in {"solid_of": part.id, **facts}.items():
+            solid[key] = value
+        solid_objects[part.id] = solid
+        if part.parent:
+            fix_to(solid, solid_objects[part.parent])
+        loops = section.part_outlines(part, dy)
+        if not loops:
+            continue  # nowhere near middle C's slice (the legs, the key bed's end blocks): 3D only
+        obj = kit.flat_object(f"{part.id} {part.name}", loops, i * kit.LAYER, mats, collections[part.system])
+        objects[part.id] = obj
+        if part.parent in objects:  # a parent off middle C's slice has no flat object to follow
+            # Fixed to its parent (the hammer's head and felt to its shank), staying where it's drawn.
+            fix_to(obj, objects[part.parent])
+        for key, value in {"part_id": part.id, **facts}.items():
             obj[key] = value
     room = bpy.data.collections.new("Floor and views")
     root.children.link(room)
-    kit.make_floor(mats, room, FLOOR_FROM, FLOOR_TO)
+    kit.make_floor(mats, room, FLOOR_FROM, FLOOR_TO)["view_kind"] = "section"
+    floor = kit.solid_object("Floor (3D)", [FLOOR_3D], mats, room)
+    floor["view_kind"] = "3d"
     kit.make_cameras(CAMERAS, room)
+
+
+# The floor under the piano in 3D: a slab a little past the case all round.
+FLOOR_3D = Solid("xz", [(-1500.0, -2600.0), (3600.0, -2600.0), (3600.0, 2600.0), (-1500.0, 2600.0)], -12.0, 0.0,
+                 "floor")  # fmt: skip
+
+
+def fix_to(obj: bpy.types.Object, parent: bpy.types.Object) -> None:
+    """Fixes an object to its parent, so it moves with it, staying where it's drawn."""
+    obj.parent = parent
+    obj.matrix_parent_inverse = parent.matrix_basis.inverted()  # matrix_world is stale until an update
 
 
 def measure(P: kit.Params) -> kit.Report:

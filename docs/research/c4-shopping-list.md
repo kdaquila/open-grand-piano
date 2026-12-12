@@ -86,6 +86,7 @@ Measured by us on 2026-12-10, from top-down photos of three concert and semi-con
 |---|---|---|---|---|
 | 23 | How the speaking length is measured | found | from the centre of the front bridge pin to the agraffe's termination, about 1.5 mm inside the hole for a tilted hole; a patent defines it from the agraffe's contact to the first bridge pin. No source says whether it's horizontal or along the string. **In the model:** from where the wire bears on the agraffe hole to the line through the front bridge pin's centre, in the section's x (horizontal); along the string it's about 0.2 mm longer, under a cent. | C: [Shull]; B: [US 9117421]; B: [PIO] p. 41 |
 | 24 | Densities: the hammer's wood and felt | found | soft (red) maple: specific gravity 0.54 at 12% moisture, about 0.60 g/cm³; silver maple 0.47 (about 0.53). Hammer felt about 1.0 g/cm³, as pressed in a hammer; sheet felt is far lighter. | A: [Wood Handbook]; A: [Felt waves]; A: [Stulov 2005] |
+| 25 | The case's size, for 3D | found | Steinway D: 274 cm long, 156 cm wide, as Steinway UK lists it. **In the model:** the placeholder case of step 3.1, with the keyboard (52 white keys of 23.5 mm) centred in its width; its outline is a design until step 1.4. | A: [Steinway UK] |
 
 ## Leads not followed yet
 - **Agraffe holes and hitch pins:** no catalogue gives an agraffe hole's diameter or length, or a grand hitch pin's size and height. Piano World's threads on cleaning agraffe holes are behind a paywall for automated readers.
@@ -133,3 +134,4 @@ Measured by us on 2026-12-10, from top-down photos of three concert and semi-con
 - [Felt waves]: A. Stulov, D. Kartofelev, "Wave propagation and dispersion in microstructured wool felt", preprint, p. 3. https://tud.ttu.ee/web/dmitri.kartofelev/publications/r307_13.pdf (read 2026-12-11).
 - [Stulov 2005]: A. Stulov, "Experimental and computational studies of piano hammers", *Acta Acustica united with Acustica* 91, 2005; his mass fit as quoted in J. O. Smith, *Physical Audio Signal Processing*, "Piano hammer mass". https://ccrma.stanford.edu/~jos/smithbook/Piano_Hammer_Mass.html (read 2026-12-11).
 - [PTG stack height]: PTG forum, *action stack height*, posts by N. Gravagne and K. Roeder, 2023.
+- [Steinway UK]: Steinway & Sons UK, *Model D-274*, specifications. https://steinway.co.uk/?p=1831 (read 2026-12-12).

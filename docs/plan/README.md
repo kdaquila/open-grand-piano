@@ -5,8 +5,8 @@ The reference piano is built in milestones, each a few steps, each step one bran
 | Milestone | What it gives | Status |
 |---|---|---|
 | [1. The section, sourced](milestone-1.md) | The 2D section along middle C, ported from the prototype, then its string path, its frame and soundboard, its shell and its keys drawn from cited parameters: what the FEM studies need first | in progress |
-| 2. The action and the dampers | The action's and the dampers' parts drawn from cited parameters, and the key's travel shown moving | later |
-| 3. Into 3D | The section's parts extruded across the keyboard, then real solids, note by note | later |
+| 2. The key, working | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | next, after 3.2 |
+| [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1 in review |
 
 ## Decisions
 
@@ -26,5 +26,8 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-11: the hammer is the owner's own design,** not a commercial teardrop: a rectangular soft-maple head, half-round at its striking end, a U of felt wrapped round it (no underfelt), on a square soft-maple shank. Its sizes keep the sourced bore (54 mm) and shank length to the head (131.5 mm).
 - **2026-12-11: the hammer is trimmed to about 8.9 g** of head and felt, near the sources' 8.3-8.7 g, keeping the felt's 9.5 mm: the head 9.5 mm thick and 54 mm long, the felt cut 42 mm long.
 - **2026-12-11: every string is tied to its own hitch pin,** the Bösendorfer and Grotrian way (Igrec p. 224), not double strung as on a Steinway: each of middle C's strings ends in an eye on its own pin and shares no wire, which keeps the early models simple.
+- **2026-12-11: plausible working mechanisms, not a copy of one piano.** The model needs the parts every grand has, working, rather than any one piano to the millimetre; the more of it moves, the better the unpublished sizes can be estimated from what has to fit. The key is pressed slowly through its stroke, never thrown, to prove its parts move and clear each other.
+- **2026-12-12: into 3D before the moving parts (steps 3.1 and 3.2 pulled forward).** A flat section can't tell parts that sit side by side from parts that collide, so the collision check needs depth first: a placeholder case and legs in 3D, with middle C's slice inside it, each part given a band across the keyboard. Step 3.1 builds it and reports overlaps; step 3.2 resolves every one, after which any overlap fails the check. Milestone 2 then makes the key work.
+- **2026-12-12: the case is a labelled placeholder** at a Steinway D's published size (274 by 156 cm), its bent side drawn to meet the section's tail; its real shape waits for step 1.4.
 - **2026-12-10: the hammer is drawn on its swing in step 1.2,** ahead of the rest of the action, because the FEM studies swing it: square to the string at the strike, turned down about the flange's centre pin to the blow distance at rest.
 - **2026-12-09: original drawings only.** The section follows the layout of the Steinway Model M section in Igrec's *Pianos Inside Out*, but nothing is traced from it; the owner's scan of it is never committed.

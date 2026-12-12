@@ -15,12 +15,13 @@ them (PLATE_Y); the anchor moves them with the rest of the strings.
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
+from model.placement import ONE_NOTE
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Circle, Line, Path, Point, Poly, Rect, Shape, outlines
+from model.shapes import Circle, Line, Path, Point, Poly, Rect, Shape, across, outlines
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -172,6 +173,8 @@ TUNING_PIN_UP = 20.0  # how far the pin stands above the plate (estimate: room f
 TUNING_PIN_LENGTH = 64.0  # Igrec p. 421
 TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
 PIN_STAGGER = 19.0  # between the unison's three tuning pins, along the string (as the prototype drew it)
+UNISON = 4.6  # between middle C's three strings, across the keyboard: its 13.9 mm share split evenly (design)
+STRINGS = (-UNISON, 0.0, UNISON)  # the three strings' places across, z; the middle one is the section's
 TENSION = 741.0  # N, middle C on a Steinway D (RT-425); only for the report's bearing force
 BRIDGE_PIN = 2.44  # No. 8, the tenor (Igrec p. 477)
 BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm long (Igrec p. 525)
@@ -472,10 +475,11 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     r = g.r
 
     # The unison's three tuning pins, staggered along the string; the string leaves the middle one.
+    # Each string has its own pin: the front pin's string is the bass-side one.
     pins = tuple(
-        tilted_pin(xT + k * PIN_STAGGER, PLATE_Y, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP, TUNING_PIN,
-                   TUNING_PIN_TILT)
-        for k in (-1, 0, 1)
+        across(tilted_pin(xT + k * PIN_STAGGER, PLATE_Y, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP,
+                          TUNING_PIN, TUNING_PIN_TILT), z - TUNING_PIN / 2, z + TUNING_PIN / 2)
+        for k, z in zip((-1, 0, 1), STRINGS, strict=True)
     )  # fmt: skip
     # Where the middle pin's axis is at the coil's height (it leans back).
     x_coil = xT - math.tan(math.radians(TUNING_PIN_TILT)) * (yT - PLATE_Y)
@@ -514,10 +518,15 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     )  # fmt: skip
     # The bridge pins lean away from the bridge's middle: the front one towards the agraffe, the rear
     # one towards the hitch pin. Their axes cross the cap where the string's termination lies.
+    # Across, each string runs between its two pins: the front one on its bass side, the rear one on
+    # its treble side (the side bearing, which the pins' sideways lean will add in a later step).
+    side = r + BRIDGE_PIN / 2
     bridge_pins = tuple(
-        tilted_pin(x, g.cap, BRIDGE_PIN_UP, BRIDGE_PIN_LENGTH - BRIDGE_PIN_UP, BRIDGE_PIN, lean)
-        for x, lean in ((xR, -BRIDGE_PIN_LEAN), (xF, BRIDGE_PIN_LEAN))
-    )
+        across(tilted_pin(x, g.cap, BRIDGE_PIN_UP, BRIDGE_PIN_LENGTH - BRIDGE_PIN_UP, BRIDGE_PIN, lean),
+               z + dz - BRIDGE_PIN / 2, z + dz + BRIDGE_PIN / 2)
+        for z in STRINGS
+        for x, lean, dz in ((xR, -BRIDGE_PIN_LEAN, side), (xF, BRIDGE_PIN_LEAN, -side))
+    )  # fmt: skip
 
     x_rear_felt = (xR + xH) / 2
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
@@ -561,118 +570,163 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
     kx, ky = g.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
     px, py = g.pivot
 
-    return {
-        "44": like(
-            "44",
-            (Rect(px - 20.0, py - 7.7, 28.5, 15.4, "maple", 1.8),),
-            "estimate",
-            "The prototype's flange, moved to the centre pin the hammer swings on.",
-        ),
-        "46": like(
-            "46",
-            (shank,),
-            "design",
-            "The owner's design: square, soft maple, a bridle-joint yoke on the centre pin and a tenon glued and "
-            f"pinned into the head. Its length follows the hammerDistance parameter ({PIO}, pp. 170-172, Table 6).",
-        ),
-        "47": like(
-            "47",
-            (Circle(kx, ky, KNUCKLE, "leather"),),
-            f"{PIO}, pp. 170-172 (Table 6)",
-            "16 mm out from the centre pin (Table 6); its size and drop below the shank are estimates.",
-            "46",
-        ),
-        "48": like(
-            "48",
-            (head, cross_pin),
-            "design",
-            "The owner's design, drawn at rest, swung down from the strike, where it stands square to the string. "
-            "The section is cut through its middle; its width and the mortise are kept for the 3D step.",
-            "46",
-        ),
-        "48A": like(
-            "48A",
-            (hammer_felt,),
-            "design",
-            "The owner's design: one felt, no underfelt, wrapped in a U round the head's end.",
-            "46",
-        ),
-        "73": like(
-            "73",
-            (plate_rear, plate_front),
-            "estimate",
-            "Ported from the prototype, except its top along the string: flat at the plate anchor in front, and "
-            "under the hitch pin where the string path puts it. Drawn from sources in step 1.3.",
-        ),
-        "73B": Part(
-            "73B",
-            "Counter-bearing",
-            "",
-            "strings",
-            "plate",
-            "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
-            "through the understring felt.",
-            (rib,),
-            "design",
-            f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
-        ),
-        "80": like(
-            "80",
-            (bridge,),
-            f"{PIO}, p. 36 (width)",
-            "Its height is a design (the bridgeHeight parameter); it stands on the soundboard as ported.",
-        ),
-        "77": like(
-            "77",
-            (Rect(xH - HITCH_PIN / 2, g.plate_hitch - 6.0, HITCH_PIN, 10.5, "steel"),),
-            POSTER,
-            f"Diameter measured on the poster; the string seats on the plate ({PIO}, p. 229).",
-        ),
-        "62": like(
-            "62",
-            (Line(((x_coil, yT), (xC, yC), g.A, g.F, g.R, g.H), v["wireDiameter"], "steel"),),
-            f"{RT425} (length, wire); {PIO} (heights, downbearing)",
-            "Its heights at the counter-bearing and the agraffe are designs; see the string path's parameters.",
-        ),
-        "62A": like(
-            "62A",
-            (felt,),
-            POSTER,
-            f"Its span is measured on the poster; its thickness ({FELT:g} mm) is an estimate.",
-        ),
-        "62B": Part(
-            "62B",
-            "Rear felt",
-            "",
-            "strings",
-            "plate",
-            "Felt woven through the strings behind the bridge to mute the rear segment.",
-            (rear_felt,),
-            "design",
-            "Muted rear segment (the owner's choice); its size is an estimate.",
-        ),
-        "63": like(
-            "63",
-            (
-                Rect(xA - COLLAR / 2, PLATE_Y, COLLAR, g.hole_y - HOLE_UP - PLATE_Y, "brass"),
-                *agraffe_head(xA, g.hole_y, g.hole_slope),
+    return across_keyboard(
+        {
+            "44": like(
+                "44",
+                (Rect(px - 20.0, py - 7.7, 28.5, 15.4, "maple", 1.8),),
+                "estimate",
+                "The prototype's flange, moved to the centre pin the hammer swings on.",
             ),
-            f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
-            "Seated on its collar (the owner's choice). The string bears on its hole's top; the hole's "
-            "size and countersinks are designs, its axis halves the wire's turn.",
-        ),
-        "64": like(
-            "64", pins, f"{PIO}, pp. 421, 427, 452, 525", "The pins' stagger and how far they stand up are estimates."
-        ),
-        "79": like("79", bridge_pins, f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)", ""),
-        "60": like("60", (moved_head,), "estimate", "The prototype's head, moved onto the damper's felt."),
-        "61": like(
-            "61",
-            (Rect(xd, yd, v["damperLength"], DAMPER_FELT_UP, "felt"),),
-            "design",
-            "Its place along the string is a design (the damperAt parameter); its height is an estimate.",
-        ),
-    }
+            "46": like(
+                "46",
+                (shank,),
+                "design",
+                "The owner's design: square, soft maple, a bridle-joint yoke on the centre pin and a tenon glued and "
+                f"pinned into the head. Its length follows the hammerDistance parameter ({PIO}, pp. 170-172, Table 6).",
+            ),
+            "47": like(
+                "47",
+                (Circle(kx, ky, KNUCKLE, "leather"),),
+                f"{PIO}, pp. 170-172 (Table 6)",
+                "16 mm out from the centre pin (Table 6); its size and drop below the shank are estimates.",
+                "46",
+            ),
+            "48": like(
+                "48",
+                (head, cross_pin),
+                "design",
+                "The owner's design, drawn at rest, swung down from the strike, where it stands square to the string. "
+                "The section is cut through its middle; its width and the mortise are kept for the 3D step.",
+                "46",
+            ),
+            "48A": like(
+                "48A",
+                (hammer_felt,),
+                "design",
+                "The owner's design: one felt, no underfelt, wrapped in a U round the head's end.",
+                "46",
+            ),
+            "73": like(
+                "73",
+                (plate_rear, plate_front),
+                "estimate",
+                "Ported from the prototype, except its top along the string: flat at the plate anchor in front, and "
+                "under the hitch pin where the string path puts it. Drawn from sources in step 1.3.",
+            ),
+            "73B": Part(
+                "73B",
+                "Counter-bearing",
+                "",
+                "strings",
+                "plate",
+                "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
+                "through the understring felt.",
+                (rib,),
+                "design",
+                f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
+            ),
+            "80": like(
+                "80",
+                (bridge,),
+                f"{PIO}, p. 36 (width)",
+                "Its height is a design (the bridgeHeight parameter); it stands on the soundboard as ported.",
+            ),
+            "77": like(
+                "77",
+                tuple(
+                    Rect(
+                        xH - HITCH_PIN / 2,
+                        g.plate_hitch - 6.0,
+                        HITCH_PIN,
+                        10.5,
+                        "steel",
+                        z=(z - HITCH_PIN / 2, z + HITCH_PIN / 2),
+                    )
+                    for z in STRINGS
+                ),
+                POSTER,
+                f"Diameter measured on the poster; the string seats on the plate ({PIO}, p. 229).",
+            ),
+            "62": like(
+                "62",
+                tuple(
+                    Line(
+                        ((x_coil + k * PIN_STAGGER, yT), (xC, yC), g.A, g.F, g.R, g.H),
+                        v["wireDiameter"],
+                        "steel",
+                        z=(z - r, z + r),
+                    )
+                    for k, z in zip((-1, 0, 1), STRINGS, strict=True)
+                ),
+                f"{RT425} (length, wire); {PIO} (heights, downbearing)",
+                "Its heights at the counter-bearing and the agraffe are designs; see the string path's parameters.",
+            ),
+            "62A": like(
+                "62A",
+                (felt,),
+                POSTER,
+                f"Its span is measured on the poster; its thickness ({FELT:g} mm) is an estimate.",
+            ),
+            "62B": Part(
+                "62B",
+                "Rear felt",
+                "",
+                "strings",
+                "plate",
+                "Felt woven through the strings behind the bridge to mute the rear segment.",
+                (rear_felt,),
+                "design",
+                "Muted rear segment (the owner's choice); its size is an estimate.",
+            ),
+            "63": like(
+                "63",
+                (
+                    Rect(
+                        xA - COLLAR / 2,
+                        PLATE_Y,
+                        COLLAR,
+                        g.hole_y - HOLE_UP - PLATE_Y,
+                        "brass",
+                        z=(-COLLAR / 2, COLLAR / 2),
+                    ),
+                    *agraffe_head(xA, g.hole_y, g.hole_slope),
+                ),
+                f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
+                "Seated on its collar (the owner's choice). The string bears on its hole's top; the hole's "
+                "size and countersinks are designs, its axis halves the wire's turn.",
+            ),
+            "64": like(
+                "64",
+                pins,
+                f"{PIO}, pp. 421, 427, 452, 525",
+                "The pins' stagger and how far they stand up are estimates.",
+            ),
+            "79": like("79", bridge_pins, f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)", ""),
+            "60": like("60", (moved_head,), "estimate", "The prototype's head, moved onto the damper's felt."),
+            "61": like(
+                "61",
+                (Rect(xd, yd, v["damperLength"], DAMPER_FELT_UP, "felt"),),
+                "design",
+                "Its place along the string is a design (the damperAt parameter); its height is an estimate.",
+            ),
+        }
+    )
+
+
+# Across the keyboard: the hammer as wide as its head, the agraffe as its head, middle C's felts and
+# damper one note's share. The rest of the string path takes its system's slice (placement.py).
+ACROSS = {
+    "44": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "45": (-2.0, 2.0), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
+    "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
+    "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE, "62B": ONE_NOTE,
+    "60": ONE_NOTE, "61": ONE_NOTE,
+}  # fmt: skip
+
+
+def across_keyboard(parts: dict[str, Part]) -> dict[str, Part]:
+    """The parts, given their bands across the keyboard (ACROSS)."""
+    return {k: replace(p, across=ACROSS[k]) if k in ACROSS else p for k, p in parts.items()}
 
 
 def shift(token: str, dx: float, dy: float) -> str:
