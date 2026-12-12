@@ -3,7 +3,7 @@ headless (`headless`): the scene's settings, every part of the model drawn once,
 collection, with its facts and materials; every parameter at its minimum and maximum (each build
 must finish, leave valid meshes, change the drawing, and put every part where the model puts it:
 moved with its anchor, posed by its pivot, and the string path drawn from its parameters); the
-Pose sliders posing live; the case, lid and floor hidden; the Piano tab's operators; and every
+Pose sliders posing live; the case, lid, legs and floor hidden; the Piano tab's operators; and every
 panel drawn against a stand-in layout that checks each property, operator, icon and argument it's
 given.
 
@@ -351,7 +351,7 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     except Exception:
         r.crashed("the Pose sliders")
 
-    print("Selftest: Hide the case, lid and floor", flush=True)
+    print("Selftest: Hide the case, lid, legs and floor", flush=True)
     try:
         piano_ops().camera(name=next(iter(drawing.CAMERAS)))
         for hide in (True, False):
@@ -360,15 +360,15 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
                 shell = o.get("part_system") in drawing.SHELL
                 r.check(
                     o.hide_get() == (hide and shell),
-                    f"hide the case, lid and floor={hide}: {o.name} hidden={o.hide_get()}",
+                    f"hide the case, lid, legs and floor={hide}: {o.name} hidden={o.hide_get()}",
                 )
             floors = [o for o in bpy.data.objects if o.get("floor")]
             r.check(len(floors) == 1, f"{len(floors)} floors, not 1")
-            r.check(all(o.hide_get() == hide for o in floors), f"hide the case, lid and floor={hide}: the floor")
+            r.check(all(o.hide_get() == hide for o in floors), f"hide the case, lid, legs and floor={hide}: the floor")
         pivots = [o for o in bpy.data.objects if o.get("pivot") is not None]
         r.check(len(pivots) > 0 and all(o.hide_get() for o in pivots), "the pivots aren't there, or show")
     except Exception:
-        r.crashed("Hide the case, lid and floor")
+        r.crashed("Hide the case, lid, legs and floor")
 
     print("Selftest: the operators", flush=True)
     try:

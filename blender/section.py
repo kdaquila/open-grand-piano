@@ -54,7 +54,7 @@ ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 
 # The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
 POSE_KEYS = {section.KEY_DEPTH}
-SHELL = {dict(SYSTEMS)["case"], dict(SYSTEMS)["lid"]}  # the parts "Hide the case, lid and floor" hides
+SHELL = {dict(SYSTEMS)[key] for key in ("case", "lid", "legs")}  # the parts "Hide the case, lid, legs and floor" hides
 CAP_STEP = 0.0005  # mm between one part's cut and the next's (kit.solid_object), all just past z = 0
 PIVOT = "Pivot: "  # the pivots' object names: "Pivot: key", "Pivot: wippen" ...
 

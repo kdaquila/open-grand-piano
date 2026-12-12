@@ -92,7 +92,7 @@ class Drawing(Protocol):
     CAMERAS: Cameras
     VIEW_PARTS: ViewParts
     POSE_KEYS: set[str]  # the sliders that only pose the drawing: they call pose(), with no rebuild
-    SHELL: set[str]  # the systems (by label) that "Hide the case, lid and floor" hides
+    SHELL: set[str]  # the systems (by label) that "Hide the case, lid, legs and floor" hides
 
     def build(self, P: Params, root: bpy.types.Collection) -> None: ...
 
@@ -443,7 +443,7 @@ def pose(drawing: Drawing, scene: bpy.types.Scene) -> None:
 
 
 def apply_view(drawing: Drawing, scene: bpy.types.Scene) -> None:
-    """Shows and hides the parts for the scene's camera (its view) and the "Hide the case, lid and floor" switch."""
+    """Shows and hides the parts for the scene's camera (its view) and the hide switch (SHELL_PROP)."""
     if scene.camera is None or scene.camera.name not in drawing.CAMERAS:
         return
     shell = bool(getattr(scene, SHELL_PROP, False))
@@ -451,7 +451,7 @@ def apply_view(drawing: Drawing, scene: bpy.types.Scene) -> None:
         obj.hide_set(view_hides(drawing, scene.camera.name, obj, shell))
 
 
-SHELL_PROP = "piano_hide_shell"  # the Scene's "Hide the case, lid and floor" switch
+SHELL_PROP = "piano_hide_shell"  # the Scene's "Hide the case, lid, legs and floor" switch
 GEOMETRY_WAIT = 0.25  # s: how often the timer looks for moved sliders, and how long they must rest
 
 
@@ -798,7 +798,7 @@ def register(drawing: Drawing) -> list[type]:
         bpy.types.Scene,
         SHELL_PROP,
         bpy.props.BoolProperty(
-            name="Hide the case, lid and floor",
+            name="Hide the case, lid, legs and floor",
             description="Hide the case, the lid and the floor, in every view, to see the action and strings inside",
             update=lambda _self, context: apply_view(drawing, scene_of(context)),
         ),
