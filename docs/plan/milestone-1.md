@@ -26,6 +26,19 @@ The 2D section along middle C, first ported as it was from the prototype, then m
 - The model's data validates at every parameter's minimum and maximum, one parameter at a time (extreme combinations, such as a low bridge with a steep downbearing and a long rear segment, can put the hitch pin's plate below the soundboard); the self-test builds each and finds every part where the model puts it.
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
+## 1.2c What the string touches
+Asked for by the FEM studies, which mesh every part the string touches as an elastic body.
+- **The agraffe's bearing side:** the counter-bearing holds the string 7 mm up, level with the agraffe's hole, so the wire bears on the hole's top (the first design's 9 mm pressed it onto the bottom). The build reports the wire's turn and its force there.
+- **The agraffe's hole,** drawn: its diameter, its countersinks on both faces and its axis, with a close-up view.
+- **The bridge pins:** their length, how far they stand above the cap and lean away from the bridge.
+- **The hammer's mass:** the wood's and felt's densities from sources, the head and felt's mass in the report, and the owner's design trimmed to near the sources' mass.
+- **Recorded in the shopping list:** the wire's size, how the speaking length is measured, how middle C's strings loop round the hitch pin.
+- **Out of this step:** the plan view (side bearing, the strings' fan and spacing, the hammer across the strings) waits for milestone 3, and the hammer's flange, centre pin and bushings for milestone 2.
+
+**Acceptance checks**
+- The report shows the wire turning down onto the agraffe hole's top at the defaults, and the Agraffe view shows it.
+- `uv run piano check` and `uv run piano section --selftest` pass.
+
 ## 1.3 The frame and the soundboard
 - The plate, its struts and bolts, the pinblock, the bridge, the soundboard and its ribs, drawn from cited thicknesses, heights and positions, joined to the string path of 1.2.
 

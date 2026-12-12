@@ -80,9 +80,10 @@ PARAMS: list[Param] = [
         "under the understring felt, between the agraffe and the tuning pin, where Igrec places it",
     ),
     Param(
-        "counterBearingHeight", "String above the plate at the counter-bearing", 9, 5, 15, "mm", "designed",
-        f"{PIO}, p. 452",
-        "above both the coil and the agraffe, so the wire climbs to it from the pin (as Igrec describes)",
+        "counterBearingHeight", "String above the plate at the counter-bearing", 7, 5, 15, "mm", "designed",
+        f"{PIO}, pp. 439, 452",
+        "level with the agraffe's hole and above the coil: the wire climbs to it from the pin (as Igrec "
+        "describes), then bears on the hole's top; above about 8 mm it would bear on the bottom",
     ),
     Param("feltFrom", "Understring felt, from", 15, 5, 35, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
@@ -126,7 +127,7 @@ PARAMS: list[Param] = [
         "the flange's centre pin to the head's axis (the molding's middle)",
     ),
     Param(
-        "bore", "Hammer bore, crown to the shank", 54, 46, 64, "mm", "sourced", f"{RENNER_CAT}, p. 21",
+        "bore", "Hammer bore, crown to the shank", 54, 46, 57, "mm", "sourced", f"{RENNER_CAT}, p. 21",
         "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4",
     ),
     Param(
@@ -134,21 +135,23 @@ PARAMS: list[Param] = [
         "1/2 inch square, edges rounded over; soft maple",
     ),
     Param(
-        "headLength", "Hammer head, length", 63.5, 55, 80, "mm", "designed", OWNER,
-        "2 1/2 inches, rear face to the end's tip, so the bore comes out at the sourced 54 mm",
+        "headLength", "Hammer head, length", 54, 51, 80, "mm", "designed", OWNER,
+        "rear face to the end's tip, so the bore comes out at the sourced 54 mm with the shank's centre 9.5 mm "
+        "above the rear face (trimmed from 2 1/2 inches to bring the head and felt near the sources' 8.3-8.7 g)",
     ),
     Param(
-        "headThickness", "Hammer head, thickness along the string", 12.7, 8, 20, "mm", "designed", OWNER,
-        "1/2 inch; its striking end is a half-round of half this",
+        "headThickness", "Hammer head, thickness along the string", 9.5, 8, 16, "mm", "designed", OWNER,
+        "3/8 inch (trimmed from 1/2 inch for the mass); its striking end is a half-round of half this",
     ),
     Param(
-        "feltThickness", "Hammer felt, thickness", 9.5, 5, 15, "mm", "designed", OWNER,
-        "3/8 inch, before it's wrapped; with the head's half-round end it gives the crown a 15.9 mm radius, "
+        "feltThickness", "Hammer felt, thickness", 9.5, 7, 15, "mm", "designed", OWNER,
+        "3/8 inch, before it's wrapped; with the head's half-round end it gives the crown a 14.2 mm radius, "
         "blunter than the about 11 mm of commercial hammers",
     ),
     Param(
-        "feltLength", "Hammer felt, length before the wrap", 63.5, 45, 90, "mm", "designed", OWNER,
-        "2 1/2 inches along the felt's middle: round the end, then straight down both sides of the head",
+        "feltLength", "Hammer felt, length before the wrap", 42, 30, 90, "mm", "designed", OWNER,
+        "along the felt's middle: round the end, then about 6 mm down both sides of the head (trimmed from "
+        "2 1/2 inches for the mass)",
     ),
     Param(
         "rearLength", "Rear segment, to the hitch pin", 130, 50, 300, "mm", "designed", POSTER,
@@ -169,13 +172,20 @@ TUNING_PIN_UP = 20.0  # how far the pin stands above the plate (estimate: room f
 TUNING_PIN_LENGTH = 64.0  # Igrec p. 421
 TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
 PIN_STAGGER = 19.0  # between the unison's three tuning pins, along the string (as the prototype drew it)
+TENSION = 741.0  # N, middle C on a Steinway D (RT-425); only for the report's bearing force
 BRIDGE_PIN = 2.44  # No. 8, the tenor (Igrec p. 477)
+BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm long (Igrec p. 525)
+BRIDGE_PIN_UP = 4.0  # above the cap: technicians give 3-4 mm (PTG, "Bridge pin height"; Yun's shop notes)
+BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (p. 477); sideways 20-30° in 3D
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 FELT = 3.0  # the understring felt's thickness (estimate)
 REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
 COLLAR = 12.0  # the agraffe's round collar, across (estimate from the Bolduc photo)
 HEAD = 10.5  # the agraffe's square head, across and high (measured on the Bolduc photo)
-HOLE_UP = 3.5  # the agraffe's hole above the head's bottom, to the string's centre (Bolduc photo)
+HOLE_UP = 3.5  # the agraffe's hole's centre above the head's bottom (Bolduc photo)
+AGRAFFE_HOLE = 1.4  # the hole's diameter (design): wide enough for the 1.40 mm cord sold to clean agraffe holes
+# (Steve's Piano Service, SH561); the photo's about 1 mm is too coarse to read, and can't pass the wire
+COUNTERSINK = 2.0  # the countersinks' diameter on both faces (Bolduc photo), cut at 90° (design)
 RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
 WEB_BEFORE = 40.0  # the plate's hitch-pin web starts this far in front of the hitch pin (estimate)
 WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
@@ -187,7 +197,11 @@ DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
 EDGE_ROUND = 1.6  # every edge of the head and shank rounded over (1/16 inch; estimate)
 YOKE_END = 9.5  # the shank's yoke end, beyond the centre pin (3/8 inch; estimate)
 CROSS_PIN = 1.6  # the steel pin across the tenon, its diameter (1/16 inch; estimate)
-# For the 3D step (the section is cut through the middle, so these don't show in it yet):
+# The head's width and the densities give the head and felt's mass (in the report):
+MAPLE_DENSITY = 0.60  # g/cm³, red (soft) maple at 12% moisture: SG 0.54 x 1.12 (USDA Wood Handbook, Table 5-3a)
+FELT_DENSITY = 1.0  # g/cm³, hammer felt as pressed in a hammer (Stulov and Kartofelev)
+# For the 3D step (the section is cut through the middle, so these don't show in it yet, save the width's
+# part in the mass):
 HEAD_WIDTH = 12.7  # the head across the strings (1/2 inch; concert hammers are up to 12 mm, PIO p. 73)
 MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
 KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
@@ -275,6 +289,25 @@ class Geometry:
         c, s = math.cos(self.slope), math.sin(self.slope)
         return (self.pivot[0] + u * c - n * s, self.pivot[1] + u * s + n * c)
 
+    @property
+    def turn(self) -> float:
+        """The wire's turn at the agraffe in radians: positive when it bends down onto the hole's top."""
+        (xC, yC), (xA, yA), (xF, yF) = self.C, self.A, self.F
+        return math.atan2(yA - yC, xA - xC) - math.atan2(yF - yA, xF - xA)
+
+    @property
+    def hole_slope(self) -> float:
+        """The agraffe hole's axis, in radians (up towards the tail): halfway between the wire's two
+        directions, so the wire bears on the hole's edge at the middle and clears it at both faces."""
+        (xC, yC), (xA, yA), (xF, yF) = self.C, self.A, self.F
+        return (math.atan2(yA - yC, xA - xC) + math.atan2(yF - yA, xF - xA)) / 2
+
+    @property
+    def hole_y(self) -> float:
+        """The agraffe hole's centre height at A: the wire touches its top (or its bottom, if it turns up)."""
+        gap = (AGRAFFE_HOLE / 2 - self.r) * (-1 if self.turn >= 0 else 1)
+        return self.A[1] + gap
+
     def front_y(self, x: float) -> float:
         """The string's centre height between the tuning pin and the agraffe."""
         (x0, y0), (x1, y1) = (self.T, self.C) if x <= self.C[0] else (self.C, self.A)
@@ -348,6 +381,26 @@ def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: f
     )  # fmt: skip
 
 
+def agraffe_head(x: float, y: float, slope: float) -> tuple[Poly, Poly]:
+    """The agraffe's square head, cut through its string hole: the parts above and below the hole, whose
+    centre is at (x, y) and whose axis slopes by slope radians. The hole is countersunk on both faces."""
+    h, sink = AGRAFFE_HOLE / 2, COUNTERSINK / 2
+    depth = sink - h  # a 90° countersink is as deep as it widens
+    x0, x1, bottom = x - HEAD / 2, x + HEAD / 2, y - HOLE_UP
+
+    def axis(xx: float) -> float:
+        return y + (xx - x) * math.tan(slope)
+
+    def edge(side: int) -> list[Point]:
+        """The hole's edge, front face to rear face, with the countersinks: side 1 its top, -1 its bottom."""
+        return [(x0, axis(x0) + side * sink), (x0 + depth, axis(x0 + depth) + side * h),
+                (x1 - depth, axis(x1 - depth) + side * h), (x1, axis(x1) + side * sink)]  # fmt: skip
+
+    above = Poly((*edge(1), (x1, bottom + HEAD), (x0, bottom + HEAD)), "brass")
+    below = Poly(((x0, bottom), (x1, bottom), *reversed(edge(-1))), "brass")
+    return above, below
+
+
 def hump(x: float, centre: float, w: float, h: float) -> float:
     """A smooth rib's height at x: h at the centre, falling to 0 (with no step or kink) w/2 either side."""
     d = abs(x - centre)
@@ -412,7 +465,7 @@ def hammer_profile(v: dict[str, float]) -> HammerProfile:
 def parts(v: dict[str, float]) -> dict[str, Part]:
     """The string path's parts, by number, drawn from the parameters."""
     g = geometry(v)
-    xA, yA = g.A
+    xA = g.A[0]
     xT, yT = g.T
     xC, yC = g.C
     xF, xR, xH = g.F[0], g.R[0], g.H[0]
@@ -459,7 +512,12 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
          (xc - w / 2, g.cap)),
         "maple",
     )  # fmt: skip
-    bridge_pins = tuple(Rect(x - BRIDGE_PIN / 2, g.cap - 8.0, BRIDGE_PIN, 13.0, "steel") for x in (xR, xF))
+    # The bridge pins lean away from the bridge's middle: the front one towards the agraffe, the rear
+    # one towards the hitch pin. Their axes cross the cap where the string's termination lies.
+    bridge_pins = tuple(
+        tilted_pin(x, g.cap, BRIDGE_PIN_UP, BRIDGE_PIN_LENGTH - BRIDGE_PIN_UP, BRIDGE_PIN, lean)
+        for x, lean in ((xR, -BRIDGE_PIN_LEAN), (xF, BRIDGE_PIN_LEAN))
+    )
 
     x_rear_felt = (xR + xH) / 2
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
@@ -596,11 +654,12 @@ def parts(v: dict[str, float]) -> dict[str, Part]:
         "63": like(
             "63",
             (
-                Rect(xA - COLLAR / 2, PLATE_Y, COLLAR, yA - HOLE_UP - PLATE_Y, "brass"),
-                Rect(xA - HEAD / 2, yA - HOLE_UP, HEAD, HEAD, "brass", 1.2),
+                Rect(xA - COLLAR / 2, PLATE_Y, COLLAR, g.hole_y - HOLE_UP - PLATE_Y, "brass"),
+                *agraffe_head(xA, g.hole_y, g.hole_slope),
             ),
             f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
-            "Seated on its collar (the owner's choice).",
+            "Seated on its collar (the owner's choice). The string bears on its hole's top; the hole's "
+            "size and countersinks are designs, its axis halves the wire's turn.",
         ),
         "64": like(
             "64", pins, f"{PIO}, pp. 421, 427, 452, 525", "The pins' stagger and how far they stand up are estimates."
@@ -624,6 +683,16 @@ def shift(token: str, dx: float, dy: float) -> str:
     return f"{x + dx:.4f},{y + dy:.4f}"
 
 
+def hammer_mass(v: dict[str, float]) -> float:
+    """The hammer head's and its felt's mass in grams (the shank's tenon counted as head), from the
+    section's areas, the head's width and the densities."""
+    hp = hammer_profile(v)
+    r, length = hp.radius, v["headLength"]
+    head = (length - r) * 2 * r + math.pi * r * r / 2
+    felt = v["feltThickness"] * v["feltLength"]
+    return (head * MAPLE_DENSITY + felt * FELT_DENSITY) * HEAD_WIDTH / 1000
+
+
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
@@ -635,6 +704,9 @@ def measured(v: dict[str, float]) -> list[list[object]]:
     return [
         ["Wire, coil up to the counter-bearing", angle(g.T, g.C), "°"],
         ["Wire, counter-bearing down to the agraffe", -angle(g.C, g.A), "°"],
+        ["Wire's turn down onto the agraffe hole's top (negative: its bottom)", math.degrees(g.turn), "°"],
+        ["Wire's force on the agraffe hole, at RT-425's tension", TENSION * math.sin(abs(g.turn)), "N"],
+        ["Agraffe hole's axis (up towards the tail)", math.degrees(g.hole_slope), "°"],
         ["Speaking length's slope (up towards the tail)", angle(g.A, g.F), "°"],
         ["Rear segment's slope (up towards the tail)", angle(g.R, g.H), "°"],
         ["String above the soundboard at the bridge", g.F[1] - g.soundboard, "mm"],
@@ -645,6 +717,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer shank's centre, above the head's rear face", -hp.rear, "mm"],
         ["Hammer felt's legs, down the head's sides", hp.leg, "mm"],
         ["Hammer crown's radius (the felt's outside)", hp.radius + hp.felt, "mm"],
+        ["Hammer head and felt, mass", hammer_mass(v), "g"],
         ["Hammer's centre pin, behind the key slip's face (x)", g.pivot[0], "mm"],
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
     ]
