@@ -93,10 +93,15 @@ class Drawing(Protocol):
     VIEW_PARTS: ViewParts
     POSE_KEYS: set[str]  # the sliders that only pose the drawing: they call pose(), with no rebuild
     SHELL: set[str]  # the systems (by label) that "Hide the case, lid, legs and floor" hides
+    # The pose's memory: what the order the Pose sliders moved in leaves (key, label), shown under them
+    # as yes or no; remember() works it out, and nothing else sets it.
+    STATE: list[tuple[str, str]]
 
     def build(self, P: Params, root: bpy.types.Collection) -> None: ...
 
     def pose(self, values: dict[str, float]) -> None: ...
+
+    def remember(self, before: dict[str, float] | None, now: dict[str, float]) -> dict[str, float]: ...
 
     def measure(self, P: Params) -> Report: ...
 
@@ -429,9 +434,14 @@ def build(drawing: Drawing, scene: bpy.types.Scene) -> Report:
     return report
 
 
+POSED = "piano_posed"  # the values the drawing was last posed to, with its memory (JSON)
+
+
 def pose(drawing: Drawing, scene: bpy.types.Scene) -> None:
     """Poses the built drawing to the Pose sliders, with the parameters it was built with (not any
-    slider moved since, which the next rebuild takes up)."""
+    slider moved since, which the next rebuild takes up), and the memory the sliders' moves leave
+    (drawing.remember, from the values it was last posed to): kept in the scene, so undo takes it back
+    with the sliders."""
     raw = scene.get("piano_built_params")
     if not isinstance(raw, str):
         return  # not built yet
@@ -439,7 +449,17 @@ def pose(drawing: Drawing, scene: bpy.types.Scene) -> None:
     units = {e[1]: e[7] for e in drawing.SCHEMA}
     values = {k: round(to_shown(units[k], v), 3) for k, v in built.items() if k in units}
     now = read_params(drawing, scene).as_dict()
-    drawing.pose(values | {k: now[k] for k in drawing.POSE_KEYS})
+    values |= {k: now[k] for k in drawing.POSE_KEYS}
+    last = scene.get(POSED)
+    values |= drawing.remember(json.loads(last) if isinstance(last, str) else None, values)
+    scene[POSED] = json.dumps(values)
+    drawing.pose(values)
+
+
+def posed_values(scene: bpy.types.Scene) -> dict[str, float]:
+    """The values the drawing was last posed to, with its memory."""
+    raw = scene.get(POSED)
+    return json.loads(raw) if isinstance(raw, str) else {}
 
 
 def apply_view(drawing: Drawing, scene: bpy.types.Scene) -> None:
@@ -765,6 +785,11 @@ def make_classes(drawing: Drawing) -> list[type]:
                     row.prop(group, k, slider=True)
                 else:
                     col.prop(group, k)
+            if any(k in drawing.POSE_KEYS for k in keys):
+                # The pose's memory, which only the sliders' moves set: read only.
+                posed = posed_values(scene_of(context))
+                for k, label in drawing.STATE:
+                    col.label(text=f"{label}: {'yes' if posed.get(k, 0.0) >= 0.5 else 'no'}")
 
         return draw
 

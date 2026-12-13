@@ -111,7 +111,8 @@ class Pose:
     """The angles of a press to some depth: the key, the wippen, the jack and the repetition lever (on
     the wippen), and the hammer's swing down from the strike (string_path's swing). sustain is how far
     the sustain pedal is pressed (mm at its front), which the action ignores and the pedals and damper
-    follow (pedals.py)."""
+    follow (pedals.py); sostenuto, how far the middle pedal is, and held, whether its rod holds the
+    damper up (sostenuto.py)."""
 
     depth: float
     key: float
@@ -120,6 +121,8 @@ class Pose:
     rep: float
     swing: float
     sustain: float = 0.0
+    sostenuto: float = 0.0
+    held: bool = False
 
 
 # Geometry.

@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, damper, mechanism, pedals, section, string_path
+from model import action, damper, mechanism, pedals, section, sostenuto, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -25,6 +25,16 @@ SCHEMA: list[kit.SchemaEntry] = (
             0.0,
             0.0,
             pedals.DEPTH_MAX,
+            0.1,
+            "mm",
+        ],
+        [
+            "Pose",
+            section.SOSTENUTO_DEPTH,
+            "Sostenuto pedal depth, at its front",
+            0.0,
+            0.0,
+            sostenuto.DEPTH_MAX,
             0.1,
             "mm",
         ],
@@ -46,6 +56,7 @@ CAMERAS: kit.Cameras = {
     "String path and hammer": (950.0, 818.0, 1500.0),
     "Damper": (545.0, 795.0, 330.0),
     "Pedals": (500.0, 330.0, 1150.0),
+    "Sostenuto rod": (512.0, 727.0, 40.0),
     "3D: whole piano": kit.Look((-1900.0, 2300.0, -2300.0), (1250.0, 650.0, 0.0), 30.0),
     "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
@@ -73,7 +84,10 @@ VIEW_PARTS: kit.ViewParts = {
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 
 # The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
-POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH}
+POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH}
+# The pose's memory (kit.pose): whether the sostenuto holds the damper, from the order the sliders moved in.
+STATE = [(section.SOSTENUTO_HELD, "Held by sostenuto")]
+remember = section.remember
 SHELL = {dict(SYSTEMS)[key] for key in ("case", "lid", "legs")}  # the parts "Hide the case, lid, legs and floor" hides
 CAP_STEP = 0.0005  # mm between one part's cut and the next's (kit.solid_object), all just past z = 0
 PIVOT = "Pivot: "  # the pivots' object names: "Pivot: key", "Pivot: wippen" ...
@@ -149,9 +163,9 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
 
 
 def pose(values: dict[str, float]) -> None:
-    """Turns the pivots to the pose the values give (the parameters the drawing was built with, and
-    the Pose sliders' values), and lifts the ones that rise straight up (the damper, the pedal rod and
-    the pitman dowel)."""
+    """Turns the pivots to the pose the values give (the parameters the drawing was built with, the
+    Pose sliders' values and the pose's memory), and lifts the ones that rise straight up (the damper,
+    the pedal rods and the dowels)."""
     rig, p = section.posed_rig(values)
     lifts = mechanism.body_lifts(rig, p)
     for body, (_, angle) in mechanism.body_turns(rig, p).items():
@@ -181,6 +195,7 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(action.report(rig))
     derived.extend(damper.report(rig))
     derived.extend(pedals.report(rig))
+    derived.extend(sostenuto.report(rig))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:

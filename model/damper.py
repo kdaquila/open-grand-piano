@@ -182,11 +182,11 @@ def under_moves(d: DamperRig, a: float, tray: float) -> action.Moves:
 
 
 @lru_cache(maxsize=1024)
-def underlever_angle(d: DamperRig, key: float, tray: float = 0.0) -> float:
+def underlever_angle(d: DamperRig, key: float, tray: float = 0.0, floor: float = 0.0) -> float:
     """The underlever's turn on its centre pin (relative to the tray, turned by tray): as far front down
     as the damper resting on the strings lets it, unless the key's end felt or the tray's felt lifts it
-    further."""
-    if key == 0.0 and tray == 0.0:
+    further, or the sostenuto holds the damper floor up (sostenuto.py)."""
+    if key == 0.0 and tray == 0.0 and floor == 0.0:
         return 0.0
     hold_y = d.hold[1]
     felt = end_felt(key)
@@ -204,10 +204,14 @@ def underlever_angle(d: DamperRig, key: float, tray: float = 0.0) -> float:
     def on_tray(a: float) -> bool:
         return action.overlap(tray_felt, moved_loop(loop, under_moves(d, a, tray)))
 
+    def on_blade(a: float) -> bool:
+        return moved_loop([d.hold], under_moves(d, a, tray))[0][1] < hold_y + floor - 1e-9
+
     # Each is False with the underlever lifted high (-30) and True once it's let down too far (10); with
     # the tray at rest, the damper on the strings leaves the underlever exactly as drawn.
     rest = boundary(below_strings, -30.0, 10.0)[0] if tray else 0.0
-    return min(rest, *(boundary(f, -30.0, 10.0)[0] for f in (on_key, on_tray)))
+    held = boundary(on_blade, -30.0, 10.0)[0] if floor else 0.0
+    return min(rest, held, *(boundary(f, -30.0, 10.0)[0] for f in (on_key, on_tray)))
 
 
 @dataclass(frozen=True)
@@ -217,13 +221,13 @@ class DamperPose:
     lift: float
 
 
-def pose(rig: Rig, p: Pose, tray: float = 0.0) -> DamperPose:
-    """Where the press p, and the tray turned by tray (the sustain pedal's, pedals.py), leave the damper.
-    At rest, exactly as drawn."""
-    if p.key == 0.0 and tray == 0.0:
+def pose(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> DamperPose:
+    """Where the press p, the tray turned by tray (the sustain pedal's, pedals.py) and the sostenuto's
+    blade holding the damper floor up (sostenuto.py) leave the damper. At rest, exactly as drawn."""
+    if p.key == 0.0 and tray == 0.0 and floor == 0.0:
         return DamperPose(0.0, 0.0, 0.0)
     d = damper_of(rig)
-    a = underlever_angle(d, p.key, tray)
+    a = underlever_angle(d, p.key, tray, floor)
     return DamperPose(a, tray, moved_loop([d.hold], under_moves(d, a, tray))[0][1] - d.hold[1])
 
 
@@ -259,27 +263,27 @@ def report(rig: Rig) -> list[list[object]]:
 BODY: dict[str, str] = {
     **{i: "tray" for i in ("49", "49B", "51", "52")},
     **{i: "underlever" for i in ("53", "53A")},
-    **{i: "damper" for i in ("54", "55", "56", "58", "60", "61")},
+    **{i: "damper" for i in ("54", "55", "58", "60", "61")},
 }
 BODY_PARENT: dict[str, str | None] = {"tray": None, "underlever": "tray", "damper": None}
 
 
-def body_turns(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, tuple[Point, float]]:
+def body_turns(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str, tuple[Point, float]]:
     """Each body's pin and its turn (degrees, anticlockwise) from rest, relative to its parent: the
     damper doesn't turn."""
     d = damper_of(rig)
-    dp = pose(rig, p, tray)
+    dp = pose(rig, p, tray, floor)
     return {"tray": (tray_pin(d), dp.tray), "underlever": (d.pin, dp.underlever), "damper": (d.hold, 0.0)}
 
 
-def body_lifts(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, float]:
+def body_lifts(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str, float]:
     """How far each body has risen straight up from rest (mm): only the damper does."""
-    return {"tray": 0.0, "underlever": 0.0, "damper": pose(rig, p, tray).lift}
+    return {"tray": 0.0, "underlever": 0.0, "damper": pose(rig, p, tray, floor).lift}
 
 
-def body_moves(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, LiftMoves]:
+def body_moves(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str, LiftMoves]:
     """Each body's moves from rest: its own, then its parent's."""
-    turns, lifts = body_turns(rig, p, tray), body_lifts(rig, p, tray)
+    turns, lifts = body_turns(rig, p, tray, floor), body_lifts(rig, p, tray, floor)
 
     def moves(body: str) -> LiftMoves:
         parent = BODY_PARENT[body]
@@ -305,10 +309,6 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     ),
     "53A": (
         "Underlever lead", "", "dampers", "Weight in the underlever that helps the damper fall back onto the strings."
-    ),
-    "56": (
-        "Sostenuto tab", "", "dampers",
-        "Lip on the damper's top flange that the sostenuto rod can catch to hold that one damper up.",
     ),
     "52": ("Underlever flange", "", "dampers", "Hinge that fixes each underlever to the underlever tray."),
     "49": (
@@ -348,11 +348,12 @@ def felt_place(rig: Rig) -> tuple[float, float, float]:
     return xd, max(ends) + r, min(ends) - r - WEDGE_BELOW
 
 
-def parts(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, Part]:
-    """The damper's parts, posed: by the press p, and the tray turned by tray (pedals.py)."""
+def parts(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str, Part]:
+    """The damper's parts (but its sostenuto tab, sostenuto.py's), posed: by the press p, the tray turned
+    by tray (pedals.py) and the sostenuto holding it floor up."""
     v = dict(rig.v)
     d = damper_of(rig)
-    bodies = body_moves(rig, p, tray)
+    bodies = body_moves(rig, p, tray, floor)
     on_tray, under, damp = bodies["tray"], bodies["underlever"], bodies["damper"]
 
     def on(moves: LiftMoves, *shapes: Shape) -> tuple[Shape, ...]:
@@ -393,13 +394,12 @@ def parts(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, Part]:
                    f"{FREE_PLAY:.0f} mm of free play at the head with the key held down (1-3 mm); the rail a design."),
         "54": part("54", on(damp, Rect(fx, top - 2.0, fl, fh, "maple")), "design",
                    f"{OWNER}: hinged on the underlever, so the damper rises straight up."),
-        "55": part("55", on(damp, Rect(fx - 2.0, top + 6.0, 2.5, 3.6, "steel")), "design", OWNER),
+        "55": part("55", on(damp, Rect(fx - 1.5, top + 2.0, 2.0, 3.6, "steel")), "design",
+                   f"{OWNER}: low on the top flange, under the sostenuto rod."),
         "53": part("53", on(under, Poly(tuple(underlever_loop(b)), "maple")), f"{PIO}, pp. 74, 181",
                    f"Placed so the key end felt meets it with the hammer {LIFT_AT:.0%} of the way to the string; "
                    "its shape a design."),
         "53A": part("53A", on(under, Circle(560.0, b + UNDER_THICK / 2, 4.0, "lead")), "design", OWNER),
-        "56": part("56", on(damp, Rect(fx - 4.5, top + 11.0, 5.0, 3.0, "brass")), "design",
-                   f"{OWNER}: the sostenuto rod catches it in step 2.4."),
         "52": part("52", on(on_tray, Rect(UNDER_PIN_X - 7.0, top_of_tray, 14.0, d.pin[1] + 3.0 - top_of_tray, "maple")),
                    "design",
                    f"{OWNER}: screwed to the tray (the Steinway way, {PIO}, p. 405)."),
