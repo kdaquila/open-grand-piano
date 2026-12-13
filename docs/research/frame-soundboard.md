@@ -91,6 +91,12 @@ held in place by what's around them. Along middle C's string, from the bottom up
 5. **The pinblock** about 38–41 mm thick (the sold blanks), under the plate's flange, with its bottom clear of
    the action below, and the tuning pin's length chosen so it stays in the block (K6).
 
+**Drawn in step 1.3b** (items 4 and 5): the plate's underside 10 mm above the drawn board everywhere (6.4 mm and
+room for the crown); its strut beside middle C 26 × 35 mm, sized for a third of P1's load with P4's 1.25 margin,
+as a pinned straight bar in grey iron class 30, E = 14 Mpsi ([Schweitzer]); the plate on a 5/8 in dowel with
+P6's 8 mm bolt down its middle; P7's nose bolt 3/8 in (a design); the pinblock 39.2 mm in 7 plies (K1, K2),
+the tuning pin ending 7 mm above its bottom (K6).
+
 ## Sources
 - [Conklin plate]: H. A. Conklin, "The cast iron frame", in A. Askenfelt (ed.), *Five Lectures on the Acoustics of the Piano*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/conklin/thecastiron.html (read 2026-12-13).
 - [Conklin soundboards]: H. A. Conklin, "Piano design factors: soundboards", same lectures. https://www.speech.kth.se/music/5_lectures/conklin/soundboards.html (read 2026-12-13).
@@ -103,6 +109,7 @@ held in place by what's around them. Along middle C's string, from the bottom up
 - [Steinway Hexagrip]: Steinway & Sons, *The Steinway Hexagrip pinblock*. steinway.com, news articles (read 2026-12-13).
 - [US 7518046]: Steinway Musical Instruments, US patent 7,518,046 B1, *Wrestplanks*, 2009. https://patents.google.com/patent/US7518046B1 (read 2026-12-13).
 - [Hess pinblock]: J. N. Hess, *Steinway D 411101: fitting pinblock*, Hess Piano blog, 2012. https://hesspiano.blogspot.com (read 2026-12-13).
+- [Schweitzer]: P. A. Schweitzer, *Metallic Materials*, CRC Press, 2003, p. 73: grey iron's tensile modulus by ASTM A48 class (class 30: 14 Mpsi), as tabulated in Wikipedia's *Gray iron* (read 2026-12-13; the book itself not read).
 - [Hess dowels]: J. N. Hess, *Steinway O plate suspension dowels*, 2009-05-06, and *Plate suspension*, 2009-11-16, Hess Piano blog. https://hesspiano.blogspot.com/2009/05/steinway-o-plate-suspension-dowels.html (read 2026-12-13).
 - [Hess bridge]: J. N. Hess, *Steinway D 411101 bridge caps installed*, 2012-10, and *Steinway D bridge work*, 2020-04, Hess Piano blog. https://hesspiano.blogspot.com/2012/10/steinway-d-411101-bridge-caps-installed.html (read 2026-12-13).
 - [Pin sizes]: Steve's Piano Service, tuning pin size chart. https://stevespianoservice.com/pinsize.htm (read 2026-12-13).

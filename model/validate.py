@@ -3,14 +3,16 @@
 Every part has a unique id and a name, belongs to a known system, hangs from a known anchor, has
 shapes in known materials whose outlines are real (at least three points, some area), and says
 where its dimensions come from, at the parameters' defaults and at each one's minimum and maximum;
-the string path's parameters are well formed; and the glossary's parts tables list exactly the
+the string path's parameters are well formed; at the defaults, the plate clears the soundboard by the
+retrofit guide's 6.4 mm, its strut has its margin against buckling, the tuning pin stays in the
+pinblock and the support dowel fits on the inner rim (frame.py); and the glossary's parts tables list exactly the
 parts, with their names. Exits 1 and lists the problems if there are any.
 """
 
 import sys
 from pathlib import Path
 
-from model import string_path
+from model import frame, string_path
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets, parts
 from model.section_types import Part
@@ -38,7 +40,25 @@ def problems() -> list[str]:
     plate = {a.key: a for a in ANCHORS}["plate"]
     if abs(string_path.PLATE_Y - (plate.drawn + {a.key: a for a in ANCHORS}[plate.parent].drawn)) > 1e-9:
         found.append("string_path.PLATE_Y isn't the plate anchor's drawn height above the floor")
-    return found + anchor_problems()
+    return found + frame_problems() + anchor_problems()
+
+
+def frame_problems() -> list[str]:
+    """The frame's design checks, at the parameters' defaults (at their extremes the string path can
+    put the hitch pin's plate down on the soundboard: docs/plan/milestone-1.md, 1.2)."""
+    v = string_path.defaults()
+    at = string_path.frame_at(v)
+    found: list[str] = []
+    if (c := frame.clearance(at)) < frame.MIN_CLEAR:
+        found.append(f"the plate is {c:.1f} mm above the soundboard, closer than {frame.MIN_CLEAR:g} mm")
+    if (m := frame.buckling(at).margin) < frame.BUCKLING_MARGIN:
+        found.append(f"the plate strut's margin against buckling is {m:.2f}, under {frame.BUCKLING_MARGIN:g}")
+    if (e := string_path.tuning_pin_end(v)) <= 0:
+        found.append(f"the tuning pin comes {-e:.1f} mm out of the pinblock's bottom")
+    lo, hi = frame.dowel_range()
+    if lo > hi:
+        found.append(f"the plate support dowel doesn't fit on the inner rim ({lo - hi:.1f} mm short)")
+    return found
 
 
 def part_problems(ps: list[Part], at: str) -> list[str]:
