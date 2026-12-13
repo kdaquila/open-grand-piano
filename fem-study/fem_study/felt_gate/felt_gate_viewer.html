@@ -45,6 +45,8 @@
 <div id="note">
   Shaded: the gate's bands around Stulov's key 40 drop at the record's speed and mass (light: the gate, ±20–25%; dark: the scorecard's "good", ±10%).
   Energy: <b>relaxed</b> (solid) is the lower bound the stop rule uses; <b>instant</b> (dotted, hidden at first: click its legend entry) the upper bound.
+  Each dot on a curve is one 5 µs step; hovering it shows the step's number.
+  Wall time: a step of 5 µs of simulated time costs seconds of computing; the line is the run's total so far.
   Click a legend entry to hide a curve, drag to zoom, double-click to zoom back out. Zoom is kept across refreshes.
 </div>
 <script>
@@ -165,13 +167,28 @@ async function draw() {
   for (const { name, record, colour } of list) {
     const s = record.steps, label = name.replace(/^.*\//, "");
     const t = column(s, "time_s", 1e3);
-    forceTime.push({ x: t, y: column(s, "force_n", 1), name: label, line: { color: colour } });
-    forceCompression.push({ x: column(s, "travel_m", 1e3), y: column(s, "force_n", 1), name: label, line: { color: colour } });
-    energy.push({ x: t, y: column(s, "relaxed_j", 1e3), name: label + " relaxed", line: { color: colour } });
-    energy.push({ x: t, y: column(s, "kinetic_j", 1e3), name: label + " kinetic", line: { color: colour, dash: "dash", width: 1 } });
-    energy.push({ x: t, y: column(s, "instant_j", 1e3), name: label + " instant", line: { color: colour, dash: "dot", width: 1 }, visible: "legendonly" });
-    newton.push({ x: t, y: column(s, "newton_updates", 1), name: label, mode: "markers", marker: { color: colour, size: 5 } });
-    wall.push({ x: t, y: column(s, "wall_s", 1), name: label, mode: "markers", marker: { color: colour, size: 5 } });
+    // Each 5 µs step is a dot on the curves; hovering one names its step (0 is first contact).
+    const steps = s.map((_, k) => k);
+    const each = () => ({ mode: "lines+markers", marker: { color: colour, size: 3 }, customdata: steps });
+    forceTime.push({ x: t, y: column(s, "force_n", 1), name: label, line: { color: colour }, ...each(),
+      hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y:.1f} N<extra></extra>` });
+    forceCompression.push({ x: column(s, "travel_m", 1e3), y: column(s, "force_n", 1), name: label, line: { color: colour }, ...each(),
+      hovertemplate: `${label}<br>step %{customdata}, %{x:.4f} mm, %{y:.1f} N<extra></extra>` });
+    for (const [key, kind, line, visible] of [["relaxed_j", "relaxed", { color: colour }, true],
+        ["kinetic_j", "kinetic", { color: colour, dash: "dash", width: 1 }, true],
+        ["instant_j", "instant", { color: colour, dash: "dot", width: 1 }, "legendonly"]]) {
+      energy.push({ x: t, y: column(s, key, 1e3), name: label + " " + kind, line, visible, ...each(),
+        hovertemplate: `${label} ${kind}<br>step %{customdata}, %{x:.3f} ms, %{y:.3f} mJ<extra></extra>` });
+    }
+    newton.push({ x: t, y: column(s, "newton_updates", 1), name: label, mode: "markers", marker: { color: colour, size: 5 }, customdata: steps,
+      hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y} updates<extra></extra>` });
+    wall.push({ x: t, y: column(s, "wall_s", 1), name: label + " s per step", mode: "markers", marker: { color: colour, size: 5 }, customdata: steps,
+      hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y:.1f} s for this step<extra></extra>` });
+    // The run's cost so far: wall minutes summed over the steps, on the right-hand axis.
+    let total = 0;
+    const cumulative = s.map(step => (total += step.wall_s) / 60);
+    wall.push({ x: t, y: cumulative, name: label + " total minutes", yaxis: "y2", mode: "lines", line: { color: colour, width: 2 }, customdata: steps,
+      hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y:.1f} min so far<extra></extra>` });
   }
   const light = "rgba(30,132,73,0.10)", dark = "rgba(30,132,73,0.18)";
   let forceShapes = [], compressionShapes = [], energyShapes = [];
@@ -191,7 +208,9 @@ async function draw() {
   Plotly.react("energy", energy, layout("Energy (grey: arrival; red dotted: the +0.5% stop)", "time (ms)", "energy (mJ)", energyShapes,
     { yaxis: { title: { text: "energy (mJ)" }, type: logEnergy ? "log" : "linear" } }), CONFIG);
   Plotly.react("newton", newton, layout("Newton updates per step (stop above 60)", "time (ms)", "updates", []), CONFIG);
-  Plotly.react("wall", wall, layout("Wall time per step", "time (ms)", "seconds", []), CONFIG);
+  Plotly.react("wall", wall, layout("Wall time: each step (dots, left) and in total (line, right)", "simulated time (ms)", "seconds per step", [],
+    { yaxis2: { title: { text: "total wall minutes" }, overlaying: "y", side: "right", rangemode: "tozero" },
+      margin: { l: 60, r: 60, t: 40, b: 30 } }), CONFIG);
 }
 
 function drawStatus(list, reference) {
