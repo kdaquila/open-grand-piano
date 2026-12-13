@@ -1,4 +1,5 @@
 import dataclasses
+import datetime
 import functools
 import shutil
 
@@ -10,7 +11,8 @@ from fem_study.felt_gate.gate_drop_settings import (
     GATE_RECORD_PATH,
     MESH,
     PENALTY_PA_PER_M,
-    RUN_RECORD_PATH,
+    RESULTS_DIR,
+    RUN_RECORD_PREFIX,
     STULOV_TIME_STEP_S,
     TIME_STEP_S,
     VELOCITY_M_PER_S,
@@ -36,8 +38,8 @@ def felt_gate_drop() -> None:
 
     The meshed hammer, with the mapped law stiffened for the wire (WIRE_STIFFENING), is
     dropped once (felt_gate/gate_drop_settings.py). Every step is appended to
-    results/felt_gate_drop.jsonl as it is taken, after a header saying what the drop ran
-    with; a last line says how it ended. Stop rules end it early (drop_stop_reason.py).
+    results/felt_gate_drop_<start time>.jsonl as it is taken, after a header saying what
+    the drop ran with; a last line says how it ended. Stop rules end it early (drop_stop_reason.py).
     Only a drop that ends by letting go is copied to records/felt_gate_drop.jsonl, the
     gate's record, which the felt tests score (docs/fem-felt-requirements.md, the gate).
     Run from fem-study/: uv run python -m fem_study.runs.felt_gate_drop
@@ -60,23 +62,24 @@ def felt_gate_drop() -> None:
     masses = np.asarray(model.masses_kg)
     arrival = drop_kinetic_energy(masses, drop_start_velocities(model, speed))
     crown = hammer.HEAD_THICKNESS_M / 2 + hammer.FELT_THICKNESS_M
-    commit = git_commit(RUN_RECORD_PATH.parent.parent)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    record = RESULTS_DIR / f"{RUN_RECORD_PREFIX}{stamp}.jsonl"
+    commit = git_commit(RESULTS_DIR.parent)
     header = gate_record_header(law, model, MESH, WIDTH_GRADING, mass, arrival, stulov_peak, commit)
-    RUN_RECORD_PATH.parent.mkdir(parents=True, exist_ok=True)
-    RUN_RECORD_PATH.unlink(missing_ok=True)
-    append_json_line(RUN_RECORD_PATH, header)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    append_json_line(record, header)
     print(f"{masses.shape[0]} unknowns; E_d {law.instant_modulus_pa:.4g} Pa", flush=True)
     print(f"arrival {arrival * 1e3:.2f} mJ; Stulov's peak {stulov_peak:.1f} N", flush=True)
-    print(f"recording to {RUN_RECORD_PATH}", flush=True)
-    hook = functools.partial(gate_drop_hook, RUN_RECORD_PATH, arrival, stulov_peak)
+    print(f"recording to {record}", flush=True)
+    hook = functools.partial(gate_drop_hook, record, arrival, stulov_peak)
     try:
         felt_drop(model, speed, TIME_STEP_S, crown, hook)
     except (RuntimeError, KeyboardInterrupt) as stop:
-        append_json_line(RUN_RECORD_PATH, {"kind": "end", "end": str(stop) or "interrupted"})
+        append_json_line(record, {"kind": "end", "end": str(stop) or "interrupted"})
         raise
-    append_json_line(RUN_RECORD_PATH, {"kind": "end", "end": "let go"})
+    append_json_line(record, {"kind": "end", "end": "let go"})
     GATE_RECORD_PATH.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(RUN_RECORD_PATH, GATE_RECORD_PATH)
+    shutil.copyfile(record, GATE_RECORD_PATH)
     print(f"let go; the gate's record is {GATE_RECORD_PATH}", flush=True)
 
 

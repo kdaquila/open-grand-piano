@@ -28,6 +28,7 @@ def felt_drop(
     time_step_s: float,
     face_height_m: float,
     progress: Callable[[DropStepReport], None] | None = None,
+    let_go_steps: int = 20,
 ) -> tuple[Float[np.ndarray, " steps"], Float[np.ndarray, " steps"], Float[np.ndarray, " steps"]]:
     """The meshed hammer striking a rigid face: times (s), head travels (m), forces (N).
 
@@ -36,8 +37,10 @@ def felt_drop(
     Each step minimises its potential by Newton's method with a line search (drop_step.py).
     The felt's memory starts at zero, is carried into each step's potential and updated
     once the step converges (felt/updated_memory.py). The force is
-    the whole hammer's, 4× the quarter's. Runs until the felt has let go of the face and
-    the head is moving away. progress, if given, is called with the starting state and
+    the whole hammer's, 4× the quarter's. Runs until the felt has let go of the face: no
+    force for let_go_steps steps in a row with the head moving away. One step isn't
+    enough, since on a coarse mesh the force can drop to zero between nodes while the
+    felt is still squeezed. progress, if given, is called with the starting state and
     then after each step with a report (types/drop_step_report.py): speed, energies,
     Newton updates and wall time besides the three returned. It may raise to stop a run
     going wrong.
@@ -57,7 +60,7 @@ def felt_drop(
     if progress is not None:
         kinetic = drop_kinetic_energy(masses, v)
         progress(DropStepReport(0.0, 0.0, float(v[-1]), 0.0, kinetic, kinetic, kinetic, 0, 0.0))
-    touched = False
+    touched, free_steps = False, 0
     while len(times) < 100_000:
         started = time.perf_counter()
         carried = carried_stresses(memory, instant, law, dt)
@@ -88,6 +91,7 @@ def felt_drop(
             )
             progress(report)
         touched = touched or force > 0
-        if touched and force == 0.0 and v[-1] < 0:
+        free_steps = free_steps + 1 if touched and force == 0.0 and v[-1] < 0 else 0
+        if free_steps >= let_go_steps:
             break
     return np.array(times), np.array(travels), np.array(forces)

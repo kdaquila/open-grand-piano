@@ -40,8 +40,21 @@ MAX_ENERGY_GAIN: float = 0.005
 MAX_TRAVEL_M: float = 1.2e-3
 MAX_TIME_S: float = 5e-3
 
-# Where a run writes its record as it steps (git-ignored), and where the gate's record is
-# kept once a run ends by letting go (committed; the felt tests read it).
+# Where each run writes its record as it steps, under a name with its start time
+# (git-ignored, so earlier tries stay to compare), and where the gate's record is kept
+# once a run ends by letting go (committed; the felt tests read it).
 FEM_STUDY_DIR: Path = Path(__file__).resolve().parents[2]
-RUN_RECORD_PATH: Path = FEM_STUDY_DIR / "results" / "felt_gate_drop.jsonl"
-GATE_RECORD_PATH: Path = FEM_STUDY_DIR / "records" / "felt_gate_drop.jsonl"
+RESULTS_DIR: Path = FEM_STUDY_DIR / "results"
+RECORDS_DIR: Path = FEM_STUDY_DIR / "records"
+RUN_RECORD_PREFIX: str = "felt_gate_drop_"
+GATE_RECORD_PATH: Path = RECORDS_DIR / "felt_gate_drop.jsonl"
+
+# The gate's bands against Stulov's drop at the same speed and mass (the requirements
+# page, the gate; anchored on S1, middle C's ±20% contact swing across p–ff), as shares
+# of his value: contact time counted above CONTACT_FLOOR of the peak force, peak force,
+# and maximum compression. The scorecard's "good" level is S3's ±10%.
+CONTACT_FLOOR: float = 0.01
+CONTACT_BAND: float = 0.20
+PEAK_FORCE_BAND: float = 0.25
+COMPRESSION_BAND: float = 0.20
+GOOD_BAND: float = 0.10

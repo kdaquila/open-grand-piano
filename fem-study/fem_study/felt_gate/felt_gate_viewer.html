@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Felt gate: drop viewer</title>
+<!-- Plotly.js 4.3.1 from its CDN (MIT licence), so nothing is vendored into the repository. -->
+<script src="https://cdn.plot.ly/plotly-4.3.1.min.js" charset="utf-8"></script>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #1d2430; background: #f6f7f9; }
+  header { padding: 10px 16px; background: #fff; border-bottom: 1px solid #dde1e7; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  header label { white-space: nowrap; }
+  #records { padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; background: #fff; border-bottom: 1px solid #dde1e7; }
+  #records label { white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
+  #status { padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { background: #fff; border: 1px solid #dde1e7; border-left: 6px solid #888; border-radius: 6px; padding: 8px 12px; min-width: 260px; }
+  .card .name { font-family: ui-monospace, monospace; font-size: 12px; color: #555; }
+  .card .state { font-weight: 600; }
+  .card .state.running { color: #1f6fd1; } .card .state.stopped { color: #c0392b; } .card .state.letgo { color: #1e8449; }
+  .card table { border-collapse: collapse; margin-top: 4px; }
+  .card td { padding: 0 10px 0 0; }
+  #plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 10px; padding: 0 16px 16px; }
+  .plot { background: #fff; border: 1px solid #dde1e7; border-radius: 6px; height: 420px; }
+  #note { color: #666; font-size: 12px; padding: 0 16px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Felt gate: drop viewer</h1>
+  <label><input type="checkbox" id="auto" checked> auto-refresh every</label>
+  <select id="every"><option value="2">2 s</option><option value="5" selected>5 s</option><option value="15">15 s</option><option value="60">60 s</option></select>
+  <button id="now">Refresh now</button>
+  <label><input type="checkbox" id="logEnergy"> energy on a log scale</label>
+  <span id="clock"></span>
+</header>
+<div id="records"></div>
+<div id="status"></div>
+<div id="plots">
+  <div class="plot" id="forceTime"></div>
+  <div class="plot" id="forceCompression"></div>
+  <div class="plot" id="energy"></div>
+  <div class="plot" id="newton"></div>
+  <div class="plot" id="wall"></div>
+</div>
+<div id="note">
+  Shaded: the gate's bands around Stulov's key 40 drop at the record's speed and mass (light: the gate, ±20–25%; dark: the scorecard's "good", ±10%).
+  Energy: <b>relaxed</b> (solid) is the lower bound the stop rule uses; <b>instant</b> (dotted, hidden at first: click its legend entry) the upper bound.
+  Click a legend entry to hide a curve, drag to zoom, double-click to zoom back out. Zoom is kept across refreshes.
+</div>
+<script>
+"use strict";
+// The felt gate's live viewer (fem_study/runs/view_felt_gate.py serves it). It reads the
+// drop records (JSON Lines: a header, one line per step, a last line saying how it ended)
+// and redraws as they grow. A half-written last line is skipped.
+const COLOURS = ["#1f6fd1", "#d35400", "#1e8449", "#8e44ad", "#c0392b", "#16a085", "#7f8c8d"];
+const STULOV = "#555";
+// No cloud buttons: this page is local, and nothing in it should leave the machine.
+const CONFIG = { responsive: true, displaylogo: false, showSendToCloud: false, showEditInChartStudio: false };
+const state = { names: [], pickerKey: "", selected: new Set(), parsed: new Map(), stulov: new Map(), colours: new Map(), firstLoad: true, timer: null };
+
+function colourOf(name) {
+  // Each record keeps the colour it was first given, however the list changes.
+  if (!state.colours.has(name)) state.colours.set(name, COLOURS[state.colours.size % COLOURS.length]);
+  return state.colours.get(name);
+}
+
+async function getJson(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); }
+
+function parseRecord(text) {
+  const record = { header: null, steps: [], end: null };
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }  // a line still being written
+    if (entry.kind === "header") record.header = entry;
+    else if (entry.kind === "step") record.steps.push(entry);
+    else if (entry.kind === "end") record.end = entry.end;
+  }
+  return record;
+}
+
+async function stulovFor(header) {
+  const key = header.velocity_m_per_s + "/" + header.hammer_mass_kg;
+  if (!state.stulov.has(key)) {
+    state.stulov.set(key, getJson(`/stulov?velocity=${header.velocity_m_per_s}&mass=${header.hammer_mass_kg}`));
+  }
+  return state.stulov.get(key);
+}
+
+async function refresh() {
+  try {
+    state.names = await getJson("/records");
+    if (state.firstLoad) {
+      const newestRun = state.names.find(n => n.name.startsWith("results/"));
+      if (newestRun) state.selected.add(newestRun.name);
+      if (state.names.some(n => n.name === "records/felt_gate_drop.jsonl")) state.selected.add("records/felt_gate_drop.jsonl");
+      state.firstLoad = false;
+    }
+    const pickerKey = state.names.map(n => n.name).join("|");
+    if (pickerKey !== state.pickerKey) { state.pickerKey = pickerKey; drawRecordPicker(); }  // rebuilt only when the list changes, so clicks land
+    for (const name of state.selected) {
+      const known = state.parsed.get(name);
+      if (known && known.end) continue;  // a finished record doesn't change
+      const response = await fetch("/record?name=" + encodeURIComponent(name), { cache: "no-store" });
+      if (response.ok) state.parsed.set(name, parseRecord(await response.text()));
+    }
+    await draw();
+    document.getElementById("clock").textContent = "last read " + new Date().toLocaleTimeString();
+  } catch (error) {
+    document.getElementById("clock").textContent = "read failed: " + error.message + " (is the viewer's server still running?)";
+  }
+}
+
+function drawRecordPicker() {
+  const box = document.getElementById("records");
+  box.replaceChildren();
+  for (const entry of state.names) {
+    const label = document.createElement("label");
+    const tick = document.createElement("input");
+    tick.type = "checkbox";
+    tick.checked = state.selected.has(entry.name);
+    tick.addEventListener("change", () => { if (tick.checked) state.selected.add(entry.name); else state.selected.delete(entry.name); refresh(); });
+    label.append(tick, " " + entry.name);
+    box.append(label);
+  }
+  if (!state.names.length) box.textContent = "No records yet in fem-study/results/ or fem-study/records/. Start a drop: uv run python -m fem_study.runs.felt_gate_drop";
+}
+
+function shown() {
+  // The selected records that have a header, each with its colour, in the picker's order.
+  const list = [];
+  state.names.forEach(entry => {
+    const record = state.parsed.get(entry.name);
+    if (state.selected.has(entry.name) && record && record.header) list.push({ name: entry.name, record, colour: colourOf(entry.name), changed: entry.changed_s });
+  });
+  return list;
+}
+
+function column(steps, key, scale) { return steps.map(s => s[key] * scale); }
+
+function band(axis, centre, share, fill) {
+  // A shaded band centre·(1 ± share) across the whole of the other axis.
+  const low = centre * (1 - share), high = centre * (1 + share);
+  const shape = { type: "rect", layer: "below", line: { width: 0 }, fillcolor: fill };
+  return axis === "y"
+    ? { ...shape, xref: "paper", x0: 0, x1: 1, yref: "y", y0: low, y1: high }
+    : { ...shape, yref: "paper", y0: 0, y1: 1, xref: "x", x0: low, x1: high };
+}
+
+function layout(title, xTitle, yTitle, shapes, extra) {
+  return { title: { text: title, font: { size: 14 } }, uirevision: "keep", margin: { l: 60, r: 20, t: 40, b: 30 },
+    xaxis: { title: { text: xTitle } }, yaxis: { title: { text: yTitle } }, shapes: shapes || [],
+    legend: { orientation: "h", yanchor: "top", y: -0.22 }, hovermode: "closest", ...extra };
+}
+
+async function draw() {
+  const list = shown();
+  const reference = list.length ? await stulovFor(list[0].record.header) : null;
+  drawStatus(list, reference);
+  const forceTime = [], forceCompression = [], energy = [], newton = [], wall = [];
+  if (reference) {
+    forceTime.push({ x: reference.time_ms, y: reference.force_n, name: "Stulov", line: { color: STULOV, dash: "dash" } });
+    forceCompression.push({ x: reference.compression_mm, y: reference.force_n, name: "Stulov", line: { color: STULOV, dash: "dash" } });
+  }
+  for (const { name, record, colour } of list) {
+    const s = record.steps, label = name.replace(/^.*\//, "");
+    const t = column(s, "time_s", 1e3);
+    forceTime.push({ x: t, y: column(s, "force_n", 1), name: label, line: { color: colour } });
+    forceCompression.push({ x: column(s, "travel_m", 1e3), y: column(s, "force_n", 1), name: label, line: { color: colour } });
+    energy.push({ x: t, y: column(s, "relaxed_j", 1e3), name: label + " relaxed", line: { color: colour } });
+    energy.push({ x: t, y: column(s, "kinetic_j", 1e3), name: label + " kinetic", line: { color: colour, dash: "dash", width: 1 } });
+    energy.push({ x: t, y: column(s, "instant_j", 1e3), name: label + " instant", line: { color: colour, dash: "dot", width: 1 }, visible: "legendonly" });
+    newton.push({ x: t, y: column(s, "newton_updates", 1), name: label, mode: "markers", marker: { color: colour, size: 5 } });
+    wall.push({ x: t, y: column(s, "wall_s", 1), name: label, mode: "markers", marker: { color: colour, size: 5 } });
+  }
+  const light = "rgba(30,132,73,0.10)", dark = "rgba(30,132,73,0.18)";
+  let forceShapes = [], compressionShapes = [], energyShapes = [];
+  if (reference) {
+    const g = reference.targets, b = reference.bands;
+    forceShapes = [band("y", g.peak_force_n, b.peak_force, light), band("y", g.peak_force_n, b.good, dark)];
+    compressionShapes = [band("x", g.max_compression_mm, b.max_compression, light), band("x", g.max_compression_mm, b.good, dark), ...forceShapes];
+  }
+  if (list.length) {
+    const arrival = list[0].record.header.arrival_j * 1e3;
+    energyShapes = [arrival, arrival * 1.005].map((y, i) => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y,
+      line: { color: i ? "#c0392b" : "#555", width: 1, dash: i ? "dot" : "solid" } }));
+  }
+  const logEnergy = document.getElementById("logEnergy").checked;
+  Plotly.react("forceTime", forceTime, layout("Force against time", "time (ms)", "force (N)", forceShapes), CONFIG);
+  Plotly.react("forceCompression", forceCompression, layout("Force against compression", "compression (mm)", "force (N)", compressionShapes), CONFIG);
+  Plotly.react("energy", energy, layout("Energy (grey: arrival; red dotted: the +0.5% stop)", "time (ms)", "energy (mJ)", energyShapes,
+    { yaxis: { title: { text: "energy (mJ)" }, type: logEnergy ? "log" : "linear" } }), CONFIG);
+  Plotly.react("newton", newton, layout("Newton updates per step (stop above 60)", "time (ms)", "updates", []), CONFIG);
+  Plotly.react("wall", wall, layout("Wall time per step", "time (ms)", "seconds", []), CONFIG);
+}
+
+function drawStatus(list, reference) {
+  const box = document.getElementById("status");
+  box.replaceChildren();
+  const now = Date.now() / 1000;
+  for (const { name, record, colour, changed } of list) {
+    const h = record.header, s = record.steps, last = s[s.length - 1];
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.borderLeftColor = colour;
+    const stateLine = document.createElement("div");
+    if (!record.end) { stateLine.className = "state running"; stateLine.textContent = `running (last line ${Math.round(now - changed)} s ago)`; }
+    else if (record.end === "let go") { stateLine.className = "state letgo"; stateLine.textContent = "let go"; }
+    else { stateLine.className = "state stopped"; stateLine.textContent = record.end; }
+    const title = document.createElement("div");
+    title.className = "name";
+    title.textContent = name;
+    const wallTotal = s.reduce((sum, step) => sum + step.wall_s, 0);
+    const recent = s.slice(-10).filter(step => step.wall_s > 0);
+    const perStep = recent.length ? recent.reduce((sum, step) => sum + step.wall_s, 0) / recent.length : 0;
+    const peak = s.reduce((m, step) => Math.max(m, step.force_n), 0);
+    const rows = [
+      ["E_d", h.law.instant_modulus_pa.toExponential(3) + " Pa, n " + h.law.exponent],
+      ["mesh", h.mesh.elements.join(",") + ", " + h.mesh.unknowns + " unknowns, wire r " + h.mesh.wire_radius_m * 1e3 + " mm"],
+      ["drop", h.velocity_m_per_s + " m/s, " + h.hammer_mass_kg * 1e3 + " g, " + h.time_step_s * 1e6 + " µs steps"],
+      ["steps", `${s.length - 1}, to ${last ? (last.time_s * 1e3).toFixed(3) : 0} ms`],
+      ["wall", `${(wallTotal / 60).toFixed(1)} min, ${perStep.toFixed(1)} s/step lately`],
+      ["peak so far", reference ? `${peak.toFixed(1)} N (Stulov ${reference.targets.peak_force_n.toFixed(1)})` : peak.toFixed(1) + " N"],
+    ];
+    if (!record.end && reference && last && perStep > 0) {
+      // Rough: Stulov's contact from first touch to letting go, plus the 20 force-free steps.
+      const endMs = Math.max(reference.time_ms[reference.time_ms.length - 1] + 0.1, last.time_s * 1e3);
+      const left = (endMs - last.time_s * 1e3) / (h.time_step_s * 1e3) * perStep;
+      rows.push(["time left", `about ${(left / 60).toFixed(0)} min (rough)`]);
+    }
+    rows.push(["commit", String(h.commit).slice(0, 12)]);
+    const table = document.createElement("table");
+    for (const [key, value] of rows) {
+      const tr = table.insertRow();
+      tr.insertCell().textContent = key;
+      tr.insertCell().textContent = value;
+    }
+    card.append(title, stateLine, table);
+    box.append(card);
+  }
+}
+
+function schedule() {
+  clearInterval(state.timer);
+  if (document.getElementById("auto").checked) state.timer = setInterval(refresh, 1000 * Number(document.getElementById("every").value));
+}
+document.getElementById("auto").addEventListener("change", schedule);
+document.getElementById("every").addEventListener("change", schedule);
+document.getElementById("now").addEventListener("click", refresh);
+document.getElementById("logEnergy").addEventListener("change", draw);
+refresh();
+schedule();
+</script>
+</body>
+</html>
