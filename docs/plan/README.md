@@ -5,7 +5,7 @@ The reference piano is built in milestones, each a few steps, each step one bran
 | Milestone | What it gives | Status |
 |---|---|---|
 | [1. The section, sourced](milestone-1.md) | The 2D section along middle C, ported from the prototype, then its string path, its frame and soundboard, its shell and its keys drawn from cited parameters: what the FEM studies need first | in progress |
-| [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | 2.1 done; 2.2 in review |
+| [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | 2.1 and 2.2 done; 2.3 in review |
 | [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1, 3.2 and 3.3 done; the rest later |
 
 ## Decisions
@@ -37,3 +37,7 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-10: the hammer is drawn on its swing in step 1.2,** ahead of the rest of the action, because the FEM studies swing it: square to the string at the strike, turned down about the flange's centre pin to the blow distance at rest.
 - **2026-12-09: original drawings only.** The section follows the layout of the Steinway Model M section in Igrec's *Pianos Inside Out*, but nothing is traced from it; the owner's scan of it is never committed.
 - **2026-12-12: the damper is designed round Igrec's regulation (step 2.2),** its head and felts by the agent (the owner's choice). It is a Steinway-style backaction: the underlever hinged on a flange on the tray, its top flange carrying the wire up through the guide rail, between middle C's unison and the next note's, to a head with trichord wedge felts. Lifting starts at half the hammer's blow, and the stop rail leaves 2 mm of free play with the key held down. The damper rises straight up, so a body can now lift as well as turn (`model/mechanism.py`).
+- **2026-12-12: the pedals get a step each:** sustain (2.3), sostenuto (2.4), soft pedal (2.5).
+- **2026-12-12: the lyre stands under the middle of the keyboard** (the owner's choice), between E4 and F4, as in a real grand, rather than being moved so the damper pedal sits under middle C. Its soft pedal is about under middle C, so that's the pedal the cut at middle C shows; the sustain pedal's chain shows in the 3D views.
+- **2026-12-12: the sostenuto's hold is played out, not remembered** (the owner's choice): a pose stays the same every time, so step 2.4 adds a second key slider, the key's depth when the pedal went down, rather than Blender remembering the order the sliders were dragged in.
+- **2026-12-12: the sustain pedal's travel is derived, not set (step 2.3):** its stop is placed where the pedal lifts the dampers as far as the key does (Igrec p. 180), and its free play is Igrec's 3-4 mm (p. 179); the travel follows from the levers' proportions, which are designs.

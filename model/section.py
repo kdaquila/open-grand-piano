@@ -7,9 +7,9 @@ anchors below and moves with it. Later steps replace the ported parts, system by
 shapes drawn from cited parameters.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from model import action, damper, placement, string_path
+from model import action, damper, pedals, placement, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, solids
@@ -71,16 +71,24 @@ AFTER: dict[str, tuple[str, ...]] = {
     "82": ("80", "73", "73B"),
     "73A": ("71",),
     "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN),
+    "88": pedals.DRAWN,
 }
 
 
 def parts(values: dict[str, float]) -> list[Part]:
     """Every part, in drawing order, with the string path drawn from the values (the Piano tab's
-    parameters, by key; any missing take their defaults) and the key pressed to the values' keyDepth
-    (mm at its touch point; 0, at rest, if missing), the action following it."""
+    parameters, by key; any missing take their defaults), the key pressed to the values' keyDepth (mm
+    at its touch point; 0, at rest, if missing), the action following it, and the sustain pedal pressed
+    to their sustainDepth (mm at its front; 0 if missing), the dampers following both."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     rig, pose = posed_rig(values)
-    drawn = string_path.parts(v, pose.swing) | action.parts(rig, pose) | damper.parts(rig, pose)
+    moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
+    drawn = (
+        string_path.parts(v, pose.swing)
+        | action.parts(rig, pose)
+        | damper.parts(rig, pose, pedals.tray(rig, pose))
+        | pedals.parts(rig, pose, moved)
+    )
     front = action.front_rail(rig)
     out: list[Part] = []
     for p in PORTED:
@@ -91,16 +99,17 @@ def parts(values: dict[str, float]) -> list[Part]:
 
 def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
     """The action's rig for the values (the string path's and anchors' parameters; any missing take
-    their defaults), and its pose at their keyDepth."""
+    their defaults), and its pose at their keyDepth and sustainDepth."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
     rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
-    return rig, action.pose(rig, values.get(KEY_DEPTH, 0.0))
+    return rig, replace(action.pose(rig, values.get(KEY_DEPTH, 0.0)), sustain=values.get(SUSTAIN_DEPTH, 0.0))
 
 
 BY_ID = {p.id: p for p in PORTED}
 KEYS = {p.key for p in string_path.PARAMS}
-KEY_DEPTH = "keyDepth"  # the Pose folder's slider: how far middle C's key is pressed
+KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
+SUSTAIN_DEPTH = "sustainDepth"  # and how far the sustain pedal is
 
 
 def anchor_offsets(values: dict[str, float]) -> dict[str, float]:

@@ -42,7 +42,7 @@ Where the boundaries fall depends on the piano's design, so the notes at each bo
 
 ## Parts
 
-Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it). This list must match the model's data (`model/section_parts.py` and `model/string_path.py`); `uv run piano check` compares them.
+Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`); `uv run piano check` compares them.
 
 ### Case
 
@@ -215,11 +215,20 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 87D | Lyre brace |  |
 | 87E | Pedal rod guide rail |  |
 | 88 | Pedal plate |  |
-| 88A | Pedal |  |
+| 88A | Damper pedal | Sustain pedal, right pedal |
+| 88A-M | Sostenuto pedal | Middle pedal |
+| 88A-L | Soft pedal | Una corda pedal, left pedal |
 | 88B | Pedal rest felt |  |
 | 88C | Pedal cup rubber boot |  |
+| 88C-M | Pedal cup rubber boot |  |
+| 88C-L | Pedal cup rubber boot |  |
+| 88D | Pedal pin |  |
 | 89 | Pedal rod |  |
+| 89-M | Pedal rod |  |
+| 89-L | Pedal rod |  |
 | 89A | Pedal rod nut |  |
+| 89A-M | Pedal rod nut |  |
+| 89A-L | Pedal rod nut |  |
 | 90 | Trapwork lever |  |
 | 90A | Trapwork spring |  |
 | 90B | Trapwork leather punching |  |
