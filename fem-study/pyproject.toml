@@ -3,6 +3,7 @@ name = "open-grand-piano-fem-study"
 version = "0.1.0"
 description = "The owner's hands-on finite-element study of piano physics, starting with one string."
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.15"
 dependencies = [
     "beartype==0.23.1",

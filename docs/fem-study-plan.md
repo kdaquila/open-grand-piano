@@ -9,7 +9,7 @@ The FEM study (`fem-study/`) is the owner's hands-on lane of the offline finite-
 - **Next:** for the owner to choose: step 3 (the modes) once the layout gives the side bearing, or work that doesn't wait for it, such as the felt law's drops against Stulov.
 
 ## Two lanes of offline FEM work
-- **The reference model** ([piano-lab's plan](https://github.com/kdaquila/piano-lab/blob/main/docs/plan/README.md), after its MVP) checks piano-lab's real-time engine. It's a baseline, never a sound to listen to.
+- **The reference model** ([the engine's plan](../engine/docs/plan/README.md), after its MVP) checks the real-time engine (`engine/`). It's a baseline, never a sound to listen to.
 - **This study** is the interactive lane. It aims as close to ground truth as is practical, and **listening is in scope**: one of its goals is to hear which modelling choices are audible through the signal chain. What it teaches may later feed the reference model or the engine; it isn't bound by the reference model's constraints (library, run time, the owner's machine).
 
 ## How we work
@@ -242,7 +242,7 @@ Each placeholder gets a sensitivity test; only values the polarisations or the s
 - **ParaView** on the owner's PC for 3D (snapshots, debugging); a published three.js page for quick looks on a phone.
 - **The spectra overlay:** spectra from several times, zoomable, against reference stick ladders (harmonic, stiff-string, longitudinal, and sums of partials for phantoms), with A − B between runs and a window-length slider. The owner's preferred view, read the way diffraction patterns are read against a reference card.
 - **Compact derived views:** energy per mode over time (best as a residual against the chosen fade, so only transferred energy shows), the polarisation ellipse's tilt and ellipticity every period, tension summaries, total energy.
-- **piano-lab's `analysis/`** (`npm run analyze`, in [piano-lab](https://github.com/kdaquila/piano-lab)) for spectrograms and per-note measurements, so FEM runs and piano-lab renders are measured alike.
+- **The engine's sound analysis, [`engine/analysis/`](../engine/analysis/)** (`npm run analyze`, run from `engine/`), for spectrograms and per-note measurements, so FEM runs and the engine's renders are measured alike.
 
 ### Rules
 - **Mechanical outputs are automatic; judgement is on demand.** Anything that needs pattern recognition (which peak is which partial, glide or inharmonicity curves built from peaks) is done by the owner or an agent looking at the raw spectra, not plotted automatically. A robust automatic tracker would be a project of its own.
@@ -263,6 +263,7 @@ A tour of these views with dummy data, which is a cartoon string and not predict
 8. **Audibility at middle C is open:** a glide of a few cents and phantoms 40–60 dB down may be at the edge of hearing. Settling that is part of the point.
 
 ## Later
+- **One measuring tool for the chain:** `engine/analysis/` becomes the sound analysis the FEM study and the engine share, so the ground truth and what it's compared with are measured by the same code (named when the engine moved in, 2026-12-12). Where it lives and how the FEM study calls it are open.
 - **Wound strings:** the instrument model stays a string with effective properties; a small slow 3D study of a few turns of core and winding, with contact, gives its stiffnesses, rotary inertia and losses. A whole wound string in 3D is out of reach. Whether that study uses our solver or a package (contact is where packages help most) is open.
 - **The bridge and the soundboard,** moving, and the losses into them.
 - **All three unison strings** under one hammer, coupled through the agraffe and the hammer.
