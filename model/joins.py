@@ -91,14 +91,23 @@ JOINS: list[Join] = [
     Join("107C", "107", "the prop's hinge screwed to the music rack"),
     Join("107A", "107", "the button set into the music rack"),
     Join("108B", "108A", "the lid prop hinge screwed to the short prop"),
-    # The pedals.
+    # The pedals: each of the three (the damper pedal's parts by the section's numbers, the others'
+    # with the pedal's place added, pedals.py) in the lyre box, and the damper pedal's trapwork.
     Join("87D", "87A", "the lyre brace bolted to the lyre post"),
-    Join("88A", "87B", "the pedal through its slot into the lyre box"),
-    Join("88A", "88", "the pedal through the pedal plate's slot"),
     Join("88B", "87B", "the pedal rest felt inside the lyre box"),
-    Join("88C", "88A", "the boot on the pedal's end"),
-    Join("89", "88C", "the pedal rod's foot in its boot"),
-    Join("89", "87E", "the pedal rod through the guide rail"),
+    Join("88D", "87B", "the pedal pins held in the lyre box"),
+    *(
+        join
+        for s in ("", "-M", "-L")
+        for join in (
+            Join(f"88A{s}", "87B", "the pedal through its slot into the lyre box"),
+            Join(f"88A{s}", "88", "the pedal through the pedal plate's slot"),
+            Join("88D", f"88A{s}", "the pedal pin through the pedal"),
+            Join(f"88C{s}", f"88A{s}", "the boot on the pedal's end"),
+            Join(f"89{s}", f"88C{s}", "the pedal rod's foot in its boot"),
+            Join(f"89{s}", "87E", "the pedal rod through the guide rail"),
+        )
+    ),
     Join("90", "92", "the trapwork lever in the block's slot"),
     Join("92A", "92", "the pivot pin through the trapwork block"),
     Join("92A", "90", "the pivot pin through the trapwork lever"),

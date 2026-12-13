@@ -29,8 +29,23 @@ Middle C's key and everything it moves, working as one mechanism. The key is pre
 - At the defaults the damper starts lifting with the hammer half way to the string, and has 2 mm of free play to the stop rail with the key held down.
 - `uv run piano check` passes, through the stroke; `uv run piano section --selftest` passes.
 
-## 2.3 The pedals
-- Sustain (the underlever tray lifts every damper), sostenuto (its rod catches the tabs of dampers already up), una corda (the action shifts so the hammer misses a string), each with a slider in the Pose folder.
+## 2.3 The sustain pedal
+- **The lyre, laid out:** it stands under the middle of the keyboard, between E4 and F4, as a grand's does, with three pedals 60 mm apart (design): the soft pedal on the left, about under middle C, so the cut at middle C passes through it; the sostenuto pedal beside it; the damper (sustain) pedal on the right. The lyre's box, posts, plate and blocks widen to hold them. The middle and left pedals, their boots, rods and nuts are drawn idle, as copies of the right pedal's parts (numbered with -M and -L), until steps 2.4 and 2.5.
+- **The chain** (`model/pedals.py`): the pedal turns on its pin in the lyre box; its back end lifts the pedal rod, whose nut pushes up the front of the trapwork lever, hinged at its back in its block under the key bed (Igrec pp. 76, 179). The lever lifts the pitman dowel (12 mm, through its hole in the key bed, p. 408), which turns the underlever tray up on its end pin. The tray carries the underlevers' flanges, and its felt lifts every underlever: the underlever rests on the key's end felt or the tray's felt, whichever lifts it more, or else hangs from the damper on the strings. Each part rests on the one below it until that pushes it: the tray on the pitman, the pitman on the lever, the lever on its hook.
+- **The regulation, hardcoded** to Igrec's figures: the pedal goes down 3.5 mm at its front before any damper lifts (3-4 mm, p. 179), which places the rod's nut; the tray rises 1.5 mm at its front before it lifts the underlever (1-1.5 mm, p. 186; the damper step's 2 mm becomes 1.5); held down, the pedal lifts the dampers as far as the key held down does (p. 180), which places the lever's stop felt against the key bed and so sets the pedal's travel (9.3 mm at the defaults). The wedges' tips then clear the strings by about 4 mm (at least 1.5 mm, p. 180). The pedal's pin and its proportions are designs; no source gives a grand pedal's travel.
+- **Redrawn:** the pedal pin (new, 88D); the rods and nuts, cut to reach the trapwork whatever the anchors; the lever's leathers on it; the hook, raised so the lever rests on its foot; the stop felt; the pitman dowel, cut to reach the tray's cushion. The trapwork sits behind the sustain pedal, so it shows in the 3D views, not in the cut at middle C; the tray reaches across to its pitman dowel.
+- **Pose:** a Sustain pedal depth slider (mm at its front, 0 to 15 mm: past the travel at any parameters' values, 6 to 10.5 mm, where the stop felt stops it) in the Pose folder, beside Key depth; both together work too. Blender turns the pedal, the lever and the tray and lifts the rod, the pitman and the damper as it drags. A **3D: pedals** view shows the lyre and the chain up to the dampers.
+- **The check:** the sustain pedal is pressed through its travel, alone and with the key held down, as well as the key through its stroke; nothing may overlap but the joins, and every posed part must be its rest shape moved with its body.
+
+**Acceptance checks**
+- At the defaults the pedal's free play is 3.5 mm, the tray's 1.5 mm, and the pedal held down lifts the damper as far as the key does.
+- `uv run piano check` passes, through both strokes; `uv run piano section --selftest` passes.
+
+## 2.4 The sostenuto pedal
+- The middle pedal turns the sostenuto rod, whose lip catches the tabs of dampers already up and holds them when their keys rise. A pose is the same every time, so the order of events is played out by a second key slider (the owner's choice, 2026-12-12): **Key depth when the sostenuto went down** (default 0). The key goes to that depth, the pedal goes down, then the key goes to Key depth; if the tab was up at the first depth, the damper stays up.
+
+## 2.5 The soft pedal (una corda)
+- The left pedal's trapwork shifts the key frame and action sideways, so the hammer misses one of middle C's three strings.
 
 ## Later
 - The key's touch weight from the parts' masses and the lead (downweight, upweight), once the parts are sourced.

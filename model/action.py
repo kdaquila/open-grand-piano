@@ -109,7 +109,9 @@ class Rig:
 @dataclass(frozen=True)
 class Pose:
     """The angles of a press to some depth: the key, the wippen, the jack and the repetition lever (on
-    the wippen), and the hammer's swing down from the strike (string_path's swing)."""
+    the wippen), and the hammer's swing down from the strike (string_path's swing). sustain is how far
+    the sustain pedal is pressed (mm at its front), which the action ignores and the pedals and damper
+    follow (pedals.py)."""
 
     depth: float
     key: float
@@ -117,6 +119,7 @@ class Pose:
     jack: float
     rep: float
     swing: float
+    sustain: float = 0.0
 
 
 # Geometry.

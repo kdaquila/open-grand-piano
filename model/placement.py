@@ -23,6 +23,11 @@ NOTE_SHARE = 13.9  # mm across the keyboard per note at middle C's agraffes (Ste
 SLICE: Band = (-1.5 * NOTE_SHARE, 1.5 * NOTE_SHARE)  # three notes: the inside's slice round middle C
 ONE_NOTE: Band = (-NOTE_SHARE / 2 + 0.5, NOTE_SHARE / 2 - 0.5)  # a moving part, 1 mm clear of the next
 BESIDE: Band = (ONE_NOTE[1] + 1.0, SLICE[1])  # beside middle C's note, towards the treble, 1 mm clear of it
+# The lyre stands under the middle of the keyboard, between E4 and F4 (design): its pedals PEDAL_PITCH
+# apart, so the soft (left) pedal is about under middle C.
+LYRE_Z = (shell.KEYS_BASS + shell.KEYS_TREBLE) / 2
+PEDAL_PITCH = 60.0  # mm between the pedals' middles (design)
+PEDAL_Z = {"left": LYRE_Z - PEDAL_PITCH, "middle": LYRE_Z, "right": LYRE_Z + PEDAL_PITCH}
 STRUT: Band = (9.2, SLICE[1])  # the plate's strut, 1 mm clear of middle C's treble tuning pin (design)
 CASE_INSIDE: Band = (shell.BASS_SIDE + shell.RIM + shell.INNER_RIM, shell.TREBLE_SIDE - shell.RIM - shell.INNER_RIM)
 CASE_OUTSIDE: Band = (shell.BASS_SIDE, shell.TREBLE_SIDE)
@@ -38,12 +43,19 @@ PER_NOTE = {"42", "42A"}  # middle C's let-off screw and button, which don't mov
 BANDS: dict[str, Band] = {
     "16": (-11.25, 11.25),  # middle C's white key top: a white key's share, 1 mm clear of the next
     "17": (8.0, 18.0),  # C sharp's black key top, beside it (estimate)
-    "88A": (-12.5, 12.5),  # a pedal (estimate)
-    "88B": (-12.5, 12.5),
-    "88C": (-12.5, 12.5),
-    "89": (-6.0, 6.0),  # its rod
-    "89A": (-6.0, 6.0),
-    "87B": (-60.0, 60.0),  # the lyre's box, between its posts (design)
+    # The lyre, wide enough for three pedals (design; the pedals themselves are placed in pedals.py).
+    "86": (LYRE_Z - 115.0, LYRE_Z + 115.0),
+    "87": (LYRE_Z - 115.0, LYRE_Z + 115.0),
+    "87B": (LYRE_Z - 110.0, LYRE_Z + 110.0),
+    "87C": (LYRE_Z - 113.0, LYRE_Z + 113.0),
+    "87E": (LYRE_Z - 85.0, LYRE_Z + 85.0),
+    "88": (LYRE_Z - 110.0, LYRE_Z + 110.0),
+    # The underlever tray, reaching across to the sustain pedal's pitman dowel (design), and its cushion
+    # over the dowel.
+    "49": (SLICE[0], PEDAL_Z["right"] + 15.0),
+    "49A": (SLICE[0], PEDAL_Z["right"] + 15.0),
+    "49B": (SLICE[0], PEDAL_Z["right"] + 15.0),
+    "51": (PEDAL_Z["right"] - 8.0, PEDAL_Z["right"] + 8.0),
     "1": CASE_OUTSIDE,  # the key bed, under the whole case
     "101": (-25.0, 25.0),  # a beam 50 mm wide (design)
     "67": KEYBOARD,  # the key slip and the fallboard, between the end blocks
@@ -72,7 +84,7 @@ SPAN_CASE = {"70", "70A", "83", "84", "85", "104", "104A", "104B", "102B", "105"
 # two posts and the braces behind them (design).
 FLANGE = 6.0  # the fallboard flange's thickness across (estimate)
 PIN_IN = 10.0  # how far the fallboard's pivot pin reaches into the fallboard (estimate)
-LYRE_SIDES: list[Band] = [(-60.0, -35.0), (35.0, 60.0)]
+LYRE_SIDES: list[Band] = [(LYRE_Z - 110.0, LYRE_Z - 85.0), (LYRE_Z + 85.0, LYRE_Z + 110.0)]
 COPIES: dict[str, list[Band]] = {
     "68": [(CASE_INSIDE[0], KEYBOARD[0]), (KEYBOARD[1], CASE_INSIDE[1])],
     "69B": [(KEYBOARD[0] - FLANGE, KEYBOARD[0]), (KEYBOARD[1], KEYBOARD[1] + FLANGE)],

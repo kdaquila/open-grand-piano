@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, damper, mechanism, section, string_path
+from model import action, damper, mechanism, pedals, section, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -16,7 +16,19 @@ TITLE = f"Section along {NOTE}"
 
 # Pose first: the slider played with most, and in view without scrolling the sidebar.
 SCHEMA: list[kit.SchemaEntry] = (
-    [["Pose", section.KEY_DEPTH, "Key depth, at its touch point", 0.0, 0.0, action.DIP, 0.1, "mm"]]
+    [
+        ["Pose", section.KEY_DEPTH, "Key depth, at its touch point", 0.0, 0.0, action.DIP, 0.1, "mm"],
+        [
+            "Pose",
+            section.SUSTAIN_DEPTH,
+            "Sustain pedal depth, at its front",
+            0.0,
+            0.0,
+            pedals.DEPTH_MAX,
+            0.1,
+            "mm",
+        ],
+    ]
     + [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS]
     + [[f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS]
 )
@@ -38,6 +50,7 @@ CAMERAS: kit.Cameras = {
     "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
     "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
+    "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -53,12 +66,14 @@ VIEW_PARTS: kit.ViewParts = {
     # The damper, and what it works with: the key, the hammer and the strings.
     "3D: damper": {p.id for p in section.PARTS if p.system == "dampers"}
     | {"15", "24", "22", "23", "46", "47", "48", "48A", "62"},
+    # The lyre and the sustain pedal's chain up to the dampers, with the key under them.
+    "3D: pedals": {p.id for p in section.PARTS if p.system in ("pedals", "dampers")} | {"15", "24", "62"},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 
 # The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
-POSE_KEYS = {section.KEY_DEPTH}
+POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH}
 SHELL = {dict(SYSTEMS)[key] for key in ("case", "lid", "legs")}  # the parts "Hide the case, lid, legs and floor" hides
 CAP_STEP = 0.0005  # mm between one part's cut and the next's (kit.solid_object), all just past z = 0
 PIVOT = "Pivot: "  # the pivots' object names: "Pivot: key", "Pivot: wippen" ...
@@ -75,7 +90,7 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
         root.children.link(c)
         collections[key] = c
     objects: dict[str, bpy.types.Object] = {}
-    rest = P.as_dict() | {section.KEY_DEPTH: 0.0}
+    rest = P.as_dict() | dict.fromkeys(POSE_KEYS, 0.0)  # drawn at rest; pose() then turns the pivots
     drawn = section.parts(rest)
     for i, part in enumerate(drawn):
         dy = moved[part.anchor]
@@ -120,7 +135,7 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
         e = bpy.data.objects.new(f"{PIVOT}{body}", None)
         e.empty_display_size = 0.005
         e["pivot"] = body
-        dy = moved["plate" if body == "hammer" else "keyboard"]
+        dy = moved[mechanism.BODY_ANCHOR[body]]
         e.location = kit.at(x, y + dy)
         c.objects.link(e)
         pivots[body] = e
@@ -135,7 +150,8 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
 
 def pose(values: dict[str, float]) -> None:
     """Turns the pivots to the pose the values give (the parameters the drawing was built with, and
-    the Pose sliders' values), and lifts the ones that rise straight up (the damper)."""
+    the Pose sliders' values), and lifts the ones that rise straight up (the damper, the pedal rod and
+    the pitman dowel)."""
     rig, p = section.posed_rig(values)
     lifts = mechanism.body_lifts(rig, p)
     for body, (_, angle) in mechanism.body_turns(rig, p).items():
@@ -164,6 +180,7 @@ def measure(P: kit.Params) -> kit.Report:
     rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
     derived.extend(action.report(rig))
     derived.extend(damper.report(rig))
+    derived.extend(pedals.report(rig))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:

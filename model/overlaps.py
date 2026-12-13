@@ -2,8 +2,9 @@
 isn't a declared join (joins.py), or if a declared join no longer overlaps; `--list` names every
 overlapping pair. Part of `uv run piano check`.
 
-The key is pressed too, through its stroke (STROKE, and either side of where the jack trips): at each
-depth the parts that have moved must still overlap nothing but their joins.
+The key is pressed too, through its stroke (STROKE, and either side of where the jack trips), and the
+sustain pedal through its own (PEDAL_STROKE, of its travel), alone and with the key held down: at each
+pose the parts that have moved must still overlap nothing but their joins.
 
 Two solids swept across the keyboard overlap where their bands overlap and their outlines in the
 section do. A solid drawn in plan (the rim, the lid, the back bottom) and one swept across the
@@ -23,7 +24,7 @@ from shapely import make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
-from model import action, mechanism, section
+from model import action, mechanism, pedals, section
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
@@ -31,6 +32,7 @@ from model.shapes import Loop, Solid, outlines
 
 EPS = 1e-6  # mm: bands closer than this touch
 STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths the check presses to
+PEDAL_STROKE = (0.2, 0.4, 0.6, 0.8, 1.0)  # of the sustain pedal's travel
 AREA_EPS = 0.01  # mm²: outlines sharing less than this (a 0.1 mm square) touch
 
 
@@ -87,39 +89,56 @@ def stroke_depths() -> list[float]:
     return sorted({*STROKE, trip - 0.01, trip + 0.01})
 
 
-def rigid_problems(rest: dict[str, Part], parts: list[Part], depth: float) -> list[str]:
+def poses() -> list[dict[str, float]]:
+    """The poses the check presses to: the key through its stroke, the sustain pedal through its own,
+    and the pedal again with the key held down."""
+    key = [{section.KEY_DEPTH: d} for d in stroke_depths()]
+    travel = pedals.travel()
+    pedal = [{section.SUSTAIN_DEPTH: f * travel} for f in PEDAL_STROKE]
+    return key + pedal + [{section.KEY_DEPTH: action.DIP} | p for p in pedal]
+
+
+def label(values: dict[str, float]) -> str:
+    key, pedal = values.get(section.KEY_DEPTH, 0.0), values.get(section.SUSTAIN_DEPTH, 0.0)
+    return " and ".join(
+        [f"the key at {key:.2f} mm"] * bool(key) + [f"the sustain pedal at {pedal:.2f} mm"] * bool(pedal)
+    )
+
+
+def rigid_problems(rest: dict[str, Part], parts: list[Part], values: dict[str, float]) -> list[str]:
     """Moving parts that aren't their rest shapes moved by their body's moves (mechanism.BODY): what
     Blender's pivots do, so the drawing posed there is the model's pose."""
-    rig = action.rig_of({}, 0.0)
-    moves = mechanism.body_moves(rig, action.pose(rig, depth))
+    rig, pose = section.posed_rig(values)
+    moves = mechanism.body_moves(rig, pose)
+    at = label(values)
     out: list[str] = []
     for p in parts:
         if p == rest[p.id]:
             continue
         body = mechanism.BODY.get(p.id)
         if body is None:
-            out.append(f"at {depth:.2f} mm: {p.id} {p.name} moves but rides on no body")
+            out.append(f"{at}: {p.id} {p.name} moves but rides on no body")
             continue
         want = [
             pt for s in rest[p.id].shapes for loop in outlines(mechanism.moved_shape(s, moves[body])) for pt in loop
         ]
         got = [pt for s in p.shapes for loop in outlines(s) for pt in loop]
         if len(want) != len(got) or any(math.dist(a, b) > 1e-6 for a, b in zip(want, got, strict=True)):
-            out.append(f"at {depth:.2f} mm: {p.id} {p.name} isn't its rest shape moved with the {body}")
+            out.append(f"{at}: {p.id} {p.name} isn't its rest shape moved with the {body}")
     return out
 
 
 def stroke_problems() -> list[str]:
-    """Overlaps that aren't declared joins, between a part that moves and any other, through the stroke;
-    and moving parts that don't move rigidly with their body."""
+    """Overlaps that aren't declared joins, between a part that moves and any other, through the
+    strokes; and moving parts that don't move rigidly with their body."""
     rest = {p.id: p for p in PARTS}
     out: list[str] = []
-    for depth in stroke_depths():
-        parts = section.parts({section.KEY_DEPTH: depth})
-        out += rigid_problems(rest, parts, depth)
+    for values in poses():
+        parts = section.parts(values)
+        out += rigid_problems(rest, parts, values)
         moving = {p.id for p in parts if p != rest[p.id]}
         out += [
-            f"at {depth:.2f} mm: {a.id} {a.name} overlaps {b.id} {b.name}"
+            f"{label(values)}: {a.id} {a.name} overlaps {b.id} {b.name}"
             for a, b in overlaps(parts, moving)
             if not joined(a.id, b.id)
         ]
@@ -149,8 +168,8 @@ def main() -> None:
     for line in found:
         print(f"  {line}")
     print(
-        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; the key pressed to "
-        f"{len(stroke_depths())} depths"
+        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; pressed to {len(poses())} poses (the key, "
+        "the sustain pedal, and both)"
     )
     if found:
         sys.exit(1)

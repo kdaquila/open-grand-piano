@@ -10,8 +10,10 @@ head's trichord wedge felts rest on the strings under the damper's own weight.
 Pressed slowly, the key's tail rises, and its end felt meets the underlever when the hammer is half
 way to the string (pp. 74, 181): from there on the underlever turns with the key, and the damper rises
 straight up with the top flange. With the key held down, the damper can still be lifted FREE_PLAY by
-hand before the underlever meets the damper stop rail (p. 178). The tray is drawn idle, TRAY_GAP under
-the underlever (p. 402); the sustain pedal lifts it in step 2.3.
+hand before the underlever meets the damper stop rail (p. 178). The underlever tray sits TRAY_GAP under
+the underlever (pp. 186, 402); the sustain pedal turns it up on its end pin (pedals.py), carrying the
+underlever's flange with it, and its felt lifts the underlever as the key's end felt does: the
+underlever rests on whichever lifts it more, or else hangs from the damper resting on the strings.
 
 Coordinates are the section's, in the keyboard anchor's frame as drawn; the head and its felts sit on
 the strings, so they hang from the plate anchor, and their points are moved by the two anchors'
@@ -31,7 +33,8 @@ from model.shapes import Band, Circle, Line, Point, Poly, Rect, Shape, outlines,
 # The regulation (Igrec, Pianos Inside Out, 2013).
 LIFT_AT = 0.5  # of the hammer's blow: the key catches the underlever about half way (pp. 74, 181)
 FREE_PLAY = 2.0  # mm: the damper lifted by hand, the key held down, before the stop rail; 1-3 mm (p. 178)
-TRAY_GAP = 2.0  # mm: the idle tray under the underlever, at the half-blow position (p. 402)
+TRAY_GAP = 1.5  # mm: the tray's travel at its front before it lifts the underlever, 1-1.5 mm (p. 186;
+# "about 2 mm", p. 402)
 WEDGE_BELOW = 0.5  # mm: the wedge felts' tips below the strings, "only slightly" (p. 183)
 FELT_WIDTH = 9.5  # mm: the wedge felt across the strings (Renner, as string_path's damperLength says)
 
@@ -159,31 +162,69 @@ def damper_of(rig: Rig) -> DamperRig:
     return damper_for(rig.v, rig.rel)
 
 
-def underlever_angle(d: DamperRig, key: float) -> float:
-    """The underlever resting on the damper's weight, or turned (front up) where the key end felt
-    pushes it."""
+def tray_pin(d: DamperRig) -> Point:
+    return (TRAY_PIN[0], d.bottom + TRAY_PIN[1])
+
+
+def tray_top(d: DamperRig) -> float:
+    """The tray's top, under its felt."""
+    return d.bottom - TRAY_GAP - TRAY_FELT
+
+
+def cushion(d: DamperRig) -> list[Point]:
+    """The tray's cushion over the pitman dowel, at rest: the pitman pushes its underside."""
+    return rect(PITMAN_X - 6.0, tray_top(d) - TRAY_THICK - 4.0, 12.0, 4.0)
+
+
+def under_moves(d: DamperRig, a: float, tray: float) -> action.Moves:
+    """The underlever turned by a on its centre pin, which the tray carries, turned by tray."""
+    return ((d.pin, a), (tray_pin(d), tray))
+
+
+@lru_cache(maxsize=1024)
+def underlever_angle(d: DamperRig, key: float, tray: float = 0.0) -> float:
+    """The underlever's turn on its centre pin (relative to the tray, turned by tray): as far front down
+    as the damper resting on the strings lets it, unless the key's end felt or the tray's felt lifts it
+    further."""
+    if key == 0.0 and tray == 0.0:
+        return 0.0
+    hold_y = d.hold[1]
     felt = end_felt(key)
     face = lift_face(d.bottom)
+    # The tray's felt, reaching down from its top so it can only lift the underlever, not pass it.
+    tray_felt = moved_loop(rect(TRAY_FRONT + 1.0, tray_top(d) - 40.0, 40.0, 40.0 + TRAY_FELT), ((tray_pin(d), tray),))
+    loop = underlever_loop(d.bottom)
 
-    def hits(a: float) -> bool:
-        return action.overlap(felt, moved_loop(face, ((d.pin, a),)))
+    def below_strings(a: float) -> bool:
+        return moved_loop([d.hold], under_moves(d, a, tray))[0][1] < hold_y - 1e-9
 
-    return 0.0 if not hits(0.0) else boundary(lambda a: not hits(a), 0.0, -30.0)[1]
+    def on_key(a: float) -> bool:
+        return action.overlap(felt, moved_loop(face, under_moves(d, a, tray)))
+
+    def on_tray(a: float) -> bool:
+        return action.overlap(tray_felt, moved_loop(loop, under_moves(d, a, tray)))
+
+    # Each is False with the underlever lifted high (-30) and True once it's let down too far (10); with
+    # the tray at rest, the damper on the strings leaves the underlever exactly as drawn.
+    rest = boundary(below_strings, -30.0, 10.0)[0] if tray else 0.0
+    return min(rest, *(boundary(f, -30.0, 10.0)[0] for f in (on_key, on_tray)))
 
 
 @dataclass(frozen=True)
 class DamperPose:
-    underlever: float
+    underlever: float  # its turn on its centre pin, relative to the tray
+    tray: float  # the tray's turn on its end pin
     lift: float
 
 
-def pose(rig: Rig, p: Pose) -> DamperPose:
-    """Where the press p leaves the damper. At rest, exactly as drawn."""
-    if p.key == 0.0:
-        return DamperPose(0.0, 0.0)
+def pose(rig: Rig, p: Pose, tray: float = 0.0) -> DamperPose:
+    """Where the press p, and the tray turned by tray (the sustain pedal's, pedals.py), leave the damper.
+    At rest, exactly as drawn."""
+    if p.key == 0.0 and tray == 0.0:
+        return DamperPose(0.0, 0.0, 0.0)
     d = damper_of(rig)
-    a = underlever_angle(d, p.key)
-    return DamperPose(a, lift_of(d, a))
+    a = underlever_angle(d, p.key, tray)
+    return DamperPose(a, tray, moved_loop([d.hold], under_moves(d, a, tray))[0][1] - d.hold[1])
 
 
 # The regulation, as met.
@@ -212,30 +253,39 @@ def report(rig: Rig) -> list[list[object]]:
     ]
 
 
-# The bodies a press moves: the underlever turns on its centre pin, the damper rises straight up.
+# The bodies a press moves: the tray turns on its end pin, carrying the underlever's flange; the
+# underlever turns on its centre pin, in the flange; the damper rises straight up.
 
 BODY: dict[str, str] = {
+    **{i: "tray" for i in ("49", "49B", "51", "52")},
     **{i: "underlever" for i in ("53", "53A")},
     **{i: "damper" for i in ("54", "55", "56", "58", "60", "61")},
 }
-BODY_PARENT: dict[str, str | None] = {"underlever": None, "damper": None}
+BODY_PARENT: dict[str, str | None] = {"tray": None, "underlever": "tray", "damper": None}
 
 
-def body_turns(rig: Rig, p: Pose) -> dict[str, tuple[Point, float]]:
-    """Each body's pin and its turn (degrees, anticlockwise) from rest: the damper doesn't turn."""
+def body_turns(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, tuple[Point, float]]:
+    """Each body's pin and its turn (degrees, anticlockwise) from rest, relative to its parent: the
+    damper doesn't turn."""
     d = damper_of(rig)
-    dp = pose(rig, p)
-    return {"underlever": (d.pin, dp.underlever), "damper": (d.hold, 0.0)}
+    dp = pose(rig, p, tray)
+    return {"tray": (tray_pin(d), dp.tray), "underlever": (d.pin, dp.underlever), "damper": (d.hold, 0.0)}
 
 
-def body_lifts(rig: Rig, p: Pose) -> dict[str, float]:
+def body_lifts(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, float]:
     """How far each body has risen straight up from rest (mm): only the damper does."""
-    return {"underlever": 0.0, "damper": pose(rig, p).lift}
+    return {"tray": 0.0, "underlever": 0.0, "damper": pose(rig, p, tray).lift}
 
 
-def body_moves(rig: Rig, p: Pose) -> dict[str, LiftMoves]:
-    turns, lifts = body_turns(rig, p), body_lifts(rig, p)
-    return {b: (turns[b], Lift(lifts[b])) for b in turns}
+def body_moves(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, LiftMoves]:
+    """Each body's moves from rest: its own, then its parent's."""
+    turns, lifts = body_turns(rig, p, tray), body_lifts(rig, p, tray)
+
+    def moves(body: str) -> LiftMoves:
+        parent = BODY_PARENT[body]
+        return (turns[body], Lift(lifts[body]), *(moves(parent) if parent else ()))
+
+    return {b: moves(b) for b in turns}
 
 
 # The parts.
@@ -298,20 +348,20 @@ def felt_place(rig: Rig) -> tuple[float, float, float]:
     return xd, max(ends) + r, min(ends) - r - WEDGE_BELOW
 
 
-def parts(rig: Rig, p: Pose) -> dict[str, Part]:
-    """The damper's parts, posed."""
+def parts(rig: Rig, p: Pose, tray: float = 0.0) -> dict[str, Part]:
+    """The damper's parts, posed: by the press p, and the tray turned by tray (pedals.py)."""
     v = dict(rig.v)
     d = damper_of(rig)
-    bodies = body_moves(rig, p)
-    under, damp = bodies["underlever"], bodies["damper"]
+    bodies = body_moves(rig, p, tray)
+    on_tray, under, damp = bodies["tray"], bodies["underlever"], bodies["damper"]
 
     def on(moves: LiftMoves, *shapes: Shape) -> tuple[Shape, ...]:
         return tuple(moved_part_shape(s, moves) for s in shapes)
 
     b = d.bottom
     top = b + UNDER_THICK
-    tray_top = b - TRAY_GAP - TRAY_FELT
-    tray_bottom = tray_top - TRAY_THICK
+    top_of_tray = tray_top(d)
+    tray_bottom = top_of_tray - TRAY_THICK
     fx, fl, fh = FLANGE
     gx, gy, gw, gh = GUIDE_RAIL
     xd, yd, tip = felt_place(rig)
@@ -322,7 +372,7 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     bend = gy + gh + BEND_UP
     wire = Line(((WIRE_X, top + 2.0), (WIRE_X, bend), attach), WIRE, "steel", z=WIRE_Z)
     s0, s1 = STOP_RAIL
-    spring = Line(action.zigzag((SPRING_X, tray_top), (SPRING_X, BELLY_UNDERSIDE - 3.0)), 1.6, "steel")
+    spring = Line(action.zigzag((SPRING_X, top_of_tray), (SPRING_X, BELLY_UNDERSIDE - 3.0)), 1.6, "steel")
     half = FELT_WIDTH / 2
     # Two wedges between middle C's three strings, clear of each by 0.4 mm.
     inner, outer = rig.g.r, string_path.UNISON - rig.g.r
@@ -349,17 +399,19 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
                    "its shape a design."),
         "53A": part("53A", on(under, Circle(560.0, b + UNDER_THICK / 2, 4.0, "lead")), "design", OWNER),
         "56": part("56", on(damp, Rect(fx - 4.5, top + 11.0, 5.0, 3.0, "brass")), "design",
-                   f"{OWNER}: the sostenuto rod catches it in step 2.3."),
-        "52": part("52", (Rect(UNDER_PIN_X - 7.0, tray_top, 14.0, d.pin[1] + 3.0 - tray_top, "maple"),), "design",
+                   f"{OWNER}: the sostenuto rod catches it in step 2.4."),
+        "52": part("52", on(on_tray, Rect(UNDER_PIN_X - 7.0, top_of_tray, 14.0, d.pin[1] + 3.0 - top_of_tray, "maple")),
+                   "design",
                    f"{OWNER}: screwed to the tray (the Steinway way, {PIO}, p. 405)."),
-        "49": part("49", (Rect(TRAY_FRONT, tray_bottom, TRAY_REAR - TRAY_FRONT, TRAY_THICK, "maple"),),
-                   f"{PIO}, p. 402",
-                   f"Idle, its felt {TRAY_GAP:.0f} mm under the underlever; its shape a design."),
+        "49": part("49", on(on_tray, Rect(TRAY_FRONT, tray_bottom, TRAY_REAR - TRAY_FRONT, TRAY_THICK, "maple")),
+                   f"{PIO}, pp. 186, 402",
+                   f"Its felt {TRAY_GAP} mm under the underlever (1-1.5 mm, p. 186; about 2 mm, p. 402); the "
+                   "sustain pedal turns it up; its shape a design."),
         "49A": part("49A", (Circle(TRAY_PIN[0], b + TRAY_PIN[1], 2.4, "steel"),), f"{PIO}, p. 405",
                     "Further back and lower than the underlever's centre pin; its place a design."),
-        "49B": part("49B", (Rect(TRAY_FRONT + 1.0, tray_top, 40.0, TRAY_FELT, "felt"),), "design",
+        "49B": part("49B", on(on_tray, Rect(TRAY_FRONT + 1.0, top_of_tray, 40.0, TRAY_FELT, "felt")), "design",
                     f"{OWNER}: under the underlever, in front of the tray spring."),
-        "51": part("51", (Rect(PITMAN_X - 6.0, tray_bottom - 4.0, 12.0, 4.0, "felt"),), "design",
+        "51": part("51", on(on_tray, Rect(PITMAN_X - 6.0, tray_bottom - 4.0, 12.0, 4.0, "felt")), "design",
                    f"{OWNER}: over the pitman dowel."),
         "50": part("50", (spring,), "design", f"{OWNER}: beside middle C's underlever."),
         "50A": part("50A", (Rect(SPRING_X - 6.0, BELLY_UNDERSIDE - 3.0, 12.0, 3.0, "felt"),), "design",
