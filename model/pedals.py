@@ -16,7 +16,7 @@ pitman on the lever, the lever on its hook.
 The regulation, hardcoded to Igrec's figures: the pedal goes down FREE_PLAY at its front before any
 damper lifts (3-4 mm, p. 179), which places the rod's nut; and held down it lifts the dampers as far
 as the key does (p. 180), which places the lever's stop felt and so sets the pedal's travel. The
-middle pedal works the sostenuto (sostenuto.py); the soft pedal is drawn idle until step 2.5.
+middle pedal works the sostenuto (sostenuto.py), and the left pedal the soft pedal (shift.py).
 
 Coordinates are the section's: the pedals and their rods in the floor's frame, the trapwork in the key
 bed's, the tray in the keyboard's (damper.py). The chain's turns and lifts don't depend on the anchors;
@@ -330,45 +330,25 @@ def parts(rig: Rig, p: Pose, moved: dict[str, float]) -> dict[str, Part]:
     # The rods reach the trapwork, which hangs from the key bed: their nuts are set FREE_PLAY below it.
     nut_x, nut_w, nut_h = NUT
     nut_top = ROD_LEATHER[1] + moved["keyBed"] - pr.nut_gap
-    for s, place in PEDALS.items():
-        if place == "middle":
-            continue  # the sostenuto's (sostenuto.py)
-        zc = z[place]
-        working = s == ""
-        rod = Line(((ROD_X, nut_top - nut_h), FOOT), ROD, "steel")
-        nut = Rect(nut_x, nut_top - nut_h, nut_w, nut_h, "steel", r=1.2)
-        idle = "" if working else "; idle until step 2.5"
-        out[f"88A{s}"] = part(
-            f"88A{s}",
-            on("sustainPedal", PEDAL) if working else (PEDAL,),
-            "design",
-            f"{OWNER}: the ported pedal, turning on its pin{idle}.",
-            "floor",
-            (zc - 12.5, zc + 12.5),
-        )
-        out[f"88C{s}"] = part(
-            f"88C{s}",
-            on("sustainPedal", BOOT) if working else (BOOT,),
-            "estimate",
-            "As ported.",
-            "floor",
-            (zc - 9.5, zc + 9.5),
-        )
-        out[f"89{s}"] = part(
-            f"89{s}",
-            on("sustainRod", rod) if working else (rod,),
-            "design",
-            f"{OWNER}: up to the trapwork lever{idle}.",
-            "floor",
-            (zc - 6.0, zc + 6.0),
-        )
-        if working:
-            out[f"89A{s}"] = part(f"89A{s}", on("sustainRod", nut), f"{PIO}, p. 179",
-                                  f"Set so the pedal goes down {FREE_PLAY} mm at its front before any damper lifts "
-                                  "(3-4 mm).", "floor", (zc - 6.0, zc + 6.0))  # fmt: skip
-        else:
-            out[f"89A{s}"] = part(f"89A{s}", (nut,), "design", f"{OWNER}: level with the damper pedal's{idle}.",
-                                  "floor", (zc - 6.0, zc + 6.0))  # fmt: skip
+    # The damper pedal (the others are the sostenuto's, sostenuto.py, and the soft pedal's, shift.py).
+    zc = z["right"]
+    rod = Line(((ROD_X, nut_top - nut_h), FOOT), ROD, "steel")
+    nut = Rect(nut_x, nut_top - nut_h, nut_w, nut_h, "steel", r=1.2)
+    out["88A"] = part(
+        "88A",
+        on("sustainPedal", PEDAL),
+        "design",
+        f"{OWNER}: the ported pedal, turning on its pin.",
+        "floor",
+        (zc - 12.5, zc + 12.5),
+    )
+    out["88C"] = part("88C", on("sustainPedal", BOOT), "estimate", "As ported.", "floor", (zc - 9.5, zc + 9.5))
+    out["89"] = part(
+        "89", on("sustainRod", rod), "design", f"{OWNER}: up to the trapwork lever.", "floor", (zc - 6.0, zc + 6.0)
+    )
+    out["89A"] = part("89A", on("sustainRod", nut), f"{PIO}, p. 179",
+                      f"Set so the pedal goes down {FREE_PLAY} mm at its front before any damper lifts (3-4 mm).",
+                      "floor", (zc - 6.0, zc + 6.0))  # fmt: skip
     bands = [(z[k] - 12.5, z[k] + 12.5) for k in PEDALS.values()]
     out["88B"] = part("88B", tuple(across(REST_FELT, *b) for b in bands), "estimate", "As ported.", "floor", bands[0])
     pins = [(z[k] - 16.0, z[k] + 16.0) for k in PEDALS.values()]

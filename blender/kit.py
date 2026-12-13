@@ -27,7 +27,7 @@ from bpy.app.handlers import persistent
 from mathutils import Vector
 
 from model.materials import MATERIALS
-from model.shapes import Solid, plan_cut
+from model.shapes import Solid, plan_cut, side_cut
 
 Vec3 = tuple[float, float, float]
 Colour = tuple[float, float, float, float]
@@ -223,6 +223,9 @@ def solid_object(
         if sol.plane == "xy":  # an outline in the section, swept across the keyboard
             verts.extend(at3(x, y, sol.lo) for x, y in sol.loop)
             verts.extend(at3(x, y, sol.hi) for x, y in sol.loop)
+        elif sol.plane == "zy":  # an outline drawn from the side, swept front to back
+            verts.extend(at3(sol.lo, y, z) for z, y in sol.loop)
+            verts.extend(at3(sol.hi, y, z) for z, y in sol.loop)
         else:  # an outline in plan, swept up
             verts.extend(at3(x, sol.lo, z) for x, z in sol.loop)
             verts.extend(at3(x, sol.hi, z) for x, z in sol.loop)
@@ -266,6 +269,10 @@ def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
         if sol.lo < z < sol.hi:
             out.append(list(range(len(verts), len(verts) + len(sol.loop))))
             verts.extend(at3(x, y, z) for x, y in sol.loop)
+    elif sol.plane == "zy":
+        for y0, y1 in side_cut(sol.loop, z):
+            out.append(list(range(len(verts), len(verts) + 4)))
+            verts.extend(at3(x, y, z) for x, y in ((sol.lo, y0), (sol.hi, y0), (sol.hi, y1), (sol.lo, y1)))
     else:
         for x0, x1 in plan_cut(sol.loop, z):
             out.append(list(range(len(verts), len(verts) + 4)))

@@ -26,7 +26,7 @@ from typing import Any, cast
 import bpy
 
 import kit
-from model import action, pedals, section, sostenuto
+from model import action, pedals, section, shift, sostenuto
 from model.section import PARTS, SYSTEMS, anchor_offsets
 
 
@@ -71,19 +71,19 @@ def part_objects() -> dict[str, bpy.types.Object]:
     return {str(o["part_id"]): o for o in objects if o.get("part_id") is not None}
 
 
-def positions() -> dict[str, tuple[float, float]]:
-    """The middle of each part's bounding box in the section's axes (mm), as drawn (posed by its
-    pivot, if it has one), by part number."""
+def positions() -> dict[str, tuple[float, float, float]]:
+    """The middle of each part's bounding box in the section's axes and across the keyboard (mm: x, y,
+    z), as drawn (posed by its pivot, if it has one), by part number."""
     view_layer = bpy.context.view_layer
     assert view_layer is not None
     view_layer.update()  # matrix_world is stale until the scene is evaluated
-    out: dict[str, tuple[float, float]] = {}
+    out: dict[str, tuple[float, float, float]] = {}
     for pid, o in part_objects().items():
         me = o.data
         assert isinstance(me, bpy.types.Mesh)
         pts = [o.matrix_world @ v.co for v in me.vertices]
-        ys, zs = [p.y / kit.MM for p in pts], [p.z / kit.MM for p in pts]
-        out[pid] = ((min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2)
+        xs, ys, zs = [p.x / kit.MM for p in pts], [p.y / kit.MM for p in pts], [p.z / kit.MM for p in pts]
+        out[pid] = ((min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2, (min(xs) + max(xs)) / 2)
     return out
 
 
@@ -99,20 +99,22 @@ def placed(r: "Results", values: dict[str, float], what: str) -> None:
     r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
 
 
-def expected(values: dict[str, float]) -> dict[str, tuple[float, float]]:
-    """Where the model puts each part: the middle of its solids' bounding box in the section's axes,
-    by part number."""
+def expected(values: dict[str, float]) -> dict[str, tuple[float, float, float]]:
+    """Where the model puts each part: the middle of its solids' bounding box in the section's axes and
+    across the keyboard, by part number."""
     moved = anchor_offsets(values)
-    out: dict[str, tuple[float, float]] = {}
+    out: dict[str, tuple[float, float, float]] = {}
     for p in section.parts(values):
-        pts: list[tuple[float, float]] = []
+        pts: list[tuple[float, float, float]] = []
         for sol in section.part_solids(p, moved[p.anchor]):
-            if sol.plane == "xy":
-                pts += sol.loop
-            else:  # drawn in plan: its x along the loop, swept from lo up to hi
-                pts += [(x, y) for x, _ in sol.loop for y in (sol.lo, sol.hi)]
-        xs, ys = [x for x, _ in pts], [y for _, y in pts]
-        out[p.id] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+            if sol.plane == "xy":  # swept across the keyboard from lo to hi
+                pts += [(x, y, z) for x, y in sol.loop for z in (sol.lo, sol.hi)]
+            elif sol.plane == "zy":  # drawn from the side, swept from lo back to hi
+                pts += [(x, y, z) for z, y in sol.loop for x in (sol.lo, sol.hi)]
+            else:  # drawn in plan, swept from lo up to hi
+                pts += [(x, y, z) for x, z in sol.loop for y in (sol.lo, sol.hi)]
+        mid = [(min(c) + max(c)) / 2 for c in zip(*pts, strict=True)]
+        out[p.id] = (mid[0], mid[1], mid[2])
     return out
 
 
@@ -137,6 +139,30 @@ def played(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
         setattr(group, sost, 0.0)
         r.check(kit.posed_values(scene).get(section.SOSTENUTO_HELD) == 0.0, f"{what}, the sostenuto up: still held")
         placed(r, kit.posed_values(scene), f"{what}, the sostenuto up")
+
+
+def soft(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Holds the soft pedal down and plays the key: the hammer, the key and the key frame shift towards
+    the treble by the shift, and the strings, the key bed and the case stay put."""
+    group = getattr(scene, kit.prop_name(drawing))
+    rest = positions()
+    try:
+        setattr(group, section.SOFT_DEPTH, shift.travel())
+        for depth in (0.0, action.DIP):
+            setattr(group, section.KEY_DEPTH, depth)
+            what = f"the soft pedal down, the key at {depth:g} mm"
+            placed(r, kit.posed_values(scene), what)
+            if depth == 0.0:
+                now = positions()
+                for pid in ("46", "15", "2"):  # the hammer head, the key and the key frame
+                    dz = now[pid][2] - rest[pid][2]
+                    r.check(abs(dz - shift.SHIFT) < 1e-3, f"{what}: {pid} slid {dz:.4f} mm, not {shift.SHIFT:.4f}")
+                for pid in ("62", "1", "68"):  # the string, the key bed and an end block
+                    r.check(now[pid] == rest[pid], f"{what}: {pid} moved")
+    finally:  # up again, so a crash here doesn't leave the rest of the test posed
+        setattr(group, section.KEY_DEPTH, 0.0)
+        setattr(group, section.SOFT_DEPTH, 0.0)
+    placed(r, kit.posed_values(scene), "the soft pedal up")
 
 
 def mesh_errors() -> list[str]:
@@ -379,6 +405,12 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
         played(r, drawing, scene)
     except Exception:
         r.crashed("the sostenuto, played")
+
+    print("Selftest: the soft pedal, played", flush=True)
+    try:
+        soft(r, drawing, scene)
+    except Exception:
+        r.crashed("the soft pedal, played")
 
     print("Selftest: Hide the case, lid, legs and floor", flush=True)
     try:

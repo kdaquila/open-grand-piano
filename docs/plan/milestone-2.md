@@ -55,7 +55,17 @@ Middle C's key and everything it moves, working as one mechanism. The key is pre
 - `uv run piano check` passes, through every stroke and sequence; `uv run piano section --selftest` passes.
 
 ## 2.5 The soft pedal (una corda)
-- The left pedal's trapwork shifts the key frame and action sideways, so the hammer misses one of middle C's three strings.
+- **How it works** (`model/shift.py`): the left pedal shifts the whole key frame towards the treble, the keys and the action riding on it, so each hammer misses its note's left string (Igrec pp. 74-75, 178). The frame is drawn across the keyboard between the end blocks, with room to slide, and slotted at the back where the pitman and sostenuto dowels come up through it; the dags that guide it stay put (p. 152).
+- **The chain** (designs, after p. 137): the pedal lifts its rod into a long lever under the key bed, behind the front legs, hinged at the bass end. Near its hinge a felt on the lever lifts the short arm of a crank pinned under the key bed; the crank's upright arm comes up through the key bed and pushes the frame's left end. At the treble end a sprung arm (the key frame return spring, p. 155) pushes the frame back, and a capstan over the lever stops it (p. 180). The lever, the crank and the spring turn across the keyboard, the first parts drawn from the side; the key frame slides.
+- **The regulation, hardcoded:** almost no free play at the pedal, 0.5 mm (p. 180), which places the rod's nut; the shift, 2.35 mm, half a note's share less the unison's spacing, which centres the head between middle C's left string and C♯'s, whatever the wire; the capstan where the frame has slid that far (the pedal's travel, 8.3 mm at the defaults). The hammer narrows to 12 mm so it fits (Decisions, 2026-12-12).
+- **New:** the soft pedal lever (90-L) with its leather, tip felt and stop capstan, its block (92-L), the key frame shift crank (93-L) and its bracket (93A-L), the key frame return spring (2A) and its bracket (2B). The left pedal, its boot, rod and nut (drawn idle since 2.3) now work.
+- **Pose:** a Soft pedal depth slider (mm at its front, 0 to 25 mm) under the others. A **3D: soft pedal** view looks up at the chain from the bass end, under the key bed.
+- **The check:** the soft pedal pressed through its travel, alone, with the key held down and with the sustain pedal; the key through its stroke with the soft pedal held down; and the soft pedal again with the keyboard anchor at its lowest and highest, where its chain reaches further or less far up to the frame (there the piano already overlaps at rest, as on main, so only overlaps the pedal makes count; each pose's solids now sit at its own anchors). Nothing may overlap but the joins, and every moving part must be its rest shape moved with its body, in 3D (now including the slide and the turns across the keyboard). Solids drawn from the side are checked against the others along the axis they share.
+
+**Acceptance checks**
+- Soft pedal down: the key frame, the keys and the action slide 2.35 mm towards the treble; the hammer clears middle C's left string and C♯'s left string by about 0.45 mm each; the strings, key bed and case stay put. Soft pedal up: everything returns.
+- The key plays as before with the soft pedal held down.
+- `uv run piano check` passes, through every stroke; `uv run piano section --selftest` passes.
 
 ## Later
 - The key's touch weight from the parts' masses and the lead (downweight, upweight), once the parts are sourced.

@@ -42,7 +42,7 @@ Where the boundaries fall depends on the piano's design, so the notes at each bo
 
 ## Parts
 
-Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle pedal's trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`); `uv run piano check` compares them.
+Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle and left pedals' trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`, `shift.py`); `uv run piano check` compares them.
 
 ### Case
 
@@ -95,6 +95,8 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | No. | Name | Also called |
 |---|---|---|
 | 2 | Key frame |  |
+| 2A | Key frame return spring |  |
+| 2B | Key frame return spring bracket |  |
 | 3 | Front rail |  |
 | 4 | Front key pin |  |
 | 5 | Front rail cloth punching |  |
@@ -233,19 +235,26 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 89A-L | Pedal rod nut |  |
 | 90 | Trapwork lever |  |
 | 90-M | Sostenuto rocker |  |
+| 90-L | Soft pedal lever | Shift lever |
 | 90A | Trapwork spring |  |
 | 90B | Trapwork leather punching |  |
 | 90B-M | Trapwork leather punching |  |
+| 90B-L | Trapwork leather punching |  |
 | 90C | Pitman dowel cushion leather |  |
+| 90C-L | Soft pedal lever tip felt |  |
 | 90D | Trapwork lever stop felt |  |
 | 90D-M | Trapwork lever stop felt |  |
+| 90D-L | Soft pedal lever stop capstan |  |
 | 91 | Trapwork hook |  |
 | 92 | Trapwork block |  |
 | 92-M | Sostenuto rocker bracket |  |
+| 92-L | Soft pedal lever block |  |
 | 92A | Trapwork pivot pin |  |
 | 92B | Trapwork washer |  |
 | 93 | Pitman dowel | Trapwork link |
 | 93-M | Sostenuto dowel | Sostenuto linking dowel |
+| 93-L | Key frame shift crank |  |
+| 93A-L | Key frame shift crank bracket |  |
 
 ### Legs
 

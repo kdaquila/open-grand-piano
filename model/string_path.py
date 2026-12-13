@@ -205,7 +205,9 @@ MAPLE_DENSITY = 0.60  # g/cm³, red (soft) maple at 12% moisture: SG 0.54 x 1.12
 FELT_DENSITY = 1.0  # g/cm³, hammer felt as pressed in a hammer (Stulov and Kartofelev)
 # For the 3D step (the section is cut through the middle, so these don't show in it yet, save the width's
 # part in the mass):
-HEAD_WIDTH = 12.7  # the head across the strings (1/2 inch; concert hammers are up to 12 mm, PIO p. 73)
+HEAD_WIDTH = 12.0  # the head across the strings: concert hammers are up to 12 mm (PIO p. 73), and the soft
+# pedal needs no more, so the shifted head clears the next note's left string too (shift.py)
+SHANK_WIDTH = 12.7  # the shank across the strings: the owner's square shank, 1/2 inch (shankThickness's default)
 MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
 KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
 KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
@@ -724,7 +726,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 # Across the keyboard: the hammer as wide as its head, the agraffe as its head, middle C's felts and
 # damper one note's share. The rest of the string path takes its system's slice (placement.py).
 ACROSS = {
-    "44": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
+    "44": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE, "62B": ONE_NOTE,
 }  # fmt: skip
