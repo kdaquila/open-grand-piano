@@ -7,6 +7,7 @@ An open, cited, parametric model of a grand piano: a 2D section now, a 3D model 
 - [docs/plan/](docs/plan/README.md): the roadmap and the next steps
 - [docs/glossary.md](docs/glossary.md): the one name for each part and term
 - [docs/fem-study-plan.md](docs/fem-study-plan.md): the FEM study (`fem-study/`), the owner's hands-on simulation lane, with its own environment and gate
+- [engine/CLAUDE.md](engine/CLAUDE.md): the real-time engine (`engine/`, on hold), with its own build, gate (`npm run check`, from `engine/`) and rules in `engine/.claude/rules/`
 
 ## The quality gate
 `uv run piano check` checks formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API) and validates the model's data. It must pass before work is handed over. It doesn't need Blender. `uv run piano section --selftest` must pass too. `piano check` also lints `fem-study/` with ruff (under its own settings); for work there, run `uv run pytest` and `uv run pyrefly check` from `fem-study/` as well.
