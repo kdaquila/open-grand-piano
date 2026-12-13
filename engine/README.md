@@ -9,7 +9,7 @@ The goal is a high-quality piano that's **free, for a large audience, with low f
 It's a hobby project, in early days. Today each key is a string with one mode: a pure tone that dies away like a struck note (long in the bass, short in the treble), played from a MIDI keyboard or a touch screen. The real engine at its simplest.
 
 ## Status
-Working on Milestone 1, decay: notes that die away like a piano's, and the tools to measure them. See [docs/plan](docs/plan/README.md) for the roadmap and current step.
+On hold during milestone 9 (closing the gaps), with step 9.4's rim work in progress on the branch `engine-parked-rim`. It resumes once the model and the FEM study give it targets. See [docs/plan](docs/plan/README.md) for the roadmap.
 
 ## Layout
 
