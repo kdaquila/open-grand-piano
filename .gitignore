@@ -3,6 +3,8 @@
 __pycache__/
 .ruff_cache/
 .mypy_cache/
+.pytest_cache/
+.hypothesis/
 
 # Blender files: a .blend is a proposal, never the design
 *.blend
@@ -11,6 +13,9 @@ __pycache__/
 # Renders and screenshots made while working (pictures that belong in the repo are added by name)
 *.png
 *.jpg
+
+# FEM study run outputs (meshes, snapshots, traces)
+fem-study/results/
 
 # Claude Code: personal settings and notes (shared settings, rules and CLAUDE.md are committed)
 .claude/settings.local.json
