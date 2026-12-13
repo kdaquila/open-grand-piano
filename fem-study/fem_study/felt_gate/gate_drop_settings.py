@@ -40,6 +40,13 @@ MAX_ENERGY_GAIN: float = 0.005
 MAX_TRAVEL_M: float = 1.2e-3
 MAX_TIME_S: float = 5e-3
 
+# Two more stop rules, on the step's answer being physical (2026-12-13, after a medium-mesh
+# drop converged into a felt node threaded through the wire): no surface node deeper than
+# this into the face (m; 4% of the wire's radius, where a node carrying 50 N sits about
+# 5 µm deep) or further than this across the y = 0 symmetry plane (m).
+MAX_OVERLAP_M: float = 20e-6
+MAX_MIRROR_CROSSING_M: float = 1e-6
+
 # Where each run writes its record as it steps, under a name with its start time
 # (git-ignored, so earlier tries stay to compare), and where the gate's record is kept
 # once a run ends by letting go (committed; the felt tests read it).

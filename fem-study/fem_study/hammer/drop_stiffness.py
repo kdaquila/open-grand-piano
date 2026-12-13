@@ -27,7 +27,8 @@ def drop_stiffness(
     travel w, and held components (slot = number of unknowns) drop out. Each surface node
     past the face adds its 3×3 contact block (face_contact_blocks.py). The same matrix as
     jax.hessian of drop_energy.py; downhill clamps each element's negative curvatures to zero
-    first (downhill_stiffnesses.py).
+    first (downhill_stiffnesses.py), and keeps only the wire contact's push, without its
+    softening round the wire (face_contact_blocks.py), so the whole is never negative.
     """
     u = drop_displacements(unknowns, model)
     elements = model.geometry.elements
@@ -54,6 +55,7 @@ def drop_stiffness(
         model.penalty_pa_per_m,
         face_height_m,
         model.face_radius_m,
+        downhill,
     )
     node_slots = np.asarray(model.slots)[np.asarray(model.contact_nodes)]
     rows = np.concatenate([rows, np.repeat(node_slots, 3, axis=1).ravel()])

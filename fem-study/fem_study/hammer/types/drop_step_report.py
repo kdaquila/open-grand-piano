@@ -36,3 +36,8 @@ class DropStepReport:
     newton_updates: int
     # Wall-clock time the step took, in seconds; 0 for the starting state.
     wall_s: float
+    # The deepest any surface node has passed into the face, and the furthest any has
+    # crossed the y = 0 symmetry plane, in metres: both should stay tiny (a few µm), or
+    # the step's answer isn't physical, whatever Newton says.
+    deepest_overlap_m: float
+    mirror_crossing_m: float

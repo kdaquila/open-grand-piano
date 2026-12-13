@@ -21,6 +21,7 @@ def drop_step(
     face_height_m: float,
     time_step_s: float,
     tolerance_n: float,
+    max_move_m: float = 25e-6,
 ) -> tuple[Float[np.ndarray, " unknowns"], int] | None:
     """One Newmark step's unknowns and its Newton updates, by minimising its potential.
 
@@ -37,9 +38,16 @@ def drop_step(
     update that at least halves the largest force left is taken as well. Far from the
     answer the felt can be squeezed so hard that the exact stiffness has negative
     curvature and its update points uphill; then the update is solved again with each
-    element's negative curvature clamped to zero (downhill_stiffnesses.py), which always
-    points downhill. A loud blow's first steps into the felt can take some 50 damped
+    element's negative curvature clamped to zero (downhill_stiffnesses.py) and the wire
+    contact's softening left out (face_contact_blocks.py), which always points downhill.
+    A loud blow's first steps into the felt can take some 50 damped
     updates before Newton's fast finish. Gives up (None) after 200 updates.
+    Two guards keep Newton near the physical answer. Each update is scaled down so no
+    unknown moves more than max_move_m (25 µm, about 4× the head's travel in a 5 µs step
+    at 1.3 m/s, ρ/20 of a 1 mm wire): unscaled, contact nodes roamed 100–450 µm per
+    update and converged into a false solution, threaded through the wire (2026-12-13).
+    And the "halves the force left" acceptance applies only if Φ hasn't risen beyond
+    roundoff, so Φ never climbs into another basin; it rose there twice before.
     Sources: Kane, Marsden, Ortiz and West, "Variational integrators and the Newmark
     algorithm" (2000); Nocedal and Wright, "Numerical Optimization" (2006),
     section 3.1.
@@ -64,6 +72,9 @@ def drop_step(
             stiffness = drop_stiffness(jnp.asarray(q), model, carried_pa, fraction, face, True)
             update = -np.asarray(spsolve((stiffness + inertia_matrix).tocsc(), residual))
             slope = float(residual @ update)
+        largest = float(np.max(np.abs(update)))
+        if largest > max_move_m:
+            update, slope = update * (max_move_m / largest), slope * (max_move_m / largest)
         alpha = 1.0
         while alpha > 1e-8:
             trial = q + alpha * update
@@ -73,7 +84,8 @@ def drop_step(
                 break
             pull = drop_gradient(jnp.asarray(trial), model, carried_pa, fraction, face)
             left = inertia * (trial - target) + np.asarray(pull, dtype=np.float64)
-            if float(np.max(np.abs(left))) <= 0.5 * float(np.max(np.abs(residual))):
+            halved = float(np.max(np.abs(left))) <= 0.5 * float(np.max(np.abs(residual)))
+            if halved and value <= start + 1e-12 * abs(start):
                 break
             alpha /= 2
         else:

@@ -241,6 +241,12 @@ function drawStatus(list, reference) {
       ["wall", `${(wallTotal / 60).toFixed(1)} min, ${perStep.toFixed(1)} s/step lately`],
       ["peak so far", reference ? `${peak.toFixed(1)} N (Stulov ${reference.targets.peak_force_n.toFixed(1)})` : peak.toFixed(1) + " N"],
     ];
+    if (s.length && s[0].deepest_overlap_m !== undefined) {
+      // The step's answer is physical only while these stay tiny (stop rules: 20 µm and 1 µm).
+      const deepest = s.reduce((m, step) => Math.max(m, step.deepest_overlap_m), 0);
+      const crossing = s.reduce((m, step) => Math.max(m, step.mirror_crossing_m), 0);
+      rows.push(["contact", `deepest ${(deepest * 1e6).toFixed(1)} µm into the wire (stop past 20); ${(crossing * 1e6).toFixed(2)} µm past the symmetry plane (stop past 1)`]);
+    }
     if (!record.end && reference && last && perStep > 0) {
       // Rough: Stulov's contact from first touch to letting go, plus the 20 force-free steps.
       const endMs = Math.max(reference.time_ms[reference.time_ms.length - 1] + 0.1, last.time_s * 1e3);

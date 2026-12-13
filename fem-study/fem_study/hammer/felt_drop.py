@@ -17,6 +17,9 @@ from fem_study.hammer.drop_start_velocities import drop_start_velocities
 from fem_study.hammer.drop_step import drop_step
 from fem_study.hammer.drop_stored_energy import drop_stored_energy
 from fem_study.hammer.face_force import face_force
+from fem_study.hammer.face_overlaps import face_overlaps
+from fem_study.hammer.mirror_overlaps import mirror_overlaps
+from fem_study.hammer.surface_points import surface_points
 from fem_study.hammer.types.drop_model import DropModel
 from fem_study.hammer.types.drop_step_report import DropStepReport
 
@@ -42,7 +45,8 @@ def felt_drop(
     enough, since on a coarse mesh the force can drop to zero between nodes while the
     felt is still squeezed. progress, if given, is called with the starting state and
     then after each step with a report (types/drop_step_report.py): speed, energies,
-    Newton updates and wall time besides the three returned. It may raise to stop a run
+    Newton updates, wall time and the contact's deepest overlap and symmetry crossing
+    besides the three returned. It may raise to stop a run
     going wrong.
     """
     law, dt = model.law, time_step_s
@@ -59,7 +63,10 @@ def felt_drop(
     times, travels, forces = [0.0], [0.0], [0.0]
     if progress is not None:
         kinetic = drop_kinetic_energy(masses, v)
-        progress(DropStepReport(0.0, 0.0, float(v[-1]), 0.0, kinetic, kinetic, kinetic, 0, 0.0))
+        start = DropStepReport(
+            0.0, 0.0, float(v[-1]), 0.0, kinetic, kinetic, kinetic, 0, 0.0, 0.0, 0.0
+        )
+        progress(start)
     touched, free_steps = False, 0
     while len(times) < 100_000:
         started = time.perf_counter()
@@ -85,9 +92,22 @@ def felt_drop(
             kinetic = drop_kinetic_energy(masses, v)
             relaxed = kinetic + drop_stored_energy(q, model, relaxed_share, face)
             whole = kinetic + drop_stored_energy(q, model, 1.0, face)
+            points = surface_points(u, model)
+            deepest = float(jnp.max(face_overlaps(points, face, model.face_radius_m)))
+            crossing = float(jnp.max(mirror_overlaps(points)))
             took = time.perf_counter() - started
             report = DropStepReport(
-                times[-1], travels[-1], float(v[-1]), force, kinetic, relaxed, whole, updates, took
+                times[-1],
+                travels[-1],
+                float(v[-1]),
+                force,
+                kinetic,
+                relaxed,
+                whole,
+                updates,
+                took,
+                deepest,
+                crossing,
             )
             progress(report)
         touched = touched or force > 0

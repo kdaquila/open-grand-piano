@@ -80,6 +80,7 @@ The gate only rules out a hammer that is grossly wrong or out of range, judged o
 - the force passes 3× Stulov's peak;
 - one step takes more than 60 Newton updates (a handful is normal; a loud blow's first steps can take about 50);
 - the hammer's relaxed energy rises more than 0.5% above its arrival energy (below);
+- a surface node sits more than 20 µm into the wire, or more than 1 µm past the quarter model's y = 0 symmetry plane: the step's answer isn't physical, whatever Newton says (added 2026-12-13, below);
 - as backstops, the head travels past 1.2 mm or the drop runs past 5 ms.
 
 **The hammer's energy** (decided 2026-12-13): the felt's memory makes its stored energy ambiguous, since its stress is (1 − γ)·q + H, a relaxed spring plus a remembered stress fading over τ₀. The record carries two bounds on the true total: the **relaxed energy** (kinetic + contact + (1 − γ)·ψ + the rate-free springs), a lower bound because the fading part's energy is never negative, and the **instant energy** (the same with the whole ψ), an upper bound. The stop rule and the gate's energy metric use the relaxed energy, which can't raise a false alarm; the instant energy is context, showing how much sits in the memory. A stored-energy function for Stulov's law in Simo's form exists only for special cases, so the energy is bounded, not pinned down.

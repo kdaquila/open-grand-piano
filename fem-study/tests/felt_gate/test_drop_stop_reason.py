@@ -7,7 +7,7 @@ from fem_study.hammer.types.drop_step_report import DropStepReport
 
 ARRIVAL_J = 0.03042
 STULOV_PEAK_N = 158.5
-HEALTHY = DropStepReport(4e-4, 0.5e-3, 0.3, 150.0, 0.002, 0.025, 0.4, 6, 18.0)
+HEALTHY = DropStepReport(4e-4, 0.5e-3, 0.3, 150.0, 0.002, 0.025, 0.4, 6, 18.0, 5e-6, 0.0)
 
 
 def test_a_healthy_step_runs_on() -> None:
@@ -21,6 +21,8 @@ def test_a_healthy_step_runs_on() -> None:
         (dataclasses.replace(HEALTHY, force_n=3.01 * STULOV_PEAK_N), "force"),
         (dataclasses.replace(HEALTHY, newton_updates=61), "Newton"),
         (dataclasses.replace(HEALTHY, relaxed_j=ARRIVAL_J * 1.0051), "energy"),
+        (dataclasses.replace(HEALTHY, deepest_overlap_m=20.1e-6), "into the face"),
+        (dataclasses.replace(HEALTHY, mirror_crossing_m=1.1e-6), "symmetry plane"),
         (dataclasses.replace(HEALTHY, travel_m=1.21e-3), "travel"),
         (dataclasses.replace(HEALTHY, time_s=5.01e-3), "time"),
     ],

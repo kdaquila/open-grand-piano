@@ -104,6 +104,8 @@ def stulov_like_record(path: Path, end: str) -> Path:
             "instant_j": arrival,
             "newton_updates": 5,
             "wall_s": 18.0,
+            "deepest_overlap_m": 5e-6,
+            "mirror_crossing_m": 0.0,
         }
         lines.append(json.dumps(step))
     lines.append(json.dumps({"kind": "end", "end": end}))
