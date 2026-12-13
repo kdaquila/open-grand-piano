@@ -3,7 +3,7 @@
 The FEM study (`fem-study/`) is the owner's hands-on lane of the offline finite-element work: a slow, high-accuracy simulation of piano strings, built together so the owner learns from it and shapes it. Its code follows [fem-study-style.md](fem-study-style.md). This file holds its goals, the decisions taken so far and why, and what we expect to learn.
 
 ## Two lanes of offline FEM work
-- **The reference model** ([plan](plan/README.md), after the MVP) checks piano-lab's real-time engine. It's a baseline, never a sound to listen to.
+- **The reference model** ([piano-lab's plan](https://github.com/kdaquila/piano-lab/blob/main/docs/plan/README.md), after its MVP) checks piano-lab's real-time engine. It's a baseline, never a sound to listen to.
 - **This study** is the interactive lane. It aims as close to ground truth as is practical, and **listening is in scope**: one of its goals is to hear which modelling choices are audible through the signal chain. What it teaches may later feed the reference model or the engine; it isn't bound by the reference model's constraints (library, run time, the owner's machine).
 
 ## How we work
@@ -37,6 +37,7 @@ A single middle C string (C4), struck by its hammer, gently and hard, so its non
 | 2026-12-09 | Beam became a Kirchhoff rod (no shear) | shear moves partial 30 by about 1 cent at 8.9 kHz, and the stiff-string formula we check against is the no-shear result |
 | 2026-12-09 | **Rod replaced by a 3D elastic solid** | fewest assumptions, as close to ground truth as practical; no rotation or director machinery to derive; the slow lane can afford it, and it becomes the reference other models are judged against |
 | 2026-12-09 | **Our own solver**, not an existing FEM package | a package hides the same choices (element, prestress, time integrator) and its default integrators damp or detune high partials; correctness rests on independent checks instead |
+| 2026-12-12 | **The FEM study moves into open-grand-piano**, with its history, from piano-lab's `reference-model` branch | it already takes its geometry from this repository (step 1.2c's string path, the hammer), so one repository keeps the dimensions and the simulation together. It stays its own uv project (Python 3.15, JAX), apart from the Blender tooling's Python 3.13 |
 | 2026-12-09 | **Realistic supports** | the wire continues past the agraffe and the bridge to the tuning and hitch pins, pressing on rigid shapes (agraffe edge, bridge top, bridge pins) with contact. Pinned or clamped ends are only used as idealised geometry in the same code, to check against the formula |
 | 2026-12-09 | **The agraffe becomes an elastic brass solid**, meshed like the wire: only its head (the block with the holes), held where it meets the collar; the collar and threaded shank are left out | brass is about half as stiff as the steel, and its give differs by direction (pressing, sliding, the thin walls between holes). That difference sets the polarisations' splitting, so it matters even though its direct effect on pitch is about 0.2 cents. A contact law alone would capture only the pressing direction |
 | 2026-12-09 | **Middle C's wire goes through the agraffe's middle hole first**; an outer hole later, as a comparison | the middle hole is the cleanest baseline (brass on both sides); an outer hole adds a one-sided wall and probably a bigger sideways fan, a deliberate test of how much those asymmetries change the polarisations |
@@ -87,7 +88,7 @@ A single middle C string (C4), struck by its hammer, gently and hard, so its non
 - **Watch for:** bending locking (checked by convergence to the stiff-string formula), and aliasing when the output is thinned to audio rate (filtered first).
 
 ### Support geometry
-**From open-grand-piano, step 1.2c (PR 4).** These supersede the placeholders below wherever they overlap; sources are in that repo's docs/research/c4-shopping-list.md.
+**From open-grand-piano, step 1.2c (PR 4).** These supersede the placeholders below wherever they overlap; sources are in [research/c4-shopping-list.md](research/c4-shopping-list.md).
 - **Agraffe:**
   - The counter-bearing is 7 mm above the plate, level with the hole, so the wire turns 1.48° down onto the hole's **top**, about 19.2 N at 741 N.
   - The hole is 1.4 mm across (a design; a 1.40 mm cleaning cord is sold), countersunk at 90° to 2.0 mm on both faces, and 10.5 mm long along the string (an estimate).
@@ -234,7 +235,7 @@ Each placeholder gets a sensitivity test; only values the polarisations or the s
 - **ParaView** on the owner's PC for 3D (snapshots, debugging); a published three.js page for quick looks on a phone.
 - **The spectra overlay:** spectra from several times, zoomable, against reference stick ladders (harmonic, stiff-string, longitudinal, and sums of partials for phantoms), with A − B between runs and a window-length slider. The owner's preferred view, read the way diffraction patterns are read against a reference card.
 - **Compact derived views:** energy per mode over time (best as a residual against the chosen fade, so only transferred energy shows), the polarisation ellipse's tilt and ellipticity every period, tension summaries, total energy.
-- **`analysis/`** (`npm run analyze`) for spectrograms and per-note measurements, so FEM runs and piano-lab renders are measured alike.
+- **piano-lab's `analysis/`** (`npm run analyze`, in [piano-lab](https://github.com/kdaquila/piano-lab)) for spectrograms and per-note measurements, so FEM runs and piano-lab renders are measured alike.
 
 ### Rules
 - **Mechanical outputs are automatic; judgement is on demand.** Anything that needs pattern recognition (which peak is which partial, glide or inharmonicity curves built from peaks) is done by the owner or an agent looking at the raw spectra, not plotted automatically. A robust automatic tracker would be a project of its own.
