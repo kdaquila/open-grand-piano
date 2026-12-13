@@ -1,0 +1,8 @@
+# Normalise line endings: LF in the repository and working tree, so ruff and diffs agree on every
+# machine.
+* text=auto eol=lf
+
+# Pictures, textures and HDRIs are exact bytes.
+*.jpg binary
+*.png binary
+*.exr binary
