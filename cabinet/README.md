@@ -22,7 +22,7 @@ Everything runs through uv, from any folder in the repository:
 | Command | What it does |
 |---|---|
 | `uv run cabinet grand` | Opens the short grand in Blender (see [The Blender models](#the-blender-models)) |
-| `uv run cabinet grand --selftest` | Tests the model and its Piano tab in Blender, headless and in a window driven by simulated input (see [The self-test](#the-self-test)) |
+| `uv run cabinet grand --selftest` | Tests the model and its Piano tab in Blender, headless (see [The self-test](#the-self-test)) |
 | `uv run cabinet check` | The quality gate: formatting (checked, never changed), lint (ruff) and a strict type check (mypy) against stubs of Blender's API. Blender isn't needed |
 | `uv run cabinet format` | Reformats the Python with ruff |
 
@@ -125,24 +125,16 @@ The models are written in the three.js models' coordinates (x across, y up, z to
 For agents, the same command runs headless (the options are listed in [main.py](models/main.py)): `--report` prints the derived dimensions and the checks, `--render out.png --view player` renders a still (with Cycles, or `--engine eevee` for a quick preview), `--set key=value` and `--state lid=open` set parameters and switches, `--save out.blend` saves the scene, and `uv run cabinet grand my-idea.blend --inspect` lists a saved file's changes. Blender isn't part of `uv run cabinet check`; the self-test (below) is the check that needs it.
 
 ### The self-test
-`uv run cabinet grand --selftest` runs Blender twice and fails on any failed check, or on any error or warning Blender prints (Blender reports a broken callback or a panel naming a missing property in its console and carries on):
-- **Headless:**
-  - Every view switch and finish, each checked by posing again: nothing may move.
-  - The scene renders with Cycles, denoised in stills and in the Rendered view, and the Checks panel starts folded.
-  - Every layered material has its layers' masks and a Value node for each of its sliders, and its panel sits inside the folded Materials panel.
-  - Every parameter at its minimum and at its maximum. Each build must finish with no mesh Blender had to repair, no coordinates that aren't numbers and no faces of no area. A material slider must also reach its material at once, before any rebuild, and still hold after one.
-  - Rebuild, Reset parameters and the camera buttons.
-  - Every panel drawn against a stand-in layout that checks each property, operator, icon and argument against what Blender declares.
-  - An `--inspect` round trip through a saved file: an unedited copy shows no differences, and an edited one exactly its edits.
-- **In a window, driven by simulated input** (`--enable-event-simulate`, as Blender's own UI tests do; the window opens for about 20 seconds and closes itself):
-  - Each switch is found in the Piano tab (`WindowManager.try_activate_rna_button`), turned through all its choices with Ctrl+wheel and reset with Backspace.
-  - Show wall is clicked, then undone with Ctrl+Z.
-  - Rebuild and Reset parameters run from the F3 search, and the Rebuild is undone.
-  - The camera buttons look through each camera.
-  - Ctrl+Z, pressed 30 times, must still leave the piano there.
-  - Screenshots go to `%TEMP%\piano-lab-cabinet-selftest`.
+`uv run cabinet grand --selftest` runs Blender headless (no window opens) and fails on any failed check, or on any error or warning Blender prints (Blender reports a broken callback or a panel naming a missing property in its console and carries on):
+- Every view switch and finish, each checked by posing again: nothing may move.
+- The scene renders with Cycles, denoised in stills and in the Rendered view, and the Checks panel starts folded.
+- Every layered material has its layers' masks and a Value node for each of its sliders, and its panel sits inside the folded Materials panel.
+- Every parameter at its minimum and at its maximum. Each build must finish with no mesh Blender had to repair, no coordinates that aren't numbers and no faces of no area. A material slider must also reach its material at once, before any rebuild, and still hold after one.
+- Rebuild, Reset parameters and the camera buttons.
+- Every panel drawn against a stand-in layout that checks each property, operator, icon and argument against what Blender declares.
+- An `--inspect` round trip through a saved file: an unedited copy shows no differences, and an edited one exactly its edits.
 
-The panels' folded parameter sections aren't opened in the window test (Blender has no handle on a panel's header), so their sliders are covered by the headless half.
+There's no test in a window, since a Blender window takes a place on the owner's screen (as for the reference piano). What only a window could check (a switch turned with Ctrl+wheel, Show wall clicked and undone, the F3 search, a long undo) gets a throwaway script when a problem calls for one, run once and deleted.
 
 Not carried over from the three.js model, all cosmetic: the 1 mm rounding on box edges, the drawn plugin screen on the phone and tablet (now switched off: dark glass) and the staves on the sheet music (now plain pages).
 
