@@ -17,7 +17,17 @@ Middle C's key and everything it moves, working as one mechanism. The key is pre
 - `uv run piano check` passes, through the stroke; `uv run piano section --selftest` passes.
 
 ## 2.2 The damper
-- The key end felt lifts the underlever from about half the hammer's blow (Igrec pp. 181, 183); the damper wire runs up through its guide rail to the head; the damper stop rail limits the lift.
+- **The chain** (`model/damper.py`): a Steinway-style backaction (Igrec p. 74). The underlever is hinged at its back on a flange screwed to the underlever tray, which is hinged to the belly rail; it reaches forward over the key's tail. Its top flange is pinned to it and carries the damper wire, which runs straight up through its bushing in the guide rail (on the front belly rail), then bends to the head. The wire passes between middle C's unison and the next note's, so it lies off middle C's plane. The head's trichord wedge felts rest on the strings under the damper's weight.
+- **A slow press:** the key's tail rises; its end felt meets the underlever with the hammer half way to the string; from there the underlever turns with the key and the damper rises straight up with the top flange. The key held down lifts it about 5.5 mm.
+- **The regulation, hardcoded** to Igrec's figures: lifting starts at half the hammer's blow (pp. 74, 181); with the key held down the damper can still be lifted 2 mm by hand before the underlever meets the stop rail (1-3 mm, p. 178); the idle tray sits 2 mm under the underlever (p. 402); the wedges' tips just below the strings (p. 183); the felt 9.5 mm wide (Renner). The underlever is placed to meet the first, the stop rail the second.
+- **Redrawn** (designs): the underlever, its lead and flange; the top flange, wire, wire screw and sostenuto tab (on the top flange; the rod catches it in 2.3); the guide rail and stop rail; the head and felts (the head a plain block over its felt, the owner's choice that the agent design it); the tray, its pin, felt, cushion, spring and punching, idle until 2.3. The damper's place along the string is still the damperAt parameter. The sostenuto rod and its bracket stay as ported until 2.3.
+- **Bodies that lift:** the damper rises straight up, so the bodies (`model/mechanism.py`: the action's and the damper's) can lift as well as turn; Blender lifts the damper's pivot as the Key depth bar drags.
+- **Views:** a **Damper** section view, and **3D: damper**, which shows the damper with the key, hammer and strings, the wire and wedges included.
+- **The check:** the key pressed through its stroke now lifts the damper too, and nothing may overlap but the joins; the self-test checks every posed part, the damper's included.
+
+**Acceptance checks**
+- At the defaults the damper starts lifting with the hammer half way to the string, and has 2 mm of free play to the stop rail with the key held down.
+- `uv run piano check` passes, through the stroke; `uv run piano section --selftest` passes.
 
 ## 2.3 The pedals
 - Sustain (the underlever tray lifts every damper), sostenuto (its rod catches the tabs of dampers already up), una corda (the action shifts so the hammer misses a string), each with a slider in the Pose folder.

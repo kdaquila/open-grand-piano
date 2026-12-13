@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, section, string_path
+from model import action, damper, mechanism, section, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -32,10 +32,12 @@ CAMERAS: kit.Cameras = {
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
     "Hammer and string": (430.0, 812.0, 270.0),
     "String path and hammer": (950.0, 818.0, 1500.0),
+    "Damper": (545.0, 795.0, 330.0),
     "Pedals": (500.0, 330.0, 1150.0),
     "3D: whole piano": kit.Look((-1900.0, 2300.0, -2300.0), (1250.0, 650.0, 0.0), 30.0),
     "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
+    "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -48,6 +50,9 @@ VIEW_PARTS: kit.ViewParts = {
     # Inside the case: every part but the lid's (the lid, its props, the music desk), which would hide it.
     "3D: middle C's slice": {p.id for p in section.PARTS if p.system != "lid"},
     "3D: hammer and strings": {p.id for p in section.PARTS if p.system != "lid"},
+    # The damper, and what it works with: the key, the hammer and the strings.
+    "3D: damper": {p.id for p in section.PARTS if p.system == "dampers"}
+    | {"15", "24", "22", "23", "46", "47", "48", "48A", "62"},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
@@ -104,14 +109,14 @@ FLOOR = Solid("xz", [(-1500.0, -2600.0), (3600.0, -2600.0), (3600.0, 2600.0), (-
 
 
 def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: dict[str, bpy.types.Object]) -> None:
-    """An empty at each moving body's pin (action.BODY), nested as the bodies ride on each other, with
-    the body's parts fixed to it (or to their parent part, which is)."""
+    """An empty at each moving body's pin (mechanism.BODY), nested as the bodies ride on each other,
+    with the body's parts fixed to it (or to their parent part, which is)."""
     rig, rest = section.posed_rig(values)
     moved = section.anchor_offsets(values)
     c = bpy.data.collections.new("Pivots")
     root.children.link(c)
     pivots: dict[str, bpy.types.Object] = {}
-    for body, ((x, y), _) in action.body_turns(rig, rest).items():
+    for body, ((x, y), _) in mechanism.body_turns(rig, rest).items():
         e = bpy.data.objects.new(f"{PIVOT}{body}", None)
         e.empty_display_size = 0.005
         e["pivot"] = body
@@ -119,10 +124,10 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
         e.location = kit.at(x, y + dy)
         c.objects.link(e)
         pivots[body] = e
-    for body, parent in action.BODY_PARENT.items():
+    for body, parent in mechanism.BODY_PARENT.items():
         if parent:
             fix_to(pivots[body], pivots[parent])
-    for pid, body in action.BODY.items():
+    for pid, body in mechanism.BODY.items():
         obj = objects.get(pid)
         if obj is not None and obj.parent is None:
             fix_to(obj, pivots[body])
@@ -130,12 +135,14 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
 
 def pose(values: dict[str, float]) -> None:
     """Turns the pivots to the pose the values give (the parameters the drawing was built with, and
-    the Pose sliders' values)."""
+    the Pose sliders' values), and lifts the ones that rise straight up (the damper)."""
     rig, p = section.posed_rig(values)
-    for body, (_, angle) in action.body_turns(rig, p).items():
+    lifts = mechanism.body_lifts(rig, p)
+    for body, (_, angle) in mechanism.body_turns(rig, p).items():
         e = bpy.data.objects.get(f"{PIVOT}{body}")
         if e is not None:
             e.rotation_euler = (math.radians(angle), 0.0, 0.0)  # the section's anticlockwise: about Blender's x
+            e.delta_location = (0.0, 0.0, lifts[body] * kit.MM)  # up: Blender's z
 
 
 def fix_to(obj: bpy.types.Object, parent: bpy.types.Object) -> None:
@@ -154,7 +161,9 @@ def measure(P: kit.Params) -> kit.Report:
     for a in ANCHORS:
         derived.append([f"{a.label}, above the floor", drawn_height(a.key) + moved[a.key], "mm"])
     derived.extend(string_path.measured(values))
-    derived.extend(action.report(action.rig_of(values, moved["plate"] - moved["keyboard"])))
+    rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
+    derived.extend(action.report(rig))
+    derived.extend(damper.report(rig))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:
