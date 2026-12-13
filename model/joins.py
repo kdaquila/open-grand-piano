@@ -86,9 +86,7 @@ JOINS: list[Join] = [
     Join("75", "73", "the plate bolt through the plate"),
     Join("79", "80A", "the bridge pin driven into the bridge cap"),
     Join("62", "79", "the string turned round its bridge pins (drawn square, so its turns cut their corners)"),
-    Join(
-        "82", "81", "the rib glued under the soundboard; drawn flat on top, so it's let into the board where it slopes"
-    ),
+    Join("82", "81", "the rib glued under the soundboard, flush at middle C's cut; let in a little where it slopes"),
     Join("76", "100A", "the plate support dowel set into the inner rim"),
     Join("76", "81", "the plate support dowel through its hole in the soundboard"),
     # The lid and the music desk.

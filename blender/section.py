@@ -73,7 +73,7 @@ CAMERAS: kit.Cameras = {
 VIEW_PARTS: kit.ViewParts = {
     "String path and hammer": {
         "44", "45", "46", "47", "48", "48A", "62", "62A", "62B", "63", "64", "71", "73", "73B", "77", "79", "80",
-        "81", "82",
+        "80A", "81", "82",
     },
     # Inside the case: every part but the lid's (the lid, its props, the music desk), which would hide it.
     "3D: middle C's slice": {p.id for p in section.PARTS if p.system != "lid"},

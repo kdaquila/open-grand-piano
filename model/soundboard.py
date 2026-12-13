@@ -14,7 +14,7 @@ import math
 from model import shell
 from model.placement import PLATE_TAIL, SLICE, clipped, clipped_before, rim_inside
 from model.section_types import Part
-from model.shapes import Plan, Point, Poly
+from model.shapes import Plan, Point, Poly, plan_cut
 
 STEINWAY_UK = "Steinway & Sons UK, Model D-274, steinway.co.uk/?p=1831 (read 2026-12-13)"
 BOUTILLON = (
@@ -90,11 +90,13 @@ def ribs(bridge_x: float) -> tuple[Plan, ...]:
         pts = clipped_before(list(clipped(corners, FRONT)), RIM_FACE)  # short of the inner rim
         if len(pts) < 3 or area(pts) < RIB_MIN:
             continue
-        xs = [x for x, _ in pts]
-        # Flat on top, at the board's underside where it is highest over the rib; where the board slopes,
-        # the rib is let into it (a join, joins.py), as a rib glued to a tapered board is planed to fit.
-        reach = (min(xs), max(xs))
-        y = max(underside(x) for x in (*reach, *(k for k in (FRONT + TAPER, END - TAPER) if reach[0] < k < reach[1])))
+        # Flat on top, at the board's underside where it's highest along middle C's cut through the rib, so
+        # the section shows it glued flush; across the slice the sloping board leaves it let in a little at
+        # one end and short of the board at the other (about 1 mm at most; a join, joins.py).
+        cut = plan_cut(pts) or [(min(x for x, _ in pts), max(x for x, _ in pts))]
+        reach = (min(a for a, _ in cut), max(b for _, b in cut))
+        kinks = (k for k in (FRONT + TAPER, END - TAPER) if reach[0] < k < reach[1])
+        y = max(underside(x) for x in (*reach, *kinks))
         out.append(Plan(pts, y - RIB_HEIGHT, y, "spruce"))
     return tuple(out)
 

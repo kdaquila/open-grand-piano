@@ -64,6 +64,8 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             found.append(f"{where}: no source (write 'estimate' if it has none)")
         if not p.shapes:
             found.append(f"{where}: no shapes")
+        elif not any(isinstance(s, Side) or outlines(s) for s in p.shapes):
+            found.append(f"{where}: nothing of it in middle C's cut (a plan shape must cross it, unless another does)")
         for i, s in enumerate(p.shapes):
             if s.m not in MATERIALS:
                 found.append(f"{where}, shape {i + 1}: no material {s.m!r}")
