@@ -9,10 +9,10 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, damper, pedals, placement, sostenuto, string_path
+from model import action, damper, mechanism, pedals, placement, shift, sostenuto, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Band, Solid, solids
+from model.shapes import Band, Solid, slid, solids
 
 __all__ = [
     "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "counts",
@@ -71,7 +71,8 @@ AFTER: dict[str, tuple[str, ...]] = {
     "82": ("80", "73", "73B"),
     "73A": ("71",),
     "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN, *sostenuto.DRAWN_ROD),
-    "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK),
+    "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK, *shift.DRAWN_TRAPWORK),
+    "2": shift.DRAWN_FRAME,
 }
 
 
@@ -81,7 +82,8 @@ def parts(values: dict[str, float]) -> list[Part]:
     at its touch point; 0, at rest, if missing), the action following it, the sustain pedal pressed
     to their sustainDepth and the sostenuto pedal to their sostenutoDepth (mm at their fronts; 0 if
     missing), the dampers following them, held by the sostenuto if their sostenutoHeld is 1 (and its
-    blade is out)."""
+    blade is out), and the soft pedal to their softDepth, which slides the key frame, the keys and the
+    action across the keyboard."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     rig, pose = posed_rig(values)
     moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
@@ -93,18 +95,35 @@ def parts(values: dict[str, float]) -> list[Part]:
         | damper.parts(rig, pose, tray, floor)
         | pedals.parts(rig, pose, moved)
         | sostenuto.parts(rig, pose, moved, lift, damper.body_moves(rig, pose, tray, floor)["damper"])
+        | shift.parts(pose, moved)
     )
     front = action.front_rail(rig)
+    slides = {b: mechanism.slide_of(b, pose) for b in mechanism.BODY_PARENT}
+
+    def placed(part: Part) -> Part:
+        part = placement.place(part, BY_ID)
+        if part.id in shift.FRAME:
+            part = shift.framed(part)
+        dz = slides.get(mechanism.BODY.get(part.id, ""), 0.0)
+        return slid_part(part, dz) if dz else part
+
     out: list[Part] = []
     for p in PORTED:
-        out.append(placement.place(action.posed(p, rig, pose, front), BY_ID))
-        out.extend(placement.place(drawn[i], BY_ID) for i in AFTER.get(p.id, ()))
+        out.append(placed(action.posed(p, rig, pose, front)))
+        out.extend(placed(drawn[i]) for i in AFTER.get(p.id, ()))
     return out
+
+
+def slid_part(part: Part, dz: float) -> Part:
+    """A part moved across the keyboard by dz, its band and its shapes'."""
+    z0, z1 = band_of(part)
+    return replace(part, across=(z0 + dz, z1 + dz), shapes=tuple(slid(s, dz) for s in part.shapes))
 
 
 def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
     """The action's rig for the values (the string path's and anchors' parameters; any missing take
-    their defaults), and its pose at their keyDepth, sustainDepth, sostenutoDepth and sostenutoHeld."""
+    their defaults), and its pose at their keyDepth, sustainDepth, sostenutoDepth, sostenutoHeld and
+    softDepth, the key frame as high above the key bed as the keyboard anchor sets it."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
     rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
@@ -113,6 +132,8 @@ def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
         sustain=values.get(SUSTAIN_DEPTH, 0.0),
         sostenuto=values.get(SOSTENUTO_DEPTH, 0.0),
         held=values.get(SOSTENUTO_HELD, 0.0) >= 0.5,
+        soft=values.get(SOFT_DEPTH, 0.0),
+        frame_up=round(moved["keyboard"] - moved["keyBed"], 9),
     )
 
 
@@ -129,8 +150,9 @@ BY_ID = {p.id: p for p in PORTED}
 KEYS = {p.key for p in string_path.PARAMS}
 KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
 SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,
-SOSTENUTO_DEPTH = "sostenutoDepth"  # and the sostenuto pedal;
-SOSTENUTO_HELD = "sostenutoHeld"  # and its memory: 1 if the sostenuto holds the damper up (remember)
+SOSTENUTO_DEPTH = "sostenutoDepth"  # the sostenuto pedal,
+SOFT_DEPTH = "softDepth"  # and the soft pedal;
+SOSTENUTO_HELD = "sostenutoHeld"  # and the pose's memory: 1 if the sostenuto holds the damper up (remember)
 
 
 def anchor_offsets(values: dict[str, float]) -> dict[str, float]:
@@ -165,6 +187,8 @@ def part_solids(part: Part, dy: float) -> list[Solid]:
         for sol in solids(shape, band_of(part)):
             if sol.plane == "xy":
                 out.append(Solid("xy", [(x, y + dy) for x, y in sol.loop], sol.lo, sol.hi, sol.m))
+            elif sol.plane == "zy":
+                out.append(Solid("zy", [(z, y + dy) for z, y in sol.loop], sol.lo, sol.hi, sol.m))
             else:
                 out.append(Solid("xz", sol.loop, sol.lo + dy, sol.hi + dy, sol.m))
     return out

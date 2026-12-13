@@ -112,7 +112,9 @@ class Pose:
     the wippen), and the hammer's swing down from the strike (string_path's swing). sustain is how far
     the sustain pedal is pressed (mm at its front), which the action ignores and the pedals and damper
     follow (pedals.py); sostenuto, how far the middle pedal is, and held, whether its rod holds the
-    damper up (sostenuto.py)."""
+    damper up (sostenuto.py); soft, how far the left pedal is, which shifts the key frame (shift.py),
+    and frame_up, how far the key frame stands above the key bed beyond the drawing's (the keyboard
+    anchor's), which the soft pedal's chain reaches up to."""
 
     depth: float
     key: float
@@ -123,6 +125,8 @@ class Pose:
     sustain: float = 0.0
     sostenuto: float = 0.0
     held: bool = False
+    soft: float = 0.0
+    frame_up: float = 0.0
 
 
 # Geometry.

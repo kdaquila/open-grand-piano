@@ -6,8 +6,10 @@ towards the treble. Every shape names its material (see materials.py).
 
 A shape drawn in the section is a prism in 3D: its outline swept across the keyboard over its band z,
 (z0, z1); without one it takes its part's band (see section.py). A Plan shape is drawn in plan instead,
-in x and z, and swept up between two heights: the case's rim and lid. Its outline in the section is
-where middle C's plane cuts it.
+in x and z, and swept up between two heights: the case's rim and lid. A Side shape is drawn from the
+side, looking along x from the front, in z and y, and swept from front to back: the parts that turn
+across the keyboard (the soft pedal's shift lever). The outline of either in the section is where
+middle C's plane cuts it.
 """
 
 import math
@@ -85,7 +87,17 @@ class Plan:
     m: str
 
 
-Shape = Rect | Circle | Poly | Path | Line | Plan
+@dataclass(frozen=True)
+class Side:
+    """A shape drawn from the side: a polygon through (z, y) corners, swept from x0 back to x1."""
+
+    pts: tuple[Point, ...]
+    x0: float
+    x1: float
+    m: str
+
+
+Shape = Rect | Circle | Poly | Path | Line | Plan | Side
 
 
 @dataclass(frozen=True)
@@ -94,7 +106,7 @@ class Solid:
     an outline in the section, swept across the keyboard from lo to hi (z); "xz": an outline in plan,
     swept up from lo to hi (y)."""
 
-    plane: str
+    plane: str  # "zy" too: an outline drawn from the side, (z, y), swept from lo back to hi (x)
     loop: Loop
     lo: float
     hi: float
@@ -105,15 +117,42 @@ def solids(shape: Shape, band: Band) -> list[Solid]:
     """The shape's solids in 3D; band is its part's, for a section shape that has none of its own."""
     if isinstance(shape, Plan):
         return [Solid("xz", distinct(list(shape.pts)), shape.y0, shape.y1, shape.m)]
+    if isinstance(shape, Side):
+        return [Solid("zy", distinct(list(shape.pts)), shape.x0, shape.x1, shape.m)]
     z0, z1 = shape.z or band
     return [Solid("xy", loop, z0, z1, shape.m) for loop in outlines(shape)]
 
 
 def across(shape: Shape, z0: float, z1: float) -> Shape:
     """The shape, given its own band across the keyboard."""
-    if isinstance(shape, Plan):
-        raise ValueError("a plan shape has no band: it's drawn across the keyboard already")
+    if isinstance(shape, Plan | Side):
+        raise ValueError("a plan or side shape has no band: it's drawn across the keyboard already")
     return replace(shape, z=(z0, z1))
+
+
+def slid(shape: Shape, dz: float) -> Shape:
+    """The shape, moved across the keyboard by dz (one without a band of its own takes its part's,
+    which the part's slide moves: section.py)."""
+    match shape:
+        case Plan():
+            return replace(shape, pts=tuple((x, z + dz) for x, z in shape.pts))
+        case Side():
+            return replace(shape, pts=tuple((z + dz, y) for z, y in shape.pts))
+        case _ if shape.z is not None:
+            return replace(shape, z=(shape.z[0] + dz, shape.z[1] + dz))
+    return shape
+
+
+def side_turned(shape: Shape, centre: Point, angle: float) -> Shape:
+    """A side shape, turned by angle (degrees, anticlockwise seen from the front: z towards the treble,
+    y up) about centre, (z, y)."""
+    if not isinstance(shape, Side):
+        raise ValueError("only a side shape turns across the keyboard")
+    cz, cy = centre
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return replace(
+        shape, pts=tuple((cz + (z - cz) * c - (y - cy) * s, cy + (z - cz) * s + (y - cy) * c) for z, y in shape.pts)
+    )
 
 
 def translated(shape: Shape, dx: float, dy: float = 0.0) -> Shape:
@@ -141,13 +180,15 @@ def translated(shape: Shape, dx: float, dy: float = 0.0) -> Shape:
             return replace(shape, d=" ".join(out))
         case Plan():
             return replace(shape, pts=tuple((x + dx, z) for x, z in shape.pts), y0=shape.y0 + dy, y1=shape.y1 + dy)
+        case Side():
+            return replace(shape, pts=tuple((z, y + dy) for z, y in shape.pts), x0=shape.x0 + dx, x1=shape.x1 + dx)
 
 
 def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
     """The shape, turned in the section by angle (degrees, anticlockwise: x towards the tail, y up)
     about centre. A rectangle becomes the polygon of its corners (its rounding kept)."""
-    if isinstance(shape, Plan):
-        raise ValueError("a plan shape doesn't turn in the section")
+    if isinstance(shape, Plan | Side):
+        raise ValueError("a plan or side shape doesn't turn in the section")
     cx, cy = centre
     c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
 
@@ -207,8 +248,20 @@ def outlines(shape: Shape) -> list[Loop]:
             return [distinct(loop) for loop in path_loops(d)]
         case Line(pts, w):
             return [segment_loop(a, b, w) for a, b in pairwise(pts) if a != b]
-        case Plan(pts, y0, y1):
-            return [[(a, y0), (b, y0), (b, y1), (a, y1)] for a, b in plan_cut(pts)]
+        case Plan() | Side():
+            return cut_outlines(shape)
+
+
+def cut_outlines(shape: Plan | Side) -> list[Loop]:
+    """A plan or side shape's outlines in the section: where middle C's plane cuts it."""
+    if isinstance(shape, Plan):
+        return [[(a, shape.y0), (b, shape.y0), (b, shape.y1), (a, shape.y1)] for a, b in plan_cut(shape.pts)]
+    return [[(shape.x0, a), (shape.x1, a), (shape.x1, b), (shape.x0, b)] for a, b in side_cut(shape.pts)]
+
+
+def side_cut(pts: Sequence[Point], z: float = 0.0) -> list[tuple[float, float]]:
+    """Where the plane at z (middle C's if not given) runs inside a side polygon: (y0, y1) spans."""
+    return plan_cut([(y, zz) for zz, y in pts], z)
 
 
 def rect_loop(s: Rect) -> Loop:

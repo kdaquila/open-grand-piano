@@ -123,6 +123,11 @@ JOINS: list[Join] = [
     Join("93", "1", "the pitman dowel through its hole in the key bed"),
     Join("90-M", "92-M", "the rocker's shaft turning in its brackets"),
     Join("93-M", "1", "the sostenuto dowel through its hole in the key bed"),
+    Join("90-L", "92-L", "the soft pedal lever pinned in its block"),
+    Join("93-L", "93A-L", "the key frame shift crank pinned in its bracket"),
+    Join("93-L", "1", "the shift crank's upright arm through its slot in the key bed"),
+    Join("2A", "2B", "the return spring pinned in its bracket"),
+    Join("2A", "1", "the return spring's arm through its slot in the key bed"),
     # The legs.
     Join("96A", "96", "the wedge in the leg plate's dovetail"),
     Join("96A", "95A", "the wedge against the leg top"),

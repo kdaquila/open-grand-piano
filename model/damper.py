@@ -28,7 +28,7 @@ from model import action, string_path
 from model.action import OWNER, PIO, Pose, Rig, boundary, moved_loop, moved_shape, rect
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Band, Circle, Line, Point, Poly, Rect, Shape, outlines, translated
+from model.shapes import Band, Circle, Line, Point, Poly, Rect, Shape, outlines, side_turned, translated
 
 # The regulation (Igrec, Pianos Inside Out, 2013).
 LIFT_AT = 0.5  # of the hammer's blow: the key catches the underlever about half way (pp. 74, 181)
@@ -77,16 +77,29 @@ class Lift:
     dy: float
 
 
-Move = tuple[Point, float] | Lift
+@dataclass(frozen=True)
+class SideTurn:
+    """A turn across the keyboard, about an axis along x through centre (z, y), by angle (degrees,
+    anticlockwise seen from the front): the soft pedal's lever, crank and return spring (shift.py)."""
+
+    centre: Point
+    angle: float
+
+
+Move = tuple[Point, float] | Lift | SideTurn
 LiftMoves = tuple[Move, ...]
 
 
 def moved_part_shape(shape: Shape, moves: LiftMoves) -> Shape:
-    """A shape moved by turns and lifts, in order."""
+    """A shape moved by turns and lifts, in order (a slide across the keyboard moves the whole part:
+    section.slid_part)."""
     for m in moves:
         if isinstance(m, Lift):
             if m.dy:
                 shape = translated(shape, 0.0, m.dy)
+        elif isinstance(m, SideTurn):
+            if m.angle:
+                shape = side_turned(shape, m.centre, m.angle)
         else:
             shape = moved_shape(shape, (m,))
     return shape

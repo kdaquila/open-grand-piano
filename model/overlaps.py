@@ -5,14 +5,19 @@ overlapping pair. Part of `uv run piano check`.
 The key is pressed too, through its stroke (STROKE, and either side of where the jack trips), and the
 sustain pedal through its own (PEDAL_STROKE, of its travel), alone and with the key held down; and the
 sostenuto pedal is played through the orders that matter (SEQUENCES), the pose's memory (whether it
-holds the damper) following as Blender's does (section.remember): at each pose the parts that have
-moved must still overlap nothing but their joins.
+holds the damper) following as Blender's does (section.remember); and the soft pedal through its
+travel, alone, with the key held down and with the sustain pedal, and the key through its stroke with
+the soft pedal held down; and the soft pedal again with the keyboard anchor at its lowest and highest
+(against its rest there): at each pose the parts that have moved must still overlap nothing but their
+joins, and be their rest shapes moved rigidly with their bodies, in 3D.
 
 Two solids swept across the keyboard overlap where their bands overlap and their outlines in the
 section do. A solid drawn in plan (the rim, the lid, the back bottom) and one swept across the
 keyboard overlap where the first, cut down to the second's box in plan (its outline's x span by its
 band), reaches the second's outline in the section between the first's heights: a little
-conservative where the plan solid curves.
+conservative where the plan solid curves. A solid drawn from the side (the soft pedal's lever, crank
+and return spring) and one drawn in another plane share one axis: each, cut down to the other's sweep
+along its own second axis, spans some of that shared axis, and they overlap where those spans do.
 
 Outlines overlap where their common area is more than AREA_EPS: less is the drawing's rounding,
 parts that touch.
@@ -21,16 +26,17 @@ parts that touch.
 import itertools
 import math
 import sys
+from dataclasses import replace
 
 from shapely import make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
-from model import action, mechanism, pedals, section, sostenuto
+from model import action, mechanism, pedals, section, shift, sostenuto
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
-from model.shapes import Loop, Solid, outlines
+from model.shapes import Loop, Solid
 
 EPS = 1e-6  # mm: bands closer than this touch
 STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths the check presses to
@@ -67,15 +73,50 @@ def plan_and_section(plan: Solid, s: Solid) -> bool:
     return float(section.intersection(box(xa, plan.lo, xb, plan.hi)).area) > AREA_EPS
 
 
+AXES = {"xy": ("x", "y", "z"), "xz": ("x", "z", "y"), "zy": ("z", "y", "x")}  # a plane's axes, then its sweep's
+
+
+def spans_along(s: Solid, axis: str, cut: tuple[float, float]) -> list[tuple[float, float]]:
+    """The spans along axis (one of the solid's plane's) of its outline, cut down to the cut range along
+    its plane's other axis."""
+    u, _, _ = AXES[s.plane]
+    lo, hi = cut
+    region = polygon(s.loop)
+    x0, y0, x1, y1 = region.bounds
+    region = region.intersection(box(lo, y0, hi, y1) if axis != u else box(x0, lo, x1, hi))
+    parts = getattr(region, "geoms", [region])
+    out = []
+    for g in parts:
+        if g.area > AREA_EPS:
+            gx0, gy0, gx1, gy1 = g.bounds
+            out.append((gx0, gx1) if axis == u else (gy0, gy1))
+    return out
+
+
+def crossed(a: Solid, b: Solid) -> bool:
+    """Whether two solids drawn in different planes overlap: along the axis their planes share."""
+    shared = next(x for x in AXES[a.plane][:2] if x in AXES[b.plane][:2])
+    return any(
+        spans_overlap(p0, p1, q0, q1)
+        for p0, p1 in spans_along(a, shared, (b.lo, b.hi))
+        for q0, q1 in spans_along(b, shared, (a.lo, a.hi))
+    )
+
+
 def solids_overlap(a: Solid, b: Solid) -> bool:
     if a.plane == b.plane:
         return spans_overlap(a.lo, a.hi, b.lo, b.hi) and common_area(a.loop, b.loop) > AREA_EPS
+    if "zy" in (a.plane, b.plane):
+        return crossed(a, b)
     return plan_and_section(a, b) if a.plane == "xz" else plan_and_section(b, a)
 
 
-def overlaps(parts: list[Part], involving: set[str] | None = None) -> list[tuple[Part, Part]]:
-    """Every pair of parts whose solids overlap (only pairs with a part in involving, if it's given)."""
-    moved = anchor_offsets({a.key: a.drawn for a in ANCHORS})  # as drawn: the parts where the section has them
+def overlaps(
+    parts: list[Part], involving: set[str] | None = None, values: dict[str, float] | None = None
+) -> list[tuple[Part, Part]]:
+    """Every pair of parts whose solids overlap (only pairs with a part in involving, if it's given),
+    with the anchors where values put them (as drawn, if they don't)."""
+    moved = anchor_offsets({a.key: (values or {}).get(a.key, a.drawn) for a in ANCHORS})
     solids = {p.id: part_solids(p, moved[p.anchor]) for p in parts}
     return [
         (a, b)
@@ -123,35 +164,46 @@ def sequences() -> list[list[dict[str, float]]]:
 
 def poses() -> list[dict[str, float]]:
     """The poses the check presses to: the key through its stroke, the sustain pedal through its own,
-    and the pedal again with the key held down; and the sostenuto's sequences."""
+    and the pedal again with the key held down; the sostenuto's sequences; and the soft pedal through
+    its travel, alone, with the key held down and with the sustain pedal, and the key through its
+    stroke with the soft pedal held down."""
     key = [{section.KEY_DEPTH: d} for d in stroke_depths()]
     travel = pedals.travel()
     pedal = [{section.SUSTAIN_DEPTH: f * travel} for f in PEDAL_STROKE]
+    soft = [{section.SOFT_DEPTH: f * shift.travel()} for f in PEDAL_STROKE]
+    down = soft[-1]
     return (
         key
         + pedal
         + [{section.KEY_DEPTH: action.DIP} | p for p in pedal]
         + [v for seq in sequences() for v in played(seq)]
+        + soft
+        + [{section.KEY_DEPTH: action.DIP} | s for s in soft]
+        + [{section.SUSTAIN_DEPTH: travel} | s for s in soft]
+        + [down | k for k in key]
     )
 
 
 def label(values: dict[str, float]) -> str:
     key, pedal = values.get(section.KEY_DEPTH, 0.0), values.get(section.SUSTAIN_DEPTH, 0.0)
     sost, held = values.get(section.SOSTENUTO_DEPTH, 0.0), values.get(section.SOSTENUTO_HELD, 0.0)
+    soft = values.get(section.SOFT_DEPTH, 0.0)
     return (
         " and ".join(
             [f"the key at {key:.2f} mm"] * bool(key)
             + [f"the sustain pedal at {pedal:.2f} mm"] * bool(pedal)
             + [f"the sostenuto pedal at {sost:.2f} mm"] * bool(sost)
             + ["the damper held"] * bool(held)
+            + [f"the soft pedal at {soft:.2f} mm"] * bool(soft)
         )
         or "at rest"
     )
 
 
 def rigid_problems(rest: dict[str, Part], parts: list[Part], values: dict[str, float]) -> list[str]:
-    """Moving parts that aren't their rest shapes moved by their body's moves (mechanism.BODY): what
-    Blender's pivots do, so the drawing posed there is the model's pose."""
+    """Moving parts that aren't their rest shapes moved by their body's moves (mechanism.BODY), slid
+    with it across the keyboard, in 3D: what Blender's pivots do, so the drawing posed there is the
+    model's pose."""
     rig, pose = section.posed_rig(values)
     moves = mechanism.body_moves(rig, pose)
     at = label(values)
@@ -163,28 +215,67 @@ def rigid_problems(rest: dict[str, Part], parts: list[Part], values: dict[str, f
         if body is None:
             out.append(f"{at}: {p.id} {p.name} moves but rides on no body")
             continue
-        want = [
-            pt for s in rest[p.id].shapes for loop in outlines(mechanism.moved_shape(s, moves[body])) for pt in loop
-        ]
-        got = [pt for s in p.shapes for loop in outlines(s) for pt in loop]
-        if len(want) != len(got) or any(math.dist(a, b) > 1e-6 for a, b in zip(want, got, strict=True)):
+        r = rest[p.id]
+        want_part = replace(r, shapes=tuple(mechanism.moved_shape(s, moves[body]) for s in r.shapes))
+        dz = mechanism.slide_of(body, pose)
+        if dz:
+            want_part = section.slid_part(want_part, dz)
+        want, got = part_solids(want_part, 0.0), part_solids(p, 0.0)
+        if len(want) != len(got) or any(not same(a, b) for a, b in zip(want, got, strict=True)):
             out.append(f"{at}: {p.id} {p.name} isn't its rest shape moved with the {body}")
+    return out
+
+
+def same(a: Solid, b: Solid) -> bool:
+    """Whether two solids are the same, to the solver's rounding."""
+    return (
+        a.plane == b.plane
+        and len(a.loop) == len(b.loop)
+        and abs(a.lo - b.lo) <= 1e-6
+        and abs(a.hi - b.hi) <= 1e-6
+        and all(math.dist(p, q) <= 1e-6 for p, q in zip(a.loop, b.loop, strict=True))
+    )
+
+
+def anchored_poses() -> list[tuple[dict[str, float], list[dict[str, float]]]]:
+    """The soft pedal through its travel with the keyboard anchor at its lowest and highest, which sets
+    how far its chain reaches up to the key frame (and its travel): each anchor's rest, and its poses."""
+    out = []
+    for a in section.ANCHORS:
+        if a.key == "keyboard":
+            for v in (a.lo, a.hi):
+                at = {a.key: v}
+                travel = shift.rig(section.posed_rig(at)[1].frame_up).travel
+                out.append((at, [at | {section.SOFT_DEPTH: f * travel} for f in PEDAL_STROKE]))
     return out
 
 
 def stroke_problems() -> list[str]:
     """Overlaps that aren't declared joins, between a part that moves and any other, through the
     strokes; and moving parts that don't move rigidly with their body."""
-    rest = {p.id: p for p in PARTS}
+    out = posed_problems({p.id: p for p in PARTS}, poses(), set())
+    for at, posed in anchored_poses():
+        rest = section.parts(at)
+        # The keyboard anchor's ends leave parts overlapping at rest already (at its lowest the key
+        # frame sinks into the key bed; at its highest the dampers reach the belly rail): the anchor's
+        # to fix, not the pedal's, so only overlaps the pedal makes count.
+        already = {frozenset((a.id, b.id)) for a, b in overlaps(rest, None, at)}
+        out += posed_problems({p.id: p for p in rest}, posed, already)
+    return out
+
+
+def posed_problems(rest: dict[str, Part], posed: list[dict[str, float]], already: set[frozenset[str]]) -> list[str]:
+    """Overlaps that aren't declared joins (or there at rest already), between a part that has moved
+    from rest and any other, at each pose; and moving parts that don't move rigidly with their body."""
     out: list[str] = []
-    for values in poses():
+    for values in posed:
         parts = section.parts(values)
         out += rigid_problems(rest, parts, values)
         moving = {p.id for p in parts if p != rest[p.id]}
         out += [
             f"{label(values)}: {a.id} {a.name} overlaps {b.id} {b.name}"
-            for a, b in overlaps(parts, moving)
-            if not joined(a.id, b.id)
+            for a, b in overlaps(parts, moving, values)
+            if not joined(a.id, b.id) and frozenset((a.id, b.id)) not in already
         ]
     return out
 
@@ -211,9 +302,10 @@ def main() -> None:
     found = problems(PARTS) + stroke_problems()
     for line in found:
         print(f"  {line}")
+    pressed = len(poses()) + sum(len(posed) for _, posed in anchored_poses())
     print(
-        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; pressed to {len(poses())} poses (the key, "
-        "the sustain pedal, both, and the sostenuto's sequences)"
+        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; pressed to {pressed} poses (the key, "
+        "the sustain pedal, both, the sostenuto's sequences and the soft pedal, at the keyboard's ends too)"
     )
     if found:
         sys.exit(1)

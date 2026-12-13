@@ -178,6 +178,8 @@ def drawn_in_plan(part: Part, soundboard: Part) -> tuple[Shape, ...] | None:
     """The rim's, the lid's and the back bottom's shapes, drawn in plan; None for any other part. The
     inner rim's top is the soundboard's underside where the soundboard ends."""
     pid = part.id
+    if pid not in ("100", "100A", "99", "102", "102C"):  # the parts drawn below
+        return None
     y0, y1 = heights(part)
     m = part.shapes[0].m
     xs = [x for s in part.shapes for loop in outlines(s) for x, _ in loop]
@@ -190,10 +192,9 @@ def drawn_in_plan(part: Part, soundboard: Part) -> tuple[Shape, ...] | None:
         return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
     if pid == "102":  # the lid, behind its front flap, overhanging the rim as the ported lid does
         return (Plan(clipped(shell.offset(shell.outline(), -(max(xs) - shell.TAIL_AT_C4)), min(xs)), y0, y1, m),)
-    if pid == "102C":  # the lid's front flap, across the case
-        x0, x1, b, t = min(xs), max(xs), shell.BASS_SIDE, shell.TREBLE_SIDE
-        return (Plan(((x0, b), (x1, b), (x1, t), (x0, t)), y0, y1, m),)
-    return None
+    # 102C, the lid's front flap, across the case
+    x0, x1, b, t = min(xs), max(xs), shell.BASS_SIDE, shell.TREBLE_SIDE
+    return (Plan(((x0, b), (x1, b), (x1, t), (x0, t)), y0, y1, m),)
 
 
 def column_shortened(shape: Shape, dy: float) -> Shape:

@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, damper, mechanism, pedals, section, sostenuto, string_path
+from model import action, damper, mechanism, pedals, section, shift, sostenuto, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -38,6 +38,7 @@ SCHEMA: list[kit.SchemaEntry] = (
             0.1,
             "mm",
         ],
+        ["Pose", section.SOFT_DEPTH, "Soft pedal depth, at its front", 0.0, 0.0, shift.DEPTH_MAX, 0.1, "mm"],
     ]
     + [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS]
     + [[f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS]
@@ -62,6 +63,7 @@ CAMERAS: kit.Cameras = {
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
     "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
     "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0),
+    "3D: soft pedal": kit.Look((-250.0, 380.0, -900.0), (480.0, 600.0, -150.0), 24.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -79,12 +81,14 @@ VIEW_PARTS: kit.ViewParts = {
     | {"15", "24", "22", "23", "46", "47", "48", "48A", "62"},
     # The lyre and the sustain pedal's chain up to the dampers, with the key under them.
     "3D: pedals": {p.id for p in section.PARTS if p.system in ("pedals", "dampers")} | {"15", "24", "62"},
+    # From below the key bed: the soft pedal's chain, and the key frame and keys it shifts.
+    "3D: soft pedal": {p.id for p in section.PARTS if p.system in ("pedals", "keys")},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 
 # The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
-POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH}
+POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH, section.SOFT_DEPTH}
 # The pose's memory (kit.pose): whether the sostenuto holds the damper, from the order the sliders moved in.
 STATE = [(section.SOSTENUTO_HELD, "Held by sostenuto")]
 remember = section.remember
@@ -145,12 +149,18 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
     c = bpy.data.collections.new("Pivots")
     root.children.link(c)
     pivots: dict[str, bpy.types.Object] = {}
-    for body, ((x, y), _) in mechanism.body_turns(rig, rest).items():
+    # The pins that turn in the section (their axes across the keyboard), and those that turn across it
+    # (their axes along x, through (z, y)).
+    at: dict[str, tuple[float, float, float]] = {
+        b: (x, y, 0.0) for b, ((x, y), _) in mechanism.body_turns(rig, rest).items()
+    }
+    at |= {b: (shift.SIDE_X, y, z) for b, ((z, y), _) in mechanism.side_turns(rest).items()}
+    for body, (x, y, z) in at.items():
         e = bpy.data.objects.new(f"{PIVOT}{body}", None)
         e.empty_display_size = 0.005
         e["pivot"] = body
         dy = moved[mechanism.BODY_ANCHOR[body]]
-        e.location = kit.at(x, y + dy)
+        e.location = kit.at3(x, y + dy, z)
         c.objects.link(e)
         pivots[body] = e
     for body, parent in mechanism.BODY_PARENT.items():
@@ -164,15 +174,19 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
 
 def pose(values: dict[str, float]) -> None:
     """Turns the pivots to the pose the values give (the parameters the drawing was built with, the
-    Pose sliders' values and the pose's memory), and lifts the ones that rise straight up (the damper,
-    the pedal rods and the dowels)."""
+    Pose sliders' values and the pose's memory), lifts the ones that rise straight up (the damper, the
+    pedal rods and the dowels), and slides the key frame across the keyboard."""
     rig, p = section.posed_rig(values)
-    lifts = mechanism.body_lifts(rig, p)
-    for body, (_, angle) in mechanism.body_turns(rig, p).items():
+    lifts, slides = mechanism.body_lifts(rig, p), mechanism.slides(p)
+    turns = {b: (math.radians(a), 0.0, 0.0) for b, (_, a) in mechanism.body_turns(rig, p).items()}  # about Blender's x
+    # Seen from the front (z towards the treble, y up), anticlockwise is clockwise about Blender's y.
+    turns |= {b: (0.0, -math.radians(a), 0.0) for b, (_, a) in mechanism.side_turns(p).items()}
+    for body, euler in turns.items():
         e = bpy.data.objects.get(f"{PIVOT}{body}")
         if e is not None:
-            e.rotation_euler = (math.radians(angle), 0.0, 0.0)  # the section's anticlockwise: about Blender's x
-            e.delta_location = (0.0, 0.0, lifts[body] * kit.MM)  # up: Blender's z
+            e.rotation_euler = euler
+            # Up is Blender's z; across the keyboard, its x.
+            e.delta_location = (slides.get(body, 0.0) * kit.MM, 0.0, lifts.get(body, 0.0) * kit.MM)
 
 
 def fix_to(obj: bpy.types.Object, parent: bpy.types.Object) -> None:
@@ -196,6 +210,7 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(damper.report(rig))
     derived.extend(pedals.report(rig))
     derived.extend(sostenuto.report(rig))
+    derived.extend(shift.report(rig, section.posed_rig(values)[1].frame_up))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:
