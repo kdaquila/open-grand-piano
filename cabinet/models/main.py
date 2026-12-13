@@ -12,8 +12,7 @@ was saved, without rebuilding it) and the Piano tab in the sidebar (N). Headless
     --set key=value          a parameter, in its panel units (cm, degrees, %); repeatable
     --state key=value        a view switch, e.g. lid=open, fallboard=closed; repeatable
     --save out.blend         save the built scene
-    --selftest               test the model and its Piano tab: headless, or in the window with
-                             --enable-event-simulate (see selftest.py)
+    --selftest               test the model and its Piano tab, headless (see selftest.py)
 """
 
 import importlib
@@ -242,6 +241,8 @@ def setup_undoable(model: kit.Model, opts: Options) -> kit.Report | None:
 
 def main() -> None:
     opts = parse(sys.argv)
+    if opts.selftest and not bpy.app.background:
+        raise SystemExit("--selftest runs headless: start Blender with --background")
     model = cast(kit.Model, importlib.import_module(opts.model))
     classes = kit.register(model)
     opened = bool(bpy.data.filepath)
@@ -260,9 +261,7 @@ def main() -> None:
     if opts.save:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opts.save))
     if opts.selftest:
-        if bpy.app.background:
-            sys.exit(selftest.headless(model, scene, classes))
-        selftest.window(model)
+        sys.exit(selftest.headless(model, scene, classes))
     if not bpy.app.background:
         # The window and its sidebar are ready a moment after the script runs: until then,
         # try again.

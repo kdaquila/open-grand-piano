@@ -1,14 +1,12 @@
 """The models' self-test, run by `uv run cabinet <model> --selftest` (see src/cabinet/cli.py),
-which runs Blender twice:
+headless (`headless`): every view switch, every parameter at its minimum and maximum (each build
+must finish and leave valid meshes), the Piano tab's operators, every panel drawn against a
+stand-in layout that checks each property, operator, icon and argument it's given, and an inspect
+round trip through a saved file.
 
-- **Headless** (`headless`): every view switch, every parameter at its minimum and maximum (each
-  build must finish and leave valid meshes), the Piano tab's operators, every panel drawn against a
-  stand-in layout that checks each property, operator, icon and argument it's given, and an inspect
-  round trip through a saved file.
-- **In the window** (`window`), with Blender's simulated events (--enable-event-simulate): the
-  Piano tab's own buttons are found with WindowManager.try_activate_rna_button and worked with
-  simulated keys, clicks and the mouse wheel; the operators run from the F3 search, as a person
-  would find them; Ctrl+Z undoes. Screenshots are saved for a look.
+There's no test in a window: it would take a place on the owner's screen. To see a problem only the
+window shows, write a throwaway script for that problem (Blender's --enable-event-simulate and
+Window.event_simulate drive it), and delete it once the problem is understood.
 
 After each step, the parts must sit where the view switches say (`pose_errors`). Blender prints
 errors in callbacks and drawing without stopping, so the launcher also fails the run on any
@@ -19,11 +17,10 @@ import json
 import math
 import os
 import shutil
-import sys
 import tempfile
 import time
 import traceback
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Iterable
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -31,9 +28,6 @@ import bpy
 
 import edits
 import kit
-
-# Where the window test saves its screenshots.
-SHOTS = os.path.join(tempfile.gettempdir(), "piano-lab-cabinet-selftest")
 
 
 class Results:
@@ -362,7 +356,7 @@ def headless(model: kit.Model, scene: bpy.types.Scene, classes: list[type]) -> i
 def inspect_round_trip(r: Results, model: kit.Model) -> None:
     """Saves the built scene; an unedited copy must show no differences, and an edited one exactly
     its edits."""
-    folder = tempfile.mkdtemp(prefix="piano-lab-")
+    folder = tempfile.mkdtemp(prefix="open-grand-piano-cabinet-")
     try:
         inspect_saved(r, model, os.path.join(folder, "selftest.blend"))
     finally:
@@ -403,245 +397,3 @@ def inspect_saved(r: Results, model: kit.Model, path: str) -> None:
         len(parts) == 3 and all(any(p.startswith(e) for p in parts) for e in expected),
         f"inspect: the edits: {parts} (want {expected})",
     )
-
-
-# ---------- In the window ----------
-
-Step = Generator[float | None]
-
-
-class Events:
-    """Simulated input for one window (Blender's --enable-event-simulate), at a mouse position."""
-
-    def __init__(self, window: bpy.types.Window) -> None:
-        self.window = window
-        self.x, self.y = window.width // 2, window.height // 2
-
-    def move(self, x: int, y: int) -> None:
-        self.x, self.y = x, y
-        self.window.event_simulate(type="MOUSEMOVE", value="NOTHING", x=x, y=y)
-
-    def tap(self, key: str, ctrl: bool = False, text: str | None = None) -> None:
-        """Presses and releases a key (with Ctrl held, if asked)."""
-        w, x, y = self.window, self.x, self.y
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="PRESS", x=x, y=y, ctrl=True)
-        w.event_simulate(type=cast(Any, key), value="PRESS", x=x, y=y, ctrl=ctrl, unicode=text)
-        w.event_simulate(type=cast(Any, key), value="RELEASE", x=x, y=y, ctrl=ctrl)
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="RELEASE", x=x, y=y)
-
-    def wheel(self, down: bool, ctrl: bool = False) -> None:
-        """One step of the mouse wheel (which has no release)."""
-        w, x, y = self.window, self.x, self.y
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="PRESS", x=x, y=y, ctrl=True)
-        w.event_simulate(type="WHEELDOWNMOUSE" if down else "WHEELUPMOUSE", value="PRESS", x=x, y=y, ctrl=ctrl)
-        if ctrl:
-            w.event_simulate(type="LEFT_CTRL", value="RELEASE", x=x, y=y)
-
-    def type_text(self, text: str) -> None:
-        """Types text, as characters (the way Blender's own UI tests do)."""
-        for ch in text:
-            self.tap("F24", text=ch)
-
-
-def idle_until(until: Callable[[], bool], timeout: float) -> Generator[float | None, None, bool]:
-    """Waits (letting Blender run) until `until()` holds or the time runs out; says which."""
-    end = time.monotonic() + timeout
-    while not until():
-        if time.monotonic() > end:
-            return False
-        yield 0.05
-    return True
-
-
-def run_steps(steps: Step, finish: Callable[[], None]) -> None:
-    """Runs the steps from a timer: each yield lets Blender handle the events sent so far (a few
-    ticks, as Blender's own UI tests do) or waits the seconds yielded. Calls finish() at the end,
-    or after an exception."""
-    ticks = [0]
-
-    def tick() -> float | None:
-        wm = bpy.context.window_manager
-        if ticks[0] < 4 or (wm is not None and wm.is_event_handling_break):
-            ticks[0] += 1
-            return 0.0
-        ticks[0] = 0
-        try:
-            wait = next(steps)
-        except StopIteration:
-            finish()
-            return None
-        except Exception:
-            traceback.print_exc()
-            print("FAIL the window steps stopped on an exception (traceback above)", flush=True)
-            finish()
-            return None
-        return wait or 0.0
-
-    bpy.app.timers.register(tick, first_interval=0.0, persistent=True)
-
-
-def window(model: kit.Model) -> None:
-    """Starts the window self-test; Blender quits when it's done, with exit code 1 if anything
-    failed."""
-    prefs = bpy.context.preferences
-    assert prefs is not None
-    prefs.view.show_developer_ui = True  # the F3 search lists operators outside menus only then
-    prefs.view.use_save_prompt = False
-    r = Results()
-    stopped = [True]
-
-    def steps() -> Step:
-        yield from window_steps(model, r)
-        stopped[0] = False
-
-    def finish() -> None:
-        if stopped[0]:
-            r.check(False, "the window steps didn't finish")
-        code = r.summary("window")
-        sys.stdout.flush()
-        sys.stderr.flush()
-        # Straight out: quitting normally would save the session for recovery (quit.blend),
-        # replacing the owner's own last session.
-        os._exit(code)
-
-    run_steps(steps(), finish)
-
-
-def window_steps(model: kit.Model, r: Results) -> Step:
-    wm = bpy.context.window_manager
-    assert wm is not None
-    win = wm.windows[0]
-    e = Events(win)
-    area = next(a for a in win.screen.areas if a.type == "VIEW_3D")
-    sidebar = next(g for g in area.regions if g.type == "UI")
-    viewport = next(g for g in area.regions if g.type == "WINDOW")
-    centre = (viewport.x + viewport.width // 2, viewport.y + viewport.height // 2)
-    os.makedirs(SHOTS, exist_ok=True)
-
-    def scene() -> bpy.types.Scene:
-        s = bpy.context.scene
-        assert s is not None
-        return s
-
-    def view() -> Any:
-        return getattr(scene(), kit.state_name(model))
-
-    def group() -> Any:
-        return getattr(scene(), kit.prop_name(model))
-
-    def built() -> dict[str, float]:
-        return cast(dict[str, float], json.loads(scene()["piano_built_params"]))
-
-    def posed(what: str) -> None:
-        wrong = pose_errors(model, scene())
-        r.check(not wrong, f"{what}: parts not posed: {wrong[:5]}")
-
-    def shot(name: str) -> Step:
-        for a in win.screen.areas:
-            a.tag_redraw()
-        yield 0.5
-        path = os.path.join(SHOTS, f"{model.NAME}-{name}.png")
-        with bpy.context.temp_override(window=win, area=area):
-            bpy.ops.screen.screenshot(filepath=path)
-        print(f"  screenshot: {path}", flush=True)
-
-    def button(data: Any, prop: str) -> tuple[int, int] | None:
-        """Finds a property's button in the sidebar and puts the mouse on it."""
-        xy = cast(Any, wm.try_activate_rna_button(sidebar, data, prop, "HIGHLIGHT"))
-        if not r.check(bool(xy), f"no button for {prop} in the Piano tab"):
-            return None
-        e.move(int(xy[0]), int(xy[1]))
-        return int(xy[0]), int(xy[1])
-
-    print("Selftest: the Piano tab opens", flush=True)
-    ok = yield from idle_until(lambda: cast(Any, sidebar).active_panel_category == "Piano", timeout=20)
-    r.check(ok, "the sidebar didn't open on the Piano tab")
-    # Blender's splash screen takes all input until it's closed.
-    e.move(*centre)
-    e.tap("ESC")
-    yield 0.3
-    yield from shot("open")
-
-    print("Selftest: the view switches, with the mouse wheel and Backspace", flush=True)
-    for entry in [*model.STATES, ["finish", "Finish", [], "WALNUT"]]:
-        key, default = entry[0], entry[3]
-        seen = {getattr(view(), key)}
-        for _ in range(len(view().bl_rna.properties[key].enum_items) + 1):
-            if button(view(), key) is None:
-                break
-            before = getattr(view(), key)
-            e.wheel(down=True, ctrl=True)
-            yield None
-            r.check(getattr(view(), key) != before, f"{key}: Ctrl+wheel didn't change it")
-            seen.add(getattr(view(), key))
-            posed(f"{key}={getattr(view(), key)}")
-        r.check(len(seen) == len(view().bl_rna.properties[key].enum_items), f"{key}: Ctrl+wheel missed some: {seen}")
-        if button(view(), key) is not None:
-            e.tap("BACK_SPACE")
-            yield None
-            r.check(getattr(view(), key) == default, f"{key}: Backspace didn't reset it to {default}")
-            posed(f"{key} reset")
-
-    print("Selftest: Show wall, by a click, then Ctrl+Z", flush=True)
-    if button(view(), "show_wall") is not None:
-        e.tap("LEFTMOUSE")
-        yield None
-        r.check(not view().show_wall, "Show wall: a click didn't turn it off")
-        posed("wall hidden")
-        e.move(*centre)
-        e.tap("Z", ctrl=True)
-        yield 0.3
-        r.check(view().show_wall, "Show wall: Ctrl+Z didn't turn it back on")
-        posed("wall hidden, undone")
-
-    print("Selftest: Rebuild and Reset, from the F3 search", flush=True)
-
-    def search(text: str) -> Step:
-        e.move(*centre)
-        e.tap("F3")
-        yield 0.3
-        e.type_text(text)
-        yield 0.3
-        e.tap("RET")
-        yield 0.5
-
-    key = model.SCHEMA[0][1]
-    default = kit.defaults(model.SCHEMA)[key]
-    group_before = built()[key]
-    setattr(group(), key, default * 1.01)
-    yield from search("Rebuild")
-    r.check(abs(built()[key] - default * 1.01) < 1e-6, "Rebuild (F3): didn't build from the changed parameter")
-    posed("after Rebuild")
-    e.tap("Z", ctrl=True)
-    yield 0.5
-    r.check(abs(built()[key] - group_before) < 1e-6, "Rebuild, then Ctrl+Z: the build wasn't undone")
-    posed("after undoing Rebuild")
-    setattr(group(), key, default * 1.01)
-    yield from search("Reset parameters")
-    r.check(abs(getattr(group(), key) - default) < 1e-6, "Reset parameters (F3): not back to the default")
-
-    print("Selftest: the cameras", flush=True)
-    r3d = cast(bpy.types.SpaceView3D, area.spaces.active).region_3d
-    assert r3d is not None
-    for name in kit.CAMERAS:
-        with bpy.context.temp_override(window=win, area=area, region=viewport):
-            done = piano_ops().camera(name=name)
-        cam = scene().camera
-        r.check(done == {"FINISHED"} and cam is not None and cam.name == name, f"Camera {name}: not looking through it")
-        r.check(r3d.view_perspective == "CAMERA", f"Camera {name}: the viewport isn't looking through a camera")
-        yield from shot(f"camera-{name.lower().replace(' ', '-').replace('(', '').replace(')', '')}")
-    r3d.view_perspective = "PERSP"
-
-    print("Selftest: Ctrl+Z, all the way back", flush=True)
-    e.move(*centre)
-    for _ in range(30):
-        e.tap("Z", ctrl=True)
-        yield 0.1
-    root = bpy.data.collections.get(kit.ROOT)
-    r.check(root is not None and len(root.all_objects) > 0, "Ctrl+Z all the way back: the piano is gone")
-    r.check(scene().get("piano_built_params") is not None, "Ctrl+Z all the way back: the build's record is gone")
-    posed("Ctrl+Z all the way back")
-    yield from shot("undone")
