@@ -4,10 +4,10 @@ Every part gets a band across the keyboard (z, mm from middle C's plane towards 
 moving parts of middle C's key, action and dampers take one note's share; the rest of the inside (the
 frame, the rails, the soundboard, the pedals) a slice three notes wide round middle C; the case's
 cross members span the case. Parts that stand between notes in a real piano (the action's and the
-sostenuto rod's brackets, the key stop rail's props, the plate's strut) sit beside middle C's note
-instead. The rim, the lid and the back bottom are drawn in plan (shell.py); the legs, the key bed's
-end blocks, the fallboard's flanges and the lyre's posts are copied to their places; and the parts at
-the tail are fitted inside the rim, which crosses middle C's slice on a slant. All of it is estimate
+sostenuto rod's brackets, the key stop rail's props; the plate's strut too, frame.py) sit beside
+middle C's note instead. The rim, the lid and the back bottom are drawn in plan (shell.py); the legs,
+the key bed's end blocks, the fallboard's flanges and the lyre's posts are copied to their places;
+and the parts at the tail are fitted inside the rim, which crosses middle C's slice on a slant. All of it is estimate
 or design until the parts' own steps. No two parts overlap unless they're a declared join (joins.py).
 """
 
@@ -28,7 +28,6 @@ BESIDE: Band = (ONE_NOTE[1] + 1.0, SLICE[1])  # beside middle C's note, towards 
 LYRE_Z = (shell.KEYS_BASS + shell.KEYS_TREBLE) / 2
 PEDAL_PITCH = 60.0  # mm between the pedals' middles (design)
 PEDAL_Z = {"left": LYRE_Z - PEDAL_PITCH, "middle": LYRE_Z, "right": LYRE_Z + PEDAL_PITCH}
-STRUT: Band = (9.2, SLICE[1])  # the plate's strut, 1 mm clear of middle C's treble tuning pin (design)
 CASE_INSIDE: Band = (shell.BASS_SIDE + shell.RIM + shell.INNER_RIM, shell.TREBLE_SIDE - shell.RIM - shell.INNER_RIM)
 CASE_OUTSIDE: Band = (shell.BASS_SIDE, shell.TREBLE_SIDE)
 KEYBOARD: Band = (shell.KEYS_BASS, shell.KEYS_TREBLE)
@@ -66,8 +65,6 @@ BANDS: dict[str, Band] = {
     "50A": BESIDE,
     "12": BESIDE,  # the key stop rail's prop, between two keys
     "12A": BESIDE,
-    "73A": STRUT,  # the plate's strut beside middle C's strings, and its nose bolt
-    "74": STRUT,
     "108": (-20.0, 0.0),  # the lid's two props side by side on one hinge (design)
     "108C": (-20.0, 0.0),
     "108A": (0.0, 20.0),
@@ -110,8 +107,6 @@ FLOOR_PARTS = {"94", "94A", "95"}  # the caster, its socket and the column, whic
 
 # The parts at the tail, fitted inside the rim where it crosses middle C's slice on a slant (step 3.2).
 TAIL_CLEAR = 1.0  # between the plate's and the soundboard's ends and the rim (design)
-PORTED_PLATE_TAIL = 1670.9  # the plate's end as the prototype drew it; its bolt and dowel move with it
-WITH_PLATE = {"75", "76"}  # the plate bolt and the plate support dowel
 
 
 def system_band(system: str) -> Band:
@@ -222,15 +217,13 @@ def copied(part: Part) -> tuple[Shape, ...] | None:
 
 def fitted_to_tail(part: Part) -> tuple[Shape, ...] | None:
     """The tail's parts, fitted inside the rim; None for any other part. The beam runs to the rim's
-    inside across its band; the plate's bolt and dowel move with the plate's end. (The soundboard ends
-    where the plate does: soundboard.py.)"""
+    inside across its band. (The plate, its bolt and dowel, frame.py, and the soundboard, soundboard.py,
+    end at PLATE_TAIL.)"""
     if part.id == "101":
         (s,) = part.shapes
         if not isinstance(s, Poly):
             raise TypeError("the beam is drawn as a polygon")
         return (replace(s, pts=clipped_before(list(s.pts), rim_inside(BANDS["101"]))),)
-    if part.id in WITH_PLATE:
-        return tuple(translated(s, PLATE_TAIL - PORTED_PLATE_TAIL) for s in part.shapes)
     return None
 
 

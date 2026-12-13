@@ -7,7 +7,8 @@ cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py, its action in action.py, its damper in
 damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py, the
-soundboard and its ribs in soundboard.py.
+soundboard and its ribs in soundboard.py, the plate's strut, its nose bolt and the plate bolt and dowel
+at the tail in frame.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
 
 A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as
@@ -432,55 +433,6 @@ PARTS: list[Part] = [
         anchor="plate",
         desc="Felt where the plate meets the case at the front.",
         shapes=(Rect(232.3, 899.9, 7.1, 15.4, "felt"),),
-    ),
-    Part(
-        "73A",
-        "Plate strut",
-        aka="Crossbar",
-        system="strings",
-        anchor="plate",
-        desc="Reinforcing bar cast into the plate.",
-        shapes=(
-            Path(
-                "M 882.1,851.2 C 858.3,869.0 839.3,891.6 808.4,894.0 L 246.5,895.8 L 244.1,883.3 L 459.2,880.9 L 463.9,871.4 L 557.8,871.4 L 561.3,877.3 L 796.6,876.1 C 815.6,873.8 833.4,861.9 844.1,851.2 Z",
-                "iron",
-            ),
-        ),
-    ),
-    Part(
-        "75",
-        "Plate bolt",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Bolt that fixes the plate to the rim.",
-        shapes=(
-            Rect(1653.1, 835.8, 15.4, 4.8, "steel", r=1.2),
-            Rect(1657.9, 817.9, 5.9, 17.8, "steel"),
-        ),
-    ),
-    Part(
-        "76",
-        "Plate support dowel",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Dowel in the rim that the plate rests on; sets the plate's height.",
-        shapes=(Rect(1656.7, 781.1, 8.3, 36.8, "maple"),),
-    ),
-    Part(
-        "74",
-        "Nose bolt nut",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Nut on a bolt that ties the plate down to a case beam.",
-        shapes=(
-            Path(
-                "M 920.1,856.0 L 920.1,869.0 L 923.7,869.0 L 923.7,876.1 L 917.7,879.7 L 917.7,884.5 L 903.5,884.5 L 903.5,879.7 L 897.5,876.1 L 897.5,869.0 L 901.1,869.0 L 901.1,856.0 Z",
-                "steel",
-            ),
-        ),
     ),
     Part(
         "15",

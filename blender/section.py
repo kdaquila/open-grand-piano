@@ -53,6 +53,8 @@ CAMERAS: kit.Cameras = {
     "String's front": (370.0, 862.0, 260.0),
     "Agraffe": (409.9, 868.0, 24.0),
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
+    "Pinblock": (300.0, 845.0, 200.0),
+    "Plate's tail": (1590.0, 812.0, 140.0),
     "Hammer and string": (430.0, 812.0, 270.0),
     "String path and hammer": (950.0, 818.0, 1500.0),
     "Damper": (545.0, 795.0, 330.0),
@@ -66,6 +68,7 @@ CAMERAS: kit.Cameras = {
     "3D: soft pedal": kit.Look((-250.0, 380.0, -900.0), (480.0, 600.0, -150.0), 24.0),
     "3D: bridge pins": kit.Look((1040.0, 960.0, -30.0), (1077.0, 853.0, -2.0), 50.0),
     "3D: soundboard and ribs": kit.Look((1060.0, 300.0, -60.0), (1100.0, 805.0, 0.0), 35.0),
+    "3D: plate and strut": kit.Look((600.0, 1500.0, -500.0), (1000.0, 835.0, 15.0), 45.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -75,6 +78,8 @@ VIEW_PARTS: kit.ViewParts = {
         "44", "45", "46", "47", "48", "48A", "62", "62A", "62B", "63", "64", "71", "73", "73B", "77", "79", "80",
         "80A", "81", "82",
     },
+    # The plate, its strut and bolts, and what they stand over and are bolted to.
+    "3D: plate and strut": {p.id for p in section.PARTS if p.system == "strings"} | {"101", "100A"},
     # Inside the case: every part but the lid's (the lid, its props, the music desk), which would hide it.
     "3D: middle C's slice": {p.id for p in section.PARTS if p.system != "lid"},
     "3D: hammer and strings": {p.id for p in section.PARTS if p.system != "lid"},

@@ -198,7 +198,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 73 | Plate |  |
 | 73A | Plate strut | Crossbar |
 | 73B | Counter-bearing |  |
-| 74 | Nose bolt nut |  |
+| 74 | Nose bolt |  |
 | 75 | Plate bolt |  |
 | 76 | Plate support dowel |  |
 | 77 | Hitch pin |  |

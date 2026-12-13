@@ -53,6 +53,8 @@ The plate, its struts and bolts, the pinblock, the bridge, the soundboard and it
 - **How it sits:** support dowels in the rim cut to the plate's height, perimeter bolts (about 8 mm), and the nose bolt through the soundboard into the beam under the strut.
 - **The pinblock:** 7 plies of hard maple, 35-41 mm thick (sold blanks), fitted under the plate's flange, its bottom clear of the action; the tuning pin's length chosen so it stays in the block.
 
+**Drawn (1.3b):** the plate in middle C's plane in three pieces (the front web with a flange down the pinblock's front, a T-section hitch-pin rail, the tail flange), all 10 mm above the soundboard; a solid strut beside middle C, 26 × 35 mm, sized for 70 kN (a third of 210 kN) with a buckling margin of 1.36 against Strand7's 1.25, arching over the bridge; a 3/8 in nose bolt into the beam between two ribs; the tail flange on a 5/8 in dowel with the 8 mm plate bolt down its middle into the inner rim; the pinblock in 7 hard-maple plies, 39.2 mm thick. New views: **Pinblock**, **Plate's tail** and **3D: plate and strut**. Waiting for the rim and the plan view: the plate's outline and mass, the strings' break round the strut.
+
 **Acceptance checks (each part)**
 - Renders of middle C's slice show each new part resting on what carries it: the bridge on the board, the board on its ribs and the inner rim, the plate on its dowels, the pinblock under the plate's flange; 1.3a's Bridge pins view shows each string wrapping its two pins.
 - The report gives the side-bearing angle and the pins' stagger (1.3a), and the plate's clearance to the soundboard and its strut's margin against buckling (1.3b).
