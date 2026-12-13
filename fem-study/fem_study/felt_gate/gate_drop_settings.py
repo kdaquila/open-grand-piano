@@ -58,3 +58,23 @@ CONTACT_BAND: float = 0.20
 PEAK_FORCE_BAND: float = 0.25
 COMPRESSION_BAND: float = 0.20
 GOOD_BAND: float = 0.10
+
+# The bands without a centre: the rising force's exponent (whole hammers about 2 in the bass
+# to 4 in the treble, dynamically: R1), and the rebound ratio, strictly below 1 (H5).
+EXPONENT_BAND: tuple[float, float] = (1.5, 4.5)
+REBOUND_BAND: tuple[float, float] = (0.1, 0.6)
+
+# H4: the felt's density, in kg/m³, and the whole head's mass (maple and felt), in kg,
+# within 10% of the measured 8.27–8.71 g (the requirements page, H4).
+DENSITY_BAND_KG_PER_M3: tuple[float, float] = (300.0, 1000.0)
+HEAD_MASS_BAND_KG: tuple[float, float] = (7.4e-3, 9.6e-3)
+
+# The material bounds, scorecard lines only (the requirements page, H1–H3), at 5% strain:
+# H1, the slow-press stress within 10× either way of measured felt's roughly 0.02–0.1 MPa
+# there; H2, the stress after a strike-rate squeeze (to 5% over 0.85 ms, memory on) within
+# 10× either way of felt pads' dynamic law put through the same squeeze; H3, the instant
+# tangent modulus below soft maple across the grain, E_T ≈ 0.8 GPa.
+BOUND_STRAIN: float = 0.05
+SLOW_STRESS_BAND_PA: tuple[float, float] = (0.002e6, 1.0e6)
+STRIKE_RAMP_S: float = 0.85e-3
+MAPLE_ACROSS_MODULUS_PA: float = 0.8e9

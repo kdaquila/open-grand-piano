@@ -12,14 +12,21 @@ HEAD_WIDTH_M: float = 12.0e-3
 # The felt's thickness, in metres, so the crown's radius is 4.75 + 9.5 = 14.25 mm.
 FELT_THICKNESS_M: float = 9.5e-3
 
+# The head's length from its rear face to the crown of its half-round end, in metres, and
+# its wood's density: red (soft) maple at 12% moisture, SG 0.54 × 1.12 (USDA Wood
+# Handbook, FPL-GTR-190, 2010, Table 5-3a). Both as open-grand-piano's model has them
+# (model/string_path.py, headLength and MAPLE_DENSITY).
+HEAD_LENGTH_M: float = 54e-3
+MAPLE_DENSITY_KG_PER_M3: float = 600.0
+
 # The felt strip's length before it's wrapped, along its middle, in metres: round the
 # half-round, then about 6.1 mm down each side of the head.
 FELT_LENGTH_M: float = 42e-3
 
 # The head and felt's mass, in kilograms: Stulov's fit across a set of Abel hammers at key 40,
 # m₀ = 11.074 - 0.074·N + 0.0001·N² grams (Acta Acust. 91, 1086–1097, 2005, eq. 12).
-# open-grand-piano's design weighs 8.9 g; the drop test uses Stulov's mass, since it
-# calibrates against his hammer.
+# open-grand-piano's design weighs 8.41 g (model/string_path.py's hammer_mass); the drop
+# test uses Stulov's mass, since it calibrates against his hammer.
 STULOV_MASS_KG: float = 8.27e-3
 
 # The moving mass of Stulov's test device, in kilograms: an estimate, not his m₀. Run with

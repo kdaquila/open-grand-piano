@@ -1,4 +1,3 @@
-import dataclasses
 import datetime
 import functools
 import shutil
@@ -18,15 +17,14 @@ from fem_study.felt_gate.gate_drop_settings import (
     VELOCITY_M_PER_S,
     WIDTH_GRADING,
     WIRE_RADIUS_M,
-    WIRE_STIFFENING,
 )
+from fem_study.felt_gate.gate_felt_law import gate_felt_law
 from fem_study.felt_gate.gate_record_header import gate_record_header
 from fem_study.hammer.drop_kinetic_energy import drop_kinetic_energy
 from fem_study.hammer.drop_start_velocities import drop_start_velocities
 from fem_study.hammer.felt_drop import felt_drop
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.stulov_hammer_drop import stulov_hammer_drop
-from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
 from fem_study.hammer.types.stulov_hammer import StulovHammer
 from fem_study.io.append_json_line import append_json_line
 from fem_study.io.git_commit import git_commit
@@ -36,7 +34,7 @@ from fem_study.materials import middle_c_hammer as hammer
 def felt_gate_drop() -> None:
     """Run the felt's gate drop and write its record: 1.3 m/s with 36 g on a 1 mm wire.
 
-    The meshed hammer, with the mapped law stiffened for the wire (WIRE_STIFFENING), is
+    The meshed hammer, with today's gate law (felt_gate/gate_felt_law.py), is
     dropped once (felt_gate/gate_drop_settings.py). Every step is appended to
     results/felt_gate_drop_<start time>.jsonl as it is taken, after a header saying what
     the drop ran with; a last line says how it ended. Stop rules end it early (drop_stop_reason.py).
@@ -54,10 +52,7 @@ def felt_gate_drop() -> None:
         mass,
     )
     stulov_peak = float(np.max(stulov_hammer_drop(stulov, speed, STULOV_TIME_STEP_S)[2]))
-    mapped = stulov_mapped_law()
-    law = dataclasses.replace(
-        mapped, instant_modulus_pa=mapped.instant_modulus_pa * WIRE_STIFFENING
-    )
+    law = gate_felt_law()
     model = middle_c_drop_model(law, mass, *MESH, WIDTH_GRADING, PENALTY_PA_PER_M, WIRE_RADIUS_M)
     masses = np.asarray(model.masses_kg)
     arrival = drop_kinetic_energy(masses, drop_start_velocities(model, speed))

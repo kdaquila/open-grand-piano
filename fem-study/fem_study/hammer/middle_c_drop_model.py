@@ -1,19 +1,12 @@
-import math
-
 from beartype import beartype
 from jaxtyping import jaxtyped
 
 from fem_study.felt.types.felt_law import FeltLaw
 from fem_study.hammer.drop_model import drop_model
-from fem_study.hammer.felt_quarter_mesh import felt_quarter_mesh
+from fem_study.hammer.middle_c_felt_mesh import middle_c_felt_mesh
 from fem_study.hammer.types.drop_model import DropModel
 from fem_study.materials.hammer_felt import DENSITY_KG_PER_M3
-from fem_study.materials.middle_c_hammer import (
-    FELT_LENGTH_M,
-    FELT_THICKNESS_M,
-    HEAD_THICKNESS_M,
-    HEAD_WIDTH_M,
-)
+from fem_study.materials.middle_c_hammer import FELT_THICKNESS_M, HEAD_THICKNESS_M
 
 
 @jaxtyped(typechecker=beartype)
@@ -38,22 +31,12 @@ def middle_c_drop_model(
     else a round wire along the string (face_overlaps.py); width_grading packs the mesh
     towards the head's middle, under the wire (felt_quarter_mesh.py).
     """
-    radius = HEAD_THICKNESS_M / 2
-    leg = (FELT_LENGTH_M - math.pi * (radius + FELT_THICKNESS_M / 2)) / 2
-    mesh = felt_quarter_mesh(
-        radius,
-        FELT_THICKNESS_M,
-        leg,
-        HEAD_WIDTH_M / 2,
-        arc_elements,
-        leg_elements,
-        thickness_elements,
-        width_elements,
-        width_grading,
+    mesh = middle_c_felt_mesh(
+        arc_elements, leg_elements, thickness_elements, width_elements, width_grading
     )
     return drop_model(
         mesh,
-        radius,
+        HEAD_THICKNESS_M / 2,
         FELT_THICKNESS_M,
         law,
         DENSITY_KG_PER_M3,
