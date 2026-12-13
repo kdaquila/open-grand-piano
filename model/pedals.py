@@ -16,7 +16,7 @@ pitman on the lever, the lever on its hook.
 The regulation, hardcoded to Igrec's figures: the pedal goes down FREE_PLAY at its front before any
 damper lifts (3-4 mm, p. 179), which places the rod's nut; and held down it lifts the dampers as far
 as the key does (p. 180), which places the lever's stop felt and so sets the pedal's travel. The
-sostenuto and soft pedals are drawn idle; their mechanisms come in steps 2.4 and 2.5.
+middle pedal works the sostenuto (sostenuto.py); the soft pedal is drawn idle until step 2.5.
 
 Coordinates are the section's: the pedals and their rods in the floor's frame, the trapwork in the key
 bed's, the tray in the keyboard's (damper.py). The chain's turns and lifts don't depend on the anchors;
@@ -331,11 +331,13 @@ def parts(rig: Rig, p: Pose, moved: dict[str, float]) -> dict[str, Part]:
     nut_x, nut_w, nut_h = NUT
     nut_top = ROD_LEATHER[1] + moved["keyBed"] - pr.nut_gap
     for s, place in PEDALS.items():
+        if place == "middle":
+            continue  # the sostenuto's (sostenuto.py)
         zc = z[place]
         working = s == ""
         rod = Line(((ROD_X, nut_top - nut_h), FOOT), ROD, "steel")
         nut = Rect(nut_x, nut_top - nut_h, nut_w, nut_h, "steel", r=1.2)
-        idle = "" if working else f"; idle until step {'2.4' if place == 'middle' else '2.5'}"
+        idle = "" if working else "; idle until step 2.5"
         out[f"88A{s}"] = part(
             f"88A{s}",
             on("sustainPedal", PEDAL) if working else (PEDAL,),

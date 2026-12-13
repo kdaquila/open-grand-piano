@@ -6,7 +6,7 @@ section in Mario Igrec's *Pianos Inside Out*, pp. 22-23), so every shape is stil
 cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py, its action in action.py, its damper in
-damper.py, the pedals and the sustain pedal's trapwork in pedals.py.
+damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
 
 A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as
@@ -503,26 +503,6 @@ PARTS: list[Part] = [
                 "M 920.1,856.0 L 920.1,869.0 L 923.7,869.0 L 923.7,876.1 L 917.7,879.7 L 917.7,884.5 L 903.5,884.5 L 903.5,879.7 L 897.5,876.1 L 897.5,869.0 L 901.1,869.0 L 901.1,856.0 Z",
                 "steel",
             ),
-        ),
-    ),
-    Part(
-        "65",
-        "Sostenuto rod",
-        aka="",
-        system="dampers",
-        anchor="keyboard",
-        desc="Rod that, when the middle pedal is pressed, catches only the dampers already raised.",
-        shapes=(Circle(499.6, 752.6, 5.9, "steel"),),
-    ),
-    Part(
-        "66",
-        "Sostenuto bracket",
-        aka="",
-        system="dampers",
-        anchor="keyboard",
-        desc="Bracket that carries the sostenuto rod.",
-        shapes=(
-            Path("M 507.9,763.3 L 482.9,763.3 L 482.9,732.4 L 488.9,732.4 L 488.9,757.3 L 507.9,757.3 Z", "brass"),
         ),
     ),
     Part(

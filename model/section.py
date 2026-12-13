@@ -9,7 +9,7 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, damper, pedals, placement, string_path
+from model import action, damper, pedals, placement, sostenuto, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, solids
@@ -70,24 +70,29 @@ AFTER: dict[str, tuple[str, ...]] = {
     "69A": (*action.DRAWN, "44", "46", "47", "48", "48A"),
     "82": ("80", "73", "73B"),
     "73A": ("71",),
-    "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN),
-    "88": pedals.DRAWN,
+    "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN, *sostenuto.DRAWN_ROD),
+    "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK),
 }
 
 
 def parts(values: dict[str, float]) -> list[Part]:
     """Every part, in drawing order, with the string path drawn from the values (the Piano tab's
     parameters, by key; any missing take their defaults), the key pressed to the values' keyDepth (mm
-    at its touch point; 0, at rest, if missing), the action following it, and the sustain pedal pressed
-    to their sustainDepth (mm at its front; 0 if missing), the dampers following both."""
+    at its touch point; 0, at rest, if missing), the action following it, the sustain pedal pressed
+    to their sustainDepth and the sostenuto pedal to their sostenutoDepth (mm at their fronts; 0 if
+    missing), the dampers following them, held by the sostenuto if their sostenutoHeld is 1 (and its
+    blade is out)."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     rig, pose = posed_rig(values)
     moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
+    tray, floor = pedals.tray(rig, pose), sostenuto.floor(rig, pose)
+    lift = damper.pose(rig, pose, tray, floor).lift
     drawn = (
         string_path.parts(v, pose.swing)
         | action.parts(rig, pose)
-        | damper.parts(rig, pose, pedals.tray(rig, pose))
+        | damper.parts(rig, pose, tray, floor)
         | pedals.parts(rig, pose, moved)
+        | sostenuto.parts(rig, pose, moved, lift, damper.body_moves(rig, pose, tray, floor)["damper"])
     )
     front = action.front_rail(rig)
     out: list[Part] = []
@@ -99,17 +104,33 @@ def parts(values: dict[str, float]) -> list[Part]:
 
 def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
     """The action's rig for the values (the string path's and anchors' parameters; any missing take
-    their defaults), and its pose at their keyDepth and sustainDepth."""
+    their defaults), and its pose at their keyDepth, sustainDepth, sostenutoDepth and sostenutoHeld."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
     rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
-    return rig, replace(action.pose(rig, values.get(KEY_DEPTH, 0.0)), sustain=values.get(SUSTAIN_DEPTH, 0.0))
+    return rig, replace(
+        action.pose(rig, values.get(KEY_DEPTH, 0.0)),
+        sustain=values.get(SUSTAIN_DEPTH, 0.0),
+        sostenuto=values.get(SOSTENUTO_DEPTH, 0.0),
+        held=values.get(SOSTENUTO_HELD, 0.0) >= 0.5,
+    )
+
+
+def remember(before: dict[str, float] | None, now: dict[str, float]) -> dict[str, float]:
+    """The pose's memory after the sliders move from before (with its memory; None if there was no
+    before) to now: whether the sostenuto holds the damper (sostenuto.held_after)."""
+    rig, p = posed_rig(now)
+    was = posed_rig(before)[1] if before is not None else None
+    held = sostenuto.held_after(rig, was, p, pedals.tray(rig, p))
+    return {SOSTENUTO_HELD: 1.0 if held else 0.0}
 
 
 BY_ID = {p.id: p for p in PORTED}
 KEYS = {p.key for p in string_path.PARAMS}
 KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
-SUSTAIN_DEPTH = "sustainDepth"  # and how far the sustain pedal is
+SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,
+SOSTENUTO_DEPTH = "sostenutoDepth"  # and the sostenuto pedal;
+SOSTENUTO_HELD = "sostenutoHeld"  # and its memory: 1 if the sostenuto holds the damper up (remember)
 
 
 def anchor_offsets(values: dict[str, float]) -> dict[str, float]:

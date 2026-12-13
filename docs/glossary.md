@@ -42,7 +42,7 @@ Where the boundaries fall depends on the piano's design, so the notes at each bo
 
 ## Parts
 
-Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`); `uv run piano check` compares them.
+Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle pedal's trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`); `uv run piano check` compares them.
 
 ### Case
 
@@ -178,6 +178,8 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 60 | Damper head |  |
 | 61 | Damper felts |  |
 | 65 | Sostenuto rod |  |
+| 65A | Sostenuto rod blade |  |
+| 65B | Sostenuto lever |  |
 | 66 | Sostenuto bracket |  |
 
 ### Strings and soundboard
@@ -230,15 +232,20 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 89A-M | Pedal rod nut |  |
 | 89A-L | Pedal rod nut |  |
 | 90 | Trapwork lever |  |
+| 90-M | Sostenuto rocker |  |
 | 90A | Trapwork spring |  |
 | 90B | Trapwork leather punching |  |
+| 90B-M | Trapwork leather punching |  |
 | 90C | Pitman dowel cushion leather |  |
 | 90D | Trapwork lever stop felt |  |
+| 90D-M | Trapwork lever stop felt |  |
 | 91 | Trapwork hook |  |
 | 92 | Trapwork block |  |
+| 92-M | Sostenuto rocker bracket |  |
 | 92A | Trapwork pivot pin |  |
 | 92B | Trapwork washer |  |
 | 93 | Pitman dowel | Trapwork link |
+| 93-M | Sostenuto dowel | Sostenuto linking dowel |
 
 ### Legs
 

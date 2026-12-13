@@ -3,8 +3,10 @@ isn't a declared join (joins.py), or if a declared join no longer overlaps; `--l
 overlapping pair. Part of `uv run piano check`.
 
 The key is pressed too, through its stroke (STROKE, and either side of where the jack trips), and the
-sustain pedal through its own (PEDAL_STROKE, of its travel), alone and with the key held down: at each
-pose the parts that have moved must still overlap nothing but their joins.
+sustain pedal through its own (PEDAL_STROKE, of its travel), alone and with the key held down; and the
+sostenuto pedal is played through the orders that matter (SEQUENCES), the pose's memory (whether it
+holds the damper) following as Blender's does (section.remember): at each pose the parts that have
+moved must still overlap nothing but their joins.
 
 Two solids swept across the keyboard overlap where their bands overlap and their outlines in the
 section do. A solid drawn in plan (the rim, the lid, the back bottom) and one swept across the
@@ -24,7 +26,7 @@ from shapely import make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
-from model import action, mechanism, pedals, section
+from model import action, mechanism, pedals, section, sostenuto
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
@@ -89,19 +91,61 @@ def stroke_depths() -> list[float]:
     return sorted({*STROKE, trip - 0.01, trip + 0.01})
 
 
+def played(steps: list[dict[str, float]]) -> list[dict[str, float]]:
+    """Each step's sliders (each step changing some from the one before), with the pose's memory as
+    the sliders moving in that order leave it."""
+    out: list[dict[str, float]] = []
+    before: dict[str, float] | None = None
+    now: dict[str, float] = {}
+    for step in steps:
+        now = now | step
+        before = now | section.remember(before, now)
+        out.append(before)
+    return out
+
+
+def sequences() -> list[list[dict[str, float]]]:
+    """The sostenuto played in the orders that matter: the key held down, then the sostenuto pedal (it
+    catches the damper), then the key let up (the damper stays up), then the pedal (it drops); the
+    pedal down first, then the key pressed (its tab folds under the blade) and let up; and the sustain
+    pedal down, then the sostenuto pedal, then the sustain pedal let up."""
+    travel, sustain = sostenuto.travel(), pedals.travel()
+    pedal = [{section.SOSTENUTO_DEPTH: f * travel} for f in PEDAL_STROKE]
+    up = [*pedal[::-1][1:], {section.SOSTENUTO_DEPTH: 0.0}]
+    keys = [{section.KEY_DEPTH: d} for d in stroke_depths()]
+    key_up = [*keys[::-1][1:], {section.KEY_DEPTH: 0.0}]
+    return [
+        [{section.KEY_DEPTH: action.DIP}, *pedal, *key_up, *up],
+        [*pedal, *keys, *key_up],
+        [{section.SUSTAIN_DEPTH: sustain}, *pedal, {section.SUSTAIN_DEPTH: sustain / 2}, {section.SUSTAIN_DEPTH: 0.0}],
+    ]
+
+
 def poses() -> list[dict[str, float]]:
     """The poses the check presses to: the key through its stroke, the sustain pedal through its own,
-    and the pedal again with the key held down."""
+    and the pedal again with the key held down; and the sostenuto's sequences."""
     key = [{section.KEY_DEPTH: d} for d in stroke_depths()]
     travel = pedals.travel()
     pedal = [{section.SUSTAIN_DEPTH: f * travel} for f in PEDAL_STROKE]
-    return key + pedal + [{section.KEY_DEPTH: action.DIP} | p for p in pedal]
+    return (
+        key
+        + pedal
+        + [{section.KEY_DEPTH: action.DIP} | p for p in pedal]
+        + [v for seq in sequences() for v in played(seq)]
+    )
 
 
 def label(values: dict[str, float]) -> str:
     key, pedal = values.get(section.KEY_DEPTH, 0.0), values.get(section.SUSTAIN_DEPTH, 0.0)
-    return " and ".join(
-        [f"the key at {key:.2f} mm"] * bool(key) + [f"the sustain pedal at {pedal:.2f} mm"] * bool(pedal)
+    sost, held = values.get(section.SOSTENUTO_DEPTH, 0.0), values.get(section.SOSTENUTO_HELD, 0.0)
+    return (
+        " and ".join(
+            [f"the key at {key:.2f} mm"] * bool(key)
+            + [f"the sustain pedal at {pedal:.2f} mm"] * bool(pedal)
+            + [f"the sostenuto pedal at {sost:.2f} mm"] * bool(sost)
+            + ["the damper held"] * bool(held)
+        )
+        or "at rest"
     )
 
 
@@ -169,7 +213,7 @@ def main() -> None:
         print(f"  {line}")
     print(
         f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; pressed to {len(poses())} poses (the key, "
-        "the sustain pedal, and both)"
+        "the sustain pedal, both, and the sostenuto's sequences)"
     )
     if found:
         sys.exit(1)

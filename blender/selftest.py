@@ -26,7 +26,7 @@ from typing import Any, cast
 import bpy
 
 import kit
-from model import section
+from model import action, pedals, section, sostenuto
 from model.section import PARTS, SYSTEMS, anchor_offsets
 
 
@@ -114,6 +114,29 @@ def expected(values: dict[str, float]) -> dict[str, tuple[float, float]]:
         xs, ys = [x for x, _ in pts], [y for _, y in pts]
         out[p.id] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
     return out
+
+
+def played(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Plays the sostenuto in the orders that matter, slider by slider as the owner would, and checks
+    the drawing remembers whether it holds the damper, and poses it so."""
+    group = getattr(scene, kit.prop_name(drawing))
+    key, sustain, sost = section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH
+    down = {key: action.DIP, sustain: pedals.travel(), sost: sostenuto.travel()}
+    orders: list[tuple[str, list[tuple[str, float]], bool]] = [
+        ("the key, then the sostenuto, then the key up", [(key, 1), (sost, 1), (key, 0)], True),
+        ("the sostenuto, then the key, then the key up", [(sost, 1), (key, 1), (key, 0)], False),
+        ("the sustain pedal, then the sostenuto, then the sustain up", [(sustain, 1), (sost, 1), (sustain, 0)], True),
+    ]
+    for what, steps, held in orders:
+        for k in (key, sustain, sost):
+            setattr(group, k, 0.0)
+        for k, on in steps:
+            setattr(group, k, kit.to_stored("mm", on * down[k]))  # its update poses the drawing
+        r.check(kit.posed_values(scene).get(section.SOSTENUTO_HELD) == float(held), f"{what}: held isn't {held}")
+        placed(r, kit.posed_values(scene), what)
+        setattr(group, sost, 0.0)
+        r.check(kit.posed_values(scene).get(section.SOSTENUTO_HELD) == 0.0, f"{what}, the sostenuto up: still held")
+        placed(r, kit.posed_values(scene), f"{what}, the sostenuto up")
 
 
 def mesh_errors() -> list[str]:
@@ -346,10 +369,16 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
             unit = next(e[7] for e in drawing.SCHEMA if e[1] == key)
             for v in (0.37 * next(e[5] for e in drawing.SCHEMA if e[1] == key), 9.3, 0.0):
                 setattr(group, key, kit.to_stored(unit, v))  # its update poses the drawing
-                placed(r, kit.read_params(drawing, scene).as_dict(), f"{key}={v:g} {unit}, posed live")
+                placed(r, kit.posed_values(scene), f"{key}={v:g} {unit}, posed live")
         r.check(made == {pid: o.as_pointer() for pid, o in part_objects().items()}, "posing rebuilt the parts")
     except Exception:
         r.crashed("the Pose sliders")
+
+    print("Selftest: the sostenuto, played", flush=True)
+    try:
+        played(r, drawing, scene)
+    except Exception:
+        r.crashed("the sostenuto, played")
 
     print("Selftest: Hide the case, lid, legs and floor", flush=True)
     try:
