@@ -528,12 +528,15 @@ def frame_at(v: dict[str, float]) -> frame.FrameAt:
         rail=(xH - WEB_BEFORE, xH + WEB_AFTER),
         hitch_x=xH,
         rail_top=g.plate_hitch,
+        pin_side=STRINGS[-1] + TUNING_PIN / 2,
     )
 
 
 def tuning_pin_end(v: dict[str, float]) -> float:
-    """How far the tuning pin's end stands above the pinblock's bottom (it mustn't come through)."""
-    return PLATE_Y - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(math.radians(TUNING_PIN_TILT)) - PINBLOCK_Y
+    """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through):
+    its axis's end, less half its width where it tilts."""
+    t = math.radians(TUNING_PIN_TILT)
+    return PLATE_Y - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t) - PINBLOCK_Y
 
 
 def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
@@ -728,9 +731,10 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             "71": like(
                 "71",
                 pinblock,
-                f"{HEXAGRIP} (plies); {WNG_PINBLOCK} (thickness)",
-                f"{PLIES} plies of hard maple, drawn alternately; {PINBLOCK_TOP - PINBLOCK_Y:.1f} mm thick (the "
-                "prototype's), within the 35-41 mm of sold blanks. Fitted to the plate's web and its flange "
+                f"{HEXAGRIP} (plies)",
+                f"{PLIES} plies of hard maple, drawn alternately; {PINBLOCK_TOP - PINBLOCK_Y:.1f} mm thick, a design "
+                f"(the prototype's), within the 35-41 mm of sold blanks ({WNG_PINBLOCK}: 41.3 mm). Fitted to the "
+                "plate's web and its flange "
                 f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design).",
             ),
             "73B": Part(

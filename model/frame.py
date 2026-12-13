@@ -49,7 +49,7 @@ MIN_CLEAR = 6.4  # mm: the plate no closer to the soundboard than 1/4 in (WNG, p
 # Designs. All in mm.
 CLEAR = 10.0  # the plate's underside above the drawn (flat) soundboard: MIN_CLEAR, and room for the crown
 # that isn't drawn yet (about 4 mm under the strings, docs/research/frame-soundboard.md S7)
-STRUT_Z0 = 9.2  # the strut's bass side across the keyboard: 1 mm clear of middle C's treble tuning pin
+STRUT_GAP = 1.0  # the strut's bass side, clear of middle C's treble tuning pin
 STRUT_WIDTH = 26.0  # across the keyboard: wide enough for the margin sideways (measured)
 STRUT_DEPTH = 35.0  # up and down: its top over the bridge where the prototype drew it, about 895 mm
 STRUT_FRONT_UP = 4.0  # its top above the plate's where it leaves the web, so it clears the damper guide rail
@@ -66,13 +66,12 @@ BOLT = 8.0  # the plate bolt, about 8 mm (WNG, p. 4), down the dowel's middle in
 BOLT_IN = 30.0  # past the dowel's foot, into the rim
 BOLT_HEAD, BOLT_HEAD_H = 13.0, 5.5  # its head, across and high: a 5/16 in bolt's (estimate)
 NOSE_BOLT = 9.5  # 3/8 in (PTG gives no size); square in the drawing, as the bridge pins are
-NOSE_Z = 17.0  # its middle across the keyboard, in the strut and over the beam (-25 to 25 mm)
+NOSE_IN_STRUT = 7.8  # its middle across the keyboard, in from the strut's bass side: over the beam (-25 to 25 mm)
 NOSE_IN = 50.0  # how far it's screwed into the beam
 NUT, NUT_H = 14.3, 8.3  # its nut, across the flats and high (a 3/8 in hex nut)
 NOSE_PAST = 2.0  # the bolt's end above its nut
 EDGE = 1.0  # the dowel's side from the soundboard's end (and the plate's)
 
-STRUT_BAND = (STRUT_Z0, STRUT_Z0 + STRUT_WIDTH)
 # The beam's top under the strut, as the prototype drew it (section_parts.py, part 101): straight
 # between these two points.
 BEAM_TOP = ((632.6, 778.7), (1647.2, 772.8))
@@ -90,6 +89,7 @@ class FrameAt:
     rail: tuple[float, float]  # the hitch-pin rail's front and rear faces
     hitch_x: float  # the hitch pin
     rail_top: float  # the rail's top: the plate under the hitch pin
+    pin_side: float  # middle C's treble tuning pin's side, across the keyboard (z)
 
 
 @dataclass(frozen=True)
@@ -124,6 +124,17 @@ def tail_under() -> float:
     return soundboard.top(tail_x()) + CLEAR
 
 
+def strut_band(at: FrameAt) -> tuple[float, float]:
+    """The strut's band across the keyboard, STRUT_GAP clear of middle C's treble tuning pin."""
+    z0 = at.pin_side + STRUT_GAP
+    return z0, z0 + STRUT_WIDTH
+
+
+def nose_z(at: FrameAt) -> float:
+    """The nose bolt's middle across the keyboard."""
+    return strut_band(at)[0] + NOSE_IN_STRUT
+
+
 def frame(at: FrameAt) -> Frame:
     """The hitch-pin rail, the tail flange and the strut."""
     x0, x1 = at.rail
@@ -144,7 +155,7 @@ def frame(at: FrameAt) -> Frame:
     # then tapering down onto the tail flange.
     over = at.pins_top + STRUT_OVER_PINS
     a = at.bridge[0] - STRUT_PAST_BRIDGE
-    b = max(at.bridge[1], min(at.bridge[1] + STRUT_PAST_BRIDGE, x0 - STRUT_BEFORE_RAIL))
+    b = min(max(at.bridge[1], min(at.bridge[1] + STRUT_PAST_BRIDGE, x0 - STRUT_BEFORE_RAIL)), x0)
     d = STRUT_DEPTH
     front_top = at.plate_y + STRUT_FRONT_UP
     strut_under = ((at.web_rear, front_top - d), (a, over), (b, over), (x0, top), (x1, top), (tx, tu))
@@ -156,17 +167,18 @@ def frame(at: FrameAt) -> Frame:
 
     # The nose bolt, halfway along the strut's span from the web to the rail, moved to the middle of the
     # nearest gap between two ribs where it passes the board.
-    nose_x = gap_between_ribs((at.web_rear + x0) / 2, at.bridge_x)
+    nose_x = gap_between_ribs((at.web_rear + x0) / 2, at.bridge_x, nose_z(at))
+    nose_x = min(max(nose_x, at.web_rear + NUT), x0 - NUT)  # on the span, whatever the ribs' phase
     half = NUT / 2
     nose_top = max(interp(strut_top, nose_x - half), interp(strut_top, nose_x + half))
     return Frame(rail, under, tail, strut, strut_under, mid, nose_x, nose_top)
 
 
-def gap_between_ribs(x: float, bridge_x: float) -> float:
+def gap_between_ribs(x: float, bridge_x: float, z: float) -> float:
     """The middle, along x at the nose bolt's place across, of the gap between ribs nearest x."""
     a = math.radians(soundboard.RIB_ANGLE)
     along = soundboard.RIB_PITCH / math.sin(a)
-    shift = NOSE_Z / math.tan(a)  # the ribs' centre lines move back towards the treble
+    shift = z / math.tan(a)  # the ribs' centre lines move back towards the treble
     k = round((x - bridge_x - shift) / along - 0.5)
     return bridge_x + shift + (k + 0.5) * along
 
@@ -205,7 +217,8 @@ def parts(at: FrameAt) -> dict[str, Part]:
     tu = tail_under()
     dowel_foot = rim_top - DOWEL_IN
     bolt_foot = dowel_foot - BOLT_IN
-    nb0, nb1 = NOSE_Z - NOSE_BOLT / 2, NOSE_Z + NOSE_BOLT / 2
+    nz = nose_z(at)
+    nb0, nb1 = nz - NOSE_BOLT / 2, nz + NOSE_BOLT / 2
     nut_top = f.nose_top + NUT_H
     foot = beam_top(f.nose_x) - NOSE_IN
     return {
@@ -219,7 +232,7 @@ def parts(at: FrameAt) -> dict[str, Part]:
             f"grey iron class 30 ({SCHWEITZER}). It arches over the bridge, rests on the hitch-pin rail and tapers "
             "onto the tail flange. The strings' break round it, which moves C sharp's strings towards the treble, "
             "waits for the plan view.",
-            across=STRUT_BAND,
+            across=strut_band(at),
         ),
         "74": Part(
             "74", "Nose bolt", "", "strings", "plate",
@@ -227,7 +240,7 @@ def parts(at: FrameAt) -> dict[str, Part]:
             "down in its middle.",
             (
                 Rect(f.nose_x - NOSE_BOLT / 2, foot, NOSE_BOLT, nut_top + NOSE_PAST - foot, "steel", z=(nb0, nb1)),
-                Rect(f.nose_x - NUT / 2, f.nose_top, NUT, NUT_H, "steel", z=(NOSE_Z - NUT / 2, NOSE_Z + NUT / 2)),
+                Rect(f.nose_x - NUT / 2, f.nose_top, NUT, NUT_H, "steel", z=(nz - NUT / 2, nz + NUT / 2)),
             ),
             PTG_NOSE,
             f"Down through the soundboard into the beam under the strut (PTG). Its size ({NOSE_BOLT:g} mm, 3/8 in) "
@@ -294,7 +307,8 @@ def buckling(at: FrameAt) -> Buckling:
     before = tuple(p for p in f.strut_mid if p[0] < f.nose_x)
     after = tuple(p for p in f.strut_mid if p[0] > f.nose_x)
     at_nose = (f.nose_x, interp(f.strut_mid, f.nose_x))
-    span = max(path_length((*before, at_nose)), path_length((at_nose, *after))) if xs[0] < f.nose_x else length
+    braced = xs[0] < f.nose_x < xs[-1]
+    span = max(path_length((*before, at_nose)), path_length((at_nose, *after))) if braced else length
     w, d = STRUT_WIDTH, STRUT_DEPTH
     side = math.pi**2 * E_IRON * (d * w**3 / 12) / length**2
     vert = math.pi**2 * E_IRON * (w * d**3 / 12) / span**2
@@ -306,8 +320,12 @@ def measured(at: FrameAt) -> list[list[object]]:
     bk = buckling(at)
     return [
         ["Plate's underside above the soundboard, at its closest (rail, tail flange, strut)", clearance(at), "mm"],
-        ["Plate strut: its design load, a third of the strings' 210 kN", STRUT_LOAD / 1000, "kN"],
+        [f"Plate strut: its design load, a share of the strings' {STRING_LOAD / 1000:g} kN", STRUT_LOAD / 1000, "kN"],
         ["Plate strut: its buckling load sideways (pinned at the web and the rail)", bk.sideways / 1000, "kN"],
         ["Plate strut: its buckling load up or down (braced at the nose bolt too)", bk.vertical / 1000, "kN"],
-        ["Plate strut: its buckling load over its design load (Strand7's margin: 125 %)", 100 * bk.margin, "%"],
+        [
+            f"Plate strut: its buckling load over its design load (Strand7's margin: {100 * BUCKLING_MARGIN:g} %)",
+            100 * bk.margin,
+            "%",
+        ],
     ]
