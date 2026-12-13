@@ -6,6 +6,14 @@ The grand piano is more than three centuries old, yet the details of how one is 
 
 It starts as a 2D section (a slice through the piano along one string) and grows into a 3D model. The same dimensions feed physical simulations of the instrument (finite-element models of its strings and soundboard) and, one day, a virtual instrument built from them.
 
+## Why: four links of one chain
+A grand piano sounds exquisite, but it's too big and too expensive for most people ever to own. A mid-range digital piano is a fair compromise, but its sound is the maker's, and so are its limits. This project aims at the alternative: a virtual instrument good enough to stand in for a grand, and a way to live with it at home.
+
+1. **The reference piano** (`model/`, `blender/`) pins down the geometry, every dimension cited or designed.
+2. **The FEM study** (`fem-study/`) turns that geometry into a ground truth: the frequency structure a real string, hammer and supports produce.
+3. **The real-time engine** (`engine/`) is refined against that ground truth, where a wide parameter space alone couldn't pin it down.
+4. **The cabinet** (`cabinet/`) gives the instrument a home: a digital piano, a PC, speakers and audio gear that look like a piano in a living room rather than a cluttered studio, with visualizations now and build instructions later.
+
 ## Where it stands
 
 - **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, built as solids in Blender and seen in section where middle C's plane cuts them. Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
@@ -21,6 +29,7 @@ It starts as a 2D section (a slice through the piano along one string) and grows
 | `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
 | `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); its plan is [docs/fem-study-plan.md](docs/fem-study-plan.md). | MIT |
 | `engine/` | The real-time engine (piano-lab): a physically modelled piano in C++, with its audio service, web server and touch-first web UI. On hold until the model and the FEM study give it targets. Its own build and gate (`npm run check`, from `engine/`); see [its README](engine/README.md). | MIT |
+| `cabinet/` | The cabinet: furniture that holds a MIDI keyboard, a PC, an amplifier, an audio interface and speakers, modelled in Blender by script. Its own uv project and gate (`uv run cabinet check`, from `cabinet/`); see [its README](cabinet/README.md). | MIT; its textures are CC0 |
 | `docs/` | The [glossary](docs/glossary.md), the [plan](docs/plan/README.md), and [research notes](docs/research/). | CC BY 4.0 |
 | `references/` | The owner's own reference photos (see its README). | CC BY 4.0 |
 
@@ -78,6 +87,7 @@ The options are listed in [blender/main.py](blender/main.py). Blender is found u
 - `uv run piano format`: formats the Python.
 - The FEM study has its own checks, run from `fem-study/`: `uv run pytest` (the fast bin, about two minutes; `-m dormant` for the slow checks), `uv run pyrefly check`, and ruff, which `piano check` also runs over it.
 - The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [engine/README.md](engine/README.md)).
+- The cabinet has its own gate, `uv run cabinet check`, and self-test, `uv run cabinet grand --selftest`, run from `cabinet/` (see [cabinet/README.md](cabinet/README.md)).
 
 ## Used and not used in Blender
 
