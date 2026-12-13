@@ -14,7 +14,7 @@ from model import string_path
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets, parts
 from model.section_types import Part
-from model.shapes import Line, Side, loop_area, outlines
+from model.shapes import Line, Plan, Side, loop_area, outlines
 
 
 def problems() -> list[str]:
@@ -64,12 +64,17 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             found.append(f"{where}: no source (write 'estimate' if it has none)")
         if not p.shapes:
             found.append(f"{where}: no shapes")
+        elif not any(isinstance(s, Side) or outlines(s) for s in p.shapes):
+            found.append(f"{where}: nothing of it in middle C's cut (a plan shape must cross it, unless another does)")
         for i, s in enumerate(p.shapes):
             if s.m not in MATERIALS:
                 found.append(f"{where}, shape {i + 1}: no material {s.m!r}")
-            loops = [list(s.pts)] if isinstance(s, Side) else outlines(s)  # a side shape needn't cross the cut
+            # A side or plan shape needn't cross the cut (the string between the bass string's bridge pins).
+            loops = [list(s.pts)] if isinstance(s, Side | Plan) else outlines(s)
             if isinstance(s, Side) and s.x1 <= s.x0:
                 found.append(f"{where}, shape {i + 1}: a side shape with no depth")
+            if isinstance(s, Plan) and s.y1 <= s.y0:
+                found.append(f"{where}, shape {i + 1}: a plan shape with no height")
             if not loops:
                 found.append(f"{where}, shape {i + 1}: no outline")
             for loop in loops:

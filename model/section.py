@@ -9,7 +9,7 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, damper, mechanism, pedals, placement, shift, sostenuto, string_path
+from model import action, damper, mechanism, pedals, placement, shift, sostenuto, soundboard, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, slid, solids
@@ -68,7 +68,7 @@ ANCHORS: list[Anchor] = [
 AFTER: dict[str, tuple[str, ...]] = {
     "100A": action.BRACKET,
     "69A": (*action.DRAWN, "44", "46", "47", "48", "48A"),
-    "82": ("80", "73", "73B"),
+    "72": ("81", "82", "80", "80A", "73", "73B"),
     "73A": ("71",),
     "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN, *sostenuto.DRAWN_ROD),
     "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK, *shift.DRAWN_TRAPWORK),
@@ -96,12 +96,13 @@ def parts(values: dict[str, float]) -> list[Part]:
         | pedals.parts(rig, pose, moved)
         | sostenuto.parts(rig, pose, moved, lift, damper.body_moves(rig, pose, tray, floor)["damper"])
         | shift.parts(pose, moved)
+        | soundboard.parts(string_path.bridge_x(v))
     )
     front = action.front_rail(rig)
     slides = {b: mechanism.slide_of(b, pose) for b in mechanism.BODY_PARENT}
 
     def placed(part: Part) -> Part:
-        part = placement.place(part, BY_ID)
+        part = placement.place(part, RIM_TOP)
         if part.id in shift.FRAME:
             part = shift.framed(part)
         dz = slides.get(mechanism.BODY.get(part.id, ""), 0.0)
@@ -146,7 +147,7 @@ def remember(before: dict[str, float] | None, now: dict[str, float]) -> dict[str
     return {SOSTENUTO_HELD: 1.0 if held else 0.0}
 
 
-BY_ID = {p.id: p for p in PORTED}
+RIM_TOP = soundboard.rim_top()  # the inner rim's top, under the soundboard's end
 KEYS = {p.key for p in string_path.PARAMS}
 KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
 SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,

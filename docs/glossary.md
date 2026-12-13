@@ -204,6 +204,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 77 | Hitch pin |  |
 | 79 | Bridge pin |  |
 | 80 | Bridge |  |
+| 80A | Bridge cap |  |
 | 81 | Soundboard |  |
 | 82 | Soundboard rib |  |
 
