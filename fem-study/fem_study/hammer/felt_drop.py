@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import jax.numpy as jnp
 import numpy as np
 from beartype import beartype
@@ -16,7 +18,11 @@ from fem_study.hammer.types.drop_model import DropModel
 
 @jaxtyped(typechecker=beartype)
 def felt_drop(
-    model: DropModel, velocity_m_per_s: float, time_step_s: float, face_height_m: float
+    model: DropModel,
+    velocity_m_per_s: float,
+    time_step_s: float,
+    face_height_m: float,
+    progress: Callable[[float, float, float], None] | None = None,
 ) -> tuple[Float[np.ndarray, " steps"], Float[np.ndarray, " steps"], Float[np.ndarray, " steps"]]:
     """The meshed hammer striking a rigid face: times (s), head travels (m), forces (N).
 
@@ -26,7 +32,8 @@ def felt_drop(
     The felt's memory starts at zero, is carried into each step's potential and updated
     once the step converges (felt/updated_memory.py). The force is
     the whole hammer's, 4× the quarter's. Runs until the felt has let go of the face and
-    the head is moving away.
+    the head is moving away. progress, if given, is called after each step with the time
+    (s), the head's travel (m) and the force (N); it may raise to stop a run going wrong.
     """
     law, dt = model.law, time_step_s
     fraction = step_fraction(law, dt)
@@ -59,6 +66,8 @@ def felt_drop(
         times.append(times[-1] + dt)
         travels.append(float(q[-1]))
         forces.append(force)
+        if progress is not None:
+            progress(times[-1], travels[-1], force)
         touched = touched or force > 0
         if touched and force == 0.0 and v[-1] < 0:
             break

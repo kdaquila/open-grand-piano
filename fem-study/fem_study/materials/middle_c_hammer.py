@@ -22,6 +22,12 @@ FELT_LENGTH_M: float = 42e-3
 # calibrates against his hammer.
 STULOV_MASS_KG: float = 8.27e-3
 
+# The moving mass of Stulov's test device, in kilograms: an estimate, not his m₀. Run with
+# m₀ his formulas give peaks about 3× below his own Fig. 9; about 36–38 g (hammer, titanium
+# shank and flag) reproduces Fig. 9's peaks and compressions for keys 1–60. Read from that
+# figure, not stated in the paper (same paper, Fig. 9; plan decision of 2026-12-13).
+STULOV_DEVICE_MASS_KG: float = 36e-3
+
 # Stulov's whole-hammer law at key 40, F = F₀·[uᵖ - (ε/τ₀)∫uᵖ·e^((ξ-t)/τ₀)dξ] with u in mm
 # (same paper, eqs. 13–16): F₀ in N/mm^p, p, ε and τ₀ in seconds.
 STULOV_STIFFNESS_N_PER_MM_P: float = 15500.0 * 2.718281828459045 ** (0.059 * 40)
