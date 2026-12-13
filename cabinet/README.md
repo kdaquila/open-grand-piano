@@ -1,4 +1,6 @@
-# piano-lab-cabinet
+# The cabinet
+
+> The cabinet of [open-grand-piano](../README.md), in `cabinet/` since 2026-12-13 (it was the [piano-lab-cabinet](https://github.com/kdaquila/piano-lab-cabinet) repository, whose links to its pull requests still work). It's the chain's last link: an exquisite virtual piano still needs a home that looks like furniture, not a studio. Every command below runs from `cabinet/`. Its piano-lab links point at the real-time engine's old repository, which moves to `engine/` in this one.
 
 Furniture for a digital piano: a cabinet that holds a MIDI keyboard, a small PC, an amplifier, an audio interface and speakers, and looks like a piano in a living room, not like a studio. It was made for [piano-lab](https://github.com/kdaquila/piano-lab), a physically modelled piano, but nothing in it depends on piano-lab: it suits any piano software, or a keyboard's own sound played through the cabinet's speakers.
 

@@ -3,7 +3,7 @@
 # line (`uv run cabinet ...`, src/cabinet) and the checks: formatting and linting with ruff, and
 # types with mypy against stubs of Blender's Python API (fake-bpy-module).
 [project]
-name = "piano-lab-cabinet"
+name = "open-grand-piano-cabinet"
 version = "0.1.0"
 description = "Cabinet designs for a digital piano, modelled in Blender by script"
 license = "MIT"

@@ -21,3 +21,6 @@ CLAUDE.local.md
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# The repository's root ignores *.jpg; the cabinet commits its textures and renders
+!*.jpg

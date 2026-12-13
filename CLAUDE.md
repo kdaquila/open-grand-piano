@@ -6,6 +6,7 @@ An open, cited, parametric model of a grand piano: a 2D section now, a 3D model 
 - [README.md](README.md): the purpose, how the repository is laid out, and how the model is built, opened and checked
 - [docs/plan/](docs/plan/README.md): the roadmap and the next steps
 - [docs/glossary.md](docs/glossary.md): the one name for each part and term
+- [cabinet/CLAUDE.md](cabinet/CLAUDE.md): the cabinet (`cabinet/`), its own Blender models, command line and gate (`uv run cabinet check`, from `cabinet/`), and its rules in `cabinet/.claude/rules/`
 
 ## The quality gate
 `uv run piano check` checks formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API) and validates the model's data. It must pass before work is handed over. It doesn't need Blender. `uv run piano section --selftest` must pass too.
