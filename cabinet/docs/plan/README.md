@@ -2,6 +2,12 @@
 
 This folder holds the working plan for the cabinet: what gets built, in what order, and how we know each step works. The design decisions themselves live in the [README](../../README.md); these files turn the next ones into small, reviewable steps.
 
+## Current state
+*Updated at each session's wrap-up ([constitution](../../../.claude/rules/constitution.md)): done, open, next.*
+- **Done (2026-12-13):** milestone 0, the short grand's shape; 1.1, Cycles and the Checks panel folded; 1.2, the procedural material kit, merged unfinished.
+- **Open:** 1.2's photos and the tuning against them; the speakers are placeholder boxes.
+- **Next:** step 1.3, the keys.
+
 ## How we work
 - **One step at a time.** Each step is small enough to review in one sitting. We stop after each one so the owner can look at it in Blender and approve it before the next starts.
 - **Every step has acceptance checks.** These are concrete things that must be true when the step is done: the model's own checks, the self-test, and renders an agent can look at.

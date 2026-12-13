@@ -2,6 +2,12 @@
 
 This folder holds the working plan for piano-lab: what gets built, in what order, and how we know each step works. The product vision and architecture live in [docs/vision.md](../vision.md); the physics, calibration and "voiced by taste" principles live in the original project summary doc. These files turn them into small, reviewable steps.
 
+## Current state
+*Updated at each session's wrap-up ([constitution](../../../.claude/rules/constitution.md)): done, open, next.*
+- **Done (2026-12-13):** milestones 0 to 8, and 9.1 to 9.3 (uneven unisons, decays measured through the beats, scalloped ribs).
+- **Open:** on hold, in open-grand-piano's `engine/` since 2026-12-12. Step 9.4's work in progress (the rim, bending with the board) is on the branch `engine-parked-rim`.
+- **Next:** resumes once the reference piano and the FEM study give it targets for the frequency structure.
+
 ## How we work
 - **One step at a time.** Each step is small enough to review in one sitting. We stop after each one so you can check it, listen to it and approve it before the next starts.
 - **Every step has acceptance checks.** These are concrete things that must be true when the step is done, automated wherever possible, so an agent can tell whether it's finished without waiting for your ears.

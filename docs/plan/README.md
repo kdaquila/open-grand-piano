@@ -2,10 +2,18 @@
 
 The reference piano is built in milestones, each a few steps, each step one branch and one PR. A step's acceptance checks say when it's done.
 
+## Current state
+*Updated at each session's wrap-up ([constitution](../../.claude/rules/constitution.md)): done, open, next.*
+- **Done (2026-12-13):** milestone 2, the key working (2.1 to 2.5: the key and action, the damper, the sustain, sostenuto and soft pedals); 3.1 to 3.3, the piano in 3D, seen as one model; 1.1 to 1.2c, the port and middle C's string path. The repository now holds the whole chain: the FEM study, the engine and the cabinet moved in (PRs 14 to 16).
+- **Open:** most parts still come from the prototype, as estimates.
+- **Next:** step 1.3, the frame and the soundboard.
+
+## Milestones
+
 | Milestone | What it gives | Status |
 |---|---|---|
 | [1. The section, sourced](milestone-1.md) | The 2D section along middle C, ported from the prototype, then its string path, its frame and soundboard, its shell and its keys drawn from cited parameters: what the FEM studies need first | in progress |
-| [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | 2.1 to 2.4 done; 2.5 in review |
+| [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | done (2.1 to 2.5) |
 | [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1, 3.2 and 3.3 done; the rest later |
 
 ## Decisions
@@ -47,3 +55,4 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-12: the sustain pedal's travel is derived, not set (step 2.3):** its stop is placed where the pedal lifts the dampers as far as the key does (Igrec p. 180), and its free play is Igrec's 3-4 mm (p. 179); the travel follows from the levers' proportions, which are designs.
 - **2026-12-12: the real-time engine moves in from piano-lab, under `engine/`,** with its history (297 commits, moved with git filter-repo), so the whole chain lives in one repository: the model pins down the geometry, the FEM study turns it into a ground truth for the frequency structure, and the engine is refined against that. The engine keeps its own build, gate, plan (`engine/docs/plan/`) and scoped rules; the working agreements are one root `workflow.md` that names each part's gate. It's on hold until the model and the FEM study give it targets.
 - **2026-12-13: the project is four links of one chain, and the cabinet moves in under `cabinet/`,** with its history (89 commits, moved with git filter-repo). The reference piano pins down the geometry; the FEM study turns it into a ground truth for the frequency structure; the real-time engine is refined against that; and the cabinet gives the instrument a home that looks like furniture, not a studio. Grands sound exquisite but are too big and expensive for most people, and mid-range digital pianos tie their owners to the maker's sound: this chain is the alternative. The cabinet keeps its own command line, gate, plan (`cabinet/docs/plan/`) and scoped rules.
+- **2026-12-13: one constitution for the whole repository.** How the owner and the agents work together (a session's life, from finding the task to handing off; cheapest check first; due diligence; subagents as a standing permission in every part, never for the owner's decisions) moves from the FEM study's rule into `.claude/rules/constitution.md`, loaded in every session; `workflow.md` keeps the mechanics, and the FEM study's own admission checks, run ladder and test bins join its scoped rule. Every part's plan opens with a **Current state** (done, open, next), updated at each wrap-up. The rules say "the owner" throughout.

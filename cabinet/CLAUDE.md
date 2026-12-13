@@ -14,6 +14,6 @@ Agents can't look at Blender's window, so render instead: `uv run cabinet grand 
 
 ## Where agent instructions live
 - This file stays a short index. The cabinet's topic rules live in `cabinet/.claude/rules/`, one topic per file; Claude Code loads them when files under `cabinet/` are touched, and their `paths:` are relative to `cabinet/`.
-- **Give every rule a `paths:` frontmatter.** Rules for every session (`workflow.md`, `sources.md`) live in the repository's root `.claude/rules/`.
+- **Give every rule a `paths:` frontmatter.** Rules for every session (`constitution.md`, `workflow.md`, `sources.md`) live in the repository's root `.claude/rules/`.
 - Detailed human-readable guides stay in the README; a rule points to it instead of copying it.
 - Personal, uncommitted notes go in `CLAUDE.local.md` (git-ignored).
