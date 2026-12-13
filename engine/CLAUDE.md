@@ -24,6 +24,6 @@ Agents can't listen, so render instead: `npm run render -- <file>` (`piano-lab r
 
 ## Where agent instructions live
 - This file stays a short index. The engine's topic rules live in `engine/.claude/rules/`, one topic per file; Claude Code loads them when files under `engine/` are touched, and their `paths:` are relative to `engine/`.
-- **Give every rule a `paths:` frontmatter.** Rules for every session (`workflow.md`, `sources.md`) live in the repository's root `.claude/rules/`, as does `.mcp.json` (the Playwright server for the web UI).
+- **Give every rule a `paths:` frontmatter.** Rules for every session (`constitution.md`, `workflow.md`, `sources.md`) live in the repository's root `.claude/rules/`, as does `.mcp.json` (the Playwright server for the web UI).
 - Detailed human-readable guides stay in `docs/`; a rule points to them instead of copying them.
 - Personal, uncommitted notes go in `CLAUDE.local.md` (git-ignored).
