@@ -2,6 +2,7 @@
 paths:
   - "fem-study/**"
   - "docs/fem-study-style.md"
+  - "docs/fem-study-plan.md"
 ---
 
 # FEM study (Python)

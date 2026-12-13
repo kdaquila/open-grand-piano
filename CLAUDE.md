@@ -16,6 +16,6 @@ Agents can't look at Blender's window, so render instead: `uv run piano section 
 
 ## Where agent instructions live
 - This file stays a short index. Topic rules live in `.claude/rules/`, one topic per file.
-- **Give every rule a `paths:` frontmatter** so it loads only when matching files are touched. Leave it off only for rules that truly apply to every session (currently `workflow.md` and `sources.md`, and `fem-study-constitution.md`, which must survive compaction).
+- **Give every rule a `paths:` frontmatter** so it loads only when matching files are touched. Leave it off only for rules that truly apply to every session (currently `workflow.md` and `sources.md`, and `fem-study-constitution.md`, which governs FEM work only but is left unscoped so it survives compaction).
 - Detailed human-readable guides stay in the README and `docs/`; a rule points to them instead of copying them.
 - Personal, uncommitted notes go in `CLAUDE.local.md` (git-ignored).
