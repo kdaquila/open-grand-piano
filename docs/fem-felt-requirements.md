@@ -60,7 +60,7 @@ All computed by us from his law (`stulov_hammer_drop`, 20 ns steps), with contac
 | S5 | **The far-end reflection returns after the hammer has left** (below about G4); the near-end reflection, from the agraffe, returns within the contact | Conklin 1990 ("the first major reflection from the far end", G4–G6); ours: at about 80 mm from the agraffe, 0.5 ms out and back, against 3.3 ms from the bridge | primary (rechecked); ours |
 
 ## The gate: one recorded drop
-*Decided 2026-12-13, second revision ([the plan](fem-study-plan.md)'s decisions); not yet built. It replaces a suite of point checks built on a one-degree-of-freedom stand-in, which an independent review found doesn't represent this law at strike rate: only the squeeze carries memory, while tension, shear and E₀ are rate-free springs (`felt/step_energy_density.py`), so the stand-in was off by 1.6–3× in force.*
+*Decided 2026-12-13, second revision ([the plan](fem-study-plan.md)'s decisions); being built (`fem_study/felt_gate/`, `runs/felt_gate_drop.py`). It replaces a suite of point checks built on a one-degree-of-freedom stand-in, which an independent review found doesn't represent this law at strike rate: only the squeeze carries memory, while tension, shear and E₀ are rate-free springs (`felt/step_energy_density.py`), so the stand-in was off by 1.6–3× in force.*
 
 The gate only rules out a hammer that is grossly wrong or out of range, judged on what the hammer does, not on the material.
 
@@ -78,11 +78,14 @@ The gate only rules out a hammer that is grossly wrong or out of range, judged o
 
 **Stop rules:** the drop stops itself, saying what tripped, when:
 - the force passes 3× Stulov's peak;
-- Newton's iterations run far above normal;
-- the hammer's total energy rises more than 0.5% above its arrival energy.
+- one step takes more than 60 Newton updates (a handful is normal; a loud blow's first steps can take about 50);
+- the hammer's relaxed energy rises more than 0.5% above its arrival energy (below);
+- as backstops, the head travels past 1.2 mm or the drop runs past 5 ms.
+
+**The hammer's energy** (decided 2026-12-13): the felt's memory makes its stored energy ambiguous, since its stress is (1 − γ)·q + H, a relaxed spring plus a remembered stress fading over τ₀. The record carries two bounds on the true total: the **relaxed energy** (kinetic + contact + (1 − γ)·ψ + the rate-free springs), a lower bound because the fading part's energy is never negative, and the **instant energy** (the same with the whole ψ), an upper bound. The stop rule and the gate's energy metric use the relaxed energy, which can't raise a false alarm; the instant energy is context, showing how much sits in the memory. A stored-energy function for Stulov's law in Simo's form exists only for special cases, so the energy is bounded, not pinned down.
 
 **Live reporting:** the owner can watch the run as it goes.
-- The record is appended and flushed as the drop steps, not written at the end, so a partial record is always readable.
+- The record is appended and flushed as the drop steps, not written at the end, so a partial record is always readable. It is JSON Lines: a header (the law, the mesh, the step, speed and mass, the arrival energy, Stulov's peak, the git commit), one line per step (time, travel, speed, force, kinetic, relaxed and instant energy, Newton updates, wall time) and a last line saying how it ended. A run writes to `fem-study/results/` (git-ignored); only a drop that ends by letting go is copied to `fem-study/records/`, the gate's committed record. The felt tests call a record stale when its law or mesh differs from today's.
 - A viewer reads the partial record and redraws on refresh: force against time, force against compression, energy, Newton iterations and seconds per step.
 - The viewer and its form (a script that redraws, or a local page) are the build's to propose.
 
@@ -92,13 +95,13 @@ The gate only rules out a hammer that is grossly wrong or out of range, judged o
 |---|---|---|
 | Contact time, counted above 1% of peak force on both sides | 0.941 ms (ours, from his law; 1.084 ms counted from zero force) | ±20% |
 | Peak force | 158.4 N | ±25% |
-| Peak compression | 0.554 mm | ±20% |
-| Local exponent p on the loading branch | — | 1.5–4.5 (*definition open*, below) |
+| Maximum compression (reached after the peak force, as the memory relaxes; 0.511 mm at the peak force) | 0.554 mm | ±20% |
+| Exponent p of the rising force: a straight-line fit of log force against log compression, from 10% to 90% of the peak force, up to the peak force | 3.13 (ours, from his law; 3.19 at the drop's 5 µs step) | 1.5–4.5 |
 | Rebound ratio (outgoing over arrival speed) | 0.264 | 0.1–0.6, and strictly below 1 |
-| Energy gain at any step | — | at most 0.5% of the arrival energy |
+| Energy gain at any step, of the relaxed energy (a lower bound, above) | — | at most 0.5% of the arrival energy |
 | H4: density, and the meshed head's mass | — | 300–1000 kg/m³; 7.4–9.6 g |
 
-**The definition of p is open.** On Stulov's own drop at 1.3 m/s the memory flattens the loading branch, so its exponent depends on where it is read. A straight-line fit of log force against log compression gives 3.31 between 10% and 50% of peak force, 2.07 between 10% and 90%, and 1.51 between 20% and 80% (ours). The alternative is to read p from the slow press at strike stiffness (the R4 presses), where his law gives its 4.3.
+**How p is read** (decided 2026-12-13). The fit stops at the peak force. Between the peak force (0.447 ms, 0.511 mm) and the maximum compression (0.608 ms, 0.554 mm) the force falls from 158 to 93 N while the felt is still squeezed: that is the memory relaxing, not the felt hardening. Fits run on to the maximum compression gave 2.07 (10–90%) and 1.51 (20–80%), recorded here earlier as the spread of p; stopped at the peak force they give 3.13 and 3.09, and 3.31 for 10–50% (ours, 20 ns steps), so the window hardly matters. The local slope falls smoothly from about 3.4 at 10% of the peak force to 1.9 at 90%. The 10% floor (about 16 N) skips the first contact nodes stepping onto the wire. Reading p from a slow press at strike stiffness (his law's 4.3) measures the material, not the drop, and was not chosen. The scorecard also shows the 10–50% fit and the local slopes at 10% and 90%.
 
 **The scorecard,** printed with the gate and not gating:
 - each gate metric's margin to ±10% (S3's "good" level);

@@ -21,8 +21,11 @@ def drop_step(
     face_height_m: float,
     time_step_s: float,
     tolerance_n: float,
-) -> Float[np.ndarray, " unknowns"] | None:
-    """One Newmark step's unknowns, found by minimising its potential; None if it fails.
+) -> tuple[Float[np.ndarray, " unknowns"], int] | None:
+    """One Newmark step's unknowns and its Newton updates, by minimising its potential.
+
+    Returns the unknowns and how many Newton updates it took (0 if the target already
+    balanced), or None if it fails.
 
     Newmark's average-acceleration step is the minimum of
         Φ(q) = Π(q) + (2/Δt²)·Σ m·(q - q̃)²,
@@ -47,13 +50,13 @@ def drop_step(
 
     q = target.copy()
     start = float(drop_energy(jnp.asarray(q), model, carried_pa, fraction, face))
-    for _ in range(200):
+    for updates in range(200):
         gradient = np.asarray(
             drop_gradient(jnp.asarray(q), model, carried_pa, fraction, face), dtype=np.float64
         )
         residual = inertia * (q - target) + gradient
         if float(np.max(np.abs(residual))) < tolerance_n:
-            return q
+            return q, updates
         stiffness = drop_stiffness(jnp.asarray(q), model, carried_pa, fraction, face, False)
         update = -np.asarray(spsolve((stiffness + inertia_matrix).tocsc(), residual))
         slope = float(residual @ update)

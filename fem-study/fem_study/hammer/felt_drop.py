@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable
 
 import jax.numpy as jnp
@@ -11,9 +12,13 @@ from fem_study.felt.squeeze_pk2_stress import squeeze_pk2_stress
 from fem_study.felt.step_fraction import step_fraction
 from fem_study.felt.updated_memory import updated_memory
 from fem_study.hammer.drop_displacements import drop_displacements
+from fem_study.hammer.drop_kinetic_energy import drop_kinetic_energy
+from fem_study.hammer.drop_start_velocities import drop_start_velocities
 from fem_study.hammer.drop_step import drop_step
+from fem_study.hammer.drop_stored_energy import drop_stored_energy
 from fem_study.hammer.face_force import face_force
 from fem_study.hammer.types.drop_model import DropModel
+from fem_study.hammer.types.drop_step_report import DropStepReport
 
 
 @jaxtyped(typechecker=beartype)
@@ -22,7 +27,7 @@ def felt_drop(
     velocity_m_per_s: float,
     time_step_s: float,
     face_height_m: float,
-    progress: Callable[[float, float, float], None] | None = None,
+    progress: Callable[[DropStepReport], None] | None = None,
 ) -> tuple[Float[np.ndarray, " steps"], Float[np.ndarray, " steps"], Float[np.ndarray, " steps"]]:
     """The meshed hammer striking a rigid face: times (s), head travels (m), forces (N).
 
@@ -32,29 +37,36 @@ def felt_drop(
     The felt's memory starts at zero, is carried into each step's potential and updated
     once the step converges (felt/updated_memory.py). The force is
     the whole hammer's, 4× the quarter's. Runs until the felt has let go of the face and
-    the head is moving away. progress, if given, is called after each step with the time
-    (s), the head's travel (m) and the force (N); it may raise to stop a run going wrong.
+    the head is moving away. progress, if given, is called with the starting state and
+    then after each step with a report (types/drop_step_report.py): speed, energies,
+    Newton updates and wall time besides the three returned. It may raise to stop a run
+    going wrong.
     """
     law, dt = model.law, time_step_s
     fraction = step_fraction(law, dt)
+    relaxed_share = 1 - law.hereditary_amplitude
     size = model.masses_kg.shape[0]
     masses = np.asarray(model.masses_kg)
     face = face_height_m
-    z_slots = np.unique(np.asarray(model.slots)[:, 2])
-    q, a, v = np.zeros(size), np.zeros(size), np.zeros(size)
-    v[z_slots[z_slots < size]] = velocity_m_per_s
+    q, a = np.zeros(size), np.zeros(size)
+    v = drop_start_velocities(model, velocity_m_per_s)
     u = drop_displacements(jnp.asarray(q), model)
     instant = squeeze_pk2_stress(felt_point_stretches(u, model.geometry), law)
     memory = jnp.zeros_like(instant)
     times, travels, forces = [0.0], [0.0], [0.0]
+    if progress is not None:
+        kinetic = drop_kinetic_energy(masses, v)
+        progress(DropStepReport(0.0, 0.0, float(v[-1]), 0.0, kinetic, kinetic, kinetic, 0, 0.0))
     touched = False
     while len(times) < 100_000:
+        started = time.perf_counter()
         carried = carried_stresses(memory, instant, law, dt)
         predicted = q + dt * v
         target = predicted + 0.25 * dt**2 * a
-        guess = drop_step(target, masses, model, carried, fraction, face, dt, 1e-7)
-        if guess is None:
+        step = drop_step(target, masses, model, carried, fraction, face, dt, 1e-7)
+        if step is None:
             raise RuntimeError(f"a drop step didn't converge at {times[-1] * 1e3:.3f} ms")
+        guess, updates = step
         next_a = 4 / dt**2 * (guess - predicted) - a
         v = v + 0.5 * dt * (a + next_a)
         q, a = guess, next_a
@@ -67,7 +79,14 @@ def felt_drop(
         travels.append(float(q[-1]))
         forces.append(force)
         if progress is not None:
-            progress(times[-1], travels[-1], force)
+            kinetic = drop_kinetic_energy(masses, v)
+            relaxed = kinetic + drop_stored_energy(q, model, relaxed_share, face)
+            whole = kinetic + drop_stored_energy(q, model, 1.0, face)
+            took = time.perf_counter() - started
+            report = DropStepReport(
+                times[-1], travels[-1], float(v[-1]), force, kinetic, relaxed, whole, updates, took
+            )
+            progress(report)
         touched = touched or force > 0
         if touched and force == 0.0 and v[-1] < 0:
             break
