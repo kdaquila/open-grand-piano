@@ -21,6 +21,7 @@ def drop_model(
     felt_density_kg_per_m3: float,
     quarter_mass_kg: float,
     penalty_pa_per_m: float,
+    face_radius_m: float,
 ) -> DropModel:
     """The drop test's model of a quarter felt (felt_quarter_mesh.py) on a rigid head.
 
@@ -28,6 +29,8 @@ def drop_model(
     the head, so it moves only up and down, with the head's travel w. Nodes on the planes
     x = 0 and y = 0 are held across them. The head's mass is what the quarter hammer weighs,
     quarter_mass_kg, less the felt's; it sits on w along with the glued nodes' shares.
+    face_radius_m picks the face: 0 for flat, else a round wire along the string
+    (face_overlaps.py).
     """
     x, y, z = mesh.nodes_m.T
     size = np.where(z > 0, np.hypot(x, z), x)
@@ -59,7 +62,8 @@ def drop_model(
         masses_kg=jnp.asarray(unknown_masses),
         contact_nodes=jnp.asarray(touching),
         contact_areas_m2=jnp.asarray(areas[touching]),
-        contact_heights_m=jnp.asarray(z[touching]),
+        contact_points_m=jnp.asarray(mesh.nodes_m[touching]),
         law=law,
         penalty_pa_per_m=penalty_pa_per_m,
+        face_radius_m=face_radius_m,
     )

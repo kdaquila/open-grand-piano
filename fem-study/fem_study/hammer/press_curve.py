@@ -5,7 +5,9 @@ from jaxtyping import Float, jaxtyped
 
 from fem_study.hammer.drop_displacements import drop_displacements
 from fem_study.hammer.face_force import face_force
+from fem_study.hammer.face_overlaps import face_overlaps
 from fem_study.hammer.pressed_felt import pressed_felt
+from fem_study.hammer.surface_points import surface_points
 from fem_study.hammer.types.drop_model import DropModel
 
 
@@ -31,6 +33,6 @@ def press_curve(
         force = 4 * face_force(q, model, face_height_m)
         forces.append(force)
         u = drop_displacements(q, model)
-        heights = model.contact_heights_m + u[model.contact_nodes, 2]
-        overlaps.append(max(float(jnp.max(heights)) - face_height_m, 0.0))
+        gaps = face_overlaps(surface_points(u, model), face_height_m, model.face_radius_m)
+        overlaps.append(float(jnp.max(gaps)))
     return np.array(forces), np.array(overlaps)

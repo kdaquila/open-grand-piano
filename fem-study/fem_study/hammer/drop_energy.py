@@ -7,6 +7,8 @@ from jaxtyping import Array, Float, jaxtyped
 
 from fem_study.felt.felt_step_energy import felt_step_energy
 from fem_study.hammer.drop_displacements import drop_displacements
+from fem_study.hammer.face_overlaps import face_overlaps
+from fem_study.hammer.surface_points import surface_points
 from fem_study.hammer.types.drop_model import DropModel
 
 
@@ -22,12 +24,13 @@ def drop_energy(
     """The felt's step potential plus the face's contact energy, in joules.
 
     Π = Σ_points Π_felt·V (felt/felt_step_energy.py) + Σ_surface ½·k·A·g², where g is how
-    far a surface node has passed the face, max(z + u_z - face, 0). The face is rigid and
-    frictionless, like the flat facing of Stulov's force sensor.
+    far a surface node has passed the face (face_overlaps.py). The face is rigid and
+    frictionless: flat, like the facing of Stulov's force sensor, or a round wire like his
+    string dummies.
     """
     u = drop_displacements(unknowns, model)
     felt = felt_step_energy(u, model.geometry, model.axes, carried_pa, model.law, fraction)
-    heights = model.contact_heights_m + u[model.contact_nodes, 2]
-    overlap = jnp.maximum(heights - face_height_m, 0.0)
+    points = surface_points(u, model)
+    overlap = face_overlaps(points, face_height_m, model.face_radius_m)
     contact = 0.5 * model.penalty_pa_per_m * jnp.sum(model.contact_areas_m2 * overlap**2)
     return felt + contact

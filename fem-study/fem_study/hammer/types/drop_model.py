@@ -18,9 +18,9 @@ from fem_study.solid.types.reference_geometry import ReferenceGeometry
         "masses_kg",
         "contact_nodes",
         "contact_areas_m2",
-        "contact_heights_m",
+        "contact_points_m",
     ],
-    meta_fields=["law", "penalty_pa_per_m"],
+    meta_fields=["law", "penalty_pa_per_m", "face_radius_m"],
 )
 @jaxtyped(typechecker=beartype)
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class DropModel:
     towards the face. The felt's inner face is glued to the head, so its nodes move with
     w; the symmetry planes hold their normal motion. `slots` says where each node's x, y
     and z displacement comes from in q extended by one zero (index len(q) for held ones).
+    The face the felt meets is flat or a round wire (face_overlaps.py).
     Registered with JAX: arrays as data, the felt law and contact stiffness as settings.
     """
 
@@ -42,10 +43,13 @@ class DropModel:
     # The mass behind each unknown, in kg; the head's own share sits on w.
     masses_kg: Float[Array, " unknowns"]
     # The outer-surface nodes that can touch the face, their surface shares (m²) and their
-    # slack heights z (m).
+    # slack positions (m).
     contact_nodes: Int[Array, " surface"]
     contact_areas_m2: Float[Array, " surface"]
-    contact_heights_m: Float[Array, " surface"]
+    contact_points_m: Float[Array, "surface 3"]
     law: FeltLaw
     # Contact pressure per metre of overlap with the face, in Pa/m.
     penalty_pa_per_m: float
+    # The face's shape: 0 for a flat face, else the radius of a round wire lying along the
+    # string, in metres (face_overlaps.py).
+    face_radius_m: float

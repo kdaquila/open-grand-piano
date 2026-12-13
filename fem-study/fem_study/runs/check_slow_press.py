@@ -4,12 +4,9 @@ from dataclasses import replace
 import jax
 import numpy as np
 
-from fem_study.felt.types.felt_law import FeltLaw
-from fem_study.hammer.column_integral import column_integral
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.press_curve import press_curve
-from fem_study.hammer.winkler_instant_modulus import winkler_instant_modulus
-from fem_study.materials import hammer_felt as felt
+from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
 from fem_study.materials import middle_c_hammer as hammer
 
 # The head travels pressed, in metres: past Stulov's deepest squeeze at 0.69 m/s with his
@@ -37,24 +34,13 @@ def check_slow_press() -> None:
     """
     jax.config.update("jax_enable_x64", True)
     p, f0 = hammer.STULOV_EXPONENT, hammer.STULOV_STIFFNESS_N_PER_MM_P
-    n = p - 0.5
     radius = hammer.HEAD_THICKNESS_M / 2 + hammer.FELT_THICKNESS_M
-    e_d = winkler_instant_modulus(
-        f0, p, radius, hammer.FELT_THICKNESS_M, hammer.HEAD_WIDTH_M, column_integral(n)
-    )
-    law = FeltLaw(
-        instant_modulus_pa=e_d,
-        exponent=n,
-        hereditary_amplitude=hammer.STULOV_HEREDITARY_AMPLITUDE,
-        relaxation_time_s=hammer.STULOV_RELAXATION_TIME_S,
-        tension_modulus_pa=felt.TENSION_MODULUS_PA,
-        shear_modulus_pa=felt.SHEAR_MODULUS_PA,
-        base_modulus_pa=felt.BASE_MODULUS_PA,
-    )
+    law = stulov_mapped_law()
+    n, e_d = law.exponent, law.instant_modulus_pa
     print(f"mapped law: n = {n:.2f}, E_d = {e_d:.3e} Pa, gamma = {law.hereditary_amplitude}")
     stulov = f0 * (TRAVELS_M * 1e3) ** p
     for counts in MESHES:
-        model = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *counts, PENALTY_PA_PER_M)
+        model = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *counts, 1.0, PENALTY_PA_PER_M, 0.0)
         start = time.perf_counter()
         forces, overlaps = press_curve(model, TRAVELS_M, radius, 1e-6)
         took = time.perf_counter() - start
@@ -66,13 +52,15 @@ def check_slow_press() -> None:
         ):
             print(f"  {u * 1e3:9.3f} {f:9.2f} {ratio:9.3f} {slope:10.2f} {gap * 1e6:12.3f}")
     deep = np.array([0.46e-3])
-    base = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *MESHES[0], PENALTY_PA_PER_M)
+    base = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *MESHES[0], 1.0, PENALTY_PA_PER_M, 0.0)
     reference = press_curve(base, deep, radius, 1e-6)[0][0]
     print(f"sensitivity at 0.46 mm, coarse mesh (force {reference:.2f} N):")
     for name in ("shear_modulus_pa", "tension_modulus_pa", "base_modulus_pa"):
         for scale in (0.2, 5.0):
             varied = replace(law, **{name: getattr(law, name) * scale})
-            model = middle_c_drop_model(varied, hammer.STULOV_MASS_KG, *MESHES[0], PENALTY_PA_PER_M)
+            model = middle_c_drop_model(
+                varied, hammer.STULOV_MASS_KG, *MESHES[0], 1.0, PENALTY_PA_PER_M, 0.0
+            )
             force = press_curve(model, deep, radius, 1e-6)[0][0]
             print(f"  {name} x{scale}: {force:.2f} N ({100 * (force / reference - 1):+.2f}%)")
     print(f"(Stulov's instant force at 0.46 mm: {f0 * 0.46**p:.2f} N)")

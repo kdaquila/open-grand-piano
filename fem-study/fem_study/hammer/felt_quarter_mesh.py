@@ -18,6 +18,7 @@ def felt_quarter_mesh(
     leg_elements: int,
     thickness_elements: int,
     width_elements: int,
+    width_grading: float,
 ) -> WireMesh:
     """A quarter of the hammer's felt as 27-node bricks, crown up, ready for the drop test.
 
@@ -26,15 +27,17 @@ def felt_quarter_mesh(
     straight leg running leg_m down the head's side. Only x ≥ 0 and y ≥ 0 are meshed: the
     planes x = 0 (through the crown, across the strings) and y = 0 (the head's middle) are
     symmetry planes. The crown's arc is graded finer near θ = 0 and the thickness finer near
-    the outside, where the felt meets the face. A point at angle θ and radius r sits at
-    (r·sin θ, y, r·cos θ); on the leg at depth t below the centre, at (r, y, -t).
+    the outside, where the felt meets the face. Across, nodes sit at y = (s^g)·half_width
+    for evenly spaced s, so width_grading g > 1 packs them near y = 0, under a wire.
+    A point at angle θ and radius r sits at (r·sin θ, y, r·cos θ); on the leg at depth t
+    below the centre, at (r, y, -t).
     The mesh is returned as a WireMesh, the package's type for any 27-node brick mesh.
     """
     arc = (math.pi / 2) * (np.linspace(0, 1, 2 * arc_elements + 1)) ** 1.5
     depth = np.linspace(0, leg_m, 2 * leg_elements + 1)[1:]
     outward = 1 - (1 - np.linspace(0, 1, 2 * thickness_elements + 1)) ** 1.5
     radii = head_radius_m + felt_thickness_m * outward
-    across = np.linspace(0, half_width_m, 2 * width_elements + 1)
+    across = half_width_m * np.linspace(0, 1, 2 * width_elements + 1) ** width_grading
     rows = []
     for theta in arc:
         rows.append([(r * math.sin(theta), r * math.cos(theta)) for r in radii])

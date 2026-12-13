@@ -1,5 +1,8 @@
 # Wool hammer felt, as a material: starting values for the felt law (felt/), before the
 # drop-test calibration fits them to a whole middle C hammer.
+# Once fitted, they are effective values for open-grand-piano's hammer geometry, chosen so
+# our hammer behaves like Stulov's typical new, unvoiced middle C hammer, not wool felt's
+# material data: his paper gives no hammer geometry (docs/fem-study-plan.md, 2026-12-13).
 
 # Fast-loading ("dynamic") Young's modulus E_d, in pascals: the felt's stiffness for a squeeze
 # much quicker than its relaxation time. Kartofelev and Stulov, "Propagation of deformation

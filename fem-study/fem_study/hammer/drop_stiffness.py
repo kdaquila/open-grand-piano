@@ -6,6 +6,8 @@ from scipy.sparse import coo_array, csc_array
 from fem_study.felt.felt_element_stiffnesses import felt_element_stiffnesses
 from fem_study.hammer.downhill_stiffnesses import downhill_stiffnesses
 from fem_study.hammer.drop_displacements import drop_displacements
+from fem_study.hammer.face_contact_blocks import face_contact_blocks
+from fem_study.hammer.surface_points import surface_points
 from fem_study.hammer.types.drop_model import DropModel
 
 
@@ -23,8 +25,9 @@ def drop_stiffness(
     Each element's 81×81 stiffness (felt/felt_element_stiffnesses.py) is added into the
     unknowns it touches through model.slots: a node glued to the head adds into the head's
     travel w, and held components (slot = number of unknowns) drop out. Each surface node
-    past the face adds k·A on its own z. The same matrix as jax.hessian of drop_energy.py;
-    downhill clamps each element's negative curvatures to zero first (downhill_stiffnesses.py).
+    past the face adds its 3×3 contact block (face_contact_blocks.py). The same matrix as
+    jax.hessian of drop_energy.py; downhill clamps each element's negative curvatures to zero
+    first (downhill_stiffnesses.py).
     """
     u = drop_displacements(unknowns, model)
     elements = model.geometry.elements
@@ -44,12 +47,17 @@ def drop_stiffness(
     rows = np.broadcast_to(slots[:, :, None], (len(slots), 81, 81)).ravel()
     cols = np.broadcast_to(slots[:, None, :], (len(slots), 81, 81)).ravel()
     values = np.asarray(blocks).ravel()
-    heights = model.contact_heights_m + u[model.contact_nodes, 2]
-    touching = np.asarray(heights > face_height_m)
-    z_slots = np.asarray(model.slots)[np.asarray(model.contact_nodes), 2]
-    contact = model.penalty_pa_per_m * np.asarray(model.contact_areas_m2) * touching
-    rows = np.concatenate([rows, z_slots])
-    cols = np.concatenate([cols, z_slots])
-    values = np.concatenate([values, contact])
+    points = np.asarray(surface_points(u, model))
+    contact = face_contact_blocks(
+        points,
+        np.asarray(model.contact_areas_m2),
+        model.penalty_pa_per_m,
+        face_height_m,
+        model.face_radius_m,
+    )
+    node_slots = np.asarray(model.slots)[np.asarray(model.contact_nodes)]
+    rows = np.concatenate([rows, np.repeat(node_slots, 3, axis=1).ravel()])
+    cols = np.concatenate([cols, np.tile(node_slots, (1, 3)).ravel()])
+    values = np.concatenate([values, contact.ravel()])
     kept = (rows < size) & (cols < size)
     return csc_array(coo_array((values[kept], (rows[kept], cols[kept])), shape=(size, size)))
