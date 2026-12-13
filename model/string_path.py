@@ -21,7 +21,7 @@ from typing import Literal
 from model.placement import ONE_NOTE, PLATE_TAIL
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Circle, Line, Path, Point, Poly, Rect, Shape, across, outlines
+from model.shapes import Circle, Line, Point, Poly, Rect, Shape, across, outlines
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -249,15 +249,7 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     "48A": (
         "Hammer felt", "", "action", "Felt strip wrapped round the head's end in a U and glued on; strikes the strings."
     ),
-    "60": ("Damper head", "", "dampers", "Wooden block that carries the damper felts."),
-    "61": (
-        "Damper felts", "", "dampers",
-        "Felt that rests on the strings and stops them sounding when the key is released.",
-    ),
 }  # fmt: skip
-
-# The damper head as the prototype drew it; its front bottom corner (487.1, 858.3) sits on the felt.
-DAMPER_HEAD = "M 555.4,858.3 L 555.4,867.8 C 555.4,873.8 549.4,876.1 542.3,876.1 L 487.1,876.1 L 487.1,858.3 Z"
 
 
 def defaults() -> dict[str, float]:
@@ -553,12 +545,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     x_rear_felt = (xR + xH) / 2
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
 
-    # The damper: its felt sits on the string, its head (the prototype's shape) on the felt.
-    xd = xA + v["damperAt"] - v["damperLength"] / 2
-    yd = max(g.speaking_y(xd), g.speaking_y(xd + v["damperLength"])) + r  # on the string, which slopes
-    dx, dy = xd - 487.1, yd + DAMPER_FELT_UP - 858.3
-    moved_head = Path(" ".join(shift(tok, dx, dy) for tok in DAMPER_HEAD.split()), "birch")
-
     # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
     # head's axis u = D), then turned down to rest.
     hp = hammer_profile(v)
@@ -731,13 +717,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "The pins' stagger and how far they stand up are estimates.",
             ),
             "79": like("79", bridge_pins, f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)", ""),
-            "60": like("60", (moved_head,), "estimate", "The prototype's head, moved onto the damper's felt."),
-            "61": like(
-                "61",
-                (Rect(xd, yd, v["damperLength"], DAMPER_FELT_UP, "felt"),),
-                "design",
-                "Its place along the string is a design (the damperAt parameter); its height is an estimate.",
-            ),
         }
     )
 
@@ -748,21 +727,12 @@ ACROSS = {
     "44": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE, "62B": ONE_NOTE,
-    "60": ONE_NOTE, "61": ONE_NOTE,
 }  # fmt: skip
 
 
 def across_keyboard(parts: dict[str, Part]) -> dict[str, Part]:
     """The parts, given their bands across the keyboard (ACROSS)."""
     return {k: replace(p, across=ACROSS[k]) if k in ACROSS else p for k, p in parts.items()}
-
-
-def shift(token: str, dx: float, dy: float) -> str:
-    """A path token, moved if it's a point."""
-    if "," not in token:
-        return token
-    x, y = (float(t) for t in token.split(","))
-    return f"{x + dx:.4f},{y + dy:.4f}"
 
 
 def hammer_mass(v: dict[str, float]) -> float:

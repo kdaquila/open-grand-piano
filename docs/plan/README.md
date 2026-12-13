@@ -5,8 +5,8 @@ The reference piano is built in milestones, each a few steps, each step one bran
 | Milestone | What it gives | Status |
 |---|---|---|
 | [1. The section, sourced](milestone-1.md) | The 2D section along middle C, ported from the prototype, then its string path, its frame and soundboard, its shell and its keys drawn from cited parameters: what the FEM studies need first | in progress |
-| [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | 2.1 in review |
-| [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1 and 3.2 done; 3.3 in review; the rest later |
+| [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | 2.1 done; 2.2 in review |
+| [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1, 3.2 and 3.3 done; the rest later |
 
 ## Decisions
 
@@ -36,3 +36,4 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-12: the case is a labelled placeholder** at a Steinway D's published size (274 by 156 cm), its bent side drawn to meet the section's tail; its real shape waits for step 1.4.
 - **2026-12-10: the hammer is drawn on its swing in step 1.2,** ahead of the rest of the action, because the FEM studies swing it: square to the string at the strike, turned down about the flange's centre pin to the blow distance at rest.
 - **2026-12-09: original drawings only.** The section follows the layout of the Steinway Model M section in Igrec's *Pianos Inside Out*, but nothing is traced from it; the owner's scan of it is never committed.
+- **2026-12-12: the damper is designed round Igrec's regulation (step 2.2),** its head and felts by the agent (the owner's choice). It is a Steinway-style backaction: the underlever hinged on a flange on the tray, its top flange carrying the wire up through the guide rail, between middle C's unison and the next note's, to a head with trichord wedge felts. Lifting starts at half the hammer's blow, and the stop rail leaves 2 mm of free play with the key held down. The damper rises straight up, so a body can now lift as well as turn (`model/mechanism.py`).

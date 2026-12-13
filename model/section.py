@@ -9,7 +9,7 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass
 
-from model import action, placement, string_path
+from model import action, damper, placement, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, solids
@@ -70,7 +70,7 @@ AFTER: dict[str, tuple[str, ...]] = {
     "69A": (*action.DRAWN, "44", "46", "47", "48", "48A"),
     "82": ("80", "73", "73B"),
     "73A": ("71",),
-    "74": ("77", "62", "62A", "62B", "63", "64", "79", "60", "61"),
+    "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN),
 }
 
 
@@ -80,7 +80,7 @@ def parts(values: dict[str, float]) -> list[Part]:
     (mm at its touch point; 0, at rest, if missing), the action following it."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     rig, pose = posed_rig(values)
-    drawn = string_path.parts(v, pose.swing) | action.parts(rig, pose)
+    drawn = string_path.parts(v, pose.swing) | action.parts(rig, pose) | damper.parts(rig, pose)
     front = action.front_rail(rig)
     out: list[Part] = []
     for p in PORTED:

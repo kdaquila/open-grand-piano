@@ -347,7 +347,7 @@ def make_cameras(cameras: Cameras, collection: bpy.types.Collection, cut: tuple[
             data.lens = view.lens
             cam.location = Vector(at3(*view.eye))
             direction = Vector(at3(*view.target)) - cam.location
-            cam.rotation_euler = direction.to_track_quat("-Z", "Z").to_euler()
+            cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()  # its view along -Z, its up Y
         else:
             x, y, width = view
             data.type = "ORTHO"

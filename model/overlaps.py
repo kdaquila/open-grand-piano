@@ -23,7 +23,7 @@ from shapely import make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
-from model import action, section
+from model import action, mechanism, section
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
@@ -88,22 +88,24 @@ def stroke_depths() -> list[float]:
 
 
 def rigid_problems(rest: dict[str, Part], parts: list[Part], depth: float) -> list[str]:
-    """Moving parts that aren't their rest shapes turned by their body's moves (action.BODY): what
+    """Moving parts that aren't their rest shapes moved by their body's moves (mechanism.BODY): what
     Blender's pivots do, so the drawing posed there is the model's pose."""
     rig = action.rig_of({}, 0.0)
-    moves = action.body_moves(rig, action.pose(rig, depth))
+    moves = mechanism.body_moves(rig, action.pose(rig, depth))
     out: list[str] = []
     for p in parts:
         if p == rest[p.id]:
             continue
-        body = action.BODY.get(p.id)
+        body = mechanism.BODY.get(p.id)
         if body is None:
             out.append(f"at {depth:.2f} mm: {p.id} {p.name} moves but rides on no body")
             continue
-        want = [pt for s in rest[p.id].shapes for loop in outlines(action.moved_shape(s, moves[body])) for pt in loop]
+        want = [
+            pt for s in rest[p.id].shapes for loop in outlines(mechanism.moved_shape(s, moves[body])) for pt in loop
+        ]
         got = [pt for s in p.shapes for loop in outlines(s) for pt in loop]
         if len(want) != len(got) or any(math.dist(a, b) > 1e-6 for a, b in zip(want, got, strict=True)):
-            out.append(f"at {depth:.2f} mm: {p.id} {p.name} isn't its rest shape turned with the {body}")
+            out.append(f"at {depth:.2f} mm: {p.id} {p.name} isn't its rest shape moved with the {body}")
     return out
 
 

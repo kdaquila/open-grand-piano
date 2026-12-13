@@ -32,7 +32,7 @@ KEYBOARD: Band = (shell.KEYS_BASS, shell.KEYS_TREBLE)
 MOVING = {
     "15", "15A", "19", "20", "18", "21", "24",  # the key, its lead, button, bushings, capstan, end felt
     "22", "23", "27", "28", "29", "30", "31", "32", "32A", "33", "34", "35", "36", "36A", "37", "38", "39",
-    "53", "53A", "52", "54", "55", "56", "58",  # the damper's underlever, wire and sostenuto tab
+    "53", "53A", "52", "54", "55", "56", "58", "60", "61",  # the damper: underlever, wire, tab, head, felts
 }  # fmt: skip
 PER_NOTE = {"42", "42A"}  # middle C's let-off screw and button, which don't move
 BANDS: dict[str, Band] = {
@@ -50,6 +50,8 @@ BANDS: dict[str, Band] = {
     "69": KEYBOARD,
     "25": BESIDE,  # the action's bracket, between two notes' actions
     "66": BESIDE,  # the sostenuto rod's bracket
+    "50": BESIDE,  # the tray's spring and its punching, beside middle C's underlever
+    "50A": BESIDE,
     "12": BESIDE,  # the key stop rail's prop, between two keys
     "12A": BESIDE,
     "73A": STRUT,  # the plate's strut beside middle C's strings, and its nose bolt

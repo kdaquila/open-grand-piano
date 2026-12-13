@@ -65,6 +65,13 @@ JOINS: list[Join] = [
     Join("52", "53", "the underlever hinged on its centre pin in the flange"),
     Join("55", "54", "the damper wire screw in the top flange"),
     Join("58", "54", "the damper wire through the top flange"),
+    Join("54", "53", "the top flange hinged on its pin to the underlever"),
+    Join("56", "54", "the sostenuto tab screwed to the top flange"),
+    Join("58", "59", "the damper wire through its bushing in the guide rail"),
+    Join("58", "60", "the damper wire screwed into the head"),
+    Join("57", "84", "the damper stop rail screwed to the belly rail"),
+    Join("50", "49", "the tray spring seated in the tray"),
+    Join("50", "50A", "the tray spring seated in its punching"),
     Join("66", "65", "the sostenuto rod in its bracket"),
     Join("49A", "49", "the end pin through the underlever tray"),
     # The strings and the plate.
