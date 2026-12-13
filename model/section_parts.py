@@ -6,7 +6,8 @@ section in Mario Igrec's *Pianos Inside Out*, pp. 22-23), so every shape is stil
 cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py, its action in action.py, its damper in
-damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py.
+damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py, the
+soundboard and its ribs in soundboard.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
 
 A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as
@@ -431,30 +432,6 @@ PARTS: list[Part] = [
         anchor="plate",
         desc="Felt where the plate meets the case at the front.",
         shapes=(Rect(232.3, 899.9, 7.1, 15.4, "felt"),),
-    ),
-    Part(
-        "81",
-        "Soundboard",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Thin spruce panel that turns string vibration into sound you hear.",
-        shapes=(Poly(((1650.1, 812.0), (552.4, 822.7), (552.4, 817.3), (1650.1, 806.1)), "spruce"),),
-    ),
-    Part(
-        "82",
-        "Soundboard rib",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Ribs glued across the soundboard's underside that stiffen it and keep its crown.",
-        shapes=(
-            Path("M 1531.3,807.31 L 1489.8,807.73 Q 1492.1,791.8 1510.5,790.6 Q 1529.0,791.8 1531.3,807.2 Z", "spruce"),
-            Path("M 1333.5,809.32 L 1292.0,809.75 Q 1294.3,793.6 1312.7,792.4 Q 1331.2,793.6 1333.5,809.0 Z", "spruce"),
-            Path("M 1151.2,811.18 L 1109.6,811.61 Q 1112.0,795.4 1130.4,794.2 Q 1148.8,795.4 1151.2,810.8 Z", "spruce"),
-            Path("M 970.0,813.03 L 928.4,813.46 Q 930.8,797.1 949.2,796.0 Q 967.6,797.1 970.0,812.6 Z", "spruce"),
-            Path("M 787.0,814.9 L 745.5,815.32 Q 747.8,798.9 766.3,797.7 Q 784.7,798.9 787.0,814.4 Z", "spruce"),
-        ),
     ),
     Part(
         "73A",

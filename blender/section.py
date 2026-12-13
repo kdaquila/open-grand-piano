@@ -64,6 +64,8 @@ CAMERAS: kit.Cameras = {
     "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
     "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0),
     "3D: soft pedal": kit.Look((-250.0, 380.0, -900.0), (480.0, 600.0, -150.0), 24.0),
+    "3D: bridge pins": kit.Look((1040.0, 960.0, -30.0), (1077.0, 853.0, -2.0), 50.0),
+    "3D: soundboard and ribs": kit.Look((1060.0, 300.0, -60.0), (1100.0, 805.0, 0.0), 35.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -83,6 +85,10 @@ VIEW_PARTS: kit.ViewParts = {
     "3D: pedals": {p.id for p in section.PARTS if p.system in ("pedals", "dampers")} | {"15", "24", "62"},
     # From below the key bed: the soft pedal's chain, and the key frame and keys it shifts.
     "3D: soft pedal": {p.id for p in section.PARTS if p.system in ("pedals", "keys")},
+    # From above middle C's bridge: its strings turning round their staggered pins (the side bearing).
+    "3D: bridge pins": {"62", "62B", "79", "80", "80A", "81"},
+    # From below: the soundboard's diagonal ribs, cut to middle C's slice, with the bridge above them.
+    "3D: soundboard and ribs": {"62", "79", "80", "80A", "81", "82"},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}

@@ -119,10 +119,10 @@ def system_band(system: str) -> Band:
     return CASE_INSIDE if system == "case" else SLICE
 
 
-def rim_inside(band: Band) -> float:
-    """How far the outer rim's inside face comes forward across a band: the smallest x at which the
-    bent side's inside crosses any z in the band."""
-    inner = shell.offset(shell.outline(), shell.RIM)
+def rim_inside(band: Band, depth: float = shell.RIM) -> float:
+    """How far the outer rim's inside face (or the face depth in from the case's outside) comes forward
+    across a band: the smallest x at which it crosses any z in the band."""
+    inner = shell.offset(shell.outline(), depth)
     lo, hi = band
 
     def crossing(z: float) -> float:
@@ -162,21 +162,9 @@ def clipped_before(pts: list[Point], x1: float) -> tuple[Point, ...]:
     return tuple((-x, y) for x, y in clipped([(-x, y) for x, y in pts], -x1))
 
 
-def lowest(part: Part, x: float) -> float:
-    """The lowest point of a part's outlines at x (where its edges cross it)."""
-    ys = [
-        y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-        for s in part.shapes
-        for loop in outlines(s)
-        for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1], strict=True)
-        if min(x0, x1) <= x <= max(x0, x1) and x0 != x1
-    ]
-    return min(ys)
-
-
-def drawn_in_plan(part: Part, soundboard: Part) -> tuple[Shape, ...] | None:
+def drawn_in_plan(part: Part, rim_top: float) -> tuple[Shape, ...] | None:
     """The rim's, the lid's and the back bottom's shapes, drawn in plan; None for any other part. The
-    inner rim's top is the soundboard's underside where the soundboard ends."""
+    inner rim's top is rim_top: the soundboard's underside where the soundboard ends."""
     pid = part.id
     if pid not in ("100", "100A", "99", "102", "102C"):  # the parts drawn below
         return None
@@ -186,8 +174,7 @@ def drawn_in_plan(part: Part, soundboard: Part) -> tuple[Shape, ...] | None:
     if pid == "100":
         return (Plan(shell.wall(0.0, shell.RIM), y0, y1, m),)
     if pid == "100A":
-        top = lowest(soundboard, PLATE_TAIL)
-        return (Plan(shell.wall(shell.RIM, shell.RIM + shell.INNER_RIM), y0, top, m),)
+        return (Plan(shell.wall(shell.RIM, shell.RIM + shell.INNER_RIM), y0, rim_top, m),)
     if pid == "99":  # the bottom board under the tail, out to the rim's outside
         return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
     if pid == "102":  # the lid, behind its front flap, overhanging the rim as the ported lid does
@@ -234,14 +221,9 @@ def copied(part: Part) -> tuple[Shape, ...] | None:
 
 
 def fitted_to_tail(part: Part) -> tuple[Shape, ...] | None:
-    """The tail's parts, fitted inside the rim; None for any other part. The soundboard ends where the
-    plate does; the beam runs to the rim's inside across its band; the plate's bolt and dowel move
-    with the plate's end."""
-    if part.id == "81":
-        (s,) = part.shapes
-        if not isinstance(s, Poly):
-            raise TypeError("the soundboard is drawn as a polygon")
-        return (replace(s, pts=clipped_before(list(s.pts), PLATE_TAIL)),)
+    """The tail's parts, fitted inside the rim; None for any other part. The beam runs to the rim's
+    inside across its band; the plate's bolt and dowel move with the plate's end. (The soundboard ends
+    where the plate does: soundboard.py.)"""
     if part.id == "101":
         (s,) = part.shapes
         if not isinstance(s, Poly):
@@ -261,19 +243,14 @@ def band(part_id: str) -> Band | None:
     return BANDS.get(part_id)
 
 
-def place(part: Part, ported: dict[str, Part]) -> Part:
-    """The ported part, placed across the keyboard (ported: every ported part, by number)."""
+def place(part: Part, rim_top: float) -> Part:
+    """The ported part, placed across the keyboard (rim_top: the inner rim's top, under the soundboard's
+    end)."""
     fitted = fitted_to_tail(part)
     if fitted is not None:
         part = replace(part, shapes=fitted)
-    shapes = drawn_in_plan(part, fitted_to_tail_part(ported["81"])) or copied(part)
+    shapes = drawn_in_plan(part, rim_top) or copied(part)
     if shapes is not None:
         return replace(part, shapes=shapes)
     own = band(part.id)
     return replace(part, across=own) if own else part
-
-
-def fitted_to_tail_part(part: Part) -> Part:
-    """A part with its tail fitted (fitted_to_tail), or as it is."""
-    fitted = fitted_to_tail(part)
-    return replace(part, shapes=fitted) if fitted is not None else part

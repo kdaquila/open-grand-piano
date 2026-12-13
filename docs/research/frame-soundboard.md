@@ -69,15 +69,22 @@ search's summary; Igrec's pages are his printed page numbers, read from his publ
 ## What this leaves to design
 
 The sources fix the soundboard and the bridge well enough; the plate and the pinblock are mostly ours to design,
-held in place by what's around them. Along middle C's string, from the bottom up:
+held in place by what's around them. Along middle C's string, from the bottom up (as settled with the owner on
+2026-12-13, and drawn in step 1.3a for items 1 to 3):
 
 1. **The soundboard** 9 mm at the bridge (sourced), with ribs 25 mm wide and about 20 mm high every 127 mm
    (sourced as averages; where a rib falls under middle C's string is a design).
-2. **The crown:** draw it, or keep the board flat in the section? The crown is a few millimetres over the
-   whole board, so the slice barely shows it. A design.
+   **Drawn:** the board thins from 9 to 6 mm over the outer 250 mm of each edge (where it starts is a design).
+   The ribs cross middle C's string at 50°: square to a grain about 40° off the spine, which a technician gives
+   for the Steinway D (C: [PTG grain]); the strings near middle C run about along the spine. Fanned ribs, which
+   some rebuilders use, are not drawn.
+2. **The crown:** kept flat in the section (the owner's choice): it is a few millimetres over the whole board,
+   so the slice barely shows it; it waits for the board's real outline.
 3. **The bridge** stays at its 1.2c design (38 mm wide, its height from the downbearing), now with its
-   lamination and cap drawn, and middle C's pins staggered across the band for **side bearing**: proposed:
-   13°, the middle of the 8–15° accounts, as a design.
+   lamination and a 22 mm cap drawn (deep enough to hold the pins), and middle C's pins staggered across the
+   band for **side bearing**: 13°, the middle of the 8–15° accounts, as a design (the owner's choice). The string
+   passes the front pin on its treble side and the rear on its bass side; with the pins 20 mm apart, the rear
+   pin stands 1.1 mm to the bass of the front, and behind the bridge the string runs 4.5 mm to the bass.
 4. **The plate's underside** at least 6.4 mm above the soundboard everywhere (the retrofit guide's threshold),
    its thickness designed from the space between the soundboard and the string, and the struts' section
    designed against buckling under the 210 kN load (P1, P4).
@@ -116,4 +123,5 @@ held in place by what's around them. Along middle C's string, from the bottom up
 - [Boutillon-Ege]: X. Boutillon, K. Ege, "Vibroacoustics of the piano soundboard: reduced models, mobility synthesis, and acoustical radiation regime", 2013: sec. 1, Table 1. arXiv:1305.3057 (read 2026-12-13).
 - [Ege]: K. Ege, X. Boutillon, M. Rébillat, "Vibroacoustics of the piano soundboard", *J. Sound Vib.*, 2013: secs. 1, 4. arXiv:1212.2323 (read 2026-12-13).
 - [Corradi]: R. Corradi, S. Miccoli, G. Squicciarini, P. Fazioli, "Modal analysis of a grand piano soundboard at successive manufacturing stages", *Applied Acoustics*, 2017. doi:10.1016/j.apacoust.2017.04.010 (preprint read 2026-12-13).
+- [PTG grain]: D. Erwin, D. Fandrich, R. Nossaman, *Soundboard grain angle*, Piano Technicians Guild forum, 2001-12-04: the grain about 40° off the spine on Steinway O, A, B, C and D, 45° on S, M and L (read through a summary, 2026-12-13).
 - [Mason & Hamlin]: Mason & Hamlin, *Crown retention*. https://masonhamlin.com/crown-retention/ (read 2026-12-13).
