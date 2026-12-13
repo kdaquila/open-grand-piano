@@ -5,8 +5,9 @@
 # The head's thickness along the string, in metres; its half-round end has half this radius.
 HEAD_THICKNESS_M: float = 9.5e-3
 
-# The head's width across the strings, in metres.
-HEAD_WIDTH_M: float = 12.7e-3
+# The head's width across the strings, in metres: open-grand-piano's HEAD_WIDTH, 12 mm since
+# step 2.5 (the soft pedal; concert hammers are up to 12 mm, Igrec, Pianos Inside Out, p. 73).
+HEAD_WIDTH_M: float = 12.0e-3
 
 # The felt's thickness, in metres, so the crown's radius is 4.75 + 9.5 = 14.25 mm.
 FELT_THICKNESS_M: float = 9.5e-3
