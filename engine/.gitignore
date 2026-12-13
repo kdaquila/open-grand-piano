@@ -63,6 +63,9 @@ CLAUDE.local.md
 # --- Editors and OS -------------------------------------------------------------------------------
 
 # VS Code: share only the recommended extensions; settings stay personal
+# The repository's root ignores .vscode/ and *.png; the engine keeps its editor
+# recommendations and the web UI's icons
+!.vscode/
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -77,3 +80,6 @@ desktop.ini
 /comparison/
 /fit/
 /directivity/
+
+# The web UI's icons (the repository's root ignores *.png)
+!/web-ui/public/*.png

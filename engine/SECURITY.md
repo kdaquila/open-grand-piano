@@ -4,7 +4,7 @@ piano-lab listens for connections, so it's treated as something worth attacking.
 
 ## Reporting a vulnerability
 
-Please report it privately, not in a public issue: on GitHub, open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/kdaquila/piano-lab/security/advisories/new)).
+Please report it privately, not in a public issue: on GitHub, open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/kdaquila/open-grand-piano/security/advisories/new)).
 
 Helpful to include: what an attacker could do, what they need (a website the user visits, a device on the same network, a file the user opens, ...), and the steps to reproduce it. You'll get an answer in the report, and credit in the advisory if you'd like it.
 
@@ -22,4 +22,4 @@ npm run build
 
 ## Hearing about fixes
 
-piano-lab doesn't check for updates itself. Fixes that affect users are published as [GitHub security advisories](https://github.com/kdaquila/piano-lab/security/advisories). To be told about releases, use **Watch → Custom → Releases** on the repository's GitHub page; each release says which advisories it fixes.
+piano-lab doesn't check for updates itself. Fixes that affect users are published as [GitHub security advisories](https://github.com/kdaquila/open-grand-piano/security/advisories). To be told about releases, use **Watch → Custom → Releases** on the repository's GitHub page; each release says which advisories it fixes.

@@ -19,6 +19,7 @@ It starts as a 2D section (a slice through the piano along one string) and grows
 | `model/` | The piano's definition: its parts, their shapes in millimetres, the anchors they hang from, and where each value comes from. Plain Python with no Blender, so anything can read it. | CC BY 4.0 |
 | `blender/` | Draws the model in Blender, with a Piano tab of sliders, and tests it. | MIT |
 | `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
+| `engine/` | The real-time engine (piano-lab): a physically modelled piano in C++, with its audio service, web server and touch-first web UI. On hold until the model and the FEM study give it targets. Its own build and gate (`npm run check`, from `engine/`); see [its README](engine/README.md). | MIT |
 | `docs/` | The [glossary](docs/glossary.md), the [plan](docs/plan/README.md), and [research notes](docs/research/). | CC BY 4.0 |
 | `references/` | The owner's own reference photos (see its README). | CC BY 4.0 |
 
@@ -74,6 +75,7 @@ The options are listed in [blender/main.py](blender/main.py). Blender is found u
 - `uv run piano check`: the quality gate, without Blender. It checks the formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), and validates the model's data: unique part numbers, known systems, anchors and materials, real outlines (at the defaults and at every parameter's minimum and maximum), a source on every part, and a glossary that matches. It also fails if any two parts overlap in 3D, unless they're a declared join (`model/joins.py`: a pin in its rail, a hinge on its centre pin), with the key at rest and pressed through its stroke, the sustain pedal pressed through its travel, alone and with the key held down, the sostenuto played in the orders that matter, and the soft pedal pressed through its travel, alone, with the key held down and with the sustain pedal, and with the key pressed through its stroke, and at the keyboard anchor's lowest and highest; `uv run python -m model.overlaps --list` names every overlapping pair at rest.
 - `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless (no window opens). Every slider at its minimum and maximum must build valid parts, change the drawing, and put every part where the model puts it, posed by its pivot; the Pose sliders must pose the drawing live.
 - `uv run piano format`: formats the Python.
+- The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [engine/README.md](engine/README.md)).
 
 ## Used and not used in Blender
 
