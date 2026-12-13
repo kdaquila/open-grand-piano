@@ -2,10 +2,10 @@
 
 *Adopted 2026-12-13 ([the plan](fem-study-plan.md)'s decisions). Rows change as sources arrive; a row's status changes as the model does.*
 
-The felt matters to the sound only through what it does to the string. This page lists what the felt model must do so that the strike runs can be trusted, and what is left open on purpose, bounded, for the sensitivity runs and listening to settle. It replaces "match Stulov within his accuracy" as the felt's only exit test: the calibration is done when every **hard bound** and **target** passes, every **trend** points the right way, and each miss is recorded with its likely bias. The rows that can be checked without a strike run become a test suite (see [The test suite](#the-test-suite) below).
+The felt matters to the sound only through what it does to the string. This page lists what the felt model must do so that the strike runs can be trusted, and what is left open on purpose, bounded, for the sensitivity runs and listening to settle. **Two roles (2026-12-13, second revision).** The felt's **gate** is narrow: it only rules out a hammer whose behaviour is grossly wrong or out of range, and it judges the hammer's predictions, not the material ([The gate](#the-gate-one-recorded-drop) below). The four tiers that follow are the **full requirements matrix**: kept as a guide for a future, more physical felt model (fibre micromechanics), and shown on the gate's scorecard, but not the gate itself. Our felt is an effective law for our hammer's geometry (plan, 2026-12-13), so as a material it is allowed to miss them; each miss stays recorded with its likely bias.
 
 **Four tiers:**
-1. **Hard bounds:** the sanity envelope. Leaving it means the model is wrong, whatever it fits.
+1. **Hard bounds:** the sanity envelope for a material felt. H1–H3 are scorecard lines (our felt is effective, not material); H4 is a gate.
 2. **Targets:** numbers to match, with a tolerance (Stulov's drops).
 3. **Trends:** directions and signs that real hammers show, with no exact number.
 4. **Sound-facing checks:** what the string should show in the strike runs.
@@ -17,7 +17,7 @@ The felt matters to the sound only through what it does to the string. This page
 | # | Bound | Basis | How read | Status today |
 |---|---|---|---|---|
 | H1 | **Slow-press stress against strain within 10× either way of measured hammer felt**, at strains up to about 15%. Measured: Stamm's hammer felt reaches about 0.31 MPa at about 14% strain, starting at about 0.4 MPa per unit strain; felt pads from hammers give a static modulus of 0.06–0.6 MPa | Masoudi & McPhee, Multibody Syst. Dyn. 37(3), 325–343 (2016), Fig. 6, from Stamm's diploma thesis (Waterloo, 2004); Kartofelev & Stulov, Forum Acusticum 2014, eq. (12) and Acta Mech. 225, 3103–3113 (2014); Stulov, Vienna Talk 2015, eq. (7). The 10× band is a design choice: the two pad values already differ tenfold | figure (agent), secondary; primary (agent); primary (agent) | **Fails by a lot.** The law's slow stress, (1 − γ)·E_d·εⁿ, is 1.3 MPa at 5% strain (about the crown's centre at 0.46 mm) for the mapped law and 6.2 MPa for the wire start, against roughly 0.02–0.1 MPa for measured felt at that strain (ours, from the slopes above): 10–300× too stiff. At 1% strain it is 0.003 MPa, about the same as felt: the curve is far too steep (n = 3.8 against pad fits of 1.5–2.5) |
-| H2 | **Fast-press stress within 10× of felt pads' dynamic law**: E_d of 5–60 MPa with an exponent of 1.5–2.5 (0.003–0.7 MPa at 5% strain) | Kartofelev & Stulov 2014; Stulov 2015 (as H1). Their γ and τ₀ were chosen, not measured | primary (agent) | **Fails for the wire start.** What the strike sees is roughly 1% of the instant stress (the memory's effective stiffness, 2026-12-13): about 1.8 MPa (mapped) and 8.7 MPa (wire start) at 5% strain, 2.6× and 12× the band's top. Within 10×, the mapped law passes and the wire start fails; the felt is fitted against the wire, so the wire start is the one that counts |
+| H2 | **Fast-press stress within 10× of felt pads' dynamic law**: E_d of 5–60 MPa with an exponent of 1.5–2.5 (0.003–0.7 MPa at 5% strain) | Kartofelev & Stulov 2014; Stulov 2015 (as H1). Their γ and τ₀ were chosen, not measured | primary (agent) | **Fails by about 100×.** The band is the pads' instant stress, E_d·εᵖ; ours must be compared like for like. Through the same strike-rate ramp (to 5% over 0.85 ms, memory on) the pads' law (γ 0.99, τ₀ 20 µs) gives 0.0002–0.03 MPa and the mapped law 2.95 MPa (the suite review, 2026-12-13, agent; it corrects a comparison of unlike stresses in an earlier version of this row). Only the pads' static modulus was measured; their γ and τ₀ were chosen, so H2 is mostly H1 divided by a chosen 1 − γ. Kartofelev & Stulov's companion texts use γ 0.96, τ₀ 10 µs and E_d 15 MPa instead (secondary, agent; not checked against eq. (20)) |
 | H3 | **Never stiffer than the maple behind it.** Felt's tangent stiffness stays below soft maple across the grain: E_T ≈ 0.8 GPa, E_R ≈ 1.6 GPa | USDA Wood Handbook, FPL-GTR-190 (2010), Tables 5-1 and 5-3a, red maple; the ratios times the bending modulus | primary (agent) | **Fails at the instant modulus**: 14 GPa (mapped) and 66 GPa (wire start) at 5% strain. Only felt for squeezes much faster than τ₀ = 2 µs, so the string never feels it, but the solver steps through it: a likely part of the drop's 18 s per step |
 | H4 | **Density 300–1000 kg/m³**, and the meshed head within 10% of the measured hammer masses (8.27–8.71 g), so 7.4–9.6 g. The 10% is a design choice: two measured masses are a small sample, and our head's mass comes from its geometry, not a fit | Stulov's 10³ (measured on pads); a fibre fraction of 0.389 (Masoudi & McPhee, from Stamm) gives about 510 with wool fibre at 1.31 g/cm³ (the fibre density is not from a source read); a technician's 760 (forum); a replica maker's 300–380 (excerpt) | mixed, mostly weak | **Passes**, the density at the top edge: 1000 kg/m³ gives our head 8.9 g (above the measured 8.71 g, inside the 10% band). At 510 kg/m³ the head would be about 1–2 g lighter (ours, not yet computed). Worth one sensitivity run |
 | H5 | **The hammer rebounds slower than it arrived**; it never gains energy | conservation; no measured restitution coefficient for a piano hammer was found | — | **Passes.** Stulov's law on a rigid face gives a rebound of 0.36 of the strike velocity at 0.69 m/s and 0.12 at 5 m/s (ours, `stulov_hammer_drop`, 36 g) |
@@ -33,16 +33,18 @@ Stulov's key 40 law (Acta Acust. 91, 1086–1097, 2005; p = 4.30, ε = 0.9929, �
 | T-c | 1.3 m/s | 36 g | 1.08 ms | 158.5 N | 0.554 mm | a check |
 | T-d | 5.0 m/s | 36 g | 0.43 ms | 1515 N | 0.808 mm | prediction only (beyond his device's 1.5 m/s); not in the test suite |
 
-All computed by us from his law (`stulov_hammer_drop`, 20 ns steps). The 36 g is read from his Fig. 9, not stated (plan, 2026-12-13). **Status:** not yet run on the meshed hammer (rungs b–d). The decision of 2026-12-13 runs them against a 1 mm wire.
+All computed by us from his law (`stulov_hammer_drop`, 20 ns steps), with contact counted from first to last nonzero force. The 36 g is read from his Fig. 9, not stated (plan, 2026-12-13). **Status:** not yet run on the meshed hammer. The gate uses T-c only, with wide bands ([The gate](#the-gate-one-recorded-drop)); T-a, T-b and T-d are scorecard and reference lines.
+
+**To check against the paper:** our F₀ = 15,500·e^(0.059·N) N/mm^p. The only readable secondary quote of Stulov 2005 (Stulov & Kartofelev 2009, eq. 9) gives Q₀ = 183·e^(0.045·N), with matching formulas for m, p, ε and τ₀ (secondary, agent; units and hammer set unconfirmed). Fig. 9's peaks reproduce with 36 g, which partly vouches for our scale, but every target rests on this formula.
 
 ## 3. Trends
 
 | # | Trend | Basis | How read | Status today |
 |---|---|---|---|---|
-| R1 | **Hardening:** force grows faster than compression. Whole hammers: p ≈ 2.2–3.5 static, about 2 (bass) to 4 (treble) dynamic, 4.3 for Stulov's key 40 | Russell, "The piano hammer as a nonlinear spring" (web, 1997), summarising Hall & Askenfelt (JASA 83, 1988); Stulov 2005 | secondary (agent); primary | **Passes** (by construction) |
+| R1 | **Hardening:** force grows faster than compression. Whole hammers: p ≈ 1.5–2.8 static for unused hammers (2.2–3.5 for hammers taken from pianos), about 2 (bass) to 4 (treble) dynamic, 4.3 for Stulov's key 40 | Russell, "The piano hammer as a nonlinear spring" (web, 1997), summarising Hall & Askenfelt (JASA 83, 1988); Stulov 2005 | secondary (agent; the unused-hammer range rechecked by a second agent, 2026-12-13); primary | **Passes** (by construction) |
 | R2 | **Harder blows: shorter contact, peak force growing faster than velocity.** On a rigid face, Stulov's law gives contact falling 3.9× and force rising as about v^1.65 from 0.69 to 5 m/s. **On a string the contact changes far less**: about ±20% around mezzo forte across p–ff at C4, since the string's own give dominates | Askenfelt & Jansson, "From touch to string vibrations", *Five Lectures on the Acoustics of the Piano* (Royal Swedish Academy of Music, 1990), text and Fig. 6; Russell & Rossing, Acustica 84, 967–975 (1998), rigid face | primary (rechecked); primary (agent) | **Passes** for the law; the string's version is a strike-run check (S1) |
 | R3 | **Hysteresis:** unloading runs below loading, and the loss grows with velocity | Stulov 1995 (JASA 97, 2577–2585); the asymmetry of Russell & Rossing's force pulses | excerpt; primary (agent), qualitative | **Passes** (the memory law). No measured loss per cycle was found to set a band |
-| R4 | **A wire carries about the same force as a flat face** at the same compression (ratio ≤ 1, close to 1) | Stulov 2005, section 5 and Fig. 5 (1, 2, 5 mm dummies); Russell & Rossing 1998, section 4.1: a short length of piano wire in place of their flat target made "no noticeable difference" | primary; primary (agent), qualitative | **Fails, recorded:** 0.21 at the instant modulus, 0.28–0.40 at the strike's effective stiffness. The felt is fitted to the wire, so the flat face is the known mismatch (2026-12-13) |
+| R4 | **A wire carries about the same force as a flat face** at the same compression (ratio ≤ 1, close to 1) | Stulov 2005, section 5 and Fig. 5 (1, 2, 5 mm dummies); Russell & Rossing 1998, section 4.1: a short length of wire in place of their flat target made "no noticeable difference"; it was a 1 cm thick double-wound wire, in preliminary tests, so weaker support than a plain piano wire | primary; primary (agent, rechecked by a second agent), qualitative | **Fails, recorded:** 0.21 at the instant modulus, 0.28–0.40 at the strike's effective stiffness. The felt is fitted to the wire, so the flat face is the known mismatch (2026-12-13) |
 | R5 | **Humidity softens the hammer, reversibly:** F₀ falls about 3.4× from 0% to 100%, p stays, τ₀ rises from 2.7 to 3.1 µs | Stulov 2005, Table 2 (one Renner hammer) | primary (agent; table checked) | a later variation |
 | R6 | **Needling softens it for good:** F₀ falls about 20% after settling, p from 4.0 to 3.74 | Stulov 2005, Table 3 | primary (agent) | a later variation |
 | R7 | **The surface is softer than the core** | Stulov 2005; Conklin, "Piano design factors: the hammers", *Five Lectures* (1990) | primary; excerpt | **Not modelled:** a two-layer felt is out of scope (2026-12-13) |
@@ -57,40 +59,64 @@ All computed by us from his law (`stulov_hammer_drop`, 20 ns steps). The 36 g is
 | S4 | **The contact's width along the string doesn't matter at C4.** It spreads over 5–10 mm, which filters only far above the partials that matter | Hall 1990, "Complications"; ours: a 10 mm patch at 340 m/s costs about 1 dB at 10 kHz | primary (rechecked); ours |
 | S5 | **The far-end reflection returns after the hammer has left** (below about G4); the near-end reflection, from the agraffe, returns within the contact | Conklin 1990 ("the first major reflection from the far end", G4–G6); ours: at about 80 mm from the agraffe, 0.5 ms out and back, against 3.3 ms from the bridge | primary (rechecked); ours |
 
-## The test suite
-*Designed 2026-12-13 ([the plan](fem-study-plan.md)'s decisions); not yet built.* The rows above that need no strike run, each written as a few points rather than a rule about a whole curve or pulse.
+## The gate: one recorded drop
+*Decided 2026-12-13, second revision ([the plan](fem-study-plan.md)'s decisions); not yet built. It replaces a suite of point checks built on a one-degree-of-freedom stand-in, which an independent review found doesn't represent this law at strike rate: only the squeeze carries memory, while tension, shear and E₀ are rate-free springs (`felt/step_energy_density.py`), so the stand-in was off by 1.6–3× in force.*
 
-- **Marker and budget:** `@pytest.mark.felt`, left out of the fast bin like the dormant tests; run from `fem-study/` with `uv run pytest -m felt`, within **10 minutes**, with a timer check that reports when it runs over.
-- **What it tests:** the felt law of record, one named law. Until the wire fit (rung c) that is today's mapped law, so the targets start as known misses.
-- **Known misses** are marked `xfail(strict=True)`, each with its row and its recorded bias as the reason: the suite stays green while listing every miss, and a miss that starts passing turns it red so its record is updated. The suite also prints a **scorecard**: each row's value, bound and margin, so candidate laws can be compared.
-- **The mesh:** the graded mesh of rung (a2), (8, 2, 4, 6) with a width grading of 2, 6281 unknowns. A coarser one (8, 2, 2, 4) reads 4.9% stiff against the wire at 0.46 mm, most of the ±6% force band.
-- **One shared press:** the 1 mm wire at 5 travels spaced evenly in log from 0.05 to 0.6 mm (for the stand-in), and the flat face at 0.25 and 0.46 mm (for R4); about 2 minutes, estimated from timed 3-point presses. The wire hasn't yet been pressed past 0.46 mm; the build checks it settles.
-- **The stand-in for the targets:** the meshed felt's instant force against travel, read from the wire press (a smooth curve through the 5 points), with Stulov's memory applied to the whole force and the 36 g mass behind it: his whole-hammer drop (`stulov_hammer_drop`) with our curve in place of F₀·uᵖ. It holds while the felt is quasi-static (a wave crosses it in about 70 µs, ours, against a 1.1–1.7 ms contact) and while its memory factors out of the sum (the same γ and τ₀ at every point, and load spreading that doesn't depend on history). One full meshed drop checks it (dormant, below); a structurally new law (layers, pre-stress) gets its own.
+The gate only rules out a hammer that is grossly wrong or out of range, judged on what the hammer does, not on the material.
 
-| Row | Test, as points | Kind | Today |
-|---|---|---|---|
-| H1 | Slow stress (1 − γ)·E_d·εⁿ at 5% and 14% strain, within 10× either way of 0.05 MPa and 0.31 MPa (the middle of H1's 0.02–0.1 MPa, ours from Stamm's slopes; and Stamm's 0.31 MPa at about 14%). 14% is the one measured point; the crown's centre is at about 5% at the target squeeze | material point | xfail |
-| H2 | Stress at 5% strain at the end of a ramp to 5% over 0.85 ms (half a contact), memory on, within 10× of 0.003–0.7 MPa | material point | xfail for a wire-fitted law |
-| H3 | Instant tangent n·E_d·εⁿ⁻¹ at 5%, 10% and 15% strain, each below 0.8 GPa | material point | xfail |
-| H4 | Density within 300–1000 kg/m³; the meshed head's mass within 7.4–9.6 g | geometry | passes |
-| H5 | The stand-in's rebound speed below its arrival speed at 0.69, 1.0 and 1.3 m/s | stand-in | passes |
-| T-a–T-c | The stand-in at 0.69, 1.0 and 1.3 m/s with 36 g: contact ±3%, peak force ±6%, peak compression ±3% | stand-in | xfail until the fit |
-| R1 | The local exponent d ln F / d ln u between the wire's press points above 1 at every travel | press | passes |
-| R2 | Across T-a to T-c: contact time falls as velocity rises, and peak force grows faster than velocity (log–log slope above 1) | stand-in | passes (expected) |
-| R3 | A material point loaded and unloaded: energy lost above 0, and more for a faster ramp (a 0.43 ms cycle against 1.7 ms) | material point | passes |
-| R4 | The wire's force over the flat face's at 0.25 and 0.46 mm, within 0.8–1.0. The 0.8 floor is a design choice: Stulov gives no tolerance for "about the same" | press | xfail (0.21–0.40) |
+**One meshed drop:**
+- 1.3 m/s with 36 g, against the rigid 1 mm wire.
+- The 6281-unknown graded mesh, (8, 2, 4, 6) with a width grading of 2.
+- 5 µs steps, about 1.3 hours.
+- No stand-in, no speed-up work, no coarser mesh.
 
-**Not in the suite:**
-- T-d: prediction only, beyond Stulov's device, and the stand-in's weakest case.
-- R5 and R6: later variations.
-- R7: no layered felt yet.
-- S1 and S2: checks on strike-run outputs.
-- S3: it sets the tolerances; it isn't a test.
-- S4 and S5: our own estimates, testable as unit tests of their estimate functions.
+**Run once, score many times:**
+- The drop writes its full record to disk: time, force, compression, hammer speed and energy at every step, with the law and the mesh it ran with.
+- The scoring tests read the record in seconds.
+- A new drop is needed only when the law or the mesh changes.
+- The dormant bin (`-m dormant`) runs the drop and writes the record. The felt set (`-m felt`) reads it.
 
-**Dormant** (`-m dormant`):
-- One full meshed drop at 0.69 m/s against the wire, checking the stand-in. It passes when the two agree within half the targets' tolerances: ±1.5% on contact and compression, ±3% on force. About 2 hours as the drop stands.
-- The shared press on the mesh finer across, (8, 2, 4, 10), as a convergence check.
+**Stop rules:** the drop stops itself, saying what tripped, when:
+- the force passes 3× Stulov's peak;
+- Newton's iterations run far above normal;
+- the hammer's total energy rises more than 0.5% above its arrival energy.
+
+**Live reporting:** the owner can watch the run as it goes.
+- The record is appended and flushed as the drop steps, not written at the end, so a partial record is always readable.
+- A viewer reads the partial record and redraws on refresh: force against time, force against compression, energy, Newton iterations and seconds per step.
+- The viewer and its form (a script that redraws, or a local page) are the build's to propose.
+
+**The bands,** against Stulov's key 40 law at 1.3 m/s with 36 g (T-c). The anchor is S1: middle C's contact changes about ±20% across p–ff, so missing by more is gross.
+
+| Metric | Target | Gate band |
+|---|---|---|
+| Contact time, counted above 1% of peak force on both sides | 0.941 ms (ours, from his law; 1.084 ms counted from zero force) | ±20% |
+| Peak force | 158.4 N | ±25% |
+| Peak compression | 0.554 mm | ±20% |
+| Local exponent p on the loading branch | — | 1.5–4.5 (*definition open*, below) |
+| Rebound ratio (outgoing over arrival speed) | 0.264 | 0.1–0.6, and strictly below 1 |
+| Energy gain at any step | — | at most 0.5% of the arrival energy |
+| H4: density, and the meshed head's mass | — | 300–1000 kg/m³; 7.4–9.6 g |
+
+**The definition of p is open.** On Stulov's own drop at 1.3 m/s the memory flattens the loading branch, so its exponent depends on where it is read. A straight-line fit of log force against log compression gives 3.31 between 10% and 50% of peak force, 2.07 between 10% and 90%, and 1.51 between 20% and 80% (ours). The alternative is to read p from the slow press at strike stiffness (the R4 presses), where his law gives its 4.3.
+
+**The scorecard,** printed with the gate and not gating:
+- each gate metric's margin to ±10% (S3's "good" level);
+- H1–H3 against their bounds;
+- R4: the wire's force over the flat face's, from slow presses of both at strike stiffness (about 2 minutes);
+- the instant tangent, as a line on solver cost.
+
+**Known misses** in gated rows are marked `xfail(strict=True)`, with the row and its recorded bias as the reason. A miss that starts passing turns the set red, so its record is updated.
+
+**Out of the gate:**
+- R2, the velocity trend: it mostly follows from p > 1, and the strike runs test velocity (S1, S2).
+- T-a, T-b and T-d.
+- The trends R3 and R5–R7.
+- The sound-facing checks, which are for the strike runs.
+
+**The fit (rung c) becomes "land in the bands":**
+- Start from the wire-stiffened law (E_d × 4.8), and adjust E_d over a couple of drops at most.
+- A screen of new laws comes back only if the drop misses the bands.
 
 ## Bracketed, for the sensitivity runs and listening
 
