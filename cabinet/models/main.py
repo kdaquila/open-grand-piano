@@ -241,6 +241,8 @@ def setup_undoable(model: kit.Model, opts: Options) -> kit.Report | None:
 
 def main() -> None:
     opts = parse(sys.argv)
+    if opts.selftest and not bpy.app.background:
+        raise SystemExit("--selftest runs headless: start Blender with --background")
     model = cast(kit.Model, importlib.import_module(opts.model))
     classes = kit.register(model)
     opened = bool(bpy.data.filepath)
@@ -259,8 +261,6 @@ def main() -> None:
     if opts.save:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opts.save))
     if opts.selftest:
-        if not bpy.app.background:
-            raise SystemExit("--selftest runs headless: start Blender with --background")
         sys.exit(selftest.headless(model, scene, classes))
     if not bpy.app.background:
         # The window and its sidebar are ready a moment after the script runs: until then,
