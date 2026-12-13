@@ -6,7 +6,7 @@ The grand piano is more than three centuries old, yet the details of how one is 
 
 It starts as a 2D section (a slice through the piano along one string) and grows into a 3D model. The same dimensions feed physical simulations of the instrument (finite-element models of its strings and soundboard) and, one day, a virtual instrument built from them.
 
-### Why: four links of one chain
+## Why: four links of one chain
 A grand piano sounds exquisite, but it's too big and too expensive for most people ever to own. A mid-range digital piano is a fair compromise, but its sound is the maker's, and so are its limits. This project aims at the alternative: a virtual instrument good enough to stand in for a grand, and a way to live with it at home.
 
 1. **The reference piano** (`model/`, `blender/`) pins down the geometry, every dimension cited or designed.
