@@ -40,7 +40,24 @@ Asked for by the FEM studies, which mesh every part the string touches as an ela
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.3 The frame and the soundboard
-- The plate, its struts and bolts, the pinblock, the bridge, the soundboard and its ribs, drawn from cited thicknesses, heights and positions, joined to the string path of 1.2.
+The plate, its struts and bolts, the pinblock, the bridge, the soundboard and its ribs, along middle C's slice, joined to the string path of 1.2. Their full outlines (the plate's shape, the soundboard's edge) wait for the rim's real shape (1.4) and milestone 3. **The research:** what the sources give, item by item, in [docs/research/frame-soundboard.md](../research/frame-soundboard.md): the soundboard is well sourced, the bridge partly, the plate and pinblock hardly at all, so those are designed to fit the assembly. In two parts, each its own PR.
+
+### 1.3a The soundboard, its ribs and the bridge
+- **The soundboard,** flat (its crown, about 8 mm unloaded and half that under the strings, is recorded as a design and drawn with the board's real outline later): 9 mm thick where the bridge stands, thinning to 6 mm at the rim (Steinway D), Sitka spruce, its grain along the long bridge.
+- **The ribs,** drawn in plan as diagonal bars across the board's grain, 25 mm wide and about 20 mm high (lower towards the treble), 127 mm apart (the Steinway D's mean), one passing under the bridge where middle C's string crosses it. The section shows where middle C's plane cuts them, on the slant. Their angle to the string is a design.
+- **The bridge,** at its 1.2c width and height, now drawn as a vertically laminated maple body under a maple cap, notched at the pins.
+- **Side bearing,** asked for by the FEM study: middle C's three strings' front and back pins staggered across the band so each string turns 13° at each pin (a design: the accounts give 8-15°), with a slider, the angle and the stagger in the report, and a close-up **Bridge pins** view from above.
+
+### 1.3b The plate and the pinblock
+- **The plate** along middle C's slice, designed to fit: its web at the front over the pinblock, the hitch-pin rail, its underside at least 6.4 mm above the soundboard everywhere (the retrofit guide's threshold), the strut beside middle C sized against buckling under its share of the 210 kN string load (Conklin) with a 1.25 margin (Strand7), its mass compared with the sources' 160-180 kg once its outline exists.
+- **How it sits:** support dowels in the rim cut to the plate's height, perimeter bolts (about 8 mm), and the nose bolt through the soundboard into the beam under the strut.
+- **The pinblock:** 7 plies of hard maple, 35-41 mm thick (sold blanks), fitted under the plate's flange, its bottom clear of the action; the tuning pin's length chosen so it stays in the block.
+
+**Acceptance checks (each part)**
+- Renders of middle C's slice show each new part resting on what carries it: the bridge on the board, the board on its ribs and the inner rim, the plate on its dowels, the pinblock under the plate's flange; 1.3a's Bridge pins view shows each string wrapping its two pins.
+- The report gives the side-bearing angle and the pins' stagger (1.3a), and the plate's clearance to the soundboard and its strut's margin against buckling (1.3b).
+- The collision check passes with the new solids: nothing overlaps but declared joins, through the key's stroke and every pedal.
+- `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.4 The shell
 - The rim, the key bed, the beam, the belly rails, the lid and its prop, from cited dimensions: the piano's length (Model M: 170 cm, by Steinway's specification, to be confirmed) and height.
