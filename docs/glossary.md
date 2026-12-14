@@ -73,6 +73,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 102B | Lid hinge |  |
 | 102C | Front lid |  |
 | 102D | Spine hinge | Lid butt hinge |
+| 102E | Spine hinge lid leaf |  |
 | 103 | Lid prop rail |  |
 | 103A | Lid prop rail felt |  |
 | 103B | Lid catch |  |
@@ -90,6 +91,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 108A | Short lid prop |  |
 | 108B | Lid prop hinge |  |
 | 108C | Lid prop button |  |
+| 108D | Lid prop cup |  |
 
 ### Keys
 

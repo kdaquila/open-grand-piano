@@ -96,12 +96,16 @@ JOINS: list[Join] = [
     Join("76", "81", "the plate support dowel through its hole in the soundboard"),
     # The lid and the music desk.
     Join("102D", "100", "the spine hinge's leaf and knuckle let into the outer rim's top"),
-    Join("102D", "102", "the spine hinge's leaf let into the lid's underside"),
+    Join("102E", "102", "the spine hinge's leaf let into the lid's underside"),
+    Join("102D", "102", "the spine hinge's knuckle let into the lid's underside, under its overhang"),
+    Join("102D", "102E", "the spine hinge's knuckle round the pin both leaves turn on"),
+    Join("108D", "102", "the lid prop's cups let into the lid's underside"),
+    Join("108B", "100", "the lid prop's hinge bracket screwed into the outer rim's inside face"),
+    Join("103", "100", "the lid prop rail screwed into the outer rim's inside face"),
     Join("107B", "106", "the music rack hinge screwed to the frame"),
     Join("107C", "106", "the prop's hinge screwed to the frame"),
     Join("107C", "107", "the prop's hinge screwed to the music rack"),
     Join("107A", "107", "the button set into the music rack"),
-    Join("108B", "108A", "the lid prop hinge screwed to the short prop"),
     # The pedals: each of the three (the damper pedal's parts by the section's numbers, the others'
     # with the pedal's place added, pedals.py) in the lyre box, and the damper pedal's trapwork.
     Join("87D", "87A", "the lyre brace bolted to the lyre post"),

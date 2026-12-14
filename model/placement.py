@@ -64,10 +64,6 @@ BANDS: dict[str, Band] = {
     "50A": BESIDE,
     "12": BESIDE,  # the key stop rail's prop, between two keys
     "12A": BESIDE,
-    "108": (-20.0, 0.0),  # the lid's two props side by side on one hinge (design)
-    "108C": (-20.0, 0.0),
-    "108A": (0.0, 20.0),
-    "108B": (0.0, 20.0),
     "106A": (10.0, 30.0),  # the music rack's frame stop and its prop, apart along the desk (design)
     "107C": (-30.0, -10.0),
 }
