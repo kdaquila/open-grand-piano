@@ -42,7 +42,7 @@ Where the boundaries fall depends on the piano's design, so the notes at each bo
 
 ## Parts
 
-Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle and left pedals' trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`, `shift.py`); `uv run piano check` compares them.
+Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle and left pedals' trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`, `shift.py`, `soundboard.py`, `frame.py`, `case.py`); `uv run piano check` compares them.
 
 ### Case
 
@@ -62,7 +62,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 99 | Back bottom |  |
 | 100 | Outer rim | Case |
 | 100A | Inner rim |  |
-| 101 | Beam |  |
+| 101 | Beam | Brace |
 
 ### Lid and desk
 

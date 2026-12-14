@@ -18,7 +18,6 @@ class Join:
 
 JOINS: list[Join] = [
     # The case.
-    Join("101", "100A", "the beam's end notched into the inner rim"),
     Join("69B", "68", "let into a recess in the end block"),
     Join("69A", "69B", "the fallboard's pivot pin in its flange"),
     Join("69A", "69", "the pivot pin set into the fallboard's end"),
@@ -87,7 +86,6 @@ JOINS: list[Join] = [
     Join("75", "76", "the plate bolt down the support dowel's bore"),
     Join("75", "81", "the plate bolt through the soundboard, inside the dowel's hole"),
     Join("75", "100A", "the plate bolt screwed into the inner rim"),
-    Join("75", "101", "the plate bolt screwed into the beam's end, where it's notched into the inner rim"),
     Join("74", "73A", "the nose bolt through its hole in the strut"),
     Join("74", "81", "the nose bolt through its hole in the soundboard"),
     Join("74", "101", "the nose bolt screwed into the beam"),

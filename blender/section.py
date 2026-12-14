@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, damper, mechanism, pedals, section, shift, sostenuto, string_path
+from model import action, case, damper, mechanism, pedals, section, shift, sostenuto, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -46,7 +46,7 @@ SCHEMA: list[kit.SchemaEntry] = (
 
 # The views: name -> (centre x mm, centre y mm, width mm) in the section's axes, or a 3D look (kit.Look).
 CAMERAS: kit.Cameras = {
-    "Whole piano": (870.0, 520.0, 1950.0),
+    "Whole piano": (1380.0, 560.0, 2950.0),
     "Keys and action": (330.0, 760.0, 680.0),
     "Action": (405.0, 765.0, 230.0),
     "String path": (780.0, 850.0, 1150.0),
@@ -54,13 +54,14 @@ CAMERAS: kit.Cameras = {
     "Agraffe": (409.9, 868.0, 24.0),
     "Bridge and hitch pin": (1170.0, 845.0, 300.0),
     "Pinblock": (300.0, 845.0, 200.0),
-    "Plate's tail": (1590.0, 812.0, 140.0),
+    "Plate's tail": (2620.0, 790.0, 170.0),
     "Hammer and string": (430.0, 812.0, 270.0),
     "String path and hammer": (950.0, 818.0, 1500.0),
     "Damper": (545.0, 795.0, 330.0),
     "Pedals": (500.0, 330.0, 1150.0),
     "Sostenuto rod": (512.0, 727.0, 40.0),
-    "3D: whole piano": kit.Look((-1900.0, 2300.0, -2300.0), (1250.0, 650.0, 0.0), 30.0),
+    "3D: whole piano": kit.Look((-2300.0, 2800.0, -2900.0), (1450.0, 650.0, 0.0), 30.0),
+    "3D: rim and beams": kit.Look((-900.0, 3700.0, -1900.0), (1350.0, 700.0, 0.0), 38.0),
     "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
     "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
@@ -92,6 +93,8 @@ VIEW_PARTS: kit.ViewParts = {
     "3D: soft pedal": {p.id for p in section.PARTS if p.system in ("pedals", "keys")},
     # From above middle C's bridge: its strings turning round their staggered pins (the side bearing).
     "3D: bridge pins": {"62", "62B", "79", "80", "80A", "81"},
+    # From above, without the soundboard: the rim, the belly rails and the five beams, on the key bed.
+    "3D: rim and beams": {"1", "68", "83", "84", "85", "99", "100", "100A", "101"},
     # From below: the soundboard's diagonal ribs, cut to middle C's slice, with the bridge above them.
     "3D: soundboard and ribs": {"62", "79", "80", "80A", "81", "82"},
 }  # fmt: skip
@@ -222,6 +225,7 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(pedals.report(rig))
     derived.extend(sostenuto.report(rig))
     derived.extend(shift.report(rig, section.posed_rig(values)[1].frame_up))
+    derived.extend(case.report())
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:

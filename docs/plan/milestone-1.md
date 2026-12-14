@@ -62,7 +62,25 @@ The plate, its struts and bolts, the pinblock, the bridge, the soundboard and it
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.4 The shell
-- The rim, the key bed, the beam, the belly rails, the lid and its prop, from cited dimensions: the piano's length (Model M: 170 cm, by Steinway's specification, to be confirmed) and height.
+The case round middle C's slice, at concert size (the owner's choice): a Steinway D's 274 by 156 cm (Steinway; the Model M's 170 by 147 cm, which the prototype was laid out from, is confirmed but not used). **The research:** what the sources give, item by item, in [docs/research/shell.md](../research/shell.md): the size, the rim's thickness and the braces are published; sections and heights are not, so the rest is designed. In two parts, each its own PR.
+
+### 1.4a The structure
+- **The rim's outline,** a designed curve through stations measured on a top-down photo of a D (the owner's choice of method), scaled to Steinway's length and width. Middle C's strings run straight back, so its plane meets the rim at the tail, about 2,695 mm behind the key slip, not at the prototype's 1,702: the soundboard, the plate's tail flange, its dowel and bolt move back with it.
+- **The rim,** 3¼ in (82.6 mm) thick (Steinway D), split into an outer 1¼ in and an inner 2 in (a design).
+- **The beams:** five solid spruce braces (Steinway D), drawn in plan from the belly rail to the inner rim: one straight back under middle C, into which the nose bolt screws, and two fanning to each side; 3½ in wide, their tops under the ribs, so the five have the D's volume (designs).
+- **The belly rail,** spruce in front of birch, standing up to the soundboard's underside so the board's front edge is glued on it; the ribs stop against it.
+- **Kept from the prototype, for now:** the key bed's 38 mm (Steinway's 1¾ in waits for the lyre and trapwork under it to be refitted 6.5 mm lower), the string plane's 211.5 mm above the key bed (the D's 194 mm waits for step 1.5), the rim's height, and the key slip's x of 5.9 mm.
+
+**Drawn (1.4a):** the rim along a D's outline; five beams; the belly rails up to the board; a new view **3D: rim and beams**; the report gives where middle C's plane meets the rim, the beams' volume against the D's, and the plate dowel's room on the inner rim (27 mm, from 2.5).
+
+### 1.4b The lid and its prop
+- The lid, its front flap and hinge, and its prop (long and short sticks), from what can be found (stock props, Steinway-style hinges); the lid's thickness and its opening angle, designed.
+
+**Acceptance checks (each part)**
+- Renders show the shell's parts resting on what carries them: the soundboard on the belly rail and the inner rim, the beams between the belly rail and the inner rim, the plate's tail on its dowel in the inner rim.
+- The report gives where middle C's plane meets the rim and the beams' volume (1.4a).
+- The collision check passes: nothing overlaps but declared joins.
+- `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.5 The keys
 - The key's length, balance point, dip and heights, the key frame and its rails, from cited values; the white and black key tops.
