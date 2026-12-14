@@ -1,6 +1,8 @@
-"""Which parts' solids overlap in 3D: `python -m model.overlaps [--list]` fails if any pair overlaps that
-isn't a declared join (joins.py), or if a declared join no longer overlaps; `--list` names every
-overlapping pair. Part of `uv run piano check`.
+"""Which parts' solids overlap in 3D: `python -m model.overlaps [--list] [--notched]` fails if any pair
+overlaps that isn't a declared join (joins.py), if a declared join no longer overlaps, or if a join's parts
+overlap more than its kind allows (step 4.1a: a contact more than CONTACT_DEPTH deep, an inserted or inlaid
+part swallowing its host); `--list` names every overlapping pair, `--notched` the joins in notches not yet
+cut. Part of `uv run piano check`.
 
 The key is pressed too, through its stroke (STROKE, and either side of where the jack trips), and the
 sustain pedal through its own (PEDAL_STROKE, of its travel), alone and with the key held down; and the
@@ -28,12 +30,12 @@ import math
 import sys
 from dataclasses import replace
 
-from shapely import make_valid
+from shapely import get_coordinates, make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
 from model import action, mechanism, pedals, section, shift, sostenuto, string_path
-from model.joins import JOINS, joined
+from model.joins import CONTACT_DEPTH, JOINS, Join, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
 from model.shapes import Loop, Solid
@@ -109,6 +111,58 @@ def solids_overlap(a: Solid, b: Solid) -> bool:
     if "zy" in (a.plane, b.plane):
         return crossed(a, b)
     return plan_and_section(a, b) if a.plane == "xz" else plan_and_section(b, a)
+
+
+def depth(a: Solid, b: Solid) -> float:
+    """How deep two solids drawn in the same plane overlap: the thinnest side of the box round their common
+    outline, square to the axes or the smallest one at any angle (so a sliver along a slanting face is as thin
+    as it is), or their bands' overlap, whichever is least (0 if they don't overlap)."""
+    band = min(a.hi, b.hi) - max(a.lo, b.lo)
+    if band <= EPS or common_area(a.loop, b.loop) <= AREA_EPS:
+        return 0.0
+    common = polygon(a.loop).intersection(polygon(b.loop))
+    x0, y0, x1, y1 = common.bounds
+    # A rectangle, as the common area is more than AREA_EPS (its corners, the first repeated at the end).
+    corners = [(float(x), float(y)) for x, y in get_coordinates(common.minimum_rotated_rectangle)]
+    return min(x1 - x0, y1 - y0, math.dist(corners[0], corners[1]), math.dist(corners[1], corners[2]), band)
+
+
+def swallows(a: Solid, b: Solid) -> bool:
+    """Whether b lies wholly inside a (both drawn in the same plane): its band within a's, and its outline
+    within a's but for the drawing's rounding."""
+    if a.plane != b.plane or b.lo < a.lo - EPS or b.hi > a.hi + EPS:
+        return False
+    return common_area(a.loop, b.loop) >= float(polygon(b.loop).area) - AREA_EPS
+
+
+def join_problems(join: Join, a: list[Solid], b: list[Solid], at: str) -> list[str]:
+    """How a join's two parts (their solids, a's first) overlap more than its kind allows (joins.py)."""
+    pairs = [(x, y) for x in a for y in b if x.plane == y.plane]
+    where = f"{at}: join {join.a}-{join.b} ({join.kind}, {join.how})"
+    if join.kind == "contact":
+        deepest = max((depth(x, y) for x, y in pairs), default=0.0)
+        if deepest > CONTACT_DEPTH:
+            return [f"{where}: they overlap {deepest:.2f} mm deep, more than a contact's {CONTACT_DEPTH} mm"]
+    if join.kind in ("inserted", "inlaid") and b and all(any(swallows(x, y) for x in a) for y in b):
+        return [f"{where}: the host {join.b} lies wholly inside {join.a}"]
+    return []
+
+
+def kind_problems(
+    parts: list[Part], values: dict[str, float] | None = None, moving: set[str] | None = None
+) -> list[str]:
+    """Joins whose parts overlap more than their kind allows, with the anchors where values put them (only
+    joins with a part in moving, if it's given)."""
+    moved = anchor_offsets({a.key: (values or {}).get(a.key, a.value) for a in ANCHORS})
+    by_id = {p.id: p for p in parts}
+    at = label(values or {})
+    out: list[str] = []
+    for j in JOINS:
+        if j.a not in by_id or j.b not in by_id or (moving is not None and not {j.a, j.b} & moving):
+            continue
+        pa, pb = by_id[j.a], by_id[j.b]
+        out += join_problems(j, part_solids(pa, moved[pa.anchor]), part_solids(pb, moved[pb.anchor]), at)
+    return out
 
 
 def overlaps(
@@ -272,6 +326,7 @@ def posed_problems(rest: dict[str, Part], posed: list[dict[str, float]], already
         parts = section.parts(values)
         out += rigid_problems(rest, parts, values)
         moving = {p.id for p in parts if p != rest[p.id]}
+        out += kind_problems(parts, values, moving)
         out += [
             f"{label(values)}: {a.id} {a.name} overlaps {b.id} {b.name}"
             for a, b in overlaps(parts, moving, values)
@@ -291,9 +346,11 @@ def side_bearing_problems() -> list[str]:
     for bearing in ends["sideBearing"]:
         for spacing in ends["bridgePinSpacing"]:
             values = {"sideBearing": bearing, "bridgePinSpacing": spacing}
+            parts = section.parts(values)
+            out += kind_problems(parts, values, STRUNG)
             out += [
                 f"side bearing {bearing:g}°, pins {spacing:g} mm apart: {a.id} {a.name} overlaps {b.id} {b.name}"
-                for a, b in overlaps(section.parts(values), STRUNG, values)
+                for a, b in overlaps(parts, STRUNG, values)
                 if not joined(a.id, b.id)
             ]
     return out
@@ -304,6 +361,7 @@ def problems(parts: list[Part]) -> list[str]:
     found = overlaps(parts)
     ids = {p.id for p in parts}
     out = [f"{a.id} {a.name} overlaps {b.id} {b.name}" for a, b in found if not joined(a.id, b.id)]
+    out += kind_problems(parts)
     pairs = {frozenset((a.id, b.id)) for a, b in found}
     for j in JOINS:
         if not {j.a, j.b} <= ids:
@@ -318,12 +376,18 @@ def main() -> None:
         for a, b in overlaps(PARTS):
             how = next((j.how for j in JOINS if {j.a, j.b} == {a.id, b.id}), "NOT A JOIN")
             print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}: {how}")
+    if "--notched" in sys.argv[1:]:
+        for j in JOINS:
+            if j.kind == "notched":
+                print(f"{j.a}-{j.b}: {j.how}")
     found = problems(PARTS) + stroke_problems() + side_bearing_problems()
     for line in found:
         print(f"  {line}")
+    notched = sum(j.kind == "notched" for j in JOINS)
     pressed = len(poses()) + sum(len(posed) for _, posed in anchored_poses())
     print(
-        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; pressed to {pressed} poses (the key, "
+        f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared, {notched} of them in notches not yet "
+        f"cut (--notched lists them); pressed to {pressed} poses (the key, "
         "the sustain pedal, both, the sostenuto's sequences and the soft pedal, at the keyboard's ends too); the "
         "strings at the side bearing's ends"
     )

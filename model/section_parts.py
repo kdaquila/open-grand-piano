@@ -595,7 +595,8 @@ PARTS: list[Part] = [
         system="pedals",
         anchor="floor",
         desc="Diagonal rod that braces the lyre against pedal pressure.",
-        shapes=(Poly(((707.9, 613.6), (687.84, 613.6), (391.58, 93.3), (412.3, 93.3)), "lacquer2"),),
+        # Its foot ends at the post's back face, where it's bolted on (step 4.1a: drawn into the post before).
+        shapes=(Poly(((707.9, 613.6), (687.84, 613.6), (426.16, 154.03), (426.44, 118.18)), "lacquer2"),),
     ),
     Part(
         "87E",
@@ -660,7 +661,7 @@ PARTS: list[Part] = [
         desc="Wedge that tightens the leg plate into the case.",
         shapes=(
             Path(
-                "M 1614.5,633.8 C 1614.5,639.7 1605.6,640.9 1593.7,640.9 L 1510.5,640.9 C 1498.7,640.9 1492.7,638.5 1492.7,632.6 C 1492.7,625.5 1498.7,623.1 1510.5,623.1 L 1593.7,623.1 C 1605.6,623.1 1614.5,625.5 1614.5,633.8 Z",
+                "M 1614.5,636.2 C 1614.5,642.1 1605.6,643.3 1593.7,643.3 L 1510.5,643.3 C 1498.7,643.3 1492.7,640.9 1492.7,635.0 C 1492.7,627.9 1498.7,625.5 1510.5,625.5 L 1593.7,625.5 C 1605.6,625.5 1614.5,627.9 1614.5,636.2 Z",
                 "iron2",
             ),
         ),

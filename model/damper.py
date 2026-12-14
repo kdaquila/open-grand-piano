@@ -59,7 +59,7 @@ WIRE = 1.6  # mm, thick
 WIRE_Z: Band = (5.3, 6.9)  # across: between middle C's outer string (5.1) and the next note's
 FLANGE = (513.0, 12.0, 16.0)  # the top flange: its front, length and height
 GUIDE_RAIL = (512.0, 818.0, 28.0, 12.0)  # on the front belly rail (its top 818.0), reaching forward over the wire
-STOP_RAIL = (538.0, 554.4)  # its front and back: screwed to the spruce belly rail's face (552.4)
+STOP_RAIL = (538.0, 552.4)  # its front and back: screwed to the spruce belly rail's face
 STOP_FELT = 3.0
 FRONT_BELLY_FOOT = 785.9  # the front belly rail's underside, as drawn (it hangs from the plate anchor)
 STOP_UNDER = 1.6  # the stop rail's top under it
@@ -150,7 +150,7 @@ def lift_of(d: DamperRig, angle: float) -> float:
 
 def stop_angle(d: DamperRig) -> float:
     """The underlever's turn where its top meets the stop rail felt (a negative angle: its front up)."""
-    x0, x1 = STOP_RAIL[0] + 1.0, STOP_RAIL[1] - 2.0
+    x0, x1 = STOP_RAIL[0] + 1.0, STOP_RAIL[1]
 
     def hits(a: float) -> bool:
         return action.top_over(moved_loop(underlever_loop(d.bottom), ((d.pin, a),)), x0, x1) >= d.stop
@@ -169,7 +169,7 @@ def damper_for(v_items: tuple[tuple[str, float], ...], rel: float) -> DamperRig:
     held = underlever_angle(d, action.key_angle(action.DIP))
     # The stop: FREE_PLAY more lift at the head than the key gives, held down.
     extra = boundary(lambda a: lift_of(d, a) >= lift_of(d, held) + FREE_PLAY, held, held - 20.0)[1]
-    top = action.top_over(moved_loop(underlever_loop(bottom), ((pin, extra),)), STOP_RAIL[0] + 1.0, STOP_RAIL[1] - 2.0)
+    top = action.top_over(moved_loop(underlever_loop(bottom), ((pin, extra),)), STOP_RAIL[0] + 1.0, STOP_RAIL[1])
     return replace(d, stop=top)
 
 
@@ -405,7 +405,7 @@ def parts(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str,
                    f"{OWNER}: straight up through the guide rail, bent above it to the head; between middle C's "
                    "unison and the next note's."),
         "57": part("57", (Rect(s0, d.stop + STOP_FELT, s1 - s0, stop_top - d.stop - STOP_FELT, "maple"),
-                          Rect(s0 + 1.0, d.stop, s1 - s0 - 3.0, STOP_FELT, "felt_green")),
+                          Rect(s0 + 1.0, d.stop, s1 - s0 - 1.0, STOP_FELT, "felt_green")),
                    f"{PIO}, p. 178",
                    f"{FREE_PLAY:.0f} mm of free play at the head with the key held down (1-3 mm); the rail a design."),
         "54": part("54", on(damp, Rect(fx, top - 2.0, fl, fh, "maple")), "design",
