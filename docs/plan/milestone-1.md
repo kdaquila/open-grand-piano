@@ -108,4 +108,10 @@ Settled with the owner while planning 1.4c:
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.5 The keys
-- The key's length, balance point, dip and heights, the key frame and its rails, from cited values; the white and black key tops.
+In two parts (the owner's choice, 2026-12-13): the stack first, since it sets how high the key sits. What the sources give is in [docs/research/keys.md](../research/keys.md).
+
+### 1.5a The string plane and the action stack
+- The string plane lowered to the D's 194 mm above the key bed (from the prototype's 211.5), and the action stack refitted under it to Steinway's figures where they're given: the strings 114 mm above the wippen's centre pin, a 47.6 mm blow, an action spread of about 112 mm. The key stays the prototype's.
+
+### 1.5b The key
+- Middle C's key redrawn under the stack: its length, a key ratio of about 0.50, its balance and front pins; the key frame and its rails; the white key top and the sharps beside it. Most of the key isn't published: the owner's Igrec and Reblitz are the next sources to read.
