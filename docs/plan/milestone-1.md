@@ -62,10 +62,10 @@ The plate, its struts and bolts, the pinblock, the bridge, the soundboard and it
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 1.4 The shell
-The case round middle C's slice, at concert size (the owner's choice): a Steinway D's 274 by 156 cm (Steinway; the Model M's 170 by 147 cm, which the prototype was laid out from, is confirmed but not used). **The research:** what the sources give, item by item, in [docs/research/shell.md](../research/shell.md): the size, the rim's thickness and the braces are published; sections and heights are not, so the rest is designed. In two parts, each its own PR.
+The case round middle C's slice, at concert size (the owner's choice): a Steinway D's 274 by 156 cm, the closed lid's outline (Steinway; Yamaha's way of measuring, settled in 1.4b; the Model M's 170 by 147 cm, which the prototype was laid out from, is confirmed but not used). **The research:** what the sources give, item by item, in [docs/research/shell.md](../research/shell.md): the size, the rim's thickness and the braces are published; sections and heights are not, so the rest is designed. In three parts, each its own PR.
 
 ### 1.4a The structure
-- **The rim's outline,** a designed curve through stations measured on a top-down photo of a D (the owner's choice of method), scaled to Steinway's length and width. Middle C's strings run straight back, so its plane meets the rim at the tail, about 2,695 mm behind the key slip, not at the prototype's 1,702: the soundboard, the plate's tail flange, its dowel and bolt move back with it.
+- **The rim's outline,** a designed curve through stations measured on a top-down photo of a D (the owner's choice of method), scaled to Steinway's length and width. Middle C's strings run straight back, so its plane meets the rim at the tail, about 2,695 mm behind the key slip (2,677 since 1.4b put the rim inside the lid), not at the prototype's 1,702: the soundboard, the plate's tail flange, its dowel and bolt move back with it.
 - **The rim,** 3¼ in (82.6 mm) thick (Steinway D), split into an outer 1¼ in and an inner 2 in (a design).
 - **The beams:** five solid spruce braces (Steinway D), drawn in plan from the belly rail to the inner rim: one straight back under middle C, into which the nose bolt screws, and two fanning to each side; 3½ in wide, their tops under the ribs, so the five have the D's volume (designs).
 - **The belly rail,** spruce in front of birch, standing up to the soundboard's underside so the board's front edge is glued on it; the ribs stop against it.
@@ -73,9 +73,21 @@ The case round middle C's slice, at concert size (the owner's choice): a Steinwa
 
 **Drawn (1.4a):** the rim along a D's outline; five beams; the belly rails up to the board; a new view **3D: rim and beams**; the report gives where middle C's plane meets the rim, the beams' volume against the D's, and the plate dowel's room on the inner rim (27 mm, from 2.5).
 
-### 1.4b The lid and its prop
-- The lid, its front flap and hinge, and its prop (long and short sticks), from what can be found (stock props, Steinway-style hinges); the lid's thickness and its opening angle, designed.
-- The lid's overhang: it is the ported lid's 19.4 mm all round, which makes the closed piano about 2,765 by 1,599 mm against Steinway's 274 by 156 cm; settle whether the published size is the rim's or the lid's and fit the overhang to it.
+### 1.4b The closed lid
+- **Whose outline is 274 by 156 cm:** the closed lid's (the owner's choice). Yamaha measures a grand from the key slip to the very end of the lid, and dealers measure to the tail with the lid closed; no maker says how width is measured, so it is taken the same way. The ported 19.4 mm overhang had made the closed piano about 2,765 by 1,599 mm.
+- **The rim inside the lid:** the lid overhangs the rim by ¾ in (19.05 mm) all round, a design within the ½-1 in a dealer and forum posts give; the photo's stations are scaled to the rim's 2,721 by 1,522 mm. Everything worked out from the rim follows: middle C's plane meets it 2,677 mm behind the key slip, and the keyboard's bass end is 150 mm in from the spine's outside (the photo's 159).
+- **The lid and its front flap,** drawn from the lid's outline, the flap as wide as the lid; both keep the prototype's 25.5 mm, a design (a typical lid is about 17 mm, Hancock; a concert lid is larger, and a grand's lid ordinarily weighs 40-50 kg, Kawai's patent). The flap's depth stays the prototype's.
+- **The flap's hinge:** the sectional brass hinge sold for Steinway's front lid, eleven 5 in sections and one of 4 in on a 60⅝ in (1,540 mm) pin, centred, 10 mm short of each end of the 1,560 mm lid.
+- **The spine hinges,** three straight-style brass butt hinges (Steve's lists one for the D; the count is an estimate, a generic source gives grands two), leaves 152.4 by 30 by 2.4 mm let into the rim's top and the lid's underside, a 9 mm knuckle at the rim's outside face round a .151 in pin. Its axis is the one the lid opens about in 1.4c.
+
+**Drawn (1.4b):** the lid, the flap and its hinge at the lid's size; the spine hinges (102D); the lid button worked out from the rim's tail; a new view **3D: spine hinge**; the report gives the closed lid's length and width (2,740 by 1,560 mm), the rim's, the overhang and the lid's mass (36 kg at a poplar core's 455 kg/m³, against a grand's 40-50 kg).
+
+### 1.4c The lid opening
+Settled with the owner while planning 1.4b:
+- **A Pose slider** with three positions, closed, the short stick and the long stick: the flap folds back onto the lid, and the lid, with the flap and its hinge, turns on a pivot about the spine hinges' pin (as the soft pedal's parts turn across the keyboard). The collision check stays on the closed piano; the open poses are checked by the props' geometry.
+- **The props move to where a grand has them,** hinged near the front of the bent side and folded along the rim on their rail and catch, out of middle C's slice; the lid's cups above them, the short stick's nearest the lid's edge. A close-up view of the prop.
+- **The angles and the sticks:** about 38° on the long stick and 10° on the short (Robjohns, *Sound On Sound*, 1999, for grands in general); each stick cut to meet the lid square, as Steinway-style sticks are trimmed (Vintage Case Parts; DPA), so its length follows from where its foot and cup are. To settle: the stock short stick is 22 in, but square to the lid at 10° it would be about 240 mm; and the prop's hinge turns two ways (folded along the curved rim, standing square to the lid), so its swivel needs a design.
+- **The spine hinges' rim leaves** hang from the lid anchor with the rest of the hinge for now, so the Lid slider lifts them off the rim; with the pivot, the leaf in the rim moves to the case and only the lid's half turns.
 
 **Acceptance checks (each part)**
 - Renders show the shell's parts resting on what carries them: the soundboard on the belly rail and the inner rim, the beams between the belly rail and the inner rim, the plate's tail on its dowel in the inner rim.

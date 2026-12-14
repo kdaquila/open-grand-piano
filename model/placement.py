@@ -5,7 +5,7 @@ moving parts of middle C's key, action and dampers take one note's share; the re
 frame, the rails, the soundboard, the pedals) a slice three notes wide round middle C; the case's
 cross members span the case. Parts that stand between notes in a real piano (the action's and the
 sostenuto rod's brackets, the key stop rail's props; the plate's strut too, frame.py) sit beside
-middle C's note instead. The rim, the lid and the back bottom are drawn in plan (shell.py); the legs,
+middle C's note instead. The rim and the back bottom are drawn in plan (shell.py), the lid too (lid.py); the legs,
 the key bed's end blocks, the fallboard's flanges and the lyre's posts are copied to their places;
 and the parts at the tail are fitted inside the rim, which crosses middle C's slice on a slant. All of it is estimate
 or design until the parts' own steps. No two parts overlap unless they're a declared join (joins.py).
@@ -73,7 +73,7 @@ BANDS: dict[str, Band] = {
 }
 # Across the case, between the rims: the fallboard's stretcher, the belly rails, the lock bar, the
 # front lid's hinge, the music desk.
-SPAN_CASE = {"70", "70A", "83", "104", "104A", "104B", "102B", "105", "106", "107", "107A", "107B"}
+SPAN_CASE = {"70", "70A", "83", "104", "104A", "104B", "105", "106", "107", "107A", "107B"}
 
 # Parts copied to several places across: the key bed's end blocks either side of the keyboard; the
 # fallboard's flanges, let into them, and its pivot pins, from the flanges into its ends; the lyre's
@@ -105,9 +105,6 @@ COLUMN_TOP = 518.6  # the top of the leg's column ("95")
 FLOOR_PARTS = {"94", "94A", "95"}  # the caster, its socket and the column, which stand on the floor
 
 # The parts at the tail, fitted inside the rim where it crosses middle C's slice on a slant (step 3.2).
-# The lid overhangs the rim's outside by as much as the ported lid did at the tail (1721.4 mm, the ported
-# rim's outside at 1702.0 mm), all round: an estimate until the lid's own step (1.4b).
-LID_OVERHANG = 19.4
 TAIL_CLEAR = 1.0  # between the plate's and the soundboard's ends and the rim (design)
 
 
@@ -160,10 +157,10 @@ def clipped_before(pts: list[Point], x1: float) -> tuple[Point, ...]:
 
 
 def drawn_in_plan(part: Part, rim_top: float) -> tuple[Shape, ...] | None:
-    """The rim's, the lid's and the back bottom's shapes, drawn in plan; None for any other part. The
-    inner rim's top is rim_top: the soundboard's underside where the soundboard ends."""
+    """The rim's and the back bottom's shapes, drawn in plan; None for any other part (the lid draws its
+    own, lid.py). The inner rim's top is rim_top: the soundboard's underside where the soundboard ends."""
     pid = part.id
-    if pid not in ("100", "100A", "99", "102", "102C"):  # the parts drawn below
+    if pid not in ("100", "100A", "99"):  # the parts drawn below
         return None
     y0, y1 = heights(part)
     m = part.shapes[0].m
@@ -172,13 +169,8 @@ def drawn_in_plan(part: Part, rim_top: float) -> tuple[Shape, ...] | None:
         return (Plan(shell.wall(0.0, shell.RIM), y0, y1, m),)
     if pid == "100A":
         return (Plan(shell.wall(shell.RIM, shell.RIM + shell.INNER_RIM), y0, rim_top, m),)
-    if pid == "99":  # the bottom board under the tail, out to the rim's outside
-        return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
-    if pid == "102":  # the lid, behind its front flap, overhanging the rim as the ported lid does
-        return (Plan(clipped(shell.offset(shell.outline(), -LID_OVERHANG), min(xs)), y0, y1, m),)
-    # 102C, the lid's front flap, across the case
-    x0, x1, b, t = min(xs), max(xs), shell.BASS_SIDE, shell.TREBLE_SIDE
-    return (Plan(((x0, b), (x1, b), (x1, t), (x0, t)), y0, y1, m),)
+    # 99, the bottom board under the tail, out to the rim's outside
+    return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
 
 
 def column_shortened(shape: Shape, dy: float) -> Shape:

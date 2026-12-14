@@ -9,7 +9,7 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, case, damper, mechanism, pedals, placement, shift, sostenuto, soundboard, string_path
+from model import action, case, damper, lid, mechanism, pedals, placement, shift, sostenuto, soundboard, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, slid, solids
@@ -76,6 +76,7 @@ AFTER: dict[str, tuple[str, ...]] = {
     ),
     "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK, *shift.DRAWN_TRAPWORK),
     "2": shift.DRAWN_FRAME,
+    "12A": ("102", "102C", "102A", "102B", "102D"),
 }  # fmt: skip
 
 
@@ -101,6 +102,7 @@ def parts(values: dict[str, float]) -> list[Part]:
         | shift.parts(pose, moved)
         | soundboard.parts(string_path.bridge_x(v))
         | case.parts()
+        | lid.parts()
     )
     front = action.front_rail(rig)
     slides = {b: mechanism.slide_of(b, pose) for b in mechanism.BODY_PARENT}

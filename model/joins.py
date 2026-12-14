@@ -95,6 +95,8 @@ JOINS: list[Join] = [
     Join("76", "100A", "the plate support dowel set into the inner rim"),
     Join("76", "81", "the plate support dowel through its hole in the soundboard"),
     # The lid and the music desk.
+    Join("102D", "100", "the spine hinge's leaf and knuckle let into the outer rim's top"),
+    Join("102D", "102", "the spine hinge's leaf let into the lid's underside"),
     Join("107B", "106", "the music rack hinge screwed to the frame"),
     Join("107C", "106", "the prop's hinge screwed to the frame"),
     Join("107C", "107", "the prop's hinge screwed to the music rack"),

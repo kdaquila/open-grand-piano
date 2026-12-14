@@ -15,6 +15,7 @@ Makers publish their pianos' size, rim thickness and braces, but no sections. Th
 | # | Item | Status | Finding | Sources |
 |---|---|---|---|---|
 | O1 | Length and width | found | ✔ Steinway D: 274 × 156 cm (61¾ in). ✔ **Model M: 170 × 147 cm**, confirming the plan's figure. Others: Bösendorfer 280VC 280 × 161, 290 Imperial 290 × 168; Yamaha CFX 275 × 160 (snippet only); Shigeru Kawai SK-EX 278 × 158; Fazioli F278 278 × 157 (dealer). Dealers' widths for the D disagree (155.6 to 157 cm) | A: [Steinway D], [Steinway M], [Bösendorfer], [Kawai]; C: [Troy], [Royal] |
+| O1b | Whose outline that is | found (length) | ✔ Yamaha: a grand's length runs from the key slip to the very end of the lid. A dealer (Living Pianos) measures to the tail with the lid closed, and says an open-lid reading, to the rim, is about an inch shorter. Steinway, Kawai, Bösendorfer and Fazioli don't say. Nobody says how width is measured. **Settled (1.4b, the owner's choice):** both are the closed lid's. One weak hint the other way: scaled to a rim of 2,721 mm, the photo's case is 1,562 mm wide, near 1,560 | A: [Yamaha]; C: [Living Pianos] |
 | O2 | Height | partial | Steinway publishes none for the D or the M. Concert grands are given at 100–103 cm (Bösendorfer 102, Yamaha CFX 103, Shigeru Kawai 102, Fazioli 100), most likely with the lid closed, though none says so. The model's highest point is the lid's hinge at 1008.7 mm, inside that range | A: [Bösendorfer], [Kawai]; C: [Royal] |
 | O3 | Key tops above the floor | partial | 71.5 cm for the D and the M (dimensions.com); 73 cm "usually", in one forum post; 75 cm in a microphone maker's note. No standard. The model's 732.4 mm is inside the range | C: [dimensions], [Modartt], [DPA] |
 | O4 | Weight | found | D 483 kg, M 274 kg (Steinway). Recorded for the plate's mass check later | A: [Steinway D], [Steinway M] |
@@ -30,10 +31,10 @@ Makers publish their pianos' size, rim thickness and braces, but no sections. Th
 
 ### The outline, measured
 [Yost]'s full-resolution poster is 2700 × 4699 px. It shows a Steinway D from above, keys at the bottom and the spine on the left, against a plain grey background. Its edges were measured in the browser, without saving the image, by finding where the case leaves the grey on each row and column of pixels:
-- **Scale:** 4332 px from the front of the key slip to the tail, so 0.632 mm/px, from the published 274 cm. The case's width at that scale is 1573 mm against the published 1560 (0.8% over, perspective), so widths are scaled to 1560.
-- **Keyboard check:** 1229 mm across, about 52 white keys of 23.6 mm. Its bass end is 159 mm from the spine's outside; the model has 169.
-- **Middle C's strings run straight back, parallel to the spine,** about 740 mm from its outside (the model's 721). C5 is the last agraffe, at the strut's foot. Counting agraffes back from there (about 22 px a note) and finding where middle C crosses the bridge gives a speaking length of about 600–640 mm, as in the shopping list.
-- **Behind its hitch pin, middle C's line runs under the bass strings and the bass bridge to the tail.** It meets the rim's outside about 2,695 mm behind the key slip; the prototype, laid out from a Model M, had 1,702 mm.
+- **Scale:** 4332 px from the front of the key slip to the tail, so 0.632 mm/px, from the published 274 cm. The case's width at that scale is 1573 mm against the published 1560 (0.8% over, perspective), so widths are scaled to 1560. **Since 1.4b** the published size is the closed lid's, so the stations are scaled to the rim inside it: 2,721 by 1,522 mm (the lid overhanging ¾ in all round).
+- **Keyboard check:** 1229 mm across, about 52 white keys of 23.6 mm. Its bass end is 159 mm from the spine's outside; the model has 150 (169 before 1.4b).
+- **Middle C's strings run straight back, parallel to the spine,** about 740 mm from its outside (the model's 702; 721 before 1.4b). C5 is the last agraffe, at the strut's foot. Counting agraffes back from there (about 22 px a note) and finding where middle C crosses the bridge gives a speaking length of about 600–640 mm, as in the shopping list.
+- **Behind its hitch pin, middle C's line runs under the bass strings and the bass bridge to the tail.** It meets the rim's outside about 2,695 mm behind the key slip (2,677 in the model since 1.4b, the rim inside the lid); the prototype, laid out from a Model M, had 1,702 mm.
 
 | Station | Behind the key slip (mm) | In from the spine's outside (mm, on the photo) |
 |---|---|---|
@@ -58,7 +59,7 @@ Readings are good to about ±10 mm. The case's sides start about 140 mm behind t
 |---|---|---|---|---|
 | E1 | How many, and their wood | found | ✔ Steinway D: 5 solid spruce braces, 2,907 cu in (47,637 cm³) together (a venue's spec page gives 4,052 cu in; Steinway's own is preferred). B: 4, 1,995 cu in. M: 3, 1,196 cu in. Technically braces (Kirkland, of Steinway, in Igrec) | A: [Steinway D], [Steinway M]; B: [PIO] p. 27; C: [Troy] |
 | E2 | Layout and joints | partial | jointed to the rim and to the belly rail; in longer grands they converge on a metal shoe behind the belly rail, joined to the plate's horn (Igrec). Some are parallel (Steinway O). Yamaha's patent: four radial and one treble brace, 65 mm wide. Maple dowels to the rim (Steinway; snippet) | B: [PIO] pp. 21, 27–29; B: [US 3,415,151] |
-| E3 | Section | gap | none published. **Design:** 88.9 × 78.6 mm (3½ in wide; deep from the rim's foot to 5 mm under the ribs), so the five come to 47,784 cm³, Steinway's volume | |
+| E3 | Section | gap | none published. **Design:** 88.9 × 78.6 mm (3½ in wide; deep from the rim's foot to 5 mm under the ribs), so the five come to 47,784 cm³, Steinway's volume (47,618 cm³ with 1.4b's smaller rim) | |
 
 **Design (layout):**
 - One beam runs straight back under middle C to the tail, where the nose bolt under the plate's strut screws into it.
@@ -75,13 +76,18 @@ Readings are good to about ±10 mm. The case's sides start about 140 mm behind t
 
 **The key bed stays 38 mm thick for now.** At 44.5 mm it runs into the lyre's top block, its braces, the trapwork block and the soft pedal's lever below it. Those would all have to move 6.5 mm lower, so the change waits for the pedals' trapwork to be refitted.
 
-## The lid and its prop (step 1.4b)
+## The lid and its prop (steps 1.4b and 1.4c)
 
 | # | Item | Status | Finding | Sources |
 |---|---|---|---|---|
 | L1 | Props | partial | a Steinway-style prop with a short stick set in, 31 in; stock props 30 × 2½ × ⅞ in (long) and 22 × 2 × ⅞ in (short), maple. The stick should stand square to the lid | B: [Steve's props]; C: [DPA] |
 | L2 | Lid hinge | partial | Steinway-style sectional hinge, eleven 5 in sections and one of 4 in, on a 60⅝ in pin (probably the D's) | B: [Steve's hardware] |
-| L3 | Lid's thickness, opening angles | gap | none found. Steingraeber says its concert lid is over 45% lighter than a conventional one | A: [Steingraeber] |
+| L3 | Lid's thickness, opening angles | partial | thickness: none for the D; a typical lid is a solid core just over ½ in with 1/28 in cross-banding and veneer on each face, about 17 mm (Hancock). **Design:** the prototype's 25.5 mm kept, for a lid 1.5 m wide. Angles: ✔ about 38° on the long stick and 10° on the short, for grands in general (Robjohns); a forum post says 45°. Steingraeber says its concert lid is over 45% lighter than a conventional one | A: [Steingraeber]; B: [Hancock]; C: [Robjohns] |
+| L4 | Overhang | partial | about an inch (Living Pianos); at least ½ in, perhaps ¾-1 in (forum, snippets only). Nothing for a Steinway. **Design:** ¾ in (19.05 mm) all round | C: [Living Pianos] |
+| L5 | Lid's weight | partial | a grand's lid ordinarily 40-50 kg (Kawai's patent); 20-45 lb (a mover's blog). The model's lid and flap come to 36 kg at yellow poplar's 455 kg/m³ (The Wood Database), veneers left out | B: [Kawai patent]; C: [Wood Database] |
+| L6 | Main lid's hinges | partial | Steve's lists a Steinway straight-style hinge for the D (2771-1/2B, brass), with no dimensions; generic grands have two hinges (Howard); Steinway's pins are .140 and .151 in (a technician). **Estimate:** three, at 700, 1,600 and 2,500 mm along the spine; leaves 152.4 by 30 by 2.4 mm, a 9 mm knuckle (designs) | B: [Steve's hardware], [Howard]; C: [PTG] |
+| L7 | Front flap | partial | it folds back onto the main lid before the lid is raised (venues' piano policies); its depth wasn't found. **Estimate:** the prototype's, about 460 mm. The 60⅝ in sectional hinge fits a lid 1,560 mm wide | B: [Steve's hardware]; C: [UCSB] |
+| L8 | Props' length and fit | partial | Steinway-style sticks are sold overlong (33¾ in, the two-stage prop's long stick) and cut on the piano to meet the lid at 90°; the short stick sits in the cup nearest the lid's edge; the lid's cup is brass, 1 5/32 in across | B: [Vintage Case Parts], [Howard cups]; C: [DPA], [Forté] |
 
 ## The string plane's height
 A D's strings are 194 mm above the key bed, quoted as Steinway's figure (some Ds measured 197 mm) ([c4-shopping-list.md](c4-shopping-list.md), item 21). The prototype has 211.5 mm. Lowering it moves the plate anchor's drawn height, and with it 27 parts, several of them with fixed coordinates. That's left to step 1.5, where the key's height and the action's stack are settled. The new shell draws its heights from the soundboard (the belly rail's top, the inner rim's, the beams'), so it will follow.
@@ -103,6 +109,18 @@ A D's strings are 194 mm above the key bed, quoted as Steinway's figure (some Ds
 - [Lutterworth]: *Pianos*, chapter 3 (sample), Lutterworth Press, 2024. https://www.lutterworth.com/wp-content/uploads/extracts/pianos-ch3.pdf (read 2026-12-13).
 - [US 3,415,151]: Nippon Gakki, grand piano frame, US patent 3,415,151, 1968.
 - [Steinert]: M. Steinert & Sons, *Boston GP-163* (dealer; read 2026-12-13).
+- [Yamaha]: Yamaha Corporation of America, *What's the Best Piano for Your Room?* https://hub.yamaha.com/?p=35036 (read 2026-12-13).
+- [Living Pianos]: R. Estrin, *How to measure your piano, part 1: grand pianos*, Living Pianos, 2017 (dealer). https://www.livingpianos.com/articles/how-to-measure-your-piano-part-1-grand-pianos/ (read 2026-12-13).
+- [Hancock]: K. Hancock, *Steps to a quality piano refinishing*, part 2, *Piano Technicians Journal*, Feb 2006. http://www.hancockrestorations.com/PDF%20Files/Hancock%20PTG%20Articles%201%20and%202.pdf (read 2026-12-13).
+- [Kawai patent]: Kawai, US patent 6,469,237. https://patents.google.com/patent/US6469237B1/en (read 2026-12-13).
+- [Wood Database]: The Wood Database, *Yellow poplar*. https://www.wood-database.com/yellow-poplar/ (read 2026-12-13).
+- [Robjohns]: H. Robjohns, *Recording real pianos*, *Sound On Sound*, May 1999. https://www.soundonsound.com/techniques/recording-real-pianos (read 2026-12-13).
+- [Howard]: Howard Piano Industries, *How to measure piano hinges for new hinge pins*. https://www.howardpianoindustries.com/blog/how-to-measure-piano-hinges-for-new-hinge-pins/ (read 2026-12-13).
+- [Howard cups]: Howard Piano Industries, *Grand piano lid support cups*. https://www.howardpianoindustries.com/grand-piano-lid-support-cups/ (read 2026-12-13).
+- [PTG]: P. Grey, PTG discussion, Feb 2018 (technicians' forum). https://my.ptg.org (read 2026-12-13).
+- [Vintage Case Parts]: Vintage Case Parts, *Two-stage lid prop*. http://www.vintagecaseparts.com/product/two-stage-lid-prop/ (read 2026-12-13).
+- [Forté]: Forté Piano Gallery, *Technical Tuesday: piano lid props*, 2011 (dealer's blog). https://relativekeys.blogspot.com/2011/09/technical-tuesday-piano-lid-props.html (read 2026-12-13).
+- [UCSB]: UC Santa Barbara, *Piano moving procedure*, 2019. https://music.ucsb.edu/sites/default/files/2019_01_15%20UCSB%20Piano%20Moving%20Procedure_1.pdf (read 2026-12-13).
 - [Steve's props], [Steve's hardware]: Steve's Piano Service, *piano music desks* and *piano cabinet hardware*. https://www.stevespianoservice.com (read 2026-12-13).
 - [Steingraeber]: Steingraeber & Söhne. https://www.steingraeber.de (read 2026-12-13).
 - [Yost]: D. Yost, *Steinway master poster*, 2010. https://yost.com/art/steinway/Steinway-master2010-poster-fullrez.jpg (measured 2026-12-13; linked, not saved).

@@ -3,11 +3,12 @@ the keyboard and the case.
 
 Plan axes: x along the strings, as in the section (from the key slip's front face); z across the
 keyboard from middle C's plane, towards the treble. The outline is a design through a few stations
-measured on a top-down photo of a Steinway D, scaled to Steinway's published length and width: the
-spine runs straight back to the tail, the tail turns round, the bent side runs in towards the treble
-and swings out to the treble side, which runs straight to the front. Between the stations the curve
-is a design (a centripetal Catmull-Rom spline), not a tracing. Middle C's strings run straight back,
-parallel to the spine, and its plane meets the rim at the tail: the bass strings cross over it there.
+measured on a top-down photo of a Steinway D, scaled so the closed lid, which overhangs it, has
+Steinway's published length and width: the spine runs straight back to the tail, the tail turns round,
+the bent side runs in towards the treble and swings out to the treble side, which runs straight to the
+front. Between the stations the curve is a design (a centripetal Catmull-Rom spline), not a tracing.
+Middle C's strings run straight back, parallel to the spine, and its plane meets the rim at the tail:
+the bass strings cross over it there.
 Sources: docs/research/shell.md.
 """
 
@@ -27,8 +28,24 @@ YOST = (
 )
 
 KEY_SLIP_X = 5.9  # the key slip's front face in the drawing (section_parts.py)
-LENGTH = 2740.0  # overall, the key slip's front to the tail (Steinway D)
-WIDTH = 1560.0  # overall, across the case (Steinway D)
+LENGTH = 2740.0  # overall, the key slip's front to the closed lid's tail (Steinway D)
+WIDTH = 1560.0  # overall, across the closed lid (Steinway D)
+# The published size is the closed lid's: Yamaha measures a grand from the key slip to the very end of the
+# lid, and dealers measure to the tail with the lid closed (an inch or so more than to the rim). Width is
+# taken the same way (no source says). The lid overhangs the rim's outside all round by ¾ in, the middle of
+# the ½-1 in reported (design); the rim is the lid's outline moved in by that much.
+YAMAHA = (
+    "Yamaha Corporation of America, What's the Best Piano for Your Room? (a grand's length is measured from "
+    "the key slip to the very end of the lid). https://hub.yamaha.com/?p=35036 (read 2026-12-13)"
+)
+LIVING_PIANOS = (
+    "R. Estrin, How to measure your piano, part 1: grand pianos, Living Pianos, 2017 (dealer: measure to the "
+    "tail with the lid closed; the lid hangs over the rim by about an inch). "
+    "https://www.livingpianos.com/articles/how-to-measure-your-piano-part-1-grand-pianos/ (read 2026-12-13)"
+)
+LID_OVERHANG = 19.05  # ¾ in, all round (design)
+RIM_LENGTH = LENGTH - LID_OVERHANG  # the key slip's front to the rim's outside at the tail
+RIM_WIDTH = WIDTH - 2 * LID_OVERHANG  # across the rim's outsides
 WHITE_KEY = 23.5  # one white key's share of the keyboard (estimate: 52 keys in about 1222 mm)
 KEYBOARD = 52 * WHITE_KEY
 # Middle C is the 24th white key from the bottom (A0, B0, then three octaves of seven): its middle
@@ -37,8 +54,8 @@ KEYBOARD = 52 * WHITE_KEY
 C4_FROM_BASS_END = 23.5 * WHITE_KEY
 KEYS_BASS = -C4_FROM_BASS_END  # the keyboard's bass end, z
 KEYS_TREBLE = KEYS_BASS + KEYBOARD
-BASS_SIDE = KEYS_BASS - (WIDTH - KEYBOARD) / 2  # the case's outside on the bass side (the spine), z
-TREBLE_SIDE = BASS_SIDE + WIDTH
+BASS_SIDE = KEYS_BASS - (RIM_WIDTH - KEYBOARD) / 2  # the rim's outside on the bass side (the spine), z
+TREBLE_SIDE = BASS_SIDE + RIM_WIDTH
 
 # The rim's thickness, outer and inner together: 3¼ in (Steinway D), bent as one piece. How it splits
 # between the outer rim (the case) and the inner rim the soundboard is glued to is a design, in about
@@ -48,8 +65,8 @@ RIM = 31.75  # the outer rim, 1¼ in (design)
 INNER_RIM = RIM_TOTAL - RIM  # the inner rim, 2 in (design)
 
 # Stations on the rim's outside, measured on the photo (YOST) at 0.632 mm a pixel (its length over
-# Steinway's 274 cm; its width over the 156 cm agrees within 1 %): (mm behind the key slip's face, mm
-# in from the spine's outside), the second scaled by WIDTH over the photo's 1573 mm. Readings are good
+# Steinway's 274 cm), (mm behind the key slip's face, mm in from the spine's outside), then scaled to the
+# rim's length and width (RIM_LENGTH over the photo's 2738 mm, RIM_WIDTH over its 1573 mm). Readings are good
 # to about ±10 mm. From the spine's end round the tail, along the bent side, to the treble side's end.
 PHOTO_WIDTH = 1573.0
 STATIONS: tuple[Point, ...] = (
@@ -66,13 +83,13 @@ STATIONS: tuple[Point, ...] = (
     (841.0, 1562.0),
     (765.0, 1573.0),  # the treble side's straight run starts
 )
-FURTHEST = 2738.0  # the photo's furthest station, which is LENGTH
+FURTHEST = 2738.0  # the photo's furthest station, which is RIM_LENGTH
 SPLINE_STEPS = 12  # points on each span between two stations
 
 
 def station(x: float, z: float) -> Point:
     """A station, (behind the key slip, in from the spine) on the photo, in the plan's axes."""
-    return (KEY_SLIP_X + x * LENGTH / FURTHEST, BASS_SIDE + z * WIDTH / PHOTO_WIDTH)
+    return (KEY_SLIP_X + x * RIM_LENGTH / FURTHEST, BASS_SIDE + z * RIM_WIDTH / PHOTO_WIDTH)
 
 
 def catmull_rom(pts: list[Point], steps: int) -> list[Point]:
@@ -174,6 +191,11 @@ def wall(d0: float, d1: float) -> tuple[Point, ...]:
     """A band of the rim from d0 to d1 in from its outside, as one plan polygon."""
     pts = outline()
     return (*offset(pts, d0), *reversed(offset(pts, d1)))
+
+
+def lid_outline() -> list[Point]:
+    """The closed lid's outside in plan: the rim's outside moved out by the overhang."""
+    return offset(outline(), -LID_OVERHANG)
 
 
 TAIL_AT_C4 = tail_at(0.0)  # the outer rim's outside where middle C's plane meets it
