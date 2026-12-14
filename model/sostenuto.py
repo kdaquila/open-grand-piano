@@ -575,7 +575,8 @@ def parts(rig_: Rig, p: Pose, moved: dict[str, float], lift: float, damper_moves
         lever_band,
     )
     rail = 525.7  # the front belly rail's face
-    bracket = Poly(((rx - 3.5, ry - 3.5), (rail, ry - 3.5), (rail, 800.0), (rail - 4.0, 800.0), (rail - 4.0, ry + 3.5),
+    top = 800.0 + rig_.rel  # on the front belly rail, which hangs from the plate anchor
+    bracket = Poly(((rx - 3.5, ry - 3.5), (rail, ry - 3.5), (rail, top), (rail - 4.0, top), (rail - 4.0, ry + 3.5),
                     (rx - 3.5, ry + 3.5)), "brass")  # fmt: skip
     out["66"] = part(
         "66",

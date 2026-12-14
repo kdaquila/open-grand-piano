@@ -18,13 +18,13 @@ class Join:
 
 JOINS: list[Join] = [
     # The case.
-    Join("101", "100A", "the beam's end notched into the inner rim"),
     Join("69B", "68", "let into a recess in the end block"),
     Join("69A", "69B", "the fallboard's pivot pin in its flange"),
     Join("69A", "69", "the pivot pin set into the fallboard's end"),
     Join("69A", "68", "the pivot pin in the flange's recess in the end block"),
     # The keys.
     Join("8", "6", "the balance pin driven into the balance rail"),
+    Join("8", "2", "the balance pin driven through the balance rail into the key frame"),
     Join("8", "9", "the balance pin through the balance rail bearing"),
     Join("8", "15", "the balance pin in the key's balance hole"),
     Join("8", "19", "the balance pin through the key button"),
@@ -83,16 +83,30 @@ JOINS: list[Join] = [
     Join("62", "77", "the string tied round its hitch pin"),
     Join("62", "62B", "the rear felt woven through the strings"),
     Join("77", "73", "the hitch pin driven into the plate"),
-    Join("75", "73", "the plate bolt through the plate"),
-    Join("79", "80", "the bridge pin driven into the bridge"),
+    Join("75", "73", "the plate bolt through the plate's tail flange"),
+    Join("75", "76", "the plate bolt down the support dowel's bore"),
+    Join("75", "81", "the plate bolt through the soundboard, inside the dowel's hole"),
+    Join("75", "100A", "the plate bolt screwed into the inner rim"),
+    Join("74", "73A", "the nose bolt through its hole in the strut"),
+    Join("74", "81", "the nose bolt through its hole in the soundboard"),
+    Join("74", "101", "the nose bolt screwed into the beam"),
+    Join("79", "80A", "the bridge pin driven into the bridge cap"),
+    Join("62", "79", "the string turned round its bridge pins (drawn square, so its turns cut their corners)"),
+    Join("82", "81", "the rib glued under the soundboard, flush at middle C's cut; let in a little where it slopes"),
     Join("76", "100A", "the plate support dowel set into the inner rim"),
     Join("76", "81", "the plate support dowel through its hole in the soundboard"),
     # The lid and the music desk.
+    Join("102D", "100", "the spine hinge's leaf and knuckle let into the outer rim's top"),
+    Join("102E", "102", "the spine hinge's leaf let into the lid's underside"),
+    Join("102D", "102", "the spine hinge's knuckle let into the lid's underside, under its overhang"),
+    Join("102D", "102E", "the spine hinge's knuckle round the pin both leaves turn on"),
+    Join("108D", "102", "the lid prop's cups let into the lid's underside"),
+    Join("108B", "100", "the lid prop's hinge bracket screwed into the outer rim's inside face"),
+    Join("103", "100", "the lid prop rail screwed into the outer rim's inside face"),
     Join("107B", "106", "the music rack hinge screwed to the frame"),
     Join("107C", "106", "the prop's hinge screwed to the frame"),
     Join("107C", "107", "the prop's hinge screwed to the music rack"),
     Join("107A", "107", "the button set into the music rack"),
-    Join("108B", "108A", "the lid prop hinge screwed to the short prop"),
     # The pedals: each of the three (the damper pedal's parts by the section's numbers, the others'
     # with the pedal's place added, pedals.py) in the lyre box, and the damper pedal's trapwork.
     Join("87D", "87A", "the lyre brace bolted to the lyre post"),

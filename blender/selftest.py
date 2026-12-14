@@ -26,7 +26,7 @@ from typing import Any, cast
 import bpy
 
 import kit
-from model import action, pedals, section, shift, sostenuto
+from model import action, lid, mechanism, pedals, section, shift, sostenuto, string_path
 from model.section import PARTS, SYSTEMS, anchor_offsets
 
 
@@ -101,8 +101,11 @@ def placed(r: "Results", values: dict[str, float], what: str) -> None:
 
 def expected(values: dict[str, float]) -> dict[str, tuple[float, float, float]]:
     """Where the model puts each part: the middle of its solids' bounding box in the section's axes and
-    across the keyboard, by part number."""
+    across the keyboard, by part number. The model draws the lid and the prop closed: those that turn
+    in 3D are carried by their bodies' turns (mechanism.turns), as Blender's pivots carry them."""
     moved = anchor_offsets(values)
+    pose = section.posed_rig(values)[1]
+    turning = mechanism.turns(pose)
     out: dict[str, tuple[float, float, float]] = {}
     for p in section.parts(values):
         pts: list[tuple[float, float, float]] = []
@@ -113,9 +116,17 @@ def expected(values: dict[str, float]) -> dict[str, tuple[float, float, float]]:
                 pts += [(x, y, z) for z, y in sol.loop for x in (sol.lo, sol.hi)]
             else:  # drawn in plan, swept from lo up to hi
                 pts += [(x, y, z) for x, z in sol.loop for y in (sol.lo, sol.hi)]
+        body = mechanism.BODY.get(p.id, "")
+        if body in turning:
+            pts = [mechanism.turned_point(body, pose, pt, moved) for pt in pts]
         mid = [(min(c) + max(c)) / 2 for c in zip(*pts, strict=True)]
         out[p.id] = (mid[0], mid[1], mid[2])
     return out
+
+
+def turns_of(values: dict[str, float]) -> dict[str, lid.Turn]:
+    """The 3D turns the values pose the lid and the prop to."""
+    return mechanism.turns(section.posed_rig(values)[1])
 
 
 def played(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
@@ -163,6 +174,29 @@ def soft(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
         setattr(group, section.KEY_DEPTH, 0.0)
         setattr(group, section.SOFT_DEPTH, 0.0)
     placed(r, kit.posed_values(scene), "the soft pedal up")
+
+
+def side_bearing(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Sets the side bearing to its ends: the hitch pins and the rear felt move across the keyboard as
+    far as the string behind the bridge does (string_path.side_bearing), and the speaking length stays put."""
+    group = getattr(scene, kit.prop_name(drawing))
+    key = "sideBearing"
+    start = getattr(group, key)
+    base = string_path.defaults()
+    rest = positions()
+    try:
+        for angle in (0.0, 20.0):
+            setattr(group, key, kit.to_stored("deg", angle))
+            kit.build(drawing, scene)
+            now = positions()
+            shift_z = string_path.side_bearing(base | {key: angle}).after - string_path.side_bearing(base).after
+            for pid in ("77", "62B"):  # the hitch pins and the rear felt
+                dz = now[pid][2] - rest[pid][2]
+                r.check(abs(dz - shift_z) < 1e-3, f"{key}={angle:g}: {pid} moved {dz:.4f} mm across, not {shift_z:.4f}")
+            r.check(now["63"] == rest["63"], f"{key}={angle:g}: the agraffe moved")
+    finally:
+        setattr(group, key, start)
+        kit.build(drawing, scene)
 
 
 def mesh_errors() -> list[str]:
@@ -364,7 +398,8 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     start = time.perf_counter()
     kit.build(drawing, scene)
     before = positions()
-    default_parts = section.parts(kit.read_params(drawing, scene).as_dict())
+    default_values = kit.read_params(drawing, scene).as_dict()
+    default_parts = section.parts(default_values)
     for e in drawing.SCHEMA:
         key, lo, hi, unit = e[1], e[4], e[5], e[7]
         for v in (lo, hi):
@@ -377,7 +412,11 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
                 values = kit.read_params(drawing, scene).as_dict()
                 placed(r, values, what)
                 moved = anchor_offsets(values)
-                changed = any(abs(m) > 1 for m in moved.values()) or section.parts(values) != default_parts
+                changed = (
+                    any(abs(m) > 1 for m in moved.values())
+                    or section.parts(values) != default_parts
+                    or turns_of(values) != turns_of(default_values)
+                )
                 # (A slider whose end is its default, as the key's depth at rest, needn't change anything there.)
                 r.check(changed or kit.to_stored(unit, v) == defaults[key], f"{what}: changed nothing")
             except Exception:
@@ -411,6 +450,12 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
         soft(r, drawing, scene)
     except Exception:
         r.crashed("the soft pedal, played")
+
+    print("Selftest: the side bearing", flush=True)
+    try:
+        side_bearing(r, drawing, scene)
+    except Exception:
+        r.crashed("the side bearing")
 
     print("Selftest: Hide the case, lid, legs and floor", flush=True)
     try:

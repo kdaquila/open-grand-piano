@@ -4,10 +4,10 @@ Every part gets a band across the keyboard (z, mm from middle C's plane towards 
 moving parts of middle C's key, action and dampers take one note's share; the rest of the inside (the
 frame, the rails, the soundboard, the pedals) a slice three notes wide round middle C; the case's
 cross members span the case. Parts that stand between notes in a real piano (the action's and the
-sostenuto rod's brackets, the key stop rail's props, the plate's strut) sit beside middle C's note
-instead. The rim, the lid and the back bottom are drawn in plan (shell.py); the legs, the key bed's
-end blocks, the fallboard's flanges and the lyre's posts are copied to their places; and the parts at
-the tail are fitted inside the rim, which crosses middle C's slice on a slant. All of it is estimate
+sostenuto rod's brackets, the key stop rail's props; the plate's strut too, frame.py) sit beside
+middle C's note instead. The rim and the back bottom are drawn in plan (shell.py), the lid too (lid.py); the legs,
+the key bed's end blocks, the fallboard's flanges and the lyre's posts are copied to their places;
+and the parts at the tail are fitted inside the rim, which crosses middle C's slice on a slant. All of it is estimate
 or design until the parts' own steps. No two parts overlap unless they're a declared join (joins.py).
 """
 
@@ -15,9 +15,9 @@ import re
 from dataclasses import replace
 from itertools import pairwise
 
-from model import shell
+from model import keys, shell
 from model.section_types import Part
-from model.shapes import Band, Path, Plan, Point, Poly, Shape, across, outlines, translated
+from model.shapes import Band, Path, Plan, Point, Shape, across, outlines, translated
 
 NOTE_SHARE = 13.9  # mm across the keyboard per note at middle C's agraffes (Steinway D poster)
 SLICE: Band = (-1.5 * NOTE_SHARE, 1.5 * NOTE_SHARE)  # three notes: the inside's slice round middle C
@@ -28,7 +28,6 @@ BESIDE: Band = (ONE_NOTE[1] + 1.0, SLICE[1])  # beside middle C's note, towards 
 LYRE_Z = (shell.KEYS_BASS + shell.KEYS_TREBLE) / 2
 PEDAL_PITCH = 60.0  # mm between the pedals' middles (design)
 PEDAL_Z = {"left": LYRE_Z - PEDAL_PITCH, "middle": LYRE_Z, "right": LYRE_Z + PEDAL_PITCH}
-STRUT: Band = (9.2, SLICE[1])  # the plate's strut, 1 mm clear of middle C's treble tuning pin (design)
 CASE_INSIDE: Band = (shell.BASS_SIDE + shell.RIM + shell.INNER_RIM, shell.TREBLE_SIDE - shell.RIM - shell.INNER_RIM)
 CASE_OUTSIDE: Band = (shell.BASS_SIDE, shell.TREBLE_SIDE)
 KEYBOARD: Band = (shell.KEYS_BASS, shell.KEYS_TREBLE)
@@ -41,8 +40,8 @@ MOVING = {
 }  # fmt: skip
 PER_NOTE = {"42", "42A"}  # middle C's let-off screw and button, which don't move
 BANDS: dict[str, Band] = {
-    "16": (-11.25, 11.25),  # middle C's white key top: a white key's share, 1 mm clear of the next
-    "17": (8.0, 18.0),  # C sharp's black key top, beside it (estimate)
+    "16": keys.HEAD_BAND,  # middle C's white key top (its head; its tail is narrower: keys.py)
+    "17": keys.SHARP_BAND,  # C sharp's black key top, beside it (estimate)
     # The lyre, wide enough for three pedals (design; the pedals themselves are placed in pedals.py).
     "86": (LYRE_Z - 115.0, LYRE_Z + 115.0),
     "87": (LYRE_Z - 115.0, LYRE_Z + 115.0),
@@ -57,7 +56,6 @@ BANDS: dict[str, Band] = {
     "49B": (SLICE[0], PEDAL_Z["right"] + 15.0),
     "51": (PEDAL_Z["right"] - 8.0, PEDAL_Z["right"] + 8.0),
     "1": CASE_OUTSIDE,  # the key bed, under the whole case
-    "101": (-25.0, 25.0),  # a beam 50 mm wide (design)
     "67": KEYBOARD,  # the key slip and the fallboard, between the end blocks
     "69": KEYBOARD,
     "25": BESIDE,  # the action's bracket, between two notes' actions
@@ -66,18 +64,12 @@ BANDS: dict[str, Band] = {
     "50A": BESIDE,
     "12": BESIDE,  # the key stop rail's prop, between two keys
     "12A": BESIDE,
-    "73A": STRUT,  # the plate's strut beside middle C's strings, and its nose bolt
-    "74": STRUT,
-    "108": (-20.0, 0.0),  # the lid's two props side by side on one hinge (design)
-    "108C": (-20.0, 0.0),
-    "108A": (0.0, 20.0),
-    "108B": (0.0, 20.0),
     "106A": (10.0, 30.0),  # the music rack's frame stop and its prop, apart along the desk (design)
     "107C": (-30.0, -10.0),
 }
 # Across the case, between the rims: the fallboard's stretcher, the belly rails, the lock bar, the
 # front lid's hinge, the music desk.
-SPAN_CASE = {"70", "70A", "83", "84", "85", "104", "104A", "104B", "102B", "105", "106", "107", "107A", "107B"}
+SPAN_CASE = {"70", "70A", "83", "104", "104A", "104B", "105", "106", "107", "107A", "107B"}
 
 # Parts copied to several places across: the key bed's end blocks either side of the keyboard; the
 # fallboard's flanges, let into them, and its pivot pins, from the flanges into its ends; the lyre's
@@ -101,17 +93,17 @@ LEG_PLACES: list[tuple[float, float]] = [  # (x, z) of each leg's middle (design
     (420.0, shell.TREBLE_SIDE - 120.0),
     (2350.0, shell.BASS_SIDE + 260.0),
 ]
-# The ported leg hangs under the back bottom; the front legs hang under the key bed, lower, so they're
-# that much shorter: everything above the leg's column moves down, and the column's top with it.
-LEG_TOP = 668.3  # the top of the leg's support block ("98"), under the back bottom
+# The ported leg hangs under the back bottom; the front legs hang under the key bed, and the tail leg
+# under the back bottom as step 1.5a lowered it, both lower, so they're that much shorter: everything
+# above the leg's column moves down, and the column's top with it.
+LEG_TOP = 668.3  # the top of the ported leg's support block ("98"), under the back bottom as the prototype drew it
+BACK_BOTTOM = 646.0  # the back bottom's underside since step 1.5a lowered the rim's foot: the tail leg's top
 KEY_BED_UNDERSIDE = 613.6  # the key bed's underside ("1")
 COLUMN_TOP = 518.6  # the top of the leg's column ("95")
 FLOOR_PARTS = {"94", "94A", "95"}  # the caster, its socket and the column, which stand on the floor
 
 # The parts at the tail, fitted inside the rim where it crosses middle C's slice on a slant (step 3.2).
 TAIL_CLEAR = 1.0  # between the plate's and the soundboard's ends and the rim (design)
-PORTED_PLATE_TAIL = 1670.9  # the plate's end as the prototype drew it; its bolt and dowel move with it
-WITH_PLATE = {"75", "76"}  # the plate bolt and the plate support dowel
 
 
 def system_band(system: str) -> Band:
@@ -119,10 +111,10 @@ def system_band(system: str) -> Band:
     return CASE_INSIDE if system == "case" else SLICE
 
 
-def rim_inside(band: Band) -> float:
-    """How far the outer rim's inside face comes forward across a band: the smallest x at which the
-    bent side's inside crosses any z in the band."""
-    inner = shell.offset(shell.outline(), shell.RIM)
+def rim_inside(band: Band, depth: float = shell.RIM) -> float:
+    """How far the outer rim's inside face (or the face depth in from the case's outside) comes forward
+    across a band: the smallest x at which it crosses any z in the band."""
+    inner = shell.offset(shell.outline(), depth)
     lo, hi = band
 
     def crossing(z: float) -> float:
@@ -162,23 +154,11 @@ def clipped_before(pts: list[Point], x1: float) -> tuple[Point, ...]:
     return tuple((-x, y) for x, y in clipped([(-x, y) for x, y in pts], -x1))
 
 
-def lowest(part: Part, x: float) -> float:
-    """The lowest point of a part's outlines at x (where its edges cross it)."""
-    ys = [
-        y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-        for s in part.shapes
-        for loop in outlines(s)
-        for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1], strict=True)
-        if min(x0, x1) <= x <= max(x0, x1) and x0 != x1
-    ]
-    return min(ys)
-
-
-def drawn_in_plan(part: Part, soundboard: Part) -> tuple[Shape, ...] | None:
-    """The rim's, the lid's and the back bottom's shapes, drawn in plan; None for any other part. The
-    inner rim's top is the soundboard's underside where the soundboard ends."""
+def drawn_in_plan(part: Part, rim_top: float) -> tuple[Shape, ...] | None:
+    """The rim's and the back bottom's shapes, drawn in plan; None for any other part (the lid draws its
+    own, lid.py). The inner rim's top is rim_top: the soundboard's underside where the soundboard ends."""
     pid = part.id
-    if pid not in ("100", "100A", "99", "102", "102C"):  # the parts drawn below
+    if pid not in ("100", "100A", "99"):  # the parts drawn below
         return None
     y0, y1 = heights(part)
     m = part.shapes[0].m
@@ -186,15 +166,9 @@ def drawn_in_plan(part: Part, soundboard: Part) -> tuple[Shape, ...] | None:
     if pid == "100":
         return (Plan(shell.wall(0.0, shell.RIM), y0, y1, m),)
     if pid == "100A":
-        top = lowest(soundboard, PLATE_TAIL)
-        return (Plan(shell.wall(shell.RIM, shell.RIM + shell.INNER_RIM), y0, top, m),)
-    if pid == "99":  # the bottom board under the tail, out to the rim's outside
-        return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
-    if pid == "102":  # the lid, behind its front flap, overhanging the rim as the ported lid does
-        return (Plan(clipped(shell.offset(shell.outline(), -(max(xs) - shell.TAIL_AT_C4)), min(xs)), y0, y1, m),)
-    # 102C, the lid's front flap, across the case
-    x0, x1, b, t = min(xs), max(xs), shell.BASS_SIDE, shell.TREBLE_SIDE
-    return (Plan(((x0, b), (x1, b), (x1, t), (x0, t)), y0, y1, m),)
+        return (Plan(shell.wall(shell.RIM, shell.RIM + shell.INNER_RIM), y0, rim_top, m),)
+    # 99, the bottom board under the tail, out to the rim's outside
+    return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
 
 
 def column_shortened(shape: Shape, dy: float) -> Shape:
@@ -210,9 +184,10 @@ def column_shortened(shape: Shape, dy: float) -> Shape:
 
 
 def leg_shapes(part: Part, x: float, z: float) -> list[Shape]:
-    """One leg's copy of a leg part, at (x, z): a front leg hangs under the key bed."""
+    """One leg's copy of a leg part, at (x, z): a front leg hangs under the key bed, the tail leg under the
+    back bottom."""
     half = LEGS[part.id]
-    dy = KEY_BED_UNDERSIDE - LEG_TOP if x < LEG_X else 0.0
+    dy = (KEY_BED_UNDERSIDE if x < LEG_X else BACK_BOTTOM) - LEG_TOP
     out: list[Shape] = []
     for s in part.shapes:
         moved = translated(s, x - LEG_X)
@@ -233,25 +208,6 @@ def copied(part: Part) -> tuple[Shape, ...] | None:
     return None
 
 
-def fitted_to_tail(part: Part) -> tuple[Shape, ...] | None:
-    """The tail's parts, fitted inside the rim; None for any other part. The soundboard ends where the
-    plate does; the beam runs to the rim's inside across its band; the plate's bolt and dowel move
-    with the plate's end."""
-    if part.id == "81":
-        (s,) = part.shapes
-        if not isinstance(s, Poly):
-            raise TypeError("the soundboard is drawn as a polygon")
-        return (replace(s, pts=clipped_before(list(s.pts), PLATE_TAIL)),)
-    if part.id == "101":
-        (s,) = part.shapes
-        if not isinstance(s, Poly):
-            raise TypeError("the beam is drawn as a polygon")
-        return (replace(s, pts=clipped_before(list(s.pts), rim_inside(BANDS["101"]))),)
-    if part.id in WITH_PLATE:
-        return tuple(translated(s, PLATE_TAIL - PORTED_PLATE_TAIL) for s in part.shapes)
-    return None
-
-
 def band(part_id: str) -> Band | None:
     """A part's own band, if it has one here."""
     if part_id in MOVING or part_id in PER_NOTE:
@@ -261,19 +217,11 @@ def band(part_id: str) -> Band | None:
     return BANDS.get(part_id)
 
 
-def place(part: Part, ported: dict[str, Part]) -> Part:
-    """The ported part, placed across the keyboard (ported: every ported part, by number)."""
-    fitted = fitted_to_tail(part)
-    if fitted is not None:
-        part = replace(part, shapes=fitted)
-    shapes = drawn_in_plan(part, fitted_to_tail_part(ported["81"])) or copied(part)
+def place(part: Part, rim_top: float) -> Part:
+    """The ported part, placed across the keyboard (rim_top: the inner rim's top, under the soundboard's
+    end)."""
+    shapes = drawn_in_plan(part, rim_top) or copied(part)
     if shapes is not None:
         return replace(part, shapes=shapes)
     own = band(part.id)
     return replace(part, across=own) if own else part
-
-
-def fitted_to_tail_part(part: Part) -> Part:
-    """A part with its tail fitted (fitted_to_tail), or as it is."""
-    fitted = fitted_to_tail(part)
-    return replace(part, shapes=fitted) if fitted is not None else part

@@ -23,6 +23,10 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Counter-bearing:** a raised ridge or bar of the plate between the tuning pin and the front termination that the front segment bears on (through felt, when it's muted); the wire climbs to it from the coil.
 - **Strike point:** where the hammer meets the string. The **strike line** is the line of strike points across the keyboard.
 - **Hammer:** a felt-covered wooden **head** (*also* molding), glued on a **shank** that swings on its **flange's centre pin**. Commercial hammers have a teardrop of **top felt** over a firmer **underfelt**; this piano's is a rectangular head, half-round at its end, with one strip of felt wrapped round that end in a U. The felt's top is the hammer's **crown** (not the soundboard's). Its **bore** is how far the crown is from the shank's centre; the **blow distance** is how far the crown rests below the string.
+- **String height** (*also* string plane): the strings' height above the key bed, measured to their underside at the strike point (7⅝ in on a Steinway C or D). The Plate anchor measures the plate's top, a little lower.
+- **Action spread** (*also* spread): the distance between the hammer flange's centre pin and the wippen's, in a straight line (about 112 mm; Igrec, p. 282). The **stack** is the action's rails and parts between the key and the hammer.
+- **Touch point:** where the key's dip and leverage are measured, 13 mm in from the key's front. The **key ratio** is the balance point to the capstan over the touch point to the balance point (about 0.5).
+- **Magic line:** the line through the key's balance point and the wippen's centre pin; at half the key's travel the capstan's contact with the wippen's heel should lie on it, or the heel felt rubs (Igrec, pp. 314, 378).
 - **Bridge:** the hardwood rail on the soundboard where the speaking length ends; the string is bent sideways round its **bridge pins**.
 - **Rear segment** (*also* backscale, rear duplex): the string behind the bridge, up to the hitch pin. **Muted** by felt woven through it, or **tuned** by a bearing (a duplex bar or aliquot) that sets a ringing length.
 - **Hitch pin:** the pin in the plate that the string's far end is looped round or tied to.
@@ -42,7 +46,7 @@ Where the boundaries fall depends on the piano's design, so the notes at each bo
 
 ## Parts
 
-Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle and left pedals' trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`, `shift.py`); `uv run piano check` compares them.
+Each part's name, other names and number in the section's numbering (from Igrec's Model M section; a letter marks a part split out of it; -M and -L mark the middle and left pedals' copies of the damper pedal's parts, and the parts of the middle and left pedals' trapwork that stand in for them). This list must match the model's data (`model/section_parts.py` and the modules that draw parts from parameters: `string_path.py`, `action.py`, `damper.py`, `pedals.py`, `sostenuto.py`, `shift.py`, `soundboard.py`, `frame.py`, `case.py`); `uv run piano check` compares them.
 
 ### Case
 
@@ -62,7 +66,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 99 | Back bottom |  |
 | 100 | Outer rim | Case |
 | 100A | Inner rim |  |
-| 101 | Beam |  |
+| 101 | Beam | Brace |
 
 ### Lid and desk
 
@@ -72,6 +76,8 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 102A | Lid button |  |
 | 102B | Lid hinge |  |
 | 102C | Front lid |  |
+| 102D | Spine hinge | Lid butt hinge |
+| 102E | Spine hinge lid leaf |  |
 | 103 | Lid prop rail |  |
 | 103A | Lid prop rail felt |  |
 | 103B | Lid catch |  |
@@ -89,6 +95,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 108A | Short lid prop |  |
 | 108B | Lid prop hinge |  |
 | 108C | Lid prop button |  |
+| 108D | Lid prop cup |  |
 
 ### Keys
 
@@ -198,12 +205,13 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 73 | Plate |  |
 | 73A | Plate strut | Crossbar |
 | 73B | Counter-bearing |  |
-| 74 | Nose bolt nut |  |
+| 74 | Nose bolt |  |
 | 75 | Plate bolt |  |
 | 76 | Plate support dowel |  |
 | 77 | Hitch pin |  |
 | 79 | Bridge pin |  |
 | 80 | Bridge |  |
+| 80A | Bridge cap |  |
 | 81 | Soundboard |  |
 | 82 | Soundboard rib |  |
 

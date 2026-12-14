@@ -13,7 +13,7 @@ The piano in 3D. Its first two steps come early, before milestone 2, because the
 - **Overlaps:** `uv run piano check` reports how many pairs of parts overlap in 3D (`python -m model.overlaps --list` names them), without failing yet.
 
 **Acceptance checks**
-- The rim's outside meets middle C's plane at the section's tail (1702 mm).
+- The rim's outside meets middle C's plane at the section's tail (1702 mm). (Superseded in step 1.4a: the rim is now a D's, and middle C's plane meets it at the tail, 2,695 mm behind the key slip; 2,677 since 1.4b put the rim inside the lid's outline.)
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
 ## 3.2 No overlaps

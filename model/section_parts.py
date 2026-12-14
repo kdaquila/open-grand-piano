@@ -6,16 +6,26 @@ section in Mario Igrec's *Pianos Inside Out*, pp. 22-23), so every shape is stil
 cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py, its action in action.py, its damper in
-damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py.
+damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py, the
+soundboard and its ribs in soundboard.py, the case's beams and belly rails in case.py, the plate's strut, its nose bolt and the plate bolt and dowel
+at the tail in frame.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
 
 A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as
-the axes say. It goes when the shell is drawn from sourced dimensions (plan step 1.4); until then,
+the axes say. Step 1.4a kept it (moving it moves every part's x); until it goes,
 measure along x from the key slip's face, not from 0.
 """
 
+from model import keys
 from model.section_types import Part
 from model.shapes import Circle, Line, Path, Poly, Rect
+
+# The key frame and its rails (step 1.5b).
+FRAME_NOTE = (
+    "The agent's design (step 1.5b): no source gives the key frame's or its rails' sections (research K5). The "
+    "prototype's sizes, laid out like the Model M section in Igrec's Pianos Inside Out (pp. 22-23), are kept and "
+    "checked to carry the redrawn key."
+)
 
 PARTS: list[Part] = [
     Part(
@@ -33,22 +43,13 @@ PARTS: list[Part] = [
         ),
     ),
     Part(
-        "101",
-        "Beam",
-        aka="",
-        system="case",
-        anchor="keyBed",
-        desc="Structural beam under the soundboard that braces the rim.",
-        shapes=(Poly(((1647.2, 772.8), (632.6, 778.7), (632.6, 651.6), (1353.1, 692.0), (1647.2, 692.0)), "beam"),),
-    ),
-    Part(
         "99",
         "Back bottom",
         aka="",
         system="case",
         anchor="keyBed",
         desc="Bottom board at the tail of the case.",
-        shapes=(Poly(((1697.7, 692.0), (1354.3, 692.0), (1353.1, 668.3), (1697.7, 668.3)), "lacquer"),),
+        shapes=(Poly(((1697.7, 669.7), (1354.3, 669.7), (1353.1, 646.0), (1697.7, 646.0)), "lacquer"),),
     ),
     Part(
         "100",
@@ -57,7 +58,15 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="The bent, laminated outer wall of the case.",
-        shapes=(Poly(((1701.8, 971.2), (1673.9, 971.2), (1673.9, 692.0), (1701.8, 692.0)), "lacquer"),),
+        src="Steinway & Sons, Model D, specifications (the rim 3¼ in thick, 17 layers of hard rock maple). "
+        "https://www.steinway.com/pianos/steinway/grand/model-d (read 2026-12-13); its outline measured on "
+        "D. Yost's Steinway master poster (2010)",
+        note="The rim, outer and inner together, is 3¼ in (82.6 mm) on the D, bent as one piece; this outer 1¼ in "
+        "is a design (the Boston GP-163's proportions). Its outline in plan is a design through stations measured "
+        "on a photo of a D (model/shell.py). Its top is the prototype's estimate; its foot came down 22.3 mm with the "
+        "strings in step 1.5a, so the case keeps its depth under the soundboard (a design: the key bed is glued "
+        "under a grand's rim at the front, Igrec p. 20, so the prototype's foot, 40 mm above it, was high).",
+        shapes=(Poly(((1701.8, 971.2), (1673.9, 971.2), (1673.9, 669.7), (1701.8, 669.7)), "lacquer"),),
     ),
     Part(
         "100A",
@@ -66,7 +75,11 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Laminated inner rim the soundboard is glued to.",
-        shapes=(Poly(((1673.9, 815.6), (1641.2, 812.0), (1641.2, 692.0), (1673.9, 692.0)), "maple"),),
+        src="Steinway & Sons, Model D, specifications (the rim 3¼ in thick, 17 layers of hard rock maple). "
+        "https://www.steinway.com/pianos/steinway/grand/model-d (read 2026-12-13)",
+        note="The inner 2 in of the D's 3¼ in rim (the split is a design); its top is under the soundboard's "
+        "edge, its foot the outer rim's (lowered in step 1.5a).",
+        shapes=(Poly(((1673.9, 815.6), (1641.2, 812.0), (1641.2, 669.7), (1673.9, 669.7)), "maple"),),
     ),
     Part(
         "69B",
@@ -78,29 +91,11 @@ PARTS: list[Part] = [
         shapes=(Poly(((190.7, 758.3), (176.4, 758.3), (169.3, 651.6), (197.8, 651.6)), "steel"),),
     ),
     Part(
-        "85",
-        "Belly rail, birch",
-        aka="",
-        system="case",
-        anchor="keyBed",
-        desc="Birch part of the belly rail.",
-        shapes=(Rect(602.9, 651.6, 29.7, 142.6, "birch"),),
-    ),
-    Part(
-        "84",
-        "Belly rail, spruce",
-        aka="",
-        system="case",
-        anchor="keyBed",
-        desc="Spruce part of the belly rail.",
-        shapes=(Rect(552.4, 738.3, 50.5, 49.9, "spruce"),),
-    ),
-    Part(
         "83",
         "Front belly rail",
         aka="",
         system="case",
-        anchor="keyBed",
+        anchor="plate",
         desc="Front piece of the belly rail, the cross-beam the soundboard's front edge is glued to.",
         shapes=(Rect(525.7, 785.9, 26.7, 32.1, "maple"),),
     ),
@@ -110,8 +105,14 @@ PARTS: list[Part] = [
         aka="",
         system="case",
         anchor="keyBed",
-        desc="The thick shelf under the keyboard that carries the whole action; it slides out with the action resting on it.",
-        shapes=(Rect(5.9, 613.6, 736.6, 38.0, "maple"),),
+        desc="The thick shelf of spruce planks under the keyboard, glued under the rim's front; the key frame "
+        "and the action rest on it.",
+        shapes=(Rect(5.9, 613.6, 736.6, 38.0, "spruce"),),
+        note="The prototype's 38 mm, an estimate: Steinway gives 1¾ in (44.5 mm) of quarter-sawn spruce for the D "
+        "and the M (steinway.com, read 2026-12-13), which waits for the lyre and the trapwork under the key bed "
+        "to be refitted 6.5 mm lower. Its top is the key bed anchor; how far back it reaches (under the belly "
+        "rail) is the prototype's. Steinway hollows it slightly from front to back and arches it across the "
+        "front (Igrec, Pianos Inside Out, p. 141), not drawn.",
     ),
     Part(
         "14",
@@ -121,6 +122,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Block that locates the key frame side to side and stops it shifting on the key bed.",
         shapes=(Rect(534.6, 654.0, 68.3, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "2",
@@ -130,6 +133,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="The wooden frame the keys sit on; it lifts out with the action as one unit.",
         shapes=(Rect(35.6, 654.0, 499.0, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "10",
@@ -139,6 +144,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Rear rail of the key frame, where the key tails rest.",
         shapes=(Rect(463.3, 665.9, 71.3, 7.1, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "11A",
@@ -148,6 +155,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Felt beneath the back rail cloth that sets its height and softness.",
         shapes=(Path("M 426.5,673.0 Q 474.0,677.8 521.5,673.0 Z", "felt"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "11",
@@ -159,6 +168,8 @@ PARTS: list[Part] = [
         shapes=(
             Path("M 521.5,676.0 Q 474.0,681.3 426.5,676.0 L 426.5,673.0 Q 474.0,677.8 521.5,673.0 Z", "cloth_red"),
         ),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "6",
@@ -167,7 +178,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Middle rail of the key frame; the fulcrum the key rocks on.",
-        shapes=(Rect(261.4, 665.9, 47.5, 11.9, "maple"),),
+        shapes=(Rect(keys.BALANCE[0] - 7.1, 665.9, 47.5, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "3",
@@ -185,7 +198,14 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Adjustable insert under the balance rail that lets the technician bed the key frame firmly on the key bed.",
-        shapes=(Path("M 291.1,654.0 Q 285.1,649.2 279.2,654.0 Z", "brass"),),
+        shapes=(
+            Path(
+                f"M {keys.BALANCE[0] + 22.6:.1f},654.0 Q {keys.BALANCE[0] + 16.6:.1f},649.2 {keys.BALANCE[0] + 10.7:.1f},654.0 Z",
+                "brass",
+            ),
+        ),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "12A",
@@ -195,118 +215,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Block on the key frame that anchors the key stop rail prop.",
         shapes=(Rect(212.7, 665.9, 22.0, 11.9, "maple"),),
-    ),
-    Part(
-        "102",
-        "Lid",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="The main lid.",
-        shapes=(
-            Poly(
-                ((1721.4, 974.8), (1721.4, 1000.3), (604.1, 1000.3), (604.1, 974.8)),
-                "lacquer",
-            ),
-        ),
-    ),
-    Part(
-        "102C",
-        "Front lid",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="The front flap of the lid, which folds back.",
-        shapes=(Poly(((600.5, 1000.3), (180.0, 1000.3), (139.6, 990.2), (139.6, 974.8), (600.5, 974.8)), "lacquer"),),
-    ),
-    Part(
-        "102A",
-        "Lid button",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Bumper under the lid where it rests on the rim.",
-        shapes=(Rect(1678.6, 971.2, 14.3, 3.6, "felt"),),
-    ),
-    Part(
-        "102B",
-        "Lid hinge",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Hinge joining the front lid to the main lid.",
-        shapes=(
-            Circle(602.3, 1004.5, 4.2, "brass"),
-            Rect(600.5, 999.7, 3.6, 4.8, "steel"),
-        ),
-    ),
-    Part(
-        "103A",
-        "Lid prop rail felt",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Felt on the lid prop rail.",
-        shapes=(Rect(623.7, 971.8, 44.5, 3.0, "felt_green"),),
-    ),
-    Part(
-        "103",
-        "Lid prop rail",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Rail that holds the folded lid prop.",
-        shapes=(Rect(623.7, 951.0, 44.5, 20.8, "maple"),),
-    ),
-    Part(
-        "103B",
-        "Lid catch",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Catch that holds the lid prop in place when stowed.",
-        shapes=(Rect(631.4, 936.7, 29.7, 14.3, "brass", r=1.8),),
-    ),
-    Part(
-        "108A",
-        "Short lid prop",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="The short stick, for holding the lid partly open.",
-        shapes=(
-            Path(
-                "M 676.0,917.7 C 676.0,934.4 664.1,933.2 646.3,933.2 C 628.5,933.2 613.6,934.4 613.6,917.7 C 613.6,903.5 625.5,897.5 644.5,897.5 C 664.1,897.5 676.0,903.5 676.0,917.7 Z",
-                "lacquer",
-            ),
-        ),
-    ),
-    Part(
-        "108",
-        "Lid prop",
-        aka="Long stick",
-        system="lid",
-        anchor="lid",
-        desc="The long stick that holds the lid open.",
-        shapes=(Rect(635.0, 897.5, 20.2, 14.3, "lacquer2", r=1.8),),
-    ),
-    Part(
-        "108B",
-        "Lid prop hinge",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Hinge the lid props swing on.",
-        shapes=(Circle(668.2, 929.6, 3.6, "brass"),),
-    ),
-    Part(
-        "108C",
-        "Lid prop button",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Bumper on the lid prop.",
-        shapes=(Path("M 643.3,897.5 Q 638.5,892.1 633.8,897.5 Z", "felt"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "106",
@@ -433,91 +343,19 @@ PARTS: list[Part] = [
         shapes=(Rect(232.3, 899.9, 7.1, 15.4, "felt"),),
     ),
     Part(
-        "81",
-        "Soundboard",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Thin spruce panel that turns string vibration into sound you hear.",
-        shapes=(Poly(((1650.1, 812.0), (552.4, 822.7), (552.4, 817.3), (1650.1, 806.1)), "spruce"),),
-    ),
-    Part(
-        "82",
-        "Soundboard rib",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Ribs glued across the soundboard's underside that stiffen it and keep its crown.",
-        shapes=(
-            Path("M 1531.3,807.31 L 1489.8,807.73 Q 1492.1,791.8 1510.5,790.6 Q 1529.0,791.8 1531.3,807.2 Z", "spruce"),
-            Path("M 1333.5,809.32 L 1292.0,809.75 Q 1294.3,793.6 1312.7,792.4 Q 1331.2,793.6 1333.5,809.0 Z", "spruce"),
-            Path("M 1151.2,811.18 L 1109.6,811.61 Q 1112.0,795.4 1130.4,794.2 Q 1148.8,795.4 1151.2,810.8 Z", "spruce"),
-            Path("M 970.0,813.03 L 928.4,813.46 Q 930.8,797.1 949.2,796.0 Q 967.6,797.1 970.0,812.6 Z", "spruce"),
-            Path("M 787.0,814.9 L 745.5,815.32 Q 747.8,798.9 766.3,797.7 Q 784.7,798.9 787.0,814.4 Z", "spruce"),
-        ),
-    ),
-    Part(
-        "73A",
-        "Plate strut",
-        aka="Crossbar",
-        system="strings",
-        anchor="plate",
-        desc="Reinforcing bar cast into the plate.",
-        shapes=(
-            Path(
-                "M 882.1,851.2 C 858.3,869.0 839.3,891.6 808.4,894.0 L 246.5,895.8 L 244.1,883.3 L 459.2,880.9 L 463.9,871.4 L 557.8,871.4 L 561.3,877.3 L 796.6,876.1 C 815.6,873.8 833.4,861.9 844.1,851.2 Z",
-                "iron",
-            ),
-        ),
-    ),
-    Part(
-        "75",
-        "Plate bolt",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Bolt that fixes the plate to the rim.",
-        shapes=(
-            Rect(1653.1, 835.8, 15.4, 4.8, "steel", r=1.2),
-            Rect(1657.9, 817.9, 5.9, 17.8, "steel"),
-        ),
-    ),
-    Part(
-        "76",
-        "Plate support dowel",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Dowel in the rim that the plate rests on; sets the plate's height.",
-        shapes=(Rect(1656.7, 781.1, 8.3, 36.8, "maple"),),
-    ),
-    Part(
-        "74",
-        "Nose bolt nut",
-        aka="",
-        system="strings",
-        anchor="plate",
-        desc="Nut on a bolt that ties the plate down to a case beam.",
-        shapes=(
-            Path(
-                "M 920.1,856.0 L 920.1,869.0 L 923.7,869.0 L 923.7,876.1 L 917.7,879.7 L 917.7,884.5 L 903.5,884.5 L 903.5,879.7 L 897.5,876.1 L 897.5,869.0 L 901.1,869.0 L 901.1,856.0 Z",
-                "steel",
-            ),
-        ),
-    ),
-    Part(
         "15",
         "Key",
         aka="",
         system="keys",
         anchor="keyboard",
         desc="The wooden lever you press: a seesaw that lifts the action at its back end.",
-        shapes=(
-            Poly(
-                ((511.6, 694.7), (165.1, 703.9), (165.1, 724.7), (35.6, 727.1), (35.6, 683.13), (511.6, 678.27)),
-                "basswood",
-            ),
-        ),
+        shapes=(keys.key(),),
+        src="design",
+        note="The agent's design (step 1.5b; model/keys.py): one straight top from 62 mm above the key bed at its front "
+        "(the White keys anchor) down to the prototype's tail, so it thins from 28.5 to 16.4 mm as the Model M's does "
+        "(Igrec, Pianos Inside Out, pp. 22-23); the prototype's length, underside and balance point, which give a key "
+        "ratio of 0.465 from the touch point (Igrec's model action: 0.47, p. 280). Middle C's key length on a D isn't "
+        "published (research K1).",
     ),
     Part(
         "16",
@@ -526,7 +364,10 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The playing surface of a natural key.",
-        shapes=(Poly(((165.1, 730.0), (35.6, 732.4), (35.6, 727.1), (165.1, 724.7)), "ivory"),),
+        shapes=keys.white_top(),
+        src=f"{keys.STEINGRAEBER}; {keys.STEVE}",
+        note="One piece with its front: a 50 mm head the white key's width, then C's tail between the sharps, 6 in "
+        "overall (Steve's); its thickness, 2 mm, is an estimate (no source gives it).",
     ),
     Part(
         "17",
@@ -535,7 +376,12 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The raised playing surface of a sharp key.",
-        shapes=(Poly(((171.1, 738.3), (79.0, 739.5), (73.1, 732.4), (171.1, 731.2)), "ebony"),),
+        shapes=(keys.sharp(),),
+        src=keys.STEVE,
+        note="C sharp's: Steve's grand sharp, 3 3/4 in long and 0.595 in (15.1 mm) tall, so it stands 13.1 mm above "
+        "the naturals; held down (10 mm at its touch point, its key on middle C's balance rail) its front edge still "
+        "stands 2.2 mm above them, where Igrec asks about 1.5 mm or more (p. 165); the 0.550 in sharp would leave 1.1. "
+        "Its front 1.5 mm behind the naturals' heads and its slanted front face are designs; its key isn't drawn.",
     ),
     Part(
         "15A",
@@ -567,7 +413,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Wooden cap over the balance hole on top of the key.",
-        shapes=(Rect(259.6, 707.5, 16.6, 4.8, "maple", r=1.8),),
+        shapes=(keys.button(),),
+        src="design",
+        note="The agent's design (step 1.5b): on the key's top, over the balance pin's top.",
     ),
     Part(
         "20",
@@ -576,10 +424,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Cloth lining around the balance pin hole in the key.",
-        shapes=(
-            Rect(272.6, 695.6, 2.4, 9.5, "cloth_red"),
-            Rect(262.0, 695.6, 2.4, 9.5, "cloth_red"),
-        ),
+        shapes=keys.bushings(),
+        src="design",
+        note="The agent's design (step 1.5b): at the top of the balance hole, either side of the pin.",
     ),
     Part(
         "8",
@@ -588,7 +435,11 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Round pin in the balance rail that the key pivots around.",
-        shapes=(Rect(266.7, 667.1, 3.0, 47.5, "steel"),),
+        shapes=(keys.balance_pin(),),
+        src="Wessell, Nickel & Gross, Key pins. https://technicians.wessellnickelandgross.com/action-parts/key-pins "
+        "(read 2026-12-13)",
+        note="The American standard pin, 3.71 mm by 54 mm (67 also sold; European 3.5 mm); driven through the balance "
+        "rail into the key frame (a design), its top inside the key button.",
     ),
     Part(
         "9",
@@ -597,7 +448,12 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The narrow ridge the key actually rocks on at the balance point.",
-        shapes=(Path("M 276.2,677.8 Q 268.5,683.7 260.8,677.8 Z", "maple"),),
+        shapes=(
+            Path(
+                f"M {keys.BALANCE[0] + 7.7:.1f},677.8 Q {keys.BALANCE[0]:.1f},683.7 {keys.BALANCE[0] - 7.7:.1f},677.8 Z",
+                "maple",
+            ),
+        ),
     ),
     Part(
         "9A",
@@ -606,7 +462,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Felt strip along the balance rail that quiets the key's rocking.",
-        shapes=(Rect(242.9, 677.8, 16.6, 1.2, "felt"),),
+        shapes=(Rect(keys.BALANCE[0] + 8.0, 677.8, 16.6, 1.2, "felt"),),
+        src="design",
+        note="The agent's design (step 1.5b): on the balance rail behind the bearing, under the key; the prototype's hung in front of the rail.",
     ),
     Part(
         "4",
@@ -654,10 +512,10 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Post that holds the key stop rail in place above the keys.",
-        shapes=(
-            Path("M 229.9,732.4 Q 223.9,741.9 218.0,732.4 Z", "felt"),
-            Rect(222.8, 677.8, 2.4, 54.6, "steel"),
-        ),
+        shapes=keys.stop_prop(),
+        src="design",
+        note="The agent's design (step 1.5b): its rod up from its block between two keys, carrying the rail on a felt "
+        "washer.",
     ),
     Part(
         "13",
@@ -666,7 +524,10 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Rail just above the keys that stops them jumping up if the action is jarred or moved.",
-        shapes=(Rect(180.0, 726.5, 35.6, 7.1, "maple"),),
+        shapes=(keys.stop_rail(),),
+        src="design",
+        note="The agent's design (step 1.5b): behind the key tops, 3 mm over the keys at rest so they can lift a little "
+        "(Igrec, Pianos Inside Out, p. 166).",
     ),
     Part(
         "67",

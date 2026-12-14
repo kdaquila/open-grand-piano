@@ -32,7 +32,7 @@ from shapely import make_valid
 from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 
-from model import action, mechanism, pedals, section, shift, sostenuto
+from model import action, mechanism, pedals, section, shift, sostenuto, string_path
 from model.joins import JOINS, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
@@ -116,7 +116,7 @@ def overlaps(
 ) -> list[tuple[Part, Part]]:
     """Every pair of parts whose solids overlap (only pairs with a part in involving, if it's given),
     with the anchors where values put them (as drawn, if they don't)."""
-    moved = anchor_offsets({a.key: (values or {}).get(a.key, a.drawn) for a in ANCHORS})
+    moved = anchor_offsets({a.key: (values or {}).get(a.key, a.value) for a in ANCHORS})
     solids = {p.id: part_solids(p, moved[p.anchor]) for p in parts}
     return [
         (a, b)
@@ -280,6 +280,25 @@ def posed_problems(rest: dict[str, Part], posed: list[dict[str, float]], already
     return out
 
 
+STRUNG = {"62", "77", "79", "62B"}  # the strings and what the side bearing moves
+
+
+def side_bearing_problems() -> list[str]:
+    """Overlaps that aren't declared joins, involving the strings and their bridge pins, hitch pins and rear
+    felt, with the side bearing and the bridge pins' spacing at their sliders' ends."""
+    ends = {p.key: (p.lo, p.hi) for p in string_path.PARAMS if p.key in ("sideBearing", "bridgePinSpacing")}
+    out: list[str] = []
+    for bearing in ends["sideBearing"]:
+        for spacing in ends["bridgePinSpacing"]:
+            values = {"sideBearing": bearing, "bridgePinSpacing": spacing}
+            out += [
+                f"side bearing {bearing:g}°, pins {spacing:g} mm apart: {a.id} {a.name} overlaps {b.id} {b.name}"
+                for a, b in overlaps(section.parts(values), STRUNG, values)
+                if not joined(a.id, b.id)
+            ]
+    return out
+
+
 def problems(parts: list[Part]) -> list[str]:
     """Overlaps that aren't declared joins, and declared joins that don't overlap."""
     found = overlaps(parts)
@@ -299,13 +318,14 @@ def main() -> None:
         for a, b in overlaps(PARTS):
             how = next((j.how for j in JOINS if {j.a, j.b} == {a.id, b.id}), "NOT A JOIN")
             print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}: {how}")
-    found = problems(PARTS) + stroke_problems()
+    found = problems(PARTS) + stroke_problems() + side_bearing_problems()
     for line in found:
         print(f"  {line}")
     pressed = len(poses()) + sum(len(posed) for _, posed in anchored_poses())
     print(
         f"Overlaps: {len(found)} problems; {len(JOINS)} joins declared; pressed to {pressed} poses (the key, "
-        "the sustain pedal, both, the sostenuto's sequences and the soft pedal, at the keyboard's ends too)"
+        "the sustain pedal, both, the sostenuto's sequences and the soft pedal, at the keyboard's ends too); the "
+        "strings at the side bearing's ends"
     )
     if found:
         sys.exit(1)

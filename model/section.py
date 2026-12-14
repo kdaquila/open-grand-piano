@@ -9,14 +9,28 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, damper, mechanism, pedals, placement, shift, sostenuto, string_path
+from model import (
+    action,
+    case,
+    damper,
+    keys,
+    lid,
+    mechanism,
+    pedals,
+    placement,
+    prop,
+    shift,
+    sostenuto,
+    soundboard,
+    string_path,
+)
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, slid, solids
 
 __all__ = [
-    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "counts",
-    "part_solids", "parts",
+    "ANCHORS", "NOTE", "PARTS", "STRING_PLANE", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "board_offset",
+    "counts", "part_solids", "parts", "posed_rig",
 ]  # fmt: skip
 
 NOTE = "C4"  # the string the section is cut along: middle C, note 40 of 88 (as the FEM studies)
@@ -39,7 +53,8 @@ class Anchor:
     """A height that a group of parts hangs from, measured from its parent anchor (or the floor).
 
     drawn: the height in the ported drawing, so a part hanging from this anchor moves by
-    (value - drawn), plus whatever its parent anchor moved.
+    (value - drawn), plus whatever its parent anchor moved. default: the slider's starting value, the
+    model's own height (the drawn one unless a step has moved it).
     """
 
     key: str
@@ -51,29 +66,76 @@ class Anchor:
     hi: float
     src: str = "estimate"
     note: str = ""
+    default: float | None = None
+
+    @property
+    def value(self) -> float:
+        """The anchor's default height above its parent."""
+        return self.drawn if self.default is None else self.default
+
+
+# Step 1.5a: the strings 7 5/8 in above the key bed, measured to their underside at middle C's strike
+# point (Steinway's figure for the C and D, at about note 62; PTG forum, "Action stack height", 2023).
+# The plate anchor measures the plate's flat top, so its default is where that puts the string: the
+# string stands 4.45 mm above the plate there at the string path's defaults (the report gives it).
+STRING_PLANE = 7.625 * 25.4  # mm
+STRING_PLANE_SRC = (
+    "7 5/8 in, Steinway's figure for the C and D (at about note 62), quoted by technicians: PTG forum, "
+    "Action stack height, 2023 (forum; read 2026-12-13); Ds measured about 197 mm midrange"
+)
 
 
 ANCHORS: list[Anchor] = [
     Anchor("keyBed", "Key bed", "floor", "the top of the key bed, above the floor", 651.6, 500, 800),
-    Anchor("keyboard", "White keys", "keyBed", "the top of a white key at its front, above the key bed", 80.8, 40, 120),
     Anchor(
-        "plate", "Plate", "keyBed", "the plate's flat top along the string's front, above the key bed", 211.5, 150, 300
+        "keyboard",
+        "White keys",
+        "keyBed",
+        "the top of a white key at its front, above the key bed",
+        keys.KEY_TOP_HEIGHT,
+        40,
+        65,
+        "design",
+        "step 1.5b's design (model/keys.py): between the 60 mm the Model M section in Igrec's Pianos Inside Out "
+        "(pp. 22-23) shows, read off the drawing, and the 'about 64 mm standard' a forum gives (an excerpt); the "
+        "prototype's 80.8 put the key's top level with the wippen's centre pin. Its range's top, 65 mm, keeps the key "
+        "clear of the wippen's rail and spoon at the bottom of its dip",
     ),
-    Anchor("lid", "Lid", "keyBed", "the top of the closed lid, above the key bed", 348.7, 250, 450),
+    Anchor(
+        "plate",
+        "Plate",
+        "keyBed",
+        "the plate's flat top along the string's front, above the key bed",
+        211.5,
+        184,
+        215,
+        "design",
+        "drawn at the prototype's 211.5; its default puts the strings' underside at middle C's strike point "
+        f"{STRING_PLANE:.1f} mm above the key bed ({STRING_PLANE_SRC}). Its range, from 150-300 mm, is now "
+        "where the action fits under the strings (below 184 the key meets the wippen's heel, since step 1.5b "
+        "lowered it to the magic line; 180 before) and the music desk clears the pinblock (above 215)",
+        189.2,
+    ),
 ]
 
 
 # Where the string path's parts go in the drawing order (later parts are drawn over earlier
 # ones): after these ported parts, as the prototype drew them.
 AFTER: dict[str, tuple[str, ...]] = {
+    "68": ("101",),
+    "69B": ("85", "84"),
     "100A": action.BRACKET,
     "69A": (*action.DRAWN, "44", "46", "47", "48", "48A"),
-    "82": ("80", "73", "73B"),
-    "73A": ("71",),
-    "74": ("77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN, *sostenuto.DRAWN_ROD),
+    "72": (
+        "81", "82", "80", "80A", "73", "73B", "73A", "71", "75", "76", "74",
+        "77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN, *sostenuto.DRAWN_ROD,
+    ),
     "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK, *shift.DRAWN_TRAPWORK),
     "2": shift.DRAWN_FRAME,
-}
+    "12A": (
+        "102", "102C", "102A", "102B", "102D", "102E", "108D", "103", "103A", "103B", "108", "108A", "108B", "108C",
+    ),
+}  # fmt: skip
 
 
 def parts(values: dict[str, float]) -> list[Part]:
@@ -86,7 +148,8 @@ def parts(values: dict[str, float]) -> list[Part]:
     action across the keyboard."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     rig, pose = posed_rig(values)
-    moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
+    moved = anchor_offsets({a.key: values.get(a.key, a.value) for a in ANCHORS})
+    rim_top = RIM_TOP + board_offset(moved)
     tray, floor = pedals.tray(rig, pose), sostenuto.floor(rig, pose)
     lift = damper.pose(rig, pose, tray, floor).lift
     drawn = (
@@ -96,12 +159,16 @@ def parts(values: dict[str, float]) -> list[Part]:
         | pedals.parts(rig, pose, moved)
         | sostenuto.parts(rig, pose, moved, lift, damper.body_moves(rig, pose, tray, floor)["damper"])
         | shift.parts(pose, moved)
+        | soundboard.parts(string_path.bridge_x(v))
+        | case.parts(board_offset(moved))
+        | lid.parts()
+        | prop.parts()
     )
     front = action.front_rail(rig)
     slides = {b: mechanism.slide_of(b, pose) for b in mechanism.BODY_PARENT}
 
     def placed(part: Part) -> Part:
-        part = placement.place(part, BY_ID)
+        part = placement.place(part, rim_top)
         if part.id in shift.FRAME:
             part = shift.framed(part)
         dz = slides.get(mechanism.BODY.get(part.id, ""), 0.0)
@@ -123,9 +190,10 @@ def slid_part(part: Part, dz: float) -> Part:
 def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
     """The action's rig for the values (the string path's and anchors' parameters; any missing take
     their defaults), and its pose at their keyDepth, sustainDepth, sostenutoDepth, sostenutoHeld and
-    softDepth, the key frame as high above the key bed as the keyboard anchor sets it."""
+    softDepth, the key frame as high above the key bed as the keyboard anchor sets it, and the lid at
+    their lidPose."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
-    moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
+    moved = anchor_offsets({a.key: values.get(a.key, a.value) for a in ANCHORS})
     rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
     return rig, replace(
         action.pose(rig, values.get(KEY_DEPTH, 0.0)),
@@ -134,6 +202,7 @@ def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
         held=values.get(SOSTENUTO_HELD, 0.0) >= 0.5,
         soft=values.get(SOFT_DEPTH, 0.0),
         frame_up=round(moved["keyboard"] - moved["keyBed"], 9),
+        lid=values.get(LID_POSE, 0.0),
     )
 
 
@@ -146,12 +215,22 @@ def remember(before: dict[str, float] | None, now: dict[str, float]) -> dict[str
     return {SOSTENUTO_HELD: 1.0 if held else 0.0}
 
 
-BY_ID = {p.id: p for p in PORTED}
+RIM_TOP = soundboard.rim_top()  # the inner rim's top, under the soundboard's end, as drawn
+
+
+def board_offset(moved: dict[str, float]) -> float:
+    """How far the soundboard stands above its drawn height, over the key bed: it hangs from the plate
+    anchor, and what carries it (the inner rim's top, the belly rail's, the beams') follows it, their feet
+    staying on the case (step 1.5a)."""
+    return moved["plate"] - moved["keyBed"]
+
+
 KEYS = {p.key for p in string_path.PARAMS}
 KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
 SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,
 SOSTENUTO_DEPTH = "sostenutoDepth"  # the sostenuto pedal,
-SOFT_DEPTH = "softDepth"  # and the soft pedal;
+SOFT_DEPTH = "softDepth"  # the soft pedal,
+LID_POSE = "lidPose"  # and the lid: 0 closed, 1 on the short stick, 2 on the long (lid.stick);
 SOSTENUTO_HELD = "sostenutoHeld"  # and the pose's memory: 1 if the sostenuto holds the damper up (remember)
 
 

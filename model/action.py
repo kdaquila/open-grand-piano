@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
-from model import string_path
+from model import keys, string_path
 from model.section_types import Part
 from model.shapes import Line, Loop, Point, Poly, Rect, Shape, rotated
 
@@ -42,13 +42,13 @@ REST_CLEAR = 3.0  # mm: the shank rest felt under the shank, at rest (p. 178)
 BACKCHECK_CLEAR = 3.0  # mm: the hammer's tail from the backcheck at let-off, 2-4 mm on short keys (p. 368)
 TOUCH_IN = 13.0  # mm: the touch point, in from the key's front, where the dip is measured (p. 280)
 
-# The key, as ported: its front, its top at the touch point, and the top of the balance rail bearing
-# it rocks on. Behind the step at x = 165.1 its top runs straight to its tail.
-KEY_FRONT = 35.6
-KEY_TOP_FRONT = 732.4  # the white key top's top
-BALANCE: Point = (268.5, 680.75)
-KEY_TOP: tuple[Point, Point] = ((165.1, 703.9), (511.6, 694.7))
-KEY_UNDERSIDE_FRONT: Point = (35.6, 683.13)  # the key's front bottom corner, which meets the punching
+# The key (keys.py, step 1.5b): its front, its top at the touch point, the top of the balance rail bearing
+# it rocks on, and its stick's top, straight from its front to its tail.
+KEY_FRONT = keys.FRONT
+KEY_TOP_FRONT = keys.STICK_TOP[0][1] + keys.TOP_THICK  # the white key top's top
+BALANCE: Point = keys.BALANCE
+KEY_TOP: tuple[Point, Point] = keys.STICK_TOP
+KEY_UNDERSIDE_FRONT: Point = keys.UNDERSIDE[0]  # the key's front bottom corner, which meets the punching
 
 # The front rail and its punchings: the rail stands on the key frame (665.9); the punchings stack on it.
 FRAME_TOP = 665.9
@@ -56,34 +56,74 @@ FRONT_PIN_TOP = 696.7  # the front key pin's top, as ported; it stands in the ra
 PUNCHING = 3.6  # the cloth punching, thick
 PAPER = 0.6  # the paper punchings under it
 
-# The action stack, designed round the knuckle where the default hammer puts it: every point here
-# moves with the knuckle if the string path moves it.
-KNUCKLE_DRAWN: Point = (367.64, 802.51)
-WIPPEN_PIN: Point = (455.0, 727.0)
-HEEL = 715.1  # the wippen's underside over the capstan
+# The action stack, drawn round the knuckle and the wippen's centre pin where the defaults put them
+# (redrawn in step 1.5a, under the strings lowered to 7 5/8 in; re-based in 1.5b round the spread measured
+# straight): the wippen's centre pin stands WIPPEN_DROP below the hammer's and SPREAD from it in a straight
+# line, from Steinway's figures, so SPREAD_ALONG behind it. If the sliders move the
+# hammer, stack() carries the drawing: along the action it is stretched between the knuckle and the
+# wippen's pin, so the jack stays under the knuckle and the wippen reaches back to its pin; up and down,
+# everything on the wippen and its rails goes with the wippen's pin, and what meets the hammer (the
+# jack's top, the repetition lever) is placed from the knuckle, so the jack and the posts take up the
+# difference.
+KNUCKLE_DRAWN: Point = (367.58, 780.16)
+WIPPEN_PIN: Point = (448.38, 731.27)
+SPREAD = 112.0  # mm: the hammer's centre pin to the wippen's, a straight line (see the wippen's note)
+WIPPEN_DROP = 63.4  # mm: the wippen's centre pin below the hammer's (see the wippen's note)
+SPREAD_ALONG = math.sqrt(SPREAD**2 - WIPPEN_DROP**2)  # mm: so the wippen's pin is this far behind the hammer's
+SPREAD_SRC = (
+    f"the action spread, the hammer's centre pin to the wippen's, 112-114 mm in modern grands ({PIO}, "
+    "pp. 282-283) and 111.5-114 mm (Erwin, Using the Erwin Action Ratio Gauge, 2019, a supplier's guide); "
+    "Steinway's post-1984 figure 4 25/64 in, 111.5 mm (PTG forum, Steinway action spread, 2024: forum, "
+    "relaying a spec sheet). A straight line between the two centre pins, as Igrec draws it (p. 282, Figure 465)"
+)
+DROP_SRC = (
+    "Steinway's centre pins above the key bed, the hammer's 146 mm and the wippen's 82.6 mm, so 63.4 mm "
+    "apart (PTG forum, What's more important: correct shank/wippen center pin distance to key bed or to "
+    "bottom of string, 2023: forum, relaying the spec; a 1922 O measured 145 and 80.4); a Baldwin's 64 mm "
+    "(PTG forum, Action spread, 2022)"
+)
+# The wippen's underside over the capstan: low enough (step 1.5b) that the balance point, the capstan's
+# contact with the heel felt and the wippen's centre pin lie on one line at half the key's travel, within
+# 0.1 mm at the defaults (Igrec's magic line, within +-2 mm: Pianos Inside Out, pp. 314, 378); the report
+# gives the miss. The prototype's 719.4 missed it by 9 mm.
+HEEL = 710.0
 HEEL_FELT = 2.9
+# Behind the repetition lever's post its top falls away under the lever's tail and the shank rest rail,
+# and rises again round its centre pin; its heel runs low under the capstan, then rises over the wippen
+# rail to the flange.
 WIPPEN: tuple[Point, ...] = (
-    (352.0, 736.0), (360.0, HEEL), (447.0, HEEL), (461.0, 721.0), (461.0, 733.0), (447.0, 737.0),
-    (428.0, 739.0), (420.0, 739.0), (406.0, 742.0), (398.0, 742.0), (372.0, 743.5), (372.0, 750.0),
-    (362.0, 750.0), (362.0, 743.5), (352.0, 743.5),
+    (349.6, 740.3), (358.8, HEEL), (424.0, HEEL), (437.0, 720.0), (454.3, 725.3), (454.3, 735.5), (445.3, 735.5),
+    (442.3, 732.0), (423.3, 732.0), (417.3, 735.0), (411.4, 735.0), (402.0, 746.3), (393.0, 746.3), (372.6, 747.8),
+    (372.6, 754.3), (361.1, 754.3), (361.1, 747.8), (349.6, 747.8),
 )  # fmt: skip
-JACK_PIN_Y = 748.0
-JACK_BOTTOM = 745.0
-TOE_TOP = 751.0
-TENDER: tuple[float, float, float] = (331.6, 10.0, 3.0)  # its front, length and thickness
-REP_PIN_X = 402.0
-REP_REAR = 432.0  # the repetition lever's tail
+JACK_PIN_Y = 752.3
+JACK_BOTTOM = 749.3
+TOE_TOP = 755.3
+TENDER: tuple[float, float, float] = (326.1, 10.0, 3.0)  # its front, length and thickness
+REP_PIN_X = 397.5
+REP_REAR = 421.9  # the repetition lever's tail
 REP_WOOD = 8.0  # its thickness
 CLOTH = 1.2  # the repetition lever's cloth under the knuckle
 NOSE_DROP = 6.0  # how far its nose falls from the cloth's front to its front end
-SPRING_X = 384.0
+SPRING_X = 386.4
+SPRING_SEAT = 747.2  # the repetition spring's seat on the wippen
+JACK_SCREW_Y = 744.8  # the jack regulating screw's foot, in the wippen
 FELT_BLOCK = 14.0  # the felt block on the repetition lever's nose, long
 DROP_SCREW_AT = 14.0  # the drop screw's axis, in front of the hammer's centre pin: over the felt block's
 # middle, so it meets it wherever the wippen has carried it, and clear of the shank's yoke in the flange
-SEAT_36A: tuple[float, float] = (420.0, 739.0)  # where the regulating button sits on the wippen
-POST_SEAT = 742.0
-LET_OFF_RAIL: tuple[float, float, float, float] = (324.0, 771.0, 22.0, 12.0)
-REST_RAIL_X = 436.0
+SEAT_36A: tuple[float, float] = (411.4, 735.0)  # where the regulating button sits on the wippen
+POST_SEAT = 746.3
+LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
+REST_RAIL_X = 424.3  # the shank rest rail, between the repetition lever's tail and the wippen flange
+REST_RAIL = 5.75  # its height, under its felt (its underside 742.2 at the defaults, over the wippen's)
+SPOON: tuple[float, float, float] = (
+    418.0,
+    707.5,
+    3.0,
+)  # the spoon under the heel's back, its height (unused: the key lifts the damper)
+WIPPEN_FLANGE: tuple[float, float, float, float] = (442.3, 719.3, 12.0, 17.0)  # round the centre pin, on its rail
+WIPPEN_RAIL: tuple[float, float, float, float] = (440.3, 711.0, 18.0, 8.5)  # under the flange, over the key's rise
+BACKCHECK_UNDER = 2.0  # the backcheck wire's knee under the hammer head's lowest corner, at rest
 
 # Bodies a pose turns, each by its own angle about its own pin, nested where one rides on another.
 Moves = tuple[tuple[Point, float], ...]
@@ -98,7 +138,8 @@ class Rig:
     v: tuple[tuple[str, float], ...]
     pivot: Point  # the hammer's centre pin, in the keyboard frame
     knuckle: Point  # the knuckle's centre at rest
-    shift: Point  # how far the action stack moves with the knuckle
+    shift: Point  # where the stack's drawing goes: along the action, the knuckle's move; up, the wippen pin's
+    stretch: float  # how much the stack's drawing is stretched along the action, about the knuckle
     rep_line: tuple[Point, float]  # a point on the cloth's top and its slope
     capstan_x: float
     button_y: float  # the let-off button's underside
@@ -114,7 +155,8 @@ class Pose:
     follow (pedals.py); sostenuto, how far the middle pedal is, and held, whether its rod holds the
     damper up (sostenuto.py); soft, how far the left pedal is, which shifts the key frame (shift.py),
     and frame_up, how far the key frame stands above the key bed beyond the drawing's (the keyboard
-    anchor's), which the soft pedal's chain reaches up to."""
+    anchor's), which the soft pedal's chain reaches up to; and lid, the Lid slider's pose (lid.stick: 0
+    closed, 1 on the short stick, 2 on the long), which turns the lid and the prop (lid.py, prop.py)."""
 
     depth: float
     key: float
@@ -127,6 +169,7 @@ class Pose:
     held: bool = False
     soft: float = 0.0
     frame_up: float = 0.0
+    lid: float = 0.0
 
 
 # Geometry.
@@ -216,7 +259,7 @@ def hammer_at(rig: Rig, swing: float, u: float, n: float) -> Point:
 
 def knuckle_centre(rig: Rig, swing: float) -> Point:
     s = dict(rig.v)["shankThickness"]
-    return hammer_at(rig, swing, string_path.KNUCKLE_AT, -s / 2 - string_path.KNUCKLE_DOWN)
+    return hammer_at(rig, swing, *string_path.knuckle_at(s))
 
 
 def knuckle_hits(rig: Rig, swing: float, loop: Loop) -> bool:
@@ -247,7 +290,10 @@ def swing_at_gap(rig: Rig, gap: float) -> float:
 
 
 def stack(rig: Rig, p: Point) -> Point:
-    return (p[0] + rig.shift[0], p[1] + rig.shift[1])
+    """A point of the stack's drawing (designed round KNUCKLE_DRAWN and WIPPEN_PIN), where the rig puts it:
+    stretched along the action between the knuckle and the wippen's pin, moved up with the wippen's pin."""
+    x0 = KNUCKLE_DRAWN[0]
+    return (x0 + rig.shift[0] + (p[0] - x0) * rig.stretch, p[1] + rig.shift[1])
 
 
 def rep_top(rig: Rig, x: float) -> float:
@@ -262,7 +308,7 @@ def pins(rig: Rig) -> tuple[Point, Point, Point]:
     rep_y = rep_top(rig, stack(rig, (REP_PIN_X, 0))[0]) - CLOTH - REP_WOOD / 2
     return (
         stack(rig, WIPPEN_PIN),
-        stack(rig, (kx - 0.5 - rig.shift[0], JACK_PIN_Y)),
+        (kx - 0.5, stack(rig, (0.0, JACK_PIN_Y))[1]),
         (stack(rig, (REP_PIN_X, 0))[0], rep_y),
     )
 
@@ -340,16 +386,18 @@ def make_rig(v: dict[str, float], rel: float, capstan_x: float, button_y: float,
     g = string_path.geometry(v)
     pivot = (g.pivot[0], g.pivot[1] + rel)
     s = v["shankThickness"]
-    probe = Rig(rel, g, tuple(sorted(v.items())), pivot, (0, 0), (0, 0), ((0, 0), 0), 0, 0, 0, 0)
-    knuckle = hammer_at(probe, g.swing, string_path.KNUCKLE_AT, -s / 2 - string_path.KNUCKLE_DOWN)
+    probe = Rig(rel, g, tuple(sorted(v.items())), pivot, (0, 0), (0, 0), 1.0, ((0, 0), 0), 0, 0, 0, 0)
+    knuckle = hammer_at(probe, g.swing, *string_path.knuckle_at(s))
     # The cloth's top runs parallel to the shank, tangent to the knuckle from below.
     (ax, ay), (bx, by) = hammer_at(probe, g.swing, 0, 0), hammer_at(probe, g.swing, 100, 0)
     slope = (by - ay) / (bx - ax)
     phi = math.atan(slope)
     r = string_path.KNUCKLE
     tangent = (knuckle[0] + r * math.sin(phi), knuckle[1] - r * math.cos(phi))
-    shift = (knuckle[0] - KNUCKLE_DRAWN[0], knuckle[1] - KNUCKLE_DRAWN[1])
-    return Rig(rel, g, probe.v, pivot, knuckle, shift, (tangent, slope), capstan_x, button_y, drop_y, 0.0)
+    pin = (pivot[0] + SPREAD_ALONG, pivot[1] - WIPPEN_DROP)  # the wippen's centre pin
+    shift = (knuckle[0] - KNUCKLE_DRAWN[0], pin[1] - WIPPEN_PIN[1])
+    stretch = (pin[0] - knuckle[0]) / (WIPPEN_PIN[0] - KNUCKLE_DRAWN[0])
+    return Rig(rel, g, probe.v, pivot, knuckle, shift, stretch, (tangent, slope), capstan_x, button_y, drop_y, 0.0)
 
 
 # A pose: each body falls, or is pushed, until it meets what holds it.
@@ -408,7 +456,7 @@ def jack_support(rig: Rig, wippen: float, jack: float) -> tuple[float, bool]:
     top = moved_loop(jack_top(rig), moves)
     s = resting_swing(rig, top)
     s_ = dict(rig.v)["shankThickness"]
-    c = hammer_at(rig, s, string_path.KNUCKLE_AT, -s_ / 2 - string_path.KNUCKLE_DOWN)
+    c = hammer_at(rig, s, *string_path.knuckle_at(s_))
     (fx, fy), (rx, ry) = top[3], top[2]  # its top's front and rear corners
     t = ((c[0] - fx) * (rx - fx) + (c[1] - fy) * (ry - fy)) / ((rx - fx) ** 2 + (ry - fy) ** 2)
     return s, t <= 1.0
@@ -489,8 +537,10 @@ def capstan_for(rig: Rig, target: float) -> float:
         r = replace(free, capstan_x=x)
         return crown_gap(r, pose_with(r, DIP - AFTERTOUCH, False).swing) <= target
 
-    # Somewhere under the wippen's flat underside, its heel felt (20 mm long) on it.
-    return boundary(short, stack(rig, (370.0, 0))[0], stack(rig, (437.0, 0))[0])[1]
+    # Somewhere under the wippen's flat underside (WIPPEN's second and third points), its heel felt (20 mm
+    # long) wholly on it.
+    (front, _), (rear, _) = WIPPEN[1], WIPPEN[2]
+    return boundary(short, stack(rig, (front + 10.0, 0))[0], stack(rig, (rear - 10.0, 0))[0])[1]
 
 
 def drop_screw_for(rig: Rig) -> float:
@@ -549,6 +599,91 @@ def report(rig: Rig) -> list[list[object]]:
         ["Action ratio: the crown's travel to let-off per mm of key", m["ratio"], "to 1"],
         ["The capstan, behind the balance point", rig.capstan_x - BALANCE[0], "mm"],
     ]
+
+
+def stack_report(rig: Rig, key_bed: float) -> list[list[object]]:
+    """The stack's heights and spread against Steinway's figures, for the Measured panel: rows of label,
+    value, unit. key_bed: the key bed's top in the keyboard's frame."""
+    v = dict(rig.v)
+    g = rig.g
+    strike = g.speaking_y(g.A[0] + v["strikePoint"]) - g.r + rig.rel  # the string's underside, keyboard frame
+    wippen = pins(rig)[0]
+    contact = capstan_contact(rig)
+    return [
+        ["Strings' underside at the strike point, above the key bed (Steinway C, D: 193.7)", strike - key_bed, "mm"],
+        ["Hammer's centre pin, above the key bed (Steinway: 146)", rig.pivot[1] - key_bed, "mm"],
+        ["Strings to the hammer's centre pin (Steinway C, D: 49.2)", strike - rig.pivot[1], "mm"],
+        ["Wippen's centre pin, above the key bed (Steinway: 82.6)", wippen[1] - key_bed, "mm"],
+        [
+            "Action spread, the hammer's centre pin to the wippen's, straight (Steinway: 111.5)",
+            math.dist(wippen, rig.pivot),
+            "mm",
+        ],
+        [
+            "Knuckle distance, the hammer's centre pin to the knuckle's core (Igrec's model: 16.0; Steinway: 17)",
+            math.dist(rig.pivot, rig.knuckle),
+            "mm",
+        ],
+        [
+            "The wippen's centre pin to the capstan's contact, straight, at half the dip (Igrec's model: 63; Erwin: "
+            "about 66)",
+            math.dist(wippen, contact),
+            "mm",
+        ],
+        [
+            "Key ratio, the balance point to the capstan's contact (straight, at half the dip) over the touch point "
+            "to the balance point (Igrec's model: 47 %)",
+            100.0 * math.dist(BALANCE, contact) / (BALANCE[0] - KEY_FRONT - TOUCH_IN),
+            "%",
+        ],
+        [
+            "Shank stage at rest: the hammer's turn per degree of the wippen's (Igrec's model: 5.78)",
+            shank_stage(rig),
+            "to 1",
+        ],
+        [
+            "Magic line: the capstan's contact off the line from the balance to the wippen's pin, at half the dip "
+            "(Igrec: within 2)",
+            magic_miss(rig),
+            "mm",
+        ],
+        [
+            "Magic line's slope (Igrec's model: 19)",
+            math.degrees(math.atan2(wippen[1] - BALANCE[1], wippen[0] - BALANCE[0])),
+            "°",
+        ],
+        ["White key's top at its front, above the key bed", KEY_TOP_FRONT - key_bed, "mm"],
+        ["C sharp's top above the naturals' (K7: about 12-13)", keys.SHARP_HEIGHT - keys.TOP_THICK, "mm"],
+        [
+            "C sharp held down: its front above the naturals' tops (Igrec: about 1.5 or more)",
+            keys.sharp_held(DIP, TOUCH_IN),
+            "mm",
+        ],
+    ]
+
+
+def capstan_contact(rig: Rig) -> Point:
+    """The capstan's contact with the heel felt where the key puts it at half its dip: where
+    Igrec measures the key's and the wippen's arms from, straight (Pianos Inside Out, Table 6, Eq. 41)."""
+    p = pose(rig, DIP / 2)
+    return turn((rig.capstan_x, stack(rig, (0, HEEL))[1] - HEEL_FELT), BALANCE, p.key)
+
+
+def shank_stage(rig: Rig, depth: float = 0.2) -> float:
+    """The hammer's turn per degree of the wippen's over the first `depth` mm of the key's travel: Igrec's
+    shank ratio over his cos(alpha), 3B / (3A cos alpha), 5.78 in his model (Eq. 41-42)."""
+    p = pose(rig, depth)
+    return abs((rig.g.swing - p.swing) / p.wippen)
+
+
+def magic_miss(rig: Rig) -> float:
+    """How far the capstan's contact with the heel felt lies off the line from the key's balance point to the
+    wippen's centre pin, at half the key's dip (Igrec's magic line, Pianos Inside Out, pp. 314, 378): mm,
+    positive above it."""
+    w = pins(rig)[0]
+    c = capstan_contact(rig)
+    dx, dy = w[0] - BALANCE[0], w[1] - BALANCE[1]
+    return ((c[1] - BALANCE[1]) * dx - (c[0] - BALANCE[0]) * dy) / math.hypot(dx, dy)
 
 
 def rig_of(values: dict[str, float], rel: float) -> Rig:
@@ -685,7 +820,9 @@ def backcheck(rig: Rig) -> tuple[Poly, Line]:
              (face[0][0] + nx * 10.0, face[0][1] + ny * 10.0))  # fmt: skip
     base = 482.0
     mid = ((block[0][0] + block[3][0]) / 2, (block[0][1] + block[3][1]) / 2)
-    wire = Line(((base, key_top(base) - 4.0), (base, 745.0), (mid[0], mid[1] + 2.0)), 1.8, "steel")
+    # Up from the key, then bent back under the head's lowest corner (at rest) to the block.
+    knee = min(hammer_at(rig, rig.g.swing, d + u, hp.rear)[1] for u in (-r, r)) - BACKCHECK_UNDER
+    wire = Line(((base, key_top(base) - 4.0), (base, knee), (mid[0], mid[1] + 2.0)), 1.8, "steel")
     return Poly(block, "felt_red"), wire
 
 
@@ -741,7 +878,6 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     """The redrawn action parts, posed."""
     v = dict(rig.v)
     kx = rig.knuckle[0]
-    sx, sy = rig.shift
     bodies = body_moves(rig, p)
     key, wip, jack, rep = bodies["key"], bodies["wippen"], bodies["jack"], bodies["rep"]
     rep_pin = pins(rig)[2]
@@ -750,13 +886,13 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         return tuple(moved_shape(s, moves) for s in shapes)
 
     def at(x: float, y: float) -> Point:
-        return (x + sx, y + sy)
+        return stack(rig, (x, y))
 
     wood, felt = rep_loops(rig)
     seat_x, seat_y = at(*SEAT_36A)
     screw_x = seat_x + 2.5
     screw_top = rep_top(rig, screw_x + 1.5) - CLOTH + 1.0
-    spring_bottom = (at(SPRING_X, 0)[0], at(0, 742.9)[1] + 0.5)
+    spring_bottom = (at(SPRING_X, 0)[0], at(0, SPRING_SEAT)[1] + 0.5)
     # Drawn as at rest and carried by the wippen: a rigid body, like every moving part (BODY).
     spring_top = (spring_bottom[0], rep_top(rig, spring_bottom[0]) - CLOTH - REP_WOOD - 0.5)
     spring = moved_shape(Line(zigzag(spring_bottom, spring_top), 1.0, "steel"), wip)
@@ -773,8 +909,8 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
 
     bracket = Poly(
         (
-            (312.0, FRAME_TOP), (420.0, FRAME_TOP), (420.0, 672.0), at(452.0, 712.5), at(464.0, 712.5),
-            at(464.0, 735.0), at(448.0, 758.0), at(440.0, 758.0), at(344.0, 774.0),
+            (312.0, FRAME_TOP), (420.0, FRAME_TOP), (420.0, 672.0), at(436.3, 705.0), at(460.3, 705.0),
+            at(460.3, 736.0), at(442.3, 746.0), at(432.3, 746.0), at(340.6, 776.5),
             (px - string_path.FLANGE_FRONT - 2.0, py - 10.0), (px - string_path.FLANGE_FRONT - 10.0, py - 10.0),
             (rail_x, rail_y + 6.0), (312.0, 760.0),
         ),
@@ -782,18 +918,18 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     )  # fmt: skip
     out = {
         "25": part("25", (bracket,), "design", f"{OWNER}: a plate between two notes' actions, holding the rails."),
-        "26": part("26", (Rect(*at(462.0, 712.0), 14.0, 24.0, "maple"),), "design", OWNER),
-        "27": part("27", (Rect(*at(449.0, 718.0), 14.0, 18.0, "maple"),), "design", OWNER),
+        "26": part("26", (Rect(*at(*WIPPEN_RAIL[:2]), *WIPPEN_RAIL[2:], "maple"),), "design", OWNER),
+        "27": part("27", (Rect(*at(*WIPPEN_FLANGE[:2]), *WIPPEN_FLANGE[2:], "maple"),), "design", OWNER),
         "28": part("28", on(wip, Poly(tuple(at(x, y) for x, y in WIPPEN), "maple")), "design",
-                   f"{OWNER}: its centre pin {WIPPEN_PIN[0] - KNUCKLE_DRAWN[0] + 0.0:.0f} mm behind the knuckle "
-                   f"(the action spread is 112-114 mm in modern grands, {PIO}, pp. 282-283)."),
+                   f"{OWNER}, refitted by the agent in steps 1.5a and 1.5b (the owner's delegation): its centre "
+                   f"pin {SPREAD:g} mm from the hammer's in a straight line ({SPREAD_SRC}), "
+                   f"{WIPPEN_DROP:g} mm below it ({DROP_SRC}), so {SPREAD_ALONG:.1f} mm behind it."),
         "29": part("29", on(wip, Poly(tuple(heel_loop(rig)), "felt")), "design", OWNER),
         "21": part("21", on(key, capstan_shape(rig)), "design",
                    f"{OWNER}: placed along the key so the hammer reaches let-off at the let-off depth; "
                    f"{rig.capstan_x - BALANCE[0]:.1f} mm behind the balance point."),
         "40": part("40", (Rect(felt_x, rest_top - 5.0, 12.0, 5.0, "felt_red"),
-                          Rect(at(REST_RAIL_X, 0)[0], at(0, 750.0)[1], 16.0, rest_top - 5.0 - at(0, 750.0)[1],
-                               "maple")),
+                          Rect(at(REST_RAIL_X, 0)[0], rest_top - 5.0 - REST_RAIL, 16.0, REST_RAIL, "maple")),
                    f"{PIO}, p. 178", f"{REST_CLEAR:.0f} mm under the shank at rest; on its own rail (design)."),
         "34": part("34", on(wip, Rect(post_x, at(0, POST_SEAT)[1], 8.0, rep_pin[1] + 3.0 - at(0, POST_SEAT)[1],
                                       "maple")), "design", OWNER),
@@ -808,9 +944,10 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "30": part("30", on(jack, Poly(tuple(jack_loop(rig)), "maple")), "design",
                    f"{OWNER}: {JACK_CLEAR} mm under the knuckle at rest ({PIO}, p. 177)."),
         "31": part("31", on(jack, Poly(tuple(tender_loop(rig)), "felt_red")), "design", OWNER),
-        "32": part("32", on(wip, Rect(kx + 5.0, at(0, 740.5)[1], 2.8, 16.0, "steel")), "design", OWNER),
+        "32": part("32", on(wip, Rect(kx + 5.0, at(0, JACK_SCREW_Y)[1], 2.8, 16.0, "steel")), "design", OWNER),
         "32A": part("32A", on(wip, Rect(kx + 3.0, at(0, TOE_TOP)[1], 2.6, 5.0, "felt")), "design", OWNER),
-        "33": part("33", on(wip, Rect(*at(432.0, 737.0), 5.0, 6.0, "steel")), "design", OWNER),
+        "33": part("33", on(wip, Rect(*at(*SPOON[:2]), 5.0, SPOON[2], "steel")), "design",
+                   f"{OWNER}: under the wippen's back; unused, since the key's tail lifts the damper."),
         "22": part("22", on(key, block), "design",
                    f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368)."),
         "23": part("23", on(key, wire), "design", OWNER),

@@ -18,10 +18,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from model.placement import ONE_NOTE, PLATE_TAIL
-from model.section_parts import PARTS as PORTED
+from model import frame, soundboard
+from model.placement import ONE_NOTE
 from model.section_types import Part
-from model.shapes import Circle, Line, Point, Poly, Rect, Shape, across, outlines
+from model.shapes import Circle, Line, Plan, Point, Poly, Rect, Shape, across
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -36,6 +36,15 @@ RENNER_CAT = "Renner USA, Master catalog 2026, rennerusa.com/renner-usa-master-c
 RENNER_DIAGRAM = (
     "Renner USA, Selecting Replacement Hammers, grand hammer diagram, rennerusa.com/?p=290 (measured, read 2026-12-10)"
 )
+PATENT_DAIN = "R. J. Dain, US patent 7,807,906 B2, 2010, background (read 2026-12-13)"
+PTG_SEATING = "Piano Technicians Guild forum, Seating strings (forum; search excerpt only, 2026-12-13)"
+PIANO_WORLD = "Piano World forum, Treble bridge pin location (forum; search excerpt only, 2026-12-13)"
+CAP = 22.0  # the bridge cap's thickness: deep enough to hold the pins' 21 mm (design; Overs: at least 20 mm)
+STEINWAY_UK_BRIDGES = "Steinway & Sons UK, What makes a Steinway different: bridges, steinway.co.uk (read 2026-12-13)"
+OVERS = "R. Overs, 1998 lecture, overspianos.com.au/98lect.html (read 2026-12-13)"
+HEXAGRIP = "Steinway & Sons, The Steinway Hexagrip pinblock, steinway.com (read 2026-12-13)"
+WNG_PINBLOCK = "Wessell, Nickel & Gross, Single panel 7-ply pinblock, 1.625 in (read 2026-12-13)"
+HESS_PINBLOCK = "J. N. Hess, Steinway D 411101: fitting pinblock, Hess Piano blog, 2012 (read 2026-12-13)"
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
 
 
@@ -103,6 +112,12 @@ PARAMS: list[Param] = [
     ),
     Param("bridgeWidth", "Bridge width", 38, 25, 45, "mm", "sourced", f"{PIO}, p. 36", "a usual width"),
     Param(
+        "sideBearing", "Side bearing at the bridge pins", 13.0, 0.0, 20.0, "deg", "designed",
+        f"{PATENT_DAIN}; {PTG_SEATING}; {PIANO_WORLD}",
+        "each string's turn at each of its two pins; the accounts give 8-15° and none is measured, so the middle "
+        "of them (13°, also a rebuilder's jig's), a design",
+    ),
+    Param(
         "bridgeHeight", "Bridge height", 35, 25, 45, "mm", "designed",
         "J. Ege, treble bridges 3-4 cm high (see the shopping list)",
         "the middle of the usual treble range; the hitch pin's height follows from it and the downbearing",
@@ -118,9 +133,11 @@ PARAMS: list[Param] = [
         f"({PIO}, p. 73)",
     ),
     Param(
-        "blowDistance", "Blow distance, the hammer at rest", 47, 40, 55, "mm", "sourced",
-        f"{PIO}, pp. 170-172 (Table 6); Kawai regulation manual, pp. 15-17 (46 mm)",
-        "from the crown to the string, 45-48 mm in grands",
+        "blowDistance", "Blow distance, the hammer at rest", 47.6, 40, 55, "mm", "sourced",
+        "Steinway & Sons, Technical Reference Guide: Grand Regulation (search excerpt only, 2026-12-13): "
+        f"1 7/8 in on the C and D, 1 3/4 in on smaller Steinways; {PIO}, pp. 170-172 (Table 6)",
+        "from the crown to the string's underside, 45-48 mm in grands (Igrec; Kawai's manual gives 46 mm); "
+        "Steinway's 1 7/8 in since step 1.5a",
     ),
     Param(
         "hammerDistance", "Hammer, out along the shank", 131.5, 115, 150, "mm", "sourced",
@@ -190,8 +207,8 @@ AGRAFFE_HOLE = 1.4  # the hole's diameter (design): wide enough for the 1.40 mm 
 # (Steve's Piano Service, SH561); the photo's about 1 mm is too coarse to read, and can't pass the wire
 COUNTERSINK = 2.0  # the countersinks' diameter on both faces (Bolduc photo), cut at 90° (design)
 RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
-WEB_BEFORE = 40.0  # the plate's hitch-pin web starts this far in front of the hitch pin (estimate)
-WEB_AFTER = 40.0  # and stays flat this far behind it (estimate)
+WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
+WEB_AFTER = 40.0  # and ends this far behind it (design)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
 # The hammer, the owner's design (2026-12-11): a soft-maple shank, square with rounded edges, with a
 # bridle-joint yoke on the centre pin at one end and a tenon glued into a mortise in the head at the
@@ -209,18 +226,48 @@ HEAD_WIDTH = 12.0  # the head across the strings: concert hammers are up to 12 m
 # pedal needs no more, so the shifted head clears the next note's left string too (shift.py)
 SHANK_WIDTH = 12.7  # the shank across the strings: the owner's square shank, 1/2 inch (shankThickness's default)
 MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
-KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
-KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
+# The knuckle's radius: Igrec's model's 10.5 mm across (PIO Table 6; 10-11 mm "work in most actions", p. 313).
+KNUCKLE = 10.5 / 2
+# The knuckle distance, measured straight from the centre pin to the knuckle's core, as Igrec measures it
+# (PIO Table 6: 16.0 mm in his model; 15-19 mm on WNG's shanks, and Steinway's moved from about 15.5 to
+# 17 mm, Hamburg in the 1970s and New York in 1984, pp. 312-313). 18.5 mm, a design (step 1.5c): where the
+# prototype's knuckle stood (16 mm along the shank, 9.35 below its axis), which gives Igrec's shank stage at rest
+# (the hammer turning 5.8 times the wippen, his 5.78) with the rigid regulation's lower leverage; his 16 or
+# Steinway's 17 would need the capstan further from the wippen still (docs/research/keys.md, K12).
+KNUCKLE_DISTANCE = 18.5
 KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
+# The knuckle distance is held as the shank's thickness changes, so a thicker shank brings the core nearer the
+# pin along it (17.1 mm along at 8 mm, 14.9 at 16), as a shank of another size would be glued to the same spec.
+
+
+def knuckle_at(shank: float) -> tuple[float, float]:
+    """The knuckle's core in the hammer's (u, n) about the centre pin: KNUCKLE_DOWN under the shank's
+    underside, and KNUCKLE_DISTANCE from the pin in a straight line."""
+    n = shank / 2 + KNUCKLE_DOWN
+    return math.sqrt(KNUCKLE_DISTANCE**2 - n**2), -n
+
+
 FLANGE_FRONT = 20.0  # the hammer flange reaches this far in front of its centre pin (as the prototype drew it)
 FLANGE_HALF = 7.7  # and this far above and below it
-PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = 231.7, 812.0, 851.2  # as the prototype drew it
+# The pinblock (step 1.3b): 7 plies of hard maple crossed at 45-90° (Steinway's Hexagrip), 39.2 mm thick
+# as the prototype drew it, within the 35-41 mm of sold blanks (the 41.3 mm WNG blank planed to fit), its
+# top under the plate's web and its front behind the plate's flange.
+PLATE_FRONT = 231.7  # the plate's front face, where the prototype drew the pinblock's (design)
+FLANGE = 8.0  # the plate's flange down the pinblock's front face: thick (design)
+FLANGE_DOWN = 12.0  # and how far it reaches down it (design)
+PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = PLATE_FRONT + FLANGE, 812.0, 851.2
+PLIES = 7
+WEB_REAR = 463.3  # the plate's front web's rear face, as the prototype drew it
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
 NAMES: dict[str, tuple[str, str, str, str]] = {
     "80": ("Bridge", "", "strings", "Hardwood rail glued to the soundboard; carries string vibration into it."),
+    "80A": (
+        "Bridge cap", "", "strings",
+        "Solid maple strip on top of the bridge that the strings bear on; holds the bridge pins.",
+    ),
     "73": (
         "Plate", "", "strings", "The cast-iron frame that takes the strings' combined tension (around 20 tons)."
     ),
@@ -324,18 +371,41 @@ class Geometry:
         return self.R[1] + (self.H[1] - self.R[1]) * (x - self.R[0]) / (self.H[0] - self.R[0])
 
 
-def surface(part_id: str, x: float) -> float:
-    """The top of a ported part's outlines at x (the highest crossing), in its drawn position."""
-    part = next(p for p in PORTED if p.id == part_id)
-    ys: list[float] = []
-    for shape in part.shapes:
-        for loop in outlines(shape):
-            for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1], strict=True):
-                if min(x0, x1) <= x <= max(x0, x1) and x0 != x1:
-                    ys.append(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
-    if not ys:
-        raise ValueError(f"part {part_id} doesn't reach x = {x:.1f} mm")
-    return max(ys)
+def soundboard_top(x: float) -> float:
+    """The soundboard's top at x."""
+    return soundboard.top(x)
+
+
+def bridge_x(v: dict[str, float]) -> float:
+    """The bridge's middle along middle C's string: halfway between its front and rear pins."""
+    return AGRAFFE_X + v["speakingLength"] + v["bridgePinSpacing"] / 2
+
+
+@dataclass(frozen=True)
+class SideBearing:
+    """Where a string's two bridge pins stand across the keyboard, and how it runs between them, as
+    offsets (mm, towards the treble) from the string's line along its speaking length. The string
+    passes the front pin on its treble side and the rear pin on its bass side, turning towards each
+    pin by the side-bearing angle: so between them it runs towards the bass, and behind the bridge it
+    runs parallel to its speaking length again, offset to the bass."""
+
+    front: float  # the front pin's centre
+    rear: float  # the rear pin's centre
+    leave: Point  # where the string leaves the front pin's side, (x past the pin, z)
+    reach: Point  # where it reaches the rear pin's side, (x before the pin, z)
+    after: float  # the string behind the bridge
+
+
+def side_bearing(v: dict[str, float]) -> SideBearing:
+    """The side bearing's offsets: each pin a wire's radius plus a pin's radius (rho) from the string's
+    centre line where it touches, and the straight run between them tangent to both."""
+    t = math.radians(v["sideBearing"])
+    rho = v["wireDiameter"] / 2 + BRIDGE_PIN / 2
+    front = -rho
+    rear = front + 2 * rho / math.cos(t) - v["bridgePinSpacing"] * math.tan(t)
+    leave = (rho * math.sin(t), front + rho * math.cos(t))
+    reach = (-rho * math.sin(t), rear - rho * math.cos(t))
+    return SideBearing(front, rear, leave, reach, rear - rho)
 
 
 def geometry(v: dict[str, float]) -> Geometry:
@@ -346,7 +416,7 @@ def geometry(v: dict[str, float]) -> Geometry:
     C = (AGRAFFE_X - v["counterBearingAt"], PLATE_Y + v["counterBearingHeight"])
     xF = AGRAFFE_X + v["speakingLength"]
     xR = xF + v["bridgePinSpacing"]
-    soundboard = surface("81", (xF + xR) / 2)
+    soundboard = soundboard_top((xF + xR) / 2)
     cap = soundboard + v["bridgeHeight"]
     yB = cap + r  # the string rests on the cap
     # The front segment arrives at the bridge at angle a1 (up towards the tail when positive); the
@@ -464,6 +534,31 @@ def hammer_profile(v: dict[str, float]) -> HammerProfile:
     return HammerProfile(R, F, centre, rear, leg)
 
 
+def frame_at(v: dict[str, float]) -> frame.FrameAt:
+    """Where the string path puts what the plate's rail, its strut and its bolts fit to (frame.py)."""
+    g = geometry(v)
+    xc, w = (g.F[0] + g.R[0]) / 2, v["bridgeWidth"]
+    xH = g.H[0]
+    return frame.FrameAt(
+        plate_y=PLATE_Y,
+        web_rear=WEB_REAR,
+        bridge=(xc - w / 2, xc + w / 2),
+        pins_top=g.cap + BRIDGE_PIN_UP,
+        bridge_x=bridge_x(v),
+        rail=(xH - WEB_BEFORE, xH + WEB_AFTER),
+        hitch_x=xH,
+        rail_top=g.plate_hitch,
+        pin_side=STRINGS[-1] + TUNING_PIN / 2,
+    )
+
+
+def tuning_pin_end(v: dict[str, float]) -> float:
+    """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through):
+    its axis's end, less half its width where it tilts."""
+    t = math.radians(TUNING_PIN_TILT)
+    return PLATE_Y - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t) - PINBLOCK_Y
+
+
 def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     """The string path's parts, by number, drawn from the parameters; the hammer at rest, or swung down
     from the strike by swing (degrees) where the action holds it."""
@@ -500,7 +595,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         (*((x, plate_top(x)) for x in felt_x), *((x, plate_top(x) + FELT) for x in reversed(felt_x))), "felt_red"
     )
 
-    x_web = xH - WEB_BEFORE
     # The plate's nose behind the pinblock, where the agraffes stand, clears the hammer flange at rest
     # and the shank both at rest and at the strike.
     flange_x, flange_top = g.pivot[0] - FLANGE_FRONT, g.pivot[1] + FLANGE_HALF
@@ -511,38 +605,63 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     )
     nose = max(flange_top, shank_top) + PLATE_CLEAR
     pinblock_end = flange_x - PLATE_CLEAR
+    # The front web, over the pinblock, with its flange down the block's front face (chamfered on top).
+    chamfer = 6.0
     plate_front = Poly(
-        ((463.3, nose), (463.3, PLATE_Y), (245.3, PLATE_Y), (239.4, 852.4), (pinblock_end, PINBLOCK_TOP),
-         (pinblock_end, nose)),
+        ((WEB_REAR, nose), (WEB_REAR, PLATE_Y), (PLATE_FRONT + chamfer, PLATE_Y), (PLATE_FRONT, PLATE_Y - chamfer),
+         (PLATE_FRONT, PINBLOCK_TOP - FLANGE_DOWN), (PINBLOCK_FRONT, PINBLOCK_TOP - FLANGE_DOWN),
+         (PINBLOCK_FRONT, PINBLOCK_TOP), (pinblock_end, PINBLOCK_TOP), (pinblock_end, nose)),
         "iron",
     )  # fmt: skip
-    plate_rear = Poly(
-        ((x_web, g.plate_hitch - 14.0), (PLATE_TAIL, 820.3), (PLATE_TAIL, 832.2), (xH + WEB_AFTER, g.plate_hitch),
-         (x_web, g.plate_hitch)),
-        "iron",
-    )  # fmt: skip
+    ply = (PINBLOCK_TOP - PINBLOCK_Y) / PLIES
+    pinblock = tuple(
+        Rect(PINBLOCK_FRONT, PINBLOCK_Y + i * ply, pinblock_end - PINBLOCK_FRONT, ply, "maple" if i % 2 else "maple_x")
+        for i in range(PLIES)
+    )
+    # The hitch-pin rail, the tail flange, the strut and the bolts (frame.py).
+    at = frame_at(v)
+    fr = frame.frame(at)
 
     xc = (xF + xR) / 2
     w = v["bridgeWidth"]
     # Its cap is notched down past the pins, front and rear, where the string falls away from it.
     x_front, x_rear = xc - w / 2, xc + w / 2
+    # A body of vertically laminated maple, standing on the soundboard, under a solid maple cap that holds
+    # the pins.
+    y_cap = g.cap - CAP
     bridge = Poly(
-        ((x_front, surface("81", x_front)), (x_rear, surface("81", x_rear)),
-         (x_rear, min(g.cap, g.rear_y(x_rear) - r)), (xR, g.cap), (xF, g.cap),
+        ((x_front, soundboard_top(x_front)), (x_rear, soundboard_top(x_rear)), (x_rear, y_cap), (x_front, y_cap)),
+        "maple_lam",
+    )
+    bridge_cap = Poly(
+        ((x_front, y_cap), (x_rear, y_cap), (x_rear, min(g.cap, g.rear_y(x_rear) - r)), (xR, g.cap), (xF, g.cap),
          (x_front, min(g.cap, g.speaking_y(x_front) - r))),
         "maple",
     )  # fmt: skip
     # The bridge pins lean away from the bridge's middle: the front one towards the agraffe, the rear
     # one towards the hitch pin. Their axes cross the cap where the string's termination lies.
-    # Across, each string runs between its two pins: the front one on its bass side, the rear one on
-    # its treble side (the side bearing, which the pins' sideways lean will add in a later step).
-    side = r + BRIDGE_PIN / 2
+    # Across, each string runs between its two pins, turning round each by the side bearing (side_bearing);
+    # the pins' sideways lean waits for a later step.
+    sb = side_bearing(v)
     bridge_pins = tuple(
         across(tilted_pin(x, g.cap, BRIDGE_PIN_UP, BRIDGE_PIN_LENGTH - BRIDGE_PIN_UP, BRIDGE_PIN, lean),
                z + dz - BRIDGE_PIN / 2, z + dz + BRIDGE_PIN / 2)
         for z in STRINGS
-        for x, lean, dz in ((xR, -BRIDGE_PIN_LEAN, side), (xF, BRIDGE_PIN_LEAN, -side))
+        for x, lean, dz in ((xR, -BRIDGE_PIN_LEAN, sb.rear), (xF, BRIDGE_PIN_LEAN, sb.front))
     )  # fmt: skip
+    # The string between the pins, in plan: straight from where it leaves the front pin to where it
+    # reaches the rear one, carried on to the pins' centre lines so it meets the string either side.
+    (u0, w0), (u1, w1) = sb.leave, sb.reach
+    slope = (w1 - w0) / (xR + u1 - xF - u0)
+    z_at_f, z_at_r = w0 - u0 * slope, w1 - u1 * slope
+    half = r * math.hypot(1.0, slope)  # the wire's half-width across, measured along z
+    yB = g.F[1]
+
+    def between(z: float) -> Plan:
+        return Plan(
+            ((xF, z + z_at_f - half), (xR, z + z_at_r - half), (xR, z + z_at_r + half), (xF, z + z_at_f + half)),
+            yB - r, yB + r, "steel",
+        )  # fmt: skip
 
     x_rear_felt = (xR + xH) / 2
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
@@ -577,7 +696,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         "maple_soft",
     )  # fmt: skip
     cross_pin = Circle(*gh.hammer(D, 0.0), CROSS_PIN / 2, "steel")
-    kx, ky = gh.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
+    kx, ky = gh.hammer(*knuckle_at(S))
     px, py = g.pivot
 
     return across_keyboard(
@@ -598,8 +717,11 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             "47": like(
                 "47",
                 (Circle(kx, ky, KNUCKLE, "leather"),),
-                f"{PIO}, pp. 170-172 (Table 6)",
-                "16 mm out from the centre pin (Table 6); its size and drop below the shank are estimates.",
+                "design",
+                f"Its core {KNUCKLE_DISTANCE:g} mm from the centre pin in a straight line, a design within "
+                f"the 15-19 mm of WNG's shanks (Igrec's model 16.0, Steinway's 17 since 1984: {PIO}, "
+                f"Table 6 and pp. 312-313), where it gives Igrec's shank stage at rest; {2 * KNUCKLE:g} mm "
+                "across (Table 6). How far it hangs below the shank is an estimate.",
                 "46",
             ),
             "48": like(
@@ -619,16 +741,24 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "73": like(
                 "73",
-                (plate_rear, plate_front),
-                "estimate",
-                "Ported from the prototype, except its top along the string: flat at the plate anchor in front, and "
-                "under the hitch pin where the string path puts it. Drawn from sources in step 1.3.",
+                (plate_front, fr.rail, fr.tail),
+                "design",
+                "In middle C's plane, three pieces open over the soundboard between them, tied by the strut beside "
+                "it: the front web over the pinblock, its flange down the block's front; the hitch-pin rail, its "
+                f"top where the string path puts the hitch pin, a rib under it; and the tail flange on its dowel. "
+                f"Designed to fit (no source gives a plate's section), {frame.CLEAR:g} mm above the drawn soundboard: "
+                f"the retrofit guide's {frame.MIN_CLEAR:g} mm ({frame.WNG_PLATE}) and room for the crown. The "
+                "web's thickness over the block and its nose behind it are the prototype's. Its outline and mass "
+                "(160-180 kg for a concert plate) wait for the rim's shape.",
             ),
             "71": like(
                 "71",
-                (Rect(PINBLOCK_FRONT, PINBLOCK_Y, pinblock_end - PINBLOCK_FRONT, PINBLOCK_TOP - PINBLOCK_Y, "birch"),),
-                "estimate",
-                "The prototype's block, ending 2 mm in front of the hammer's flange.",
+                pinblock,
+                f"{HEXAGRIP} (plies)",
+                f"{PLIES} plies of hard maple, drawn alternately; {PINBLOCK_TOP - PINBLOCK_Y:.1f} mm thick, a design "
+                f"(the prototype's), within the 35-41 mm of sold blanks ({WNG_PINBLOCK}: 41.3 mm). Fitted to the "
+                "plate's web and its flange "
+                f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design).",
             ),
             "73B": Part(
                 "73B",
@@ -645,8 +775,16 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             "80": like(
                 "80",
                 (bridge,),
-                f"{PIO}, p. 36 (width)",
-                "Its height is a design (the bridgeHeight parameter); it stands on the soundboard as ported.",
+                f"{PIO}, p. 36 (width); {STEINWAY_UK_BRIDGES} (laminated maple)",
+                "Its height is a design (the bridgeHeight parameter); it stands on the soundboard. Vertically "
+                "laminated hard maple, as Steinway's; the treble bridge's narrower base is not drawn.",
+            ),
+            "80A": like(
+                "80A",
+                (bridge_cap,),
+                OVERS,
+                f"Quarter-sawn hard maple, {CAP:g} mm thick so it holds the pins (a design; Overs gives at least 20 mm "
+                "for a concert grand's new caps), notched where the string leaves it.",
             ),
             "77": like(
                 "77",
@@ -657,7 +795,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                         HITCH_PIN,
                         10.5,
                         "steel",
-                        z=(z - HITCH_PIN / 2, z + HITCH_PIN / 2),
+                        z=(z + sb.after - HITCH_PIN / 2, z + sb.after + HITCH_PIN / 2),
                     )
                     for z in STRINGS
                 ),
@@ -667,13 +805,18 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             "62": like(
                 "62",
                 tuple(
-                    Line(
-                        ((x_coil + k * PIN_STAGGER, yT), (xC, yC), g.A, g.F, g.R, g.H),
-                        v["wireDiameter"],
-                        "steel",
-                        z=(z - r, z + r),
-                    )
+                    piece
                     for k, z in zip((-1, 0, 1), STRINGS, strict=True)
+                    for piece in (
+                        Line(
+                            ((x_coil + k * PIN_STAGGER, yT), (xC, yC), g.A, g.F),
+                            v["wireDiameter"],
+                            "steel",
+                            z=(z - r, z + r),
+                        ),
+                        between(z),
+                        Line((g.R, g.H), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r)),
+                    )
                 ),
                 f"{RT425} (length, wire); {PIO} (heights, downbearing)",
                 "Its heights at the counter-bearing and the agraffe are designs; see the string path's parameters.",
@@ -694,6 +837,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 (rear_felt,),
                 "design",
                 "Muted rear segment (the owner's choice); its size is an estimate.",
+                across=(ONE_NOTE[0] + sb.after, ONE_NOTE[1] + sb.after),
             ),
             "63": like(
                 "63",
@@ -718,8 +862,15 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 f"{PIO}, pp. 421, 427, 452, 525",
                 "The pins' stagger and how far they stand up are estimates.",
             ),
-            "79": like("79", bridge_pins, f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)", ""),
+            "79": like(
+                "79",
+                bridge_pins,
+                f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)",
+                "Staggered across for the side bearing (the sideBearing parameter, a design). Drawn square, "
+                "leaning only along the string; their sideways lean waits for a later step.",
+            ),
         }
+        | frame.parts(at)
     )
 
 
@@ -728,7 +879,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 ACROSS = {
     "44": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
-    "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE, "62B": ONE_NOTE,
+    "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE,
 }  # fmt: skip
 
 
@@ -751,6 +902,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
     hp = hammer_profile(v)
+    sb = side_bearing(v)
 
     def angle(a: Point, b: Point) -> float:
         return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
@@ -764,6 +916,9 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Speaking length's slope (up towards the tail)", angle(g.A, g.F), "°"],
         ["Rear segment's slope (up towards the tail)", angle(g.R, g.H), "°"],
         ["String above the soundboard at the bridge", g.F[1] - g.soundboard, "mm"],
+        ["Side bearing: the string's turn at each bridge pin", v["sideBearing"], "°"],
+        ["Side bearing: the rear pin across from the front (towards the treble)", sb.rear - sb.front, "mm"],
+        ["Side bearing: the string behind the bridge, across from its speaking length", sb.after, "mm"],
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
         ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],
         ["Hammer's swing, from rest up to the string", g.swing, "°"],
@@ -774,4 +929,6 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer head and felt, mass", hammer_mass(v), "g"],
         ["Hammer's centre pin, behind the key slip's face (x)", g.pivot[0], "mm"],
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
+        ["Tuning pin's end, above the pinblock's bottom", tuning_pin_end(v), "mm"],
+        *frame.measured(frame_at(v)),
     ]

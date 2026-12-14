@@ -4,14 +4,16 @@ whose tray and underlever turn and whose damper rises straight up; the sustain p
 (sostenuto.py), whose pedal, rocker and rod turn, whose pedal rod and dowel rise, and whose tab folds on
 the damper; and the soft pedal's (shift.py), whose pedal turns, whose rod rises, whose lever, crank and
 return spring turn across the keyboard, and whose key frame slides across it, carrying the keys and the
-action. Blender's pivots and the check's rigid test both work from here."""
+action. And the lid's (lid.py, prop.py), which the Lid slider opens: the lid turns on the spine hinges,
+the flap folds back on it, and the prop swivels and lifts; these turn in 3D (turns), and the model
+draws them closed. Blender's pivots and the check's rigid test both work from here."""
 
-from model import action, damper, pedals, shift, sostenuto
+from model import action, damper, lid, pedals, prop, shift, sostenuto
 from model.action import Pose, Rig
 from model.damper import Lift, LiftMoves
 from model.shapes import Point, Shape
 
-BODY: dict[str, str] = action.BODY | damper.BODY | pedals.BODY | sostenuto.BODY | shift.BODY
+BODY: dict[str, str] = action.BODY | damper.BODY | pedals.BODY | sostenuto.BODY | shift.BODY | lid.BODY | prop.BODY
 # The key and the hammer (and the wippen, which carries the jack and the repetition lever) ride on the
 # key frame.
 BODY_PARENT: dict[str, str | None] = (
@@ -21,6 +23,8 @@ BODY_PARENT: dict[str, str | None] = (
     | pedals.BODY_PARENT
     | sostenuto.BODY_PARENT
     | shift.BODY_PARENT
+    | lid.BODY_PARENT
+    | prop.BODY_PARENT
 )
 # The anchor each body's pin is drawn in (the rest are in the keyboard's frame).
 BODY_ANCHOR: dict[str, str] = (
@@ -29,6 +33,8 @@ BODY_ANCHOR: dict[str, str] = (
     | pedals.BODY_ANCHOR
     | sostenuto.BODY_ANCHOR
     | shift.BODY_ANCHOR
+    | lid.BODY_ANCHOR
+    | prop.BODY_ANCHOR
 )
 
 
@@ -55,6 +61,19 @@ def side_turns(p: Pose) -> dict[str, tuple[Point, float]]:
     """Each body that turns across the keyboard: its pin (z, y) and its turn (degrees, anticlockwise
     seen from the front)."""
     return shift.side_turns(p)
+
+
+def turns(p: Pose) -> dict[str, lid.Turn]:
+    """Each body that turns in 3D (the lid's and the prop's): a point on its axis, the axis and its turn
+    (degrees, anticlockwise looking down the axis), relative to its parent."""
+    return lid.turns(p.lid) | prop.turns(p.lid)
+
+
+def turned_point(body: str, p: Pose, pt: lid.Vec3, moved: dict[str, float]) -> lid.Vec3:
+    """A point on a body that turns in 3D, carried by its turn and its parents' as Blender's pivots
+    carry it, each pivot moved up with its anchor (moved: anchor_offsets)."""
+    ts = {b: ((x, y + moved[BODY_ANCHOR[b]], z), k, a) for b, ((x, y, z), k, a) in turns(p).items()}
+    return lid.carried(pt, body, ts, BODY_PARENT)
 
 
 def body_lifts(rig: Rig, p: Pose) -> dict[str, float]:
@@ -98,5 +117,5 @@ def moved_shape(shape: Shape, moves: LiftMoves) -> Shape:
 
 __all__ = [
     "BODY", "BODY_ANCHOR", "BODY_PARENT", "Lift", "body_lifts", "body_moves", "body_turns", "moved_shape",
-    "side_turns", "slide_of", "slides",
+    "side_turns", "slide_of", "slides", "turned_point", "turns",
 ]  # fmt: skip
