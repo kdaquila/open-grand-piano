@@ -108,7 +108,7 @@ SEAT_36A: tuple[float, float] = (427.8, 735.0)  # where the regulating button si
 POST_SEAT = 746.3
 LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
 REST_RAIL_X = 444.0  # the shank rest rail, between the repetition lever's tail and the wippen flange
-REST_RAIL_FOOT = 734.5  # its underside, over the wippen's
+REST_RAIL = 5.75  # its height, under its felt (its underside 734.5 at the defaults, over the wippen's)
 SPOON: tuple[float, float] = (441.0, 713.9)  # the spoon, under the wippen's back (unused: the key lifts the damper)
 WIPPEN_FLANGE: tuple[float, float, float, float] = (462.0, 719.3, 12.0, 17.0)  # round the centre pin, on its rail
 WIPPEN_RAIL: tuple[float, float, float, float] = (460.0, 707.0, 18.0, 12.5)  # under the flange, over the key's rise
@@ -605,9 +605,9 @@ def stack_report(rig: Rig, key_bed: float) -> list[list[object]]:
         ["Action spread, the hammer's centre pin to the wippen's (Steinway: 111.5)", wippen[0] - rig.pivot[0], "mm"],
         ["The wippen's centre pin to the capstan (Erwin: about 66)", wippen[0] - rig.capstan_x, "mm"],
         [
-            "Key ratio, balance to capstan over balance to the key's front (about 0.50; the key is step 1.5b's)",
-            (rig.capstan_x - BALANCE[0]) / (BALANCE[0] - KEY_FRONT),
-            "to 1",
+            "Key ratio, balance to capstan over balance to the key's front (about 50 %; the key is step 1.5b's)",
+            100.0 * (rig.capstan_x - BALANCE[0]) / (BALANCE[0] - KEY_FRONT),
+            "%",
         ],
     ]
 
@@ -847,15 +847,15 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "26": part("26", (Rect(*at(*WIPPEN_RAIL[:2]), *WIPPEN_RAIL[2:], "maple"),), "design", OWNER),
         "27": part("27", (Rect(*at(*WIPPEN_FLANGE[:2]), *WIPPEN_FLANGE[2:], "maple"),), "design", OWNER),
         "28": part("28", on(wip, Poly(tuple(at(x, y) for x, y in WIPPEN), "maple")), "design",
-                   f"{OWNER}, refitted in step 1.5a: its centre pin {SPREAD:g} mm behind the hammer's ({SPREAD_SRC}) "
+                   f"{OWNER}, refitted by the agent in step 1.5a (the owner's delegation): its centre pin "
+                   f"{SPREAD:g} mm behind the hammer's ({SPREAD_SRC}) "
                    f"and {WIPPEN_DROP:g} mm below it ({DROP_SRC})."),
         "29": part("29", on(wip, Poly(tuple(heel_loop(rig)), "felt")), "design", OWNER),
         "21": part("21", on(key, capstan_shape(rig)), "design",
                    f"{OWNER}: placed along the key so the hammer reaches let-off at the let-off depth; "
                    f"{rig.capstan_x - BALANCE[0]:.1f} mm behind the balance point."),
         "40": part("40", (Rect(felt_x, rest_top - 5.0, 12.0, 5.0, "felt_red"),
-                          Rect(at(REST_RAIL_X, 0)[0], at(0, REST_RAIL_FOOT)[1], 16.0,
-                               rest_top - 5.0 - at(0, REST_RAIL_FOOT)[1], "maple")),
+                          Rect(at(REST_RAIL_X, 0)[0], rest_top - 5.0 - REST_RAIL, 16.0, REST_RAIL, "maple")),
                    f"{PIO}, p. 178", f"{REST_CLEAR:.0f} mm under the shank at rest; on its own rail (design)."),
         "34": part("34", on(wip, Rect(post_x, at(0, POST_SEAT)[1], 8.0, rep_pin[1] + 3.0 - at(0, POST_SEAT)[1],
                                       "maple")), "design", OWNER),

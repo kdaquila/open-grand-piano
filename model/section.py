@@ -28,8 +28,8 @@ from model.section_types import Part
 from model.shapes import Band, Solid, slid, solids
 
 __all__ = [
-    "ANCHORS", "NOTE", "PARTS", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "board_offset", "counts",
-    "part_solids", "parts",
+    "ANCHORS", "NOTE", "PARTS", "STRING_PLANE", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "board_offset",
+    "counts", "part_solids", "parts", "posed_rig",
 ]  # fmt: skip
 
 NOTE = "C4"  # the string the section is cut along: middle C, note 40 of 88 (as the FEM studies)

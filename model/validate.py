@@ -5,16 +5,17 @@ shapes in known materials whose outlines are real (at least three points, some a
 where its dimensions come from, at the parameters' defaults and at each one's minimum and maximum;
 the string path's parameters are well formed; at the defaults, the plate clears the soundboard by the
 retrofit guide's 6.4 mm, its strut has its margin against buckling, the tuning pin stays in the
-pinblock and the support dowel fits on the inner rim (frame.py); and the glossary's parts tables list exactly the
+pinblock and the support dowel fits on the inner rim (frame.py), and the Plate anchor's default puts the
+strings at STRING_PLANE; and the glossary's parts tables list exactly the
 parts, with their names. Exits 1 and lists the problems if there are any.
 """
 
 import sys
 from pathlib import Path
 
-from model import frame, lid, prop, string_path
+from model import action, frame, lid, prop, string_path
 from model.materials import MATERIALS
-from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets, parts
+from model.section import ANCHORS, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
 from model.section_types import Part
 from model.shapes import Line, Plan, Side, loop_area, outlines
 
@@ -43,6 +44,7 @@ def problems() -> list[str]:
     plate = {a.key: a for a in ANCHORS}["plate"]
     if abs(string_path.PLATE_Y - (plate.drawn + {a.key: a for a in ANCHORS}[plate.parent].drawn)) > 1e-9:
         found.append("string_path.PLATE_Y isn't the plate anchor's drawn height above the floor")
+    found += string_plane_problems()
     return found + frame_problems() + anchor_problems()
 
 
@@ -106,6 +108,19 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             if isinstance(s, Line) and s.w <= 0:
                 found.append(f"{where}, shape {i + 1}: a line with no width")
     return found
+
+
+def string_plane_problems() -> list[str]:
+    """The Plate anchor's default must put middle C's strings STRING_PLANE above the key bed (to their
+    underside at the strike point), as its note says, within the slider's 0.1 mm step."""
+    rig = posed_rig({})[0]
+    key_bed = next(a for a in ANCHORS if a.key == "keyBed").value
+    keyboard = anchor_offsets({a.key: a.value for a in ANCHORS})["keyboard"]
+    rows = {str(r[0]): float(str(r[1])) for r in action.stack_report(rig, key_bed - keyboard)}
+    got = next(v for k, v in rows.items() if k.startswith("Strings' underside"))
+    if abs(got - STRING_PLANE) > 0.1:
+        return [f"the Plate anchor's default puts the strings {got:.2f} mm above the key bed, not {STRING_PLANE:.2f}"]
+    return []
 
 
 def anchor_problems() -> list[str]:
