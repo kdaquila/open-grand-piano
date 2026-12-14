@@ -4,6 +4,7 @@ import numpy as np
 from beartype import beartype
 from jaxtyping import jaxtyped
 
+from fem_study.hammer.centred_midsides import centred_midsides
 from fem_study.hammer.felt_quarter_lattice import felt_quarter_lattice
 from fem_study.mesh.types.wire_mesh import WireMesh
 
@@ -29,15 +30,20 @@ def felt_quarter_mesh(
     symmetry planes. The crown's arc is graded finer near θ = 0 and the thickness finer near
     the outside, where the felt meets the face. Across, nodes sit at y = (s^g)·half_width
     for evenly spaced s, so width_grading g > 1 packs them near y = 0, under a wire.
+    The gradings place the element ends; every midside node then sits at its element's
+    middle (centred_midsides.py). Graded midside nodes made quarter-point elements along
+    y = 0, whose nodes under the wire had no mass (fixed 2026-12-13).
     A point at angle θ and radius r sits at (r·sin θ, y, r·cos θ); on the leg at depth t
     below the centre, at (r, y, -t).
     The mesh is returned as a WireMesh, the package's type for any 27-node brick mesh.
     """
-    arc = (math.pi / 2) * (np.linspace(0, 1, 2 * arc_elements + 1)) ** 1.5
+    arc = centred_midsides((math.pi / 2) * (np.linspace(0, 1, 2 * arc_elements + 1)) ** 1.5)
     depth = np.linspace(0, leg_m, 2 * leg_elements + 1)[1:]
-    outward = 1 - (1 - np.linspace(0, 1, 2 * thickness_elements + 1)) ** 1.5
+    outward = centred_midsides(1 - (1 - np.linspace(0, 1, 2 * thickness_elements + 1)) ** 1.5)
     radii = head_radius_m + felt_thickness_m * outward
-    across = half_width_m * np.linspace(0, 1, 2 * width_elements + 1) ** width_grading
+    across = centred_midsides(
+        half_width_m * np.linspace(0, 1, 2 * width_elements + 1) ** width_grading
+    )
     rows = []
     for theta in arc:
         rows.append([(r * math.sin(theta), r * math.cos(theta)) for r in radii])

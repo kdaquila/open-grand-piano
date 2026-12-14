@@ -100,8 +100,10 @@ def test_the_mirror_push_is_in_the_hessian(radius_m: float) -> None:
     model, q, carried = pressed_state(radius_m)
     size = model.masses_kg.shape[0]
     y_slots = np.unique(np.asarray(model.slots)[:, 1])
+    before = np.asarray(surface_points(drop_displacements(q, model), model))[:, 1]
+    nearest = float(np.min(before[before > 1e-9]))  # the nearest free surface nodes' offset
     across = np.zeros(size)
-    across[y_slots[y_slots < size]] = -0.45e-3  # the nearest free surface nodes are 0.35 mm off
+    across[y_slots[y_slots < size]] = -(nearest + 0.1e-3)
     crossed = q + jnp.asarray(across)
     points = surface_points(drop_displacements(crossed, model), model)
     assert float(jnp.min(points[:, 1])) < -1e-6  # some surface nodes are across
