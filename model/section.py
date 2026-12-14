@@ -9,7 +9,7 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, damper, mechanism, pedals, placement, shift, sostenuto, soundboard, string_path
+from model import action, case, damper, mechanism, pedals, placement, shift, sostenuto, soundboard, string_path
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, slid, solids
@@ -66,6 +66,8 @@ ANCHORS: list[Anchor] = [
 # Where the string path's parts go in the drawing order (later parts are drawn over earlier
 # ones): after these ported parts, as the prototype drew them.
 AFTER: dict[str, tuple[str, ...]] = {
+    "68": ("101",),
+    "69B": ("85", "84"),
     "100A": action.BRACKET,
     "69A": (*action.DRAWN, "44", "46", "47", "48", "48A"),
     "72": (
@@ -98,6 +100,7 @@ def parts(values: dict[str, float]) -> list[Part]:
         | sostenuto.parts(rig, pose, moved, lift, damper.body_moves(rig, pose, tray, floor)["damper"])
         | shift.parts(pose, moved)
         | soundboard.parts(string_path.bridge_x(v))
+        | case.parts()
     )
     front = action.front_rail(rig)
     slides = {b: mechanism.slide_of(b, pose) for b in mechanism.BODY_PARENT}

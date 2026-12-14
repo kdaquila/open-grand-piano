@@ -29,7 +29,8 @@ EGE = "K. Ege, X. Boutillon, M. Rébillat, Vibroacoustics of the piano soundboar
 FRONT = 552.4  # mm: the board's front edge, against the front belly rail
 TOP_FRONT, TOP_AT, TOP_THERE = 822.7, 1650.1, 812.0  # its top there, and at x = TOP_AT
 END = PLATE_TAIL
-RIM_FACE = rim_inside(SLICE, shell.RIM + shell.INNER_RIM)  # the inner rim's inside face, its nearest in the slice
+RIM_FACE = rim_inside(SLICE, shell.RIM_TOTAL)  # the inner rim's inside face, its nearest in the slice
+BELLY_RAIL = 632.6  # the belly rail's back face (case.py): the ribs stop against it
 
 THICK = 9.0  # mm, in the middle (Steinway D: Steinway UK; Boutillon et al., sec. 7 note 1)
 THIN = 6.0  # mm, at the edges (the same)
@@ -79,7 +80,7 @@ def ribs(bridge_x: float) -> tuple[Plan, ...]:
     half = RIB_WIDTH / 2 / math.sin(a)  # a rib's half-width, along the string
     run = 1 / math.tan(a)  # how far a rib's centre line moves along x per mm across, towards the treble
     z0, z1 = SLICE
-    lo = math.floor((FRONT - bridge_x) / along) - 1
+    lo = math.floor((BELLY_RAIL - bridge_x) / along) - 1
     hi = math.ceil((END - bridge_x) / along) + 1
     out: list[Plan] = []
     for i in range(lo, hi + 1):
@@ -87,7 +88,7 @@ def ribs(bridge_x: float) -> tuple[Plan, ...]:
         corners: list[Point] = [
             (c - half + z0 * run, z0), (c + half + z0 * run, z0), (c + half + z1 * run, z1), (c - half + z1 * run, z1)
         ]  # fmt: skip
-        pts = clipped_before(list(clipped(corners, FRONT)), RIM_FACE)  # short of the inner rim
+        pts = clipped_before(list(clipped(corners, BELLY_RAIL)), RIM_FACE)  # between the belly rail and the inner rim
         if len(pts) < 3 or area(pts) < RIB_MIN:
             continue
         # Flat on top, at the board's underside where it's highest along middle C's cut through the rib, so

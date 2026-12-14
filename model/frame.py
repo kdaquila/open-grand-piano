@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass
 from itertools import pairwise
 
-from model import shell, soundboard
+from model import case, shell, soundboard
 from model.placement import PLATE_TAIL, rim_inside
 from model.section_types import Part
 from model.shapes import Plan, Point, Poly, Rect
@@ -66,15 +66,11 @@ BOLT = 8.0  # the plate bolt, about 8 mm (WNG, p. 4), down the dowel's middle in
 BOLT_IN = 30.0  # past the dowel's foot, into the rim
 BOLT_HEAD, BOLT_HEAD_H = 13.0, 5.5  # its head, across and high: a 5/16 in bolt's (estimate)
 NOSE_BOLT = 9.5  # 3/8 in (PTG gives no size); square in the drawing, as the bridge pins are
-NOSE_IN_STRUT = 7.8  # its middle across the keyboard, in from the strut's bass side: over the beam (-25 to 25 mm)
+NOSE_IN_STRUT = 7.8  # its middle across, in from the strut's bass side: over the beam under middle C (case.py)
 NOSE_IN = 50.0  # how far it's screwed into the beam
 NUT, NUT_H = 14.3, 8.3  # its nut, across the flats and high (a 3/8 in hex nut)
 NOSE_PAST = 2.0  # the bolt's end above its nut
 EDGE = 1.0  # the dowel's side from the soundboard's end (and the plate's)
-
-# The beam's top under the strut, as the prototype drew it (section_parts.py, part 101): straight
-# between these two points.
-BEAM_TOP = ((632.6, 778.7), (1647.2, 772.8))
 
 
 @dataclass(frozen=True)
@@ -184,7 +180,8 @@ def gap_between_ribs(x: float, bridge_x: float, z: float) -> float:
 
 
 def beam_top(x: float) -> float:
-    return interp(BEAM_TOP, x)
+    """The beam's top under the nose bolt: flat (case.py)."""
+    return case.top()
 
 
 def disc(cx: float, cz: float, r: float, n: int = 24) -> tuple[Point, ...]:
@@ -318,7 +315,9 @@ def buckling(at: FrameAt) -> Buckling:
 def measured(at: FrameAt) -> list[list[object]]:
     """What the frame works out to, as [label, value, unit] rows."""
     bk = buckling(at)
+    lo, hi = dowel_range()
     return [
+        ["Plate support dowel: its room along middle C's plane, on the inner rim", hi - lo, "mm"],
         ["Plate's underside above the soundboard, at its closest (rail, tail flange, strut)", clearance(at), "mm"],
         [f"Plate strut: its design load, a share of the strings' {STRING_LOAD / 1000:g} kN", STRUT_LOAD / 1000, "kN"],
         ["Plate strut: its buckling load sideways (pinned at the web and the rail)", bk.sideways / 1000, "kN"],

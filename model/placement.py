@@ -17,7 +17,7 @@ from itertools import pairwise
 
 from model import shell
 from model.section_types import Part
-from model.shapes import Band, Path, Plan, Point, Poly, Shape, across, outlines, translated
+from model.shapes import Band, Path, Plan, Point, Shape, across, outlines, translated
 
 NOTE_SHARE = 13.9  # mm across the keyboard per note at middle C's agraffes (Steinway D poster)
 SLICE: Band = (-1.5 * NOTE_SHARE, 1.5 * NOTE_SHARE)  # three notes: the inside's slice round middle C
@@ -56,7 +56,6 @@ BANDS: dict[str, Band] = {
     "49B": (SLICE[0], PEDAL_Z["right"] + 15.0),
     "51": (PEDAL_Z["right"] - 8.0, PEDAL_Z["right"] + 8.0),
     "1": CASE_OUTSIDE,  # the key bed, under the whole case
-    "101": (-25.0, 25.0),  # a beam 50 mm wide (design)
     "67": KEYBOARD,  # the key slip and the fallboard, between the end blocks
     "69": KEYBOARD,
     "25": BESIDE,  # the action's bracket, between two notes' actions
@@ -74,7 +73,7 @@ BANDS: dict[str, Band] = {
 }
 # Across the case, between the rims: the fallboard's stretcher, the belly rails, the lock bar, the
 # front lid's hinge, the music desk.
-SPAN_CASE = {"70", "70A", "83", "84", "85", "104", "104A", "104B", "102B", "105", "106", "107", "107A", "107B"}
+SPAN_CASE = {"70", "70A", "83", "104", "104A", "104B", "102B", "105", "106", "107", "107A", "107B"}
 
 # Parts copied to several places across: the key bed's end blocks either side of the keyboard; the
 # fallboard's flanges, let into them, and its pivot pins, from the flanges into its ends; the lyre's
@@ -106,6 +105,9 @@ COLUMN_TOP = 518.6  # the top of the leg's column ("95")
 FLOOR_PARTS = {"94", "94A", "95"}  # the caster, its socket and the column, which stand on the floor
 
 # The parts at the tail, fitted inside the rim where it crosses middle C's slice on a slant (step 3.2).
+# The lid overhangs the rim's outside by as much as the ported lid did at the tail (1721.4 mm, the ported
+# rim's outside at 1702.0 mm), all round: an estimate until the lid's own step (1.4b).
+LID_OVERHANG = 19.4
 TAIL_CLEAR = 1.0  # between the plate's and the soundboard's ends and the rim (design)
 
 
@@ -173,7 +175,7 @@ def drawn_in_plan(part: Part, rim_top: float) -> tuple[Shape, ...] | None:
     if pid == "99":  # the bottom board under the tail, out to the rim's outside
         return (Plan(clipped(shell.outline(), min(xs)), y0, y1, m),)
     if pid == "102":  # the lid, behind its front flap, overhanging the rim as the ported lid does
-        return (Plan(clipped(shell.offset(shell.outline(), -(max(xs) - shell.TAIL_AT_C4)), min(xs)), y0, y1, m),)
+        return (Plan(clipped(shell.offset(shell.outline(), -LID_OVERHANG), min(xs)), y0, y1, m),)
     # 102C, the lid's front flap, across the case
     x0, x1, b, t = min(xs), max(xs), shell.BASS_SIDE, shell.TREBLE_SIDE
     return (Plan(((x0, b), (x1, b), (x1, t), (x0, t)), y0, y1, m),)
@@ -215,18 +217,6 @@ def copied(part: Part) -> tuple[Shape, ...] | None:
     return None
 
 
-def fitted_to_tail(part: Part) -> tuple[Shape, ...] | None:
-    """The tail's parts, fitted inside the rim; None for any other part. The beam runs to the rim's
-    inside across its band. (The plate, its bolt and dowel, frame.py, and the soundboard, soundboard.py,
-    end at PLATE_TAIL.)"""
-    if part.id == "101":
-        (s,) = part.shapes
-        if not isinstance(s, Poly):
-            raise TypeError("the beam is drawn as a polygon")
-        return (replace(s, pts=clipped_before(list(s.pts), rim_inside(BANDS["101"]))),)
-    return None
-
-
 def band(part_id: str) -> Band | None:
     """A part's own band, if it has one here."""
     if part_id in MOVING or part_id in PER_NOTE:
@@ -239,9 +229,6 @@ def band(part_id: str) -> Band | None:
 def place(part: Part, rim_top: float) -> Part:
     """The ported part, placed across the keyboard (rim_top: the inner rim's top, under the soundboard's
     end)."""
-    fitted = fitted_to_tail(part)
-    if fitted is not None:
-        part = replace(part, shapes=fitted)
     shapes = drawn_in_plan(part, rim_top) or copied(part)
     if shapes is not None:
         return replace(part, shapes=shapes)

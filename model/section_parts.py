@@ -7,12 +7,12 @@ cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py, its action in action.py, its damper in
 damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py, the
-soundboard and its ribs in soundboard.py, the plate's strut, its nose bolt and the plate bolt and dowel
+soundboard and its ribs in soundboard.py, the case's beams and belly rails in case.py, the plate's strut, its nose bolt and the plate bolt and dowel
 at the tail in frame.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
 
 A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as
-the axes say. It goes when the shell is drawn from sourced dimensions (plan step 1.4); until then,
+the axes say. Step 1.4a kept it (moving it moves every part's x); until it goes,
 measure along x from the key slip's face, not from 0.
 """
 
@@ -35,15 +35,6 @@ PARTS: list[Part] = [
         ),
     ),
     Part(
-        "101",
-        "Beam",
-        aka="",
-        system="case",
-        anchor="keyBed",
-        desc="Structural beam under the soundboard that braces the rim.",
-        shapes=(Poly(((1647.2, 772.8), (632.6, 778.7), (632.6, 651.6), (1353.1, 692.0), (1647.2, 692.0)), "beam"),),
-    ),
-    Part(
         "99",
         "Back bottom",
         aka="",
@@ -59,6 +50,12 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="The bent, laminated outer wall of the case.",
+        src="Steinway & Sons, Model D, specifications (the rim 3¼ in thick, 17 layers of hard rock maple). "
+        "https://www.steinway.com/pianos/steinway/grand/model-d (read 2026-12-13); its outline measured on "
+        "D. Yost's Steinway master poster (2010)",
+        note="The rim, outer and inner together, is 3¼ in (82.6 mm) on the D, bent as one piece; this outer 1¼ in "
+        "is a design (the Boston GP-163's proportions). Its outline in plan is a design through stations measured "
+        "on a photo of a D (model/shell.py). Its height is the prototype's estimate.",
         shapes=(Poly(((1701.8, 971.2), (1673.9, 971.2), (1673.9, 692.0), (1701.8, 692.0)), "lacquer"),),
     ),
     Part(
@@ -68,6 +65,10 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Laminated inner rim the soundboard is glued to.",
+        src="Steinway & Sons, Model D, specifications (the rim 3¼ in thick, 17 layers of hard rock maple). "
+        "https://www.steinway.com/pianos/steinway/grand/model-d (read 2026-12-13)",
+        note="The inner 2 in of the D's 3¼ in rim (the split is a design); its top is under the soundboard's "
+        "edge, its foot the prototype's estimate.",
         shapes=(Poly(((1673.9, 815.6), (1641.2, 812.0), (1641.2, 692.0), (1673.9, 692.0)), "maple"),),
     ),
     Part(
@@ -78,24 +79,6 @@ PARTS: list[Part] = [
         anchor="keyBed",
         desc="Bracket on the end block that carries the fallboard pivot.",
         shapes=(Poly(((190.7, 758.3), (176.4, 758.3), (169.3, 651.6), (197.8, 651.6)), "steel"),),
-    ),
-    Part(
-        "85",
-        "Belly rail, birch",
-        aka="",
-        system="case",
-        anchor="keyBed",
-        desc="Birch part of the belly rail.",
-        shapes=(Rect(602.9, 651.6, 29.7, 142.6, "birch"),),
-    ),
-    Part(
-        "84",
-        "Belly rail, spruce",
-        aka="",
-        system="case",
-        anchor="keyBed",
-        desc="Spruce part of the belly rail.",
-        shapes=(Rect(552.4, 738.3, 50.5, 49.9, "spruce"),),
     ),
     Part(
         "83",
@@ -112,8 +95,14 @@ PARTS: list[Part] = [
         aka="",
         system="case",
         anchor="keyBed",
-        desc="The thick shelf under the keyboard that carries the whole action; it slides out with the action resting on it.",
-        shapes=(Rect(5.9, 613.6, 736.6, 38.0, "maple"),),
+        desc="The thick shelf of spruce planks under the keyboard, glued under the rim's front; the key frame "
+        "and the action rest on it.",
+        shapes=(Rect(5.9, 613.6, 736.6, 38.0, "spruce"),),
+        note="The prototype's 38 mm, an estimate: Steinway gives 1¾ in (44.5 mm) of quarter-sawn spruce for the D "
+        "and the M (steinway.com, read 2026-12-13), which waits for the lyre and the trapwork under the key bed "
+        "to be refitted 6.5 mm lower. Its top is the key bed anchor; how far back it reaches (under the belly "
+        "rail) is the prototype's. Steinway hollows it slightly from front to back and arches it across the "
+        "front (Igrec, Pianos Inside Out, p. 141), not drawn.",
     ),
     Part(
         "14",
@@ -228,7 +217,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="lid",
         desc="Bumper under the lid where it rests on the rim.",
-        shapes=(Rect(1678.6, 971.2, 14.3, 3.6, "felt"),),
+        shapes=(Rect(2678.1, 971.2, 14.3, 3.6, "felt"),),  # on the outer rim's top at the tail (shell.py)
     ),
     Part(
         "102B",
