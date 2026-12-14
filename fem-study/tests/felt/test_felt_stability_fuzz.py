@@ -1,7 +1,7 @@
 """The felt law's admission (.claude/rules/fem-study.md): fuzzed over the whole knob box.
 
 The owner's rule (2026-12-14): every setting a listening test may choose must be stable by
-construction, so Hypothesis draws the law (κ, E₀ and b over their admitted ranges, k and m
+construction, so Hypothesis draws the law (κ, E₀ and b over their admitted ranges, k, m and τ_d
 over theirs; materials/hammer_felt.py) as well as the state. States are judged over a range
 of squeeze (stretches 0.70–1.15: to 30% squeezed, 15% stretched), not a stress cap, in
 three families: any three stretches; one squeeze with the sides at 1 ± δ (δ ≤ 3%, where
@@ -56,7 +56,7 @@ laws = st.builds(
     blend_width=st.just(felt.BLEND_WIDTH),
     base_modulus_pa=log_uniform(*felt.BASE_MODULUS_RANGE_PA),
     poisson_lever=st.floats(*felt.POISSON_LEVER_RANGE),
-    damper_time_s=st.just(GATE.damper_time_s),
+    damper_time_s=log_uniform(*felt.DAMPER_TIME_RANGE_S),
 )
 unit = st.floats(-1.0, 1.0)
 quaternions = st.tuples(unit, unit, unit, unit).filter(lambda q: np.linalg.norm(q) > 0.1)

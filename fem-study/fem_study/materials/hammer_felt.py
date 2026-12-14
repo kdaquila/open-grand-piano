@@ -46,3 +46,10 @@ BASE_MODULUS_RANGE_PA: tuple[float, float] = (0.1e6, 3e6)
 POISSON_LEVER_RANGE: tuple[float, float] = (0.0, 1.0)
 POWER_MODULUS_RANGE_PA: tuple[float, float] = (3e10, 1e12)
 POWER_EXPONENT_RANGE: tuple[float, float] = (2.0, 5.0)
+
+# τ_d's admitted range, in seconds, so the fit to Stulov's drop (session 2 of the rebuild,
+# 2026-12-14) may move it without a new admission: about a fifth to 3.5 times the first
+# value, the old column law's η/E_r (289 µs). A design range. τ_d enters the admission
+# only through the history fuzz's step size (tests/felt/test_felt_stability_fuzz.py): from
+# rest, the damper scales the whole step potential by a = 1 + τ_d/Δt.
+DAMPER_TIME_RANGE_S: tuple[float, float] = (50e-6, 1000e-6)
