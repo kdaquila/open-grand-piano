@@ -17,7 +17,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from fem_study.felt.deformation_energy_density import deformation_energy_density
@@ -116,10 +116,19 @@ def weakest(f: np.ndarray, carried: np.ndarray, factor: float, law: FeltLaw) -> 
 
 
 def lowest_curvature(f: np.ndarray, law: FeltLaw) -> float:
-    """W's Hessian in the Green strain at F: its lowest eigenvalue over its largest size."""
+    """W's Hessian in the Green strain at F: its lowest eigenvalue over its largest size.
+
+    Taken over the six symmetric strain directions only (an orthonormal Mandel basis):
+    W sees only sym(E), so the three antisymmetric directions are exact zeros.
+    """
     hessian = np.asarray(jax.hessian(felt_energy_density)(jnp.asarray(green(f)), law))
-    flat = hessian.reshape(9, 9)
-    return float(np.linalg.eigvalsh(flat).min() / np.abs(flat).max())
+    basis = []
+    for i, j in ((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)):
+        unit = np.zeros((3, 3))
+        unit[i, j] = unit[j, i] = 1.0 if i == j else np.sqrt(0.5)
+        basis.append(unit.ravel())
+    symmetric = np.array(basis) @ hessian.reshape(9, 9) @ np.array(basis).T
+    return float(np.linalg.eigvalsh(symmetric).min() / np.abs(symmetric).max())
 
 
 def elliptic_from_rest(law: FeltLaw, f: np.ndarray) -> None:
@@ -138,11 +147,11 @@ def stable_after_history(
     The damper's stress r·(S - Sₙ) is τ_d·dS/dt, so one step can only carry what the strain
     rate allows: each step is F → (I + δ·G)·F with |G| = 1 and δ = min(0.3, RATE·τ_d/r) (for
     the gate's step, r ≈ 58, about 0.02). A step that would leave the admitted stretches is
-    skipped. Arbitrary jumps (unphysical rates) aren't elliptic in general: the old law's
-    fuzz kept them out with a stress cap.
+    skipped, and an example with no step left is discarded. Arbitrary jumps (unphysical
+    rates) aren't elliptic in general: the old law's fuzz kept them out with a stress cap.
     """
     size = min(0.3, RATE_PER_S * law.damper_time_s / share)
-    f, before = start, spring(start, law)
+    f, before, taken = start, spring(start, law), 0
     for move in moves:
         g = np.array(move).reshape(3, 3)
         g = g / max(float(np.linalg.norm(g)), 1e-12)
@@ -154,7 +163,8 @@ def stable_after_history(
         work = share * float(np.sum((after - before) * (green(nxt) - green(f))))
         assert work >= -1e-9 * share * max(float(np.max(np.abs(after))), 1.0)
         assert weakest(nxt, share * before, 1 + share, law) > 0
-        f, before = nxt, after
+        f, before, taken = nxt, after, taken + 1
+    assume(taken > 0)
 
 
 def convex_in_green_strain(law: FeltLaw, f: np.ndarray) -> None:

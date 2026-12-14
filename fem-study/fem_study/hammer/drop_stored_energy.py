@@ -19,6 +19,6 @@ def drop_stored_energy(
     with no carried stress and the step factor 1, so only the springs count: the felt's
     damper stores nothing (types/drop_step_report.py).
     """
-    carried = jnp.zeros((*model.geometry.point_volumes.shape, 3, 3))
+    carried = jnp.zeros((*model.geometry.point_volumes.shape, 3, 3), dtype=model.masses_kg.dtype)
     stored = drop_energy(jnp.asarray(unknowns), model, carried, 1.0, face_height_m)
     return 4 * float(stored)

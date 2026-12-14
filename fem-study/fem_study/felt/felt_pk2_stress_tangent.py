@@ -28,7 +28,8 @@ def felt_pk2_stress_tangent(
     equal eigenvalues, where jax's own eigenvector derivatives are NaN; this formula needs
     no derivative of an eigenvector. Within EQUAL_GAP the limit is taken symmetrically,
     ½(Jᵢᵢ - Jᵢⱼ + Jⱼⱼ - Jⱼᵢ), which differs from the divided difference by O(gap²), while
-    the divided difference there would lose digits to cancellation.
+    the divided difference there would lose digits to cancellation. dE is symmetrized
+    first, as eigh symmetrizes E, so the tangent matches the stress for any dE.
     Sources: Lewis and Sendov, "Twice differentiable spectral functions", SIAM J. Matrix
     Anal. Appl. 23(2), 368–386 (2001), doi 10.1137/S089547980036838X (as restated by
     Sendov, arXiv math/0404349, section 7, eq. (37)).
@@ -47,7 +48,8 @@ def felt_pk2_stress_tangent(
     limit = 0.5 * (own[..., :, None] + own[..., None, :] - 2 * jacobian)
     differences = (values[..., :, None] - values[..., None, :]) / jnp.where(close, 1.0, gap)
     weights = jnp.where(close, limit, differences) * (1 - eye)
-    turned = jnp.einsum("...ki,...kl,...lj->...ij", directions, 2 * strains_change, directions)
+    change = strains_change + jnp.swapaxes(strains_change, -1, -2)
+    turned = jnp.einsum("...ki,...kl,...lj->...ij", directions, change, directions)
     along = jnp.einsum("...ij,...j->...i", jacobian, jnp.diagonal(turned, axis1=-2, axis2=-1))
     changed = weights * turned + eye * along[..., None, :]
     return jnp.einsum("...ik,...kl,...jl->...ij", directions, changed, directions)

@@ -17,7 +17,7 @@ def squeeze_misfit(
 ) -> Float[np.ndarray, " points"]:
     """Log of the law's slow squeeze stress over a target curve, for k = 10^guess[0], m = guess[1].
 
-    The law is `others` with its k and m replaced, its sides free (b = 0 here); the
+    The law is `others` with its k and m replaced, its sides free (bulging where b > 0); the
     stresses are uniaxial_squeeze_stress.py's at each compression. What
     runs/fit_uniaxial_squeeze.py drives to zero.
     """
