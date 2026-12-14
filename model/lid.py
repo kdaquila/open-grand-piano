@@ -86,7 +86,7 @@ SHORT, LONG = 1, 2
 OFF_CUT = {"102E"}
 BODY: dict[str, str] = {"102": "lid", "102A": "lid", "102B": "lid", "102E": "lid", "102C": "flap"}
 BODY_PARENT: dict[str, str | None] = {"lid": None, "flap": "lid"}
-BODY_ANCHOR = {"lid": "lid", "flap": "lid"}
+BODY_ANCHOR = {"lid": "keyBed", "flap": "keyBed"}  # on the rim, which hangs from the key bed
 
 Vec3 = tuple[float, float, float]
 # A turn in 3D: a point on its axis (x, y, z), the axis (a unit vector) and the angle (degrees,
@@ -96,7 +96,7 @@ Turn = tuple[Vec3, Vec3, float]
 
 def stick(lid_pose: float) -> int:
     """Which pose the Lid slider's value is: 0 closed, 1 on the short stick, 2 on the long."""
-    return min(max(round(lid_pose), 0), LONG)
+    return min(max(math.floor(lid_pose + 0.5), 0), LONG)  # halves up, not to even
 
 
 def angle(lid_pose: float) -> float:
@@ -212,7 +212,7 @@ def parts() -> dict[str, Part]:
     b, t = lid_band()
     return {
         "102": Part(
-            "102", "Lid", "", "lid", "lid", "The main lid.",
+            "102", "Lid", "", "lid", "keyBed", "The main lid.",
             (Plan(lid_plan(), UNDERSIDE, TOP, "lacquer"),),
             f"{shell.STEINWAY_D}; {shell.YAMAHA}; {shell.LIVING_PIANOS}; {HANCOCK}; {KAWAI_PATENT}",
             f"The closed lid's outline is Steinway's published 274 by 156 cm: a grand is measured to the lid's "
@@ -223,19 +223,19 @@ def parts() -> dict[str, Part]:
             "patent).",
         ),
         "102C": Part(
-            "102C", "Front lid", "", "lid", "lid", "The front flap of the lid, which folds back.",
+            "102C", "Front lid", "", "lid", "keyBed", "The front flap of the lid, which folds back.",
             (Plan(flap_plan(), UNDERSIDE, TOP, "lacquer"),),
             f"{shell.STEINWAY_D}; {shell.YAMAHA}",
             "As wide as the lid, overhanging the rim with it; as thick as the lid. Its depth, front to back, is the "
             "prototype's estimate (none found).",
         ),
         "102A": Part(
-            "102A", "Lid button", "", "lid", "lid", "Bumper under the lid where it rests on the rim.",
+            "102A", "Lid button", "", "lid", "keyBed", "Bumper under the lid where it rests on the rim.",
             (Rect(button_x(), RIM_TOP, *BUTTON, "felt"),),
             note="On the outer rim's top at the tail, in middle C's slice; its size is the prototype's.",
         ),
         "102B": Part(
-            "102B", "Lid hinge", "", "lid", "lid", "Hinge joining the front lid to the main lid.",
+            "102B", "Lid hinge", "", "lid", "keyBed", "Hinge joining the front lid to the main lid.",
             (Circle(*FLAP_KNUCKLE, 4.2, "brass", z=hinge), Rect(600.5, 999.7, 3.6, 4.8, "steel", z=hinge)),
             STEVES_HINGES,
             f"The sectional brass hinge sold for Steinway's front lid: eleven 5 in sections and one of 4 in on a "
@@ -255,7 +255,7 @@ def parts() -> dict[str, Part]:
             "pin (a technician's figure for Steinway's); the leaves and knuckle are designs.",
         ),
         "102E": Part(
-            "102E", "Spine hinge lid leaf", "", "lid", "lid",
+            "102E", "Spine hinge lid leaf", "", "lid", "keyBed",
             "The spine hinges' leaves in the lid's underside, which turn with the lid.",
             hinge_shapes("lid"),
             f"{STEVES_HINGES}; {PTG_PINS}",

@@ -72,7 +72,6 @@ ANCHORS: list[Anchor] = [
     Anchor(
         "plate", "Plate", "keyBed", "the plate's flat top along the string's front, above the key bed", 211.5, 150, 300
     ),
-    Anchor("lid", "Lid", "keyBed", "the top of the closed lid, above the key bed", 348.7, 250, 450),
 ]
 
 

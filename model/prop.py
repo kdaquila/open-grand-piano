@@ -12,7 +12,7 @@ plate's edge (on which, folded, a stick rests: Steve's). The short stick is cut 
 square at 10°.
 
 The stick stands across the case, square to the lid, but folds along the bent side, so its hinge
-turns two ways: an upright pin swivels it a quarter turn or so out from the rim, and a pin across
+turns two ways: an upright pin swivels it out from the rim (48° here), and a pin across
 it lifts it. Folded, it lies towards the tail, clear of the outer rim's inside face (the bent side
 curves in here, and a straight stick lies along its chord), on a rail screwed to the rim, held by a
 catch. On the short stick, both sticks swivel out; the long one stays down, lying across the plate,
@@ -300,7 +300,7 @@ def parts() -> dict[str, Part]:
             "Lid prop cup",
             "",
             "lid",
-            "lid",
+            "keyBed",
             "Brass cups in the lid's underside that the sticks stand in.",
             cups,
             f"{HOWARD_CUPS}; {FORTE}",
@@ -336,8 +336,9 @@ def at3(t: float) -> lid.Vec3:
     return (x, Y_PIN, z)
 
 
-def report() -> list[list[object]]:
-    """What the prop works out to, as [label, value, unit] rows."""
+def report(moved: dict[str, float]) -> list[list[object]]:
+    """What the prop works out to, as [label, value, unit] rows, the anchors moved as the build's
+    (section.anchor_offsets)."""
     ts = lid.turns(lid.LONG)
     corner = lid.carried((X_PIN, lid.TOP, lid.lid_band()[1]), "lid", ts, PARENT)  # the lid's treble edge, on top
     rows: list[list[object]] = [
@@ -345,7 +346,7 @@ def report() -> list[list[object]]:
         ["Long stick, with its felt (the 33¾ in blank)", LONG + FELT, "mm"],
         ["Short stick, cut square to the lid at 10°", SHORT, "mm"],
         ["Folded prop's closest to the bent side's inside face", gap(closest()), "mm"],
-        ["Lid's treble edge on the long stick, above the floor", corner[1], "mm"],
+        ["Lid's treble edge on the long stick, above the floor", corner[1] + moved["keyBed"], "mm"],
     ]
     for s, name in ((lid.SHORT, "short"), (lid.LONG, "long")):
         off, short_of, from_cup = fit(s)

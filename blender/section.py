@@ -254,7 +254,7 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(shift.report(rig, section.posed_rig(values)[1].frame_up))
     derived.extend(case.report())
     derived.extend(lid.report())
-    derived.extend(prop.report())
+    derived.extend(prop.report(moved))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:
