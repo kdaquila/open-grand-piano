@@ -224,7 +224,7 @@ Each placeholder gets a sensitivity test; only values the polarisations or the s
   - the hammer travels about five times as far as the key.
 - **Velocities at p, mf and f for C4:** Sato & Samejima (Acoust. Sci. & Tech. 44(3), 2023, Fig. 5) reprint Askenfelt & Jansson 1991's Fig. 3.
   - Read by eye from that reprint, the final hammer velocities are about 1 m/s at p, about 2 m/s at mf and about 5 m/s at f.
-  - The hammer's travel to the string is about 48 mm, which agrees with OGP's 47 mm blow distance.
+  - The hammer's travel to the string is about 48 mm, which agrees with OGP's 47 mm blow distance (47.6 mm, Steinway's 1⅞ in, since OGP's step 1.5a).
   - pp and ff are still not covered.
 - **Sato & Samejima also strike one C4 string with a whole hammer** (8.71 g, from RT-425), as we chose. They give two reasons: it's a first stage, and they want the shank's motion as it really is.
   - Their table gives a 0.126 m shank (Yamaha C7X, measured) and a wood density of 720 kg/m³.

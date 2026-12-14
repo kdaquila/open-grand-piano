@@ -1,6 +1,6 @@
 # The keys and the action stack: what the sources give
 
-What step 1.5 needs: the string plane's height and the action stack under it (1.5a), and middle C's key, the key frame and the key tops (1.5b). Searched 2026-12-13 by two research agents; nothing here has been reread by hand yet (no ✔). Grades as in [the shell's research](shell.md): **A** maker or peer-reviewed, **B** technical book or supplier, **C** dealer, forum or blog. "Excerpt" marks a value seen only in a search excerpt.
+What step 1.5 needs: the string plane's height and the action stack under it (1.5a), and middle C's key, the key frame and the key tops (1.5b). Searched 2026-12-13 by two research agents; nothing here has been reread by hand yet (no ✔). For step 1.5a a third agent read the stack's PTG threads and Erwin's guide in full, which corrected S2 and added S3's and S6's Steinway figures. Grades as in [the shell's research](shell.md): **A** maker or peer-reviewed, **B** technical book or supplier, **C** dealer, forum or blog. "Excerpt" marks a value seen only in a search excerpt.
 
 Little is published. The best single source, Steinway's *Technical Reference Guide: Grand Regulation*, is online only as a copy that refused automated reads, so its figures here are excerpts. Igrec's *Pianos Inside Out* and Reblitz's *Piano Servicing* aren't searchable online: the owner's copies are the next place to look, above all for the key and the key frame.
 
@@ -9,12 +9,14 @@ Little is published. The best single source, Steinway's *Technical Reference Gui
 | # | Item | Status | Finding | Sources |
 |---|---|---|---|---|
 | S1 | String plane above the key bed | found | 7⅝ in (194 mm) at about note 62 on Steinway C and D, quoted as the maker's figure; 7½ in (190.5 mm) for models up to B. Measured: Ds at about 197 mm midrange; a B 193 mm mid, 199 mm bass; a 1922 O 191 mm tenor, 198-199 mm bass. The model has 211.5 mm | C: [PTG stack], [PTG O] |
-| S2 | Strings to the wippen's centre pin | found | 4½ in (114 mm) on a D, 4¼ in on a B, stated as Steinway's factory figure | C: [PTG stack] |
-| S3 | Hammer flange's centre above the key bed | partial | 148 mm on a measured B and a Baldwin 9 ft; a 1922 O: shank centres 146 mm, wippen centres 82.6 mm above the action bed | C: [PTG stack], [PTG O] |
+| S2 | Strings to the repetition's centre pin | found, corrected | 4½ in (114 mm) on a D, 4¼ in on a B, read off an image of a factory spec sheet; measured from the strings down to the "rep center", not the wippen's centre pin as first noted (on the B: strings 193 mm, rep centre 85 mm, both above the key bed). The same poster first recalled 4½ in as a preference, so the sourcing is shaky. **Not used**; S3's pins are | C: [PTG stack] |
+| S3 | Hammer flange's and wippen flange's centres above the key bed | found | Steinway's specification, as a technician quotes it: the hammer's centre pin 146 mm, the wippen's 82.6 mm, so 63.4 mm apart (a 1922 O measured 144.7-145.0 and 80.1-80.7); a measured B and a Baldwin 9 ft 148 mm; a Baldwin's two centres 64 mm apart. Steinway "often don't follow their own specs" (a technician) | C: [PTG O], [PTG stack], [PTG spread] |
 | S4 | Blow distance | found | 1⅞ in (47.6 mm) on C and D, 1¾ in on the smaller Steinways, from the string's underside to the hammer's top (excerpt); 45-47 mm typical | B: [Steinway TRG] (excerpt); A: [Askenfelt] |
 | S5 | Key dip | found | 0.390-0.420 in (9.9-10.7 mm) on Steinway grands, 0.400 in at the factory (excerpt); the model's 10 mm (Igrec) is inside it | B: [Steinway TRG] (excerpt) |
-| S6 | The stack's relations | found | bore = string height − the hammer's centre pin height; action spread (hammer centre to wippen centre) 111.5-114 mm; wippen centre to the capstan's contact 66 mm; wippen centre to the jack's centre 99 mm; hammer centre to the molding's middle 130 mm on most Steinways | B: [Erwin]; C: [PTG Grotrian] |
-| S7 | Hammer bore | partial | 1-15/16 in (49 mm) on C and D; Steinway's standard 46 mm mid, 54 mm bass | C: [PTG stack] |
+| S6 | The stack's relations | found | bore = string height − the hammer's centre pin height; action spread, the hammer's centre pin to the wippen's, "commonly 111.5-114 mm" (Erwin does not say along the action, but the pins are about 64 mm apart up and down, so a straight-line 112 would put them only about 92 mm apart along it: the figures are surely taken along the action); Steinway's spec 4 25/64 in (111.5 mm) since 1984, 4⅜ in before; measured Steinways 112.1-113.5 mm; Yamaha 112.5, Baldwin 112.3; Igrec 112-114 mm (PIO pp. 282-283). The wippen's centre to the capstan's contact "commonly 66 mm", to the jack's centre "almost all" 99 mm; hammer centre to the molding's middle 130 mm on most Steinways | B: [Erwin]; B: [PIO]; C: [PTG Steinway spread], [PTG spread], [PTG Grotrian] |
+| S7 | Hammer bore | partial | 1-15/16 in (49.2 mm) on C and D, read off an image "to match higher strings"; 46 mm mid, 54 mm bass on a B. From S1 and S3, 194 − 146 = 48 mm | C: [PTG stack] |
+
+**Used in step 1.5a:** the strings 7⅝ in (193.7 mm) above the key bed to their underside at middle C's strike point (S1); the wippen's centre pin 63.4 mm below the hammer's (S3) and 112 mm behind it, along the action (S6: Igrec's and Erwin's lower end, Steinway's 111.5 within a millimetre); the blow 1⅞ in (S4). The hammer keeps the owner's 54 mm bore, so its centre pin is 143.1 mm above the key bed (Steinway's 146) and the wippen's 79.7 (82.6). The capstan lands about 96 mm in front of the wippen's centre pin, not Erwin's 66: where it goes is set by the key, which is step 1.5b's.
 
 ## The key and the key frame (1.5b)
 
@@ -37,7 +39,10 @@ Little is published. The best single source, Steinway's *Technical Reference Gui
 - [Steve's keytops]: Steve's Piano Service, *piano keys keytops*. https://www.stevespianoservice.com/Online-Piano-Parts-Catalog/piano-keys-keytops.htm (read 2026-12-13).
 - [WNG pins]: Wessell, Nickel & Gross, *Key pins*. https://technicians.wessellnickelandgross.com/action-parts/key-pins (read 2026-12-13).
 - [PTG stack]: PTG Pianotech forum, *Action stack height*, 2023 (forum). https://my.ptg.org/discussion/action-stack-height (read 2026-12-13).
-- [PTG O]: PTG Pianotech forum, *What's more important: correct shank/wippen centre pin distance to key bed or to bottom of string*, 2023 (forum) (read 2026-12-13).
+- [PTG O]: PTG Pianotech forum, *What's more important: correct shank/wippen center pin distance to key bed or distance to bottom of string*, 2023 (forum). https://my.ptg.org/discussion/whats-more-important-correct-shank-wippen-center-pin-distance-to-key-bed-or-distance-to-bottom-of-string (read 2026-12-13).
+- [PTG Steinway spread]: PTG Pianotech forum, *Steinway action spread*, 2024 (forum, relaying Steinway's spec sheets). https://my.ptg.org/discussion/steinway-action-spread (read 2026-12-13).
+- [PTG spread]: PTG Pianotech forum, *Action spread*, 2022 (forum). https://my.ptg.org/discussion/action-spread (read 2026-12-13).
+- [PIO]: M. Igrec, *Pianos Inside Out*, Inside Out Publishing, 2013.
 - [PTG Grotrian]: PTG Pianotech forum, *Grotrian grand regulation specifications*, 2025 (forum) (read 2026-12-13).
 - [PTG capstan]: PTG Pianotech forum, *4 mm difference in determining new capstan line*, 2023 (forum) (read 2026-12-13).
 - [PTG 1866]: PTG Pianotech forum, *1866 Steinway action geometry*, 2022 (forum) (read 2026-12-13).
