@@ -29,7 +29,7 @@ def pressed_felt(
     Source: Nocedal and Wright, "Numerical Optimization" (2006), section 3.1.
     """
     q = guess.at[-1].set(travel_m)
-    carried = jnp.zeros(model.axes.shape, dtype=q.dtype)
+    carried = jnp.zeros((*model.geometry.point_volumes.shape, 3, 3), dtype=q.dtype)
     for _ in range(200):
         gradient = np.asarray(
             drop_gradient(q, model, carried, 1.0, face_height_m), dtype=np.float64

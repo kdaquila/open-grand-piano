@@ -75,23 +75,33 @@ def test_explicit_steps_blow_up_past_the_stable_limit() -> None:
     assert not float(total_energy(state[0], state[1], model)) < 10 * start
 
 
-def test_implicit_and_explicit_steps_agree() -> None:
+@pytest.fixture(scope="module")
+def newmark_by_cg() -> State:
+    """The small wire after 20 Newmark steps of 1/20 of 400 explicit steps, solved by CG.
+
+    Both implicit tests below compare against this run, the slow part of each (about 15 s
+    of CG), so it's made once for the module (the fast bin's budget, 2026-12-13).
+    """
+    state, model = small_wire()
+    dt = 400 * stable_time_step(highest_frequency(state[0], model)) / 20
+    for _ in range(20):
+        state, _, _ = newmark_step(state, model, dt, 1e-10)
+    return state
+
+
+def test_implicit_and_explicit_steps_agree(newmark_by_cg: State) -> None:
     """Over the same 2 µs, Newmark with 20 steps and the explicit method with hundreds match."""
     state, model = small_wire()
     dt = stable_time_step(highest_frequency(state[0], model))
-    explicit_steps = 400
-    explicit = explicit_run(state, model, dt, explicit_steps)
-
-    implicit = state
-    for _ in range(20):
-        implicit, _, _ = newmark_step(implicit, model, explicit_steps * dt / 20, 1e-10)
+    explicit = explicit_run(state, model, dt, 400)
+    implicit = newmark_by_cg
 
     lift = float(jnp.max(jnp.abs(state[0][:, 2])))
     assert float(jnp.max(jnp.abs(implicit[0] - explicit[0]))) < 0.01 * lift
 
 
-def test_a_stored_factor_gives_the_same_implicit_steps() -> None:
-    """Newmark solved with one stored banded factor matches Newmark solved by CG, step by step.
+def test_a_stored_factor_gives_the_same_implicit_steps(newmark_by_cg: State) -> None:
+    """Newmark solved with one stored banded factor matches Newmark solved by CG after 20 steps.
 
     The factor is made once at the start and reused for all 20 steps (modified Newton), so
     this also checks that a factor going out of date only costs solves, not accuracy.
@@ -99,11 +109,10 @@ def test_a_stored_factor_gives_the_same_implicit_steps() -> None:
     state, model = small_wire()
     dt = 400 * stable_time_step(highest_frequency(state[0], model)) / 20
     factor = newmark_factor(state[0], model, None, dt)
-    banded, iterative = state, state
+    banded, iterative = state, newmark_by_cg
     most = 0
     for _ in range(20):
         banded, solves = newmark_banded_step(banded, model, dt, factor, 1e-10)
-        iterative, _, _ = newmark_step(iterative, model, dt, 1e-10)
         most = max(most, solves)
 
     lift = float(jnp.max(jnp.abs(state[0][:, 2])))
