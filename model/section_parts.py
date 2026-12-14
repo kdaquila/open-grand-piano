@@ -178,7 +178,7 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Middle rail of the key frame; the fulcrum the key rocks on.",
-        shapes=(Rect(261.4, 665.9, 47.5, 11.9, "maple"),),
+        shapes=(Rect(keys.BALANCE[0] - 7.1, 665.9, 47.5, 11.9, "maple"),),
         src="design",
         note=FRAME_NOTE,
     ),
@@ -198,7 +198,12 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Adjustable insert under the balance rail that lets the technician bed the key frame firmly on the key bed.",
-        shapes=(Path("M 291.1,654.0 Q 285.1,649.2 279.2,654.0 Z", "brass"),),
+        shapes=(
+            Path(
+                f"M {keys.BALANCE[0] + 22.6:.1f},654.0 Q {keys.BALANCE[0] + 16.6:.1f},649.2 {keys.BALANCE[0] + 10.7:.1f},654.0 Z",
+                "brass",
+            ),
+        ),
         src="design",
         note=FRAME_NOTE,
     ),
@@ -443,7 +448,12 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The narrow ridge the key actually rocks on at the balance point.",
-        shapes=(Path("M 276.2,677.8 Q 268.5,683.7 260.8,677.8 Z", "maple"),),
+        shapes=(
+            Path(
+                f"M {keys.BALANCE[0] + 7.7:.1f},677.8 Q {keys.BALANCE[0]:.1f},683.7 {keys.BALANCE[0] - 7.7:.1f},677.8 Z",
+                "maple",
+            ),
+        ),
     ),
     Part(
         "9A",
@@ -452,7 +462,7 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Felt strip along the balance rail that quiets the key's rocking.",
-        shapes=(Rect(276.5, 677.8, 16.6, 1.2, "felt"),),
+        shapes=(Rect(keys.BALANCE[0] + 8.0, 677.8, 16.6, 1.2, "felt"),),
         src="design",
         note="The agent's design (step 1.5b): on the balance rail behind the bearing, under the key; the prototype's hung in front of the rail.",
     ),

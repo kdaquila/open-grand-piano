@@ -259,7 +259,7 @@ def hammer_at(rig: Rig, swing: float, u: float, n: float) -> Point:
 
 def knuckle_centre(rig: Rig, swing: float) -> Point:
     s = dict(rig.v)["shankThickness"]
-    return hammer_at(rig, swing, string_path.KNUCKLE_AT, -s / 2 - string_path.KNUCKLE_DOWN)
+    return hammer_at(rig, swing, *string_path.knuckle_at(s))
 
 
 def knuckle_hits(rig: Rig, swing: float, loop: Loop) -> bool:
@@ -387,7 +387,7 @@ def make_rig(v: dict[str, float], rel: float, capstan_x: float, button_y: float,
     pivot = (g.pivot[0], g.pivot[1] + rel)
     s = v["shankThickness"]
     probe = Rig(rel, g, tuple(sorted(v.items())), pivot, (0, 0), (0, 0), 1.0, ((0, 0), 0), 0, 0, 0, 0)
-    knuckle = hammer_at(probe, g.swing, string_path.KNUCKLE_AT, -s / 2 - string_path.KNUCKLE_DOWN)
+    knuckle = hammer_at(probe, g.swing, *string_path.knuckle_at(s))
     # The cloth's top runs parallel to the shank, tangent to the knuckle from below.
     (ax, ay), (bx, by) = hammer_at(probe, g.swing, 0, 0), hammer_at(probe, g.swing, 100, 0)
     slope = (by - ay) / (bx - ax)
@@ -456,7 +456,7 @@ def jack_support(rig: Rig, wippen: float, jack: float) -> tuple[float, bool]:
     top = moved_loop(jack_top(rig), moves)
     s = resting_swing(rig, top)
     s_ = dict(rig.v)["shankThickness"]
-    c = hammer_at(rig, s, string_path.KNUCKLE_AT, -s_ / 2 - string_path.KNUCKLE_DOWN)
+    c = hammer_at(rig, s, *string_path.knuckle_at(s_))
     (fx, fy), (rx, ry) = top[3], top[2]  # its top's front and rear corners
     t = ((c[0] - fx) * (rx - fx) + (c[1] - fy) * (ry - fy)) / ((rx - fx) ** 2 + (ry - fy) ** 2)
     return s, t <= 1.0
@@ -608,6 +608,7 @@ def stack_report(rig: Rig, key_bed: float) -> list[list[object]]:
     g = rig.g
     strike = g.speaking_y(g.A[0] + v["strikePoint"]) - g.r + rig.rel  # the string's underside, keyboard frame
     wippen = pins(rig)[0]
+    contact = capstan_contact(rig)
     return [
         ["Strings' underside at the strike point, above the key bed (Steinway C, D: 193.7)", strike - key_bed, "mm"],
         ["Hammer's centre pin, above the key bed (Steinway: 146)", rig.pivot[1] - key_bed, "mm"],
@@ -618,11 +619,27 @@ def stack_report(rig: Rig, key_bed: float) -> list[list[object]]:
             math.dist(wippen, rig.pivot),
             "mm",
         ],
-        ["The wippen's centre pin to the capstan (Erwin: about 66)", wippen[0] - rig.capstan_x, "mm"],
         [
-            "Key ratio, balance to capstan over the touch point to balance (Igrec's model: 47 %)",
-            100.0 * (rig.capstan_x - BALANCE[0]) / (BALANCE[0] - KEY_FRONT - TOUCH_IN),
+            "Knuckle distance, the hammer's centre pin to the knuckle's core (Igrec's model: 16.0; Steinway: 17)",
+            math.dist(rig.pivot, rig.knuckle),
+            "mm",
+        ],
+        [
+            "The wippen's centre pin to the capstan's contact, straight, at half the dip (Igrec's model: 63; Erwin: "
+            "about 66)",
+            math.dist(wippen, contact),
+            "mm",
+        ],
+        [
+            "Key ratio, the balance point to the capstan's contact (straight, at half the dip) over the touch point "
+            "to the balance point (Igrec's model: 47 %)",
+            100.0 * math.dist(BALANCE, contact) / (BALANCE[0] - KEY_FRONT - TOUCH_IN),
             "%",
+        ],
+        [
+            "Shank stage at rest: the hammer's turn per degree of the wippen's (Igrec's model: 5.78)",
+            shank_stage(rig),
+            "to 1",
         ],
         [
             "Magic line: the capstan's contact off the line from the balance to the wippen's pin, at half the dip "
@@ -645,13 +662,26 @@ def stack_report(rig: Rig, key_bed: float) -> list[list[object]]:
     ]
 
 
+def capstan_contact(rig: Rig) -> Point:
+    """The capstan's contact with the heel felt where the key puts it at half its dip: where
+    Igrec measures the key's and the wippen's arms from, straight (Pianos Inside Out, Table 6, Eq. 41)."""
+    p = pose(rig, DIP / 2)
+    return turn((rig.capstan_x, stack(rig, (0, HEEL))[1] - HEEL_FELT), BALANCE, p.key)
+
+
+def shank_stage(rig: Rig, depth: float = 0.2) -> float:
+    """The hammer's turn per degree of the wippen's over the first `depth` mm of the key's travel: Igrec's
+    shank ratio over his cos(alpha), 3B / (3A cos alpha), 5.78 in his model (Eq. 41-42)."""
+    p = pose(rig, depth)
+    return abs((rig.g.swing - p.swing) / p.wippen)
+
+
 def magic_miss(rig: Rig) -> float:
     """How far the capstan's contact with the heel felt lies off the line from the key's balance point to the
     wippen's centre pin, at half the key's dip (Igrec's magic line, Pianos Inside Out, pp. 314, 378): mm,
     positive above it."""
     w = pins(rig)[0]
-    p = pose(rig, DIP / 2)
-    c = turn((rig.capstan_x, stack(rig, (0, HEEL))[1] - HEEL_FELT), BALANCE, p.key)
+    c = capstan_contact(rig)
     dx, dy = w[0] - BALANCE[0], w[1] - BALANCE[1]
     return ((c[1] - BALANCE[1]) * dx - (c[0] - BALANCE[0]) * dy) / math.hypot(dx, dy)
 
