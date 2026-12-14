@@ -64,6 +64,7 @@ RAIL = (44.5, 20.8)  # the rail, along the stick and high (the prototype's)
 CATCH = (29.7, 2.5, 6.0)  # the catch: along the stick, its upright's thickness, its lip over the stick (design)
 INTO_RIM = 3.0  # the bracket and the rail screwed into the outer rim's inside face (as drawn: design)
 SAMPLES = 40  # points along the folded stick checked against the rim
+SQUARE, MISS = 0.5, 1.0  # each stick, posed, within this of square to the lid (°) and of its cup (mm)
 
 # The pin's distance across the case from the spine hinges' pin, for the long stick (with its felt)
 # to meet the lid square at the long stick's angle.
@@ -172,6 +173,10 @@ def check() -> None:
     for theta in lid.ANGLES[1:]:
         if not b + CUP / 2 < cup_z(theta) < t - CUP / 2:
             raise ValueError(f"the cup for {theta:g}° isn't under the lid")
+    for s in (lid.SHORT, lid.LONG):
+        off, short_of, from_cup = fit(s)
+        if off > SQUARE or abs(short_of) > MISS or from_cup > MISS:
+            raise ValueError(f"the stick for pose {s} doesn't meet the lid square in its cup")
 
 
 def parts() -> dict[str, Part]:
