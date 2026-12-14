@@ -44,7 +44,8 @@ def record_staleness(record: DropRecord, law: FeltLaw) -> str | None:
         (
             record.law != law,
             "stale: the law differs (recorded "
-            f"{record.law or 'a law of another form, before the Kelvin–Voigt law'}, today {law})",
+            f"{record.law or 'a law of another form, before the 2026-12-14 rebuild'}, "
+            f"today {law})",
         ),
         (ran != today, f"stale: the mesh or face differs (recorded {ran}, today {today})"),
         (

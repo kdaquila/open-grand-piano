@@ -8,10 +8,9 @@ from jaxtyping import jaxtyped
 from fem_study.felt.carried_stresses import carried_stresses
 from fem_study.felt.damper_share import damper_share
 from fem_study.felt.damper_step_work import damper_step_work
+from fem_study.felt.felt_pk2_stress import felt_pk2_stress
 from fem_study.felt.felt_point_strains import felt_point_strains
-from fem_study.felt.squeeze_pk2_stress import squeeze_pk2_stress
 from fem_study.felt.step_factor import step_factor
-from fem_study.felt.stretch_tensor import stretch_tensor
 from fem_study.hammer.drop_displacements import drop_displacements
 from fem_study.hammer.drop_gradient import drop_gradient
 from fem_study.hammer.drop_integrator_loss import drop_integrator_loss
@@ -46,7 +45,7 @@ def drop_advance(
     the uninterrupted one would. The step is Chung and Hulbert's generalized-α with
     spectral radius ρ∞ (stepping/generalized_alpha_weights.py), minimised by Newton's
     method (drop_step.py, which returns None if it doesn't converge). The felt's damper
-    starts from the step's squeeze stress (felt/carried_stresses.py) and is updated once
+    starts from the step's spring stress (felt/carried_stresses.py) and is updated once
     the step converges; the work it takes (felt/damper_step_work.py) and the energy the
     integrator removes (drop_integrator_loss.py) are added to the losses. The face's
     force (N) and the losses are the whole hammer's, 4× the quarter's. The let-go count
@@ -60,7 +59,7 @@ def drop_advance(
     weights = generalized_alpha_weights(spectral_radius)
     inertia = alpha_inertia(masses, weights, dt)
     q, v, a, pulls = state.q_m, state.v_m_per_s, state.a_m_per_s2, state.pulls_n
-    carried = carried_stresses(state.squeeze_pa, share)
+    carried = carried_stresses(state.spring_pa, share)
     predicted = alpha_predictor(q, v, a, weights, dt)
     target = alpha_target(predicted, a, pulls, masses, inertia, weights)
     step = drop_step(target, inertia, model, carried, step_factor(share), face, 1e-7)
@@ -74,9 +73,8 @@ def drop_advance(
     loss += drop_integrator_loss(masses, v, new_v, new_q - q, pulls, new_pulls)
     u = drop_displacements(jnp.asarray(new_q), model)
     strains = felt_point_strains(u, model.geometry)
-    eye = jnp.eye(3, dtype=strains.dtype)
-    squeeze = squeeze_pk2_stress(stretch_tensor(eye + 2 * strains), law)
-    damper = share * (state.squeeze_pa - squeeze)
+    spring = felt_pk2_stress(strains, law)
+    damper = share * (spring - state.spring_pa)
     volumes = model.geometry.point_volumes
     work = damper_step_work(state.strains, strains, state.damper_pa, damper, volumes)
     felt_loss = state.felt_loss_j + 4 * work
@@ -91,7 +89,7 @@ def drop_advance(
         a_m_per_s2=new_a,
         pulls_n=new_pulls,
         strains=strains,
-        squeeze_pa=squeeze,
+        spring_pa=spring,
         damper_pa=damper,
         integrator_loss_j=loss,
         felt_loss_j=felt_loss,

@@ -30,7 +30,7 @@ def save_drop_checkpoint(path: Path, checkpoint: DropCheckpoint) -> None:
             a_m_per_s2=state.a_m_per_s2,
             pulls_n=state.pulls_n,
             strains=np.asarray(state.strains),
-            squeeze_pa=np.asarray(state.squeeze_pa),
+            spring_pa=np.asarray(state.spring_pa),
             damper_pa=np.asarray(state.damper_pa),
             integrator_loss_j=np.float64(state.integrator_loss_j),
             felt_loss_j=np.float64(state.felt_loss_j),

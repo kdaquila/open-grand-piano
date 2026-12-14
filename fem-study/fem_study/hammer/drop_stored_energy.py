@@ -15,10 +15,10 @@ def drop_stored_energy(
 ) -> float:
     """The energy the whole hammer's felt and the face's contact spring hold, in joules.
 
-    4 · [Σ_points (ψ + the rate-free springs)·V + Σ_surface ½·k·A·g²]: drop_energy.py
+    4 · [Σ_points W·V + Σ_surface ½·k·A·g²]: drop_energy.py
     with no carried stress and the step factor 1, so only the springs count: the felt's
     damper stores nothing (types/drop_step_report.py).
     """
-    carried = jnp.zeros_like(model.axes)
+    carried = jnp.zeros((*model.geometry.point_volumes.shape, 3, 3))
     stored = drop_energy(jnp.asarray(unknowns), model, carried, 1.0, face_height_m)
     return 4 * float(stored)

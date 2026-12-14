@@ -13,7 +13,7 @@ class DropState:
     One step (drop_advance.py) takes a DropState to the next, so a drop can be saved at any
     step and resumed from it exactly (felt_gate/save_drop_checkpoint.py). It holds the
     quarter hammer's unknowns and the felt's carried state at every integration point;
-    the strains and squeeze stress follow from q, but are kept so a resumed step starts
+    the strains and spring stress follow from q, but are kept so a resumed step starts
     from exactly the same numbers. The losses are the whole hammer's.
     """
 
@@ -27,11 +27,11 @@ class DropState:
     a_m_per_s2: Float[np.ndarray, " unknowns"]
     # ∂Π/∂q at this step, in newtons: generalized-α weights the forces between steps.
     pulls_n: Float[np.ndarray, " unknowns"]
-    # The felt's Green strains at each integration point, its squeeze stress Sₙ (the
-    # spring's second Piola–Kirchhoff stress, Pa) and its damper's stress (Pa): the only
-    # memory the Kelvin–Voigt law carries (felt/carried_stresses.py).
+    # The felt's Green strains at each integration point, its spring stress Sₙ (the
+    # spring's second Piola–Kirchhoff stress, tension positive, Pa) and its damper's
+    # stress (Pa): the only memory the Kelvin–Voigt law carries (felt/carried_stresses.py).
     strains: Float[Array, "elements points 3 3"]
-    squeeze_pa: Float[Array, "elements points 3 3"]
+    spring_pa: Float[Array, "elements points 3 3"]
     damper_pa: Float[Array, "elements points 3 3"]
     # The energy the integrator and the felt's damper have taken so far, in joules.
     integrator_loss_j: float

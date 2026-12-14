@@ -14,7 +14,6 @@ def felt_element_stiffnesses(
     displacements_m: Float[Array, "elements 27 3"],
     shape_gradients: Float[Array, "elements points 27 3"],
     point_volumes: Float[Array, "elements points"],
-    axes: Float[Array, "elements points 3 3"],
     carried_pa: Float[Array, "elements points 3 3"],
     law: FeltLaw,
     factor: float,
@@ -25,9 +24,9 @@ def felt_element_stiffnesses(
     node by node, x, y, z within each node, as statics/element_stiffnesses.py does for steel.
     """
     curvature = jax.hessian(
-        lambda flat, gradients, volumes, point_axes, carried: felt_element_energy(
-            flat.reshape(27, 3), gradients, volumes, point_axes, carried, law, factor
+        lambda flat, gradients, volumes, carried: felt_element_energy(
+            flat.reshape(27, 3), gradients, volumes, carried, law, factor
         )
     )
     flat = displacements_m.reshape(-1, 81)
-    return jax.vmap(curvature)(flat, shape_gradients, point_volumes, axes, carried_pa)
+    return jax.vmap(curvature)(flat, shape_gradients, point_volumes, carried_pa)

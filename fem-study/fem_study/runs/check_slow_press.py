@@ -1,12 +1,13 @@
 import time
-from dataclasses import replace
 
 import jax
 import numpy as np
 
+from fem_study.felt.felt_law_text import felt_law_text
+from fem_study.felt_gate.gate_drop_settings import WIRE_STIFFENING
+from fem_study.felt_gate.gate_felt_law import gate_felt_law
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.press_curve import press_curve
-from fem_study.hammer.stulov_instant_law import stulov_instant_law
 from fem_study.materials import middle_c_hammer as hammer
 
 # The head travels pressed, in metres: past Stulov's deepest squeeze at 0.69 m/s with his
@@ -21,24 +22,24 @@ PENALTY_PA_PER_M: float = 1e14
 
 
 def check_slow_press() -> None:
-    """Press the meshed middle C felt slowly with Stulov's law mapped onto it, and compare.
+    """Press the meshed middle C felt slowly into the flat face with the gate's law, on two meshes.
 
-    The felt law is mapped from Stulov's key 40 hammer by the column estimate
-    (hammer/winkler_instant_modulus.py): n = p - 1/2, E_d from F₀. Pressed with its spring
-    at E_d (hammer/stulov_instant_law.py), the felt gives Stulov's instant curve, which
-    should follow Stulov's F₀·uᵖ with u in mm. Prints, for each mesh, the force, its ratio
-    to Stulov's, the local exponent d ln F / d ln u (p if the estimate holds), the deepest
-    overlap into the face and the time taken; then, on the coarse mesh at 0.46 mm, how much
-    the force moves when the unsourced moduli (shear, tension, E₀) are scaled by 1/5 and 5.
+    Prints, for each mesh, the force, its ratio to Stulov's relaxed curve raised by the
+    gate's wire stiffening (F₀·uᵖ·(1 - ε)·WIRE_STIFFENING, u in mm: what the old column
+    law was mapped from, felt_gate/gate_column_law.py), the local exponent d ln F / d ln u,
+    the deepest overlap into the face and the time taken. Since the rebuild of 2026-12-14
+    the law is isotropic and stiffens sideways with the squeeze, so the flat face's force
+    is expected above the column estimate; session 2 of the rebuild fits to the drop
+    instead. The 2026-12-13 numbers in the plan came from the old law (git history).
     Run from fem-study/: uv run python -m fem_study.runs.check_slow_press
     """
     jax.config.update("jax_enable_x64", True)
     p, f0 = hammer.STULOV_EXPONENT, hammer.STULOV_STIFFNESS_N_PER_MM_P
     radius = hammer.HEAD_THICKNESS_M / 2 + hammer.FELT_THICKNESS_M
-    law = stulov_instant_law()
-    n, e_d = law.exponent, law.relaxed_modulus_pa
-    print(f"mapped law at its instant modulus: n = {n:.2f}, E_d = {e_d:.3e} Pa")
-    stulov = f0 * (TRAVELS_M * 1e3) ** p
+    law = gate_felt_law()
+    print(f"the gate's law: {felt_law_text(law)}")
+    reference = f0 * (TRAVELS_M * 1e3) ** p * (1 - hammer.STULOV_HEREDITARY_AMPLITUDE)
+    reference = reference * WIRE_STIFFENING
     for counts in MESHES:
         model = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *counts, 1.0, PENALTY_PA_PER_M, 0.0)
         start = time.perf_counter()
@@ -46,24 +47,11 @@ def check_slow_press() -> None:
         took = time.perf_counter() - start
         slopes = np.gradient(np.log(forces), np.log(TRAVELS_M))
         print(f"mesh {counts}, {model.masses_kg.shape[0]} unknowns, {took:.1f} s")
-        print("  travel mm   force N   / Stulov   exponent   overlap um")
+        print("  travel mm   force N   / column   exponent   overlap um")
         for u, f, ratio, slope, gap in zip(
-            TRAVELS_M, forces, forces / stulov, slopes, overlaps, strict=True
+            TRAVELS_M, forces, forces / reference, slopes, overlaps, strict=True
         ):
             print(f"  {u * 1e3:9.3f} {f:9.2f} {ratio:9.3f} {slope:10.2f} {gap * 1e6:12.3f}")
-    deep = np.array([0.46e-3])
-    base = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *MESHES[0], 1.0, PENALTY_PA_PER_M, 0.0)
-    reference = press_curve(base, deep, radius, 1e-6)[0][0]
-    print(f"sensitivity at 0.46 mm, coarse mesh (force {reference:.2f} N):")
-    for name in ("shear_modulus_pa", "tension_modulus_pa", "base_modulus_pa"):
-        for scale in (0.2, 5.0):
-            varied = replace(law, **{name: getattr(law, name) * scale})
-            model = middle_c_drop_model(
-                varied, hammer.STULOV_MASS_KG, *MESHES[0], 1.0, PENALTY_PA_PER_M, 0.0
-            )
-            force = press_curve(model, deep, radius, 1e-6)[0][0]
-            print(f"  {name} x{scale}: {force:.2f} N ({100 * (force / reference - 1):+.2f}%)")
-    print(f"(Stulov's instant force at 0.46 mm: {f0 * 0.46**p:.2f} N)")
 
 
 if __name__ == "__main__":

@@ -12,9 +12,9 @@ from fem_study.hammer.face_force import face_force
 from fem_study.hammer.face_overlaps import face_overlaps
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.surface_points import surface_points
-from fem_study.materials import hammer_felt as felt
 
-LAW = FeltLaw(1.6e13, 3.8, 3.2e7, felt.TENSION_MODULUS_PA, felt.SHEAR_MODULUS_PA, 6e5)
+# A law with every term on, the Poisson lever included, near the gate's fitted k and m.
+LAW = FeltLaw(2e11, 3.5, 0.05, 0.005, 6e5, 0.2, 2.9e-4)
 FACE_M = 14.25e-3
 
 
@@ -27,7 +27,7 @@ def pressed_state(radius_m: float) -> tuple:
     lift = np.zeros(size)
     lift[z_slots[z_slots < size]] = 0.3e-3
     q = jnp.asarray(lift + rng.normal(0.0, 2e-5, size))
-    carried = jnp.zeros(model.axes.shape)
+    carried = jnp.zeros((*model.geometry.point_volumes.shape, 3, 3))
     return model, q, carried
 
 

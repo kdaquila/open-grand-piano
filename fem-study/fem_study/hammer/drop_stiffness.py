@@ -36,7 +36,6 @@ def drop_stiffness(
         u[elements],
         model.geometry.shape_gradients,
         model.geometry.point_volumes,
-        model.axes,
         carried_pa,
         model.law,
         factor,

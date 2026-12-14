@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from fem_study.felt_gate.drop_scores import drop_scores
+from fem_study.felt_gate.gate_column_law import gate_column_law
 from fem_study.felt_gate.gate_drop_settings import (
     MESH,
     PENALTY_PA_PER_M,
@@ -25,7 +26,6 @@ from fem_study.felt_gate.scorecard_text import scorecard_text
 from fem_study.felt_gate.strike_ramp_stress import strike_ramp_stress
 from fem_study.felt_gate.types.drop_record import DropRecord
 from fem_study.hammer.stulov_hammer_drop import stulov_hammer_drop
-from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
 from fem_study.hammer.types.stulov_hammer import StulovHammer
 from fem_study.materials import middle_c_hammer as h
 from fem_study.materials.middle_c_hammer import STULOV_DEVICE_MASS_KG
@@ -42,12 +42,17 @@ def test_stulovs_drop_gives_the_requirements_pages_targets() -> None:
 
 
 def test_the_strike_ramp_reproduces_h2s_numbers() -> None:
-    """The mapped law gives 2.95 MPa through the ramp, felt pads 0.0002–0.03 MPa (H2).
+    """The gate's law gives the old column law's 14.2 MPa through the ramp, pads 0.0002–0.03 (H2).
 
-    2.95 MPa is the hereditary law's value; its Kelvin–Voigt limit gives the same.
+    The rebuilt law's k and m were fitted to the old gate law's slow squeeze and its damper
+    time is the old η/E_r, so through the same squeeze (E_r·cⁿ + η·n·cⁿ/T + E₀·c) it lands
+    within the fit's 3%.
     """
-    ours = ramp_stress(stulov_mapped_law(), 0.05, 0.85e-3)
-    assert ours == pytest.approx(2.95e6, rel=0.01)
+    column = gate_column_law()
+    c, n, duration = 0.05, column.exponent, 0.85e-3
+    old = column.relaxed_modulus_pa * c**n + column.viscosity_pa_s * n * c**n / duration
+    ours = ramp_stress(gate_felt_law(), c, duration)
+    assert ours == pytest.approx(old + 0.6e6 * c, rel=0.03)
     assert strike_ramp_stress(5e6, 2.5, 0.99, 20e-6, 0.05, 0.85e-3) == pytest.approx(
         0.000185e6, rel=0.01
     )
@@ -134,7 +139,7 @@ def test_a_record_with_another_law_or_no_let_go_is_named_stale(tmp_path: Path) -
     reason = record_staleness(record, gate_felt_law())
     assert reason is not None and "didn't let go" in reason
     finished = dataclasses.replace(record, end="let go")
-    softer = dataclasses.replace(gate_felt_law(), relaxed_modulus_pa=1.0)
+    softer = dataclasses.replace(gate_felt_law(), power_modulus_pa=1.0)
     other = record_staleness(finished, softer)
     assert other is not None and "law differs" in other
     text = scorecard_text("t", material_scores(gate_felt_law(), 1000.0), reason)

@@ -4,7 +4,6 @@ from beartype import beartype
 from jaxtyping import jaxtyped
 
 from fem_study.felt.types.felt_law import FeltLaw
-from fem_study.hammer.felt_point_axes import felt_point_axes
 from fem_study.hammer.outer_face_areas import outer_face_areas
 from fem_study.hammer.types.drop_model import DropModel
 from fem_study.mesh.types.wire_mesh import WireMesh
@@ -57,7 +56,6 @@ def drop_model(
     touching = np.flatnonzero((areas > 0) & (z > 0))
     return DropModel(
         geometry=reference_geometry(mesh),
-        axes=jnp.asarray(felt_point_axes(mesh)),
         slots=jnp.asarray(slots),
         masses_kg=jnp.asarray(unknown_masses),
         contact_nodes=jnp.asarray(touching),

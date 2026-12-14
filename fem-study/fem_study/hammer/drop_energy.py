@@ -31,7 +31,7 @@ def drop_energy(
     stands in for the mirror half of the felt (mirror_overlaps.py).
     """
     u = drop_displacements(unknowns, model)
-    felt = felt_step_energy(u, model.geometry, model.axes, carried_pa, model.law, factor)
+    felt = felt_step_energy(u, model.geometry, carried_pa, model.law, factor)
     points = surface_points(u, model)
     overlap = face_overlaps(points, face_height_m, model.face_radius_m)
     mirror = mirror_overlaps(points)

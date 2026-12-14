@@ -1,9 +1,12 @@
+import jax.numpy as jnp
 from beartype import beartype
 from jaxtyping import jaxtyped
 
 from fem_study.felt.damper_share import damper_share
 from fem_study.felt.step_factor import step_factor
 from fem_study.felt.types.felt_law import FeltLaw
+from fem_study.felt.uniaxial_squeeze_stress import uniaxial_squeeze_stress
+from fem_study.felt.uniaxial_squeeze_tangent import uniaxial_squeeze_tangent
 from fem_study.felt_gate.gate_drop_settings import (
     BOUND_STRAIN,
     DENSITY_BAND_KG_PER_M3,
@@ -24,23 +27,24 @@ from fem_study.felt_gate.types.score_line import ScoreLine
 def material_scores(law: FeltLaw, density_kg_per_m3: float) -> list[ScoreLine]:
     """The lines read from the law alone, no drop needed: H4 gated, H1–H3 shown.
 
-    At 5% strain (about the crown's squeeze at the gate's peak): H1, the slow-press stress
-    E_r·εⁿ; H2, the stress after a strike-rate squeeze to 5% over 0.85 ms (ramp_stress.py),
+    At 5% strain (about the crown's squeeze at the gate's peak), squeezed along one axis
+    with free sides: H1, the slow-press nominal stress (felt/uniaxial_squeeze_stress.py);
+    H2, the stress after a strike-rate squeeze to 5% over 0.85 ms (ramp_stress.py),
     against felt pads' law (E_d 5–60 MPa, p 1.5–2.5, γ 0.99, τ₀ 20 µs; Kartofelev and
     Stulov 2014) put through the same squeeze (strike_ramp_stress.py), 10× either way;
-    H3, the relaxed tangent n·E_r·εⁿ⁻¹ against soft maple across the grain: the
-    material's own stiffness (the owner's choice, 2026-12-13). The Kelvin–Voigt law has
-    no instant modulus (a sudden squeeze meets unbounded stress), and the step tangent
-    a·n·E_r·εⁿ⁻¹ the solver steps through grows as 1/Δt (a = 1 + η/(E_r·Δt),
+    H3, the slow tangent dσ/dc (felt/uniaxial_squeeze_tangent.py) against soft maple across
+    the grain: the material's own stiffness (the owner's choice, 2026-12-13). The
+    Kelvin–Voigt law has no instant modulus (a sudden squeeze meets unbounded stress), and
+    the step tangent a·dσ/dc the solver steps through grows as 1/Δt (a = 1 + τ_d/Δt,
     felt/step_factor.py), so it is shown in the line's note, as the solver's cost.
     H4: the density, and the whole head's mass.
     """
-    e, n = BOUND_STRAIN, law.exponent
-    slow = law.relaxed_modulus_pa * e**n
+    e = BOUND_STRAIN
+    slow = float(uniaxial_squeeze_stress(jnp.asarray(e), law))
     ramp = ramp_stress(law, e, STRIKE_RAMP_S)
     pads_low = strike_ramp_stress(5e6, 2.5, 0.99, 20e-6, e, STRIKE_RAMP_S)
     pads_high = strike_ramp_stress(60e6, 1.5, 0.99, 20e-6, e, STRIKE_RAMP_S)
-    tangent = n * law.relaxed_modulus_pa * e ** (n - 1)
+    tangent = uniaxial_squeeze_tangent(e, law)
     step_tangent = step_factor(damper_share(law, TIME_STEP_S)) * tangent
     mpa = 1e-6
     low_head, high_head = HEAD_MASS_BAND_KG

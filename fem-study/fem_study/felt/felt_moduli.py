@@ -12,7 +12,6 @@ from fem_study.felt.types.felt_law import FeltLaw
 @jaxtyped(typechecker=beartype)
 def felt_moduli(
     deformation: Float[Array, "3 3"],
-    axes: Float[Array, "3 3"],
     carried_pa: Float[Array, "3 3"],
     law: FeltLaw,
     factor: float,
@@ -25,7 +24,5 @@ def felt_moduli(
     the felt in every direction is read off it (weakest_wave_stiffness.py).
     Source: Bonet and Wood (2008), section 6.6, for tangent moduli in F.
     """
-    flat = jax.hessian(deformation_energy_density)(
-        deformation.ravel(), axes, carried_pa, law, factor
-    )
+    flat = jax.hessian(deformation_energy_density)(deformation.ravel(), carried_pa, law, factor)
     return flat.reshape(3, 3, 3, 3)

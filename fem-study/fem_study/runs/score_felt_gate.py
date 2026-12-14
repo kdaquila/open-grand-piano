@@ -3,6 +3,7 @@ from pathlib import Path
 
 import jax
 
+from fem_study.felt.felt_law_text import felt_law_text
 from fem_study.felt_gate.drop_scores import drop_scores
 from fem_study.felt_gate.gate_drop_settings import GATE_RECORD_PATH
 from fem_study.felt_gate.gate_felt_law import gate_felt_law
@@ -38,8 +39,7 @@ def score_felt_gate(record_path: Path, presses: bool) -> None:
         lines.append(score_line("R4 wire over flat", ratio, "", None, (0.9, 1.0), False, note))
     title = (
         f"Felt gate scorecard: {record_path.name}\n"
-        f"E_r {scored.relaxed_modulus_pa:.4g} Pa, η {scored.viscosity_pa_s:.4g} Pa·s, "
-        f"n {scored.exponent}, "
+        f"{felt_law_text(scored)}, "
         f"{record.unknowns} unknowns, {record.velocity_m_per_s} m/s, "
         f"{record.hammer_mass_kg * 1e3:g} g, commit {record.commit[:12]}"
     )

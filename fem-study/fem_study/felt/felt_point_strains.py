@@ -12,8 +12,8 @@ def felt_point_strains(
 ) -> Float[Array, "elements points 3 3"]:
     """The felt's Green–Lagrange strain E at every Gauss point (no unit).
 
-    Used after each time step converges: for the squeeze stress the next step's damper
-    starts from (squeeze_pk2_stress.py, carried_stresses.py) and for the damper's work
+    Used after each time step converges: for the spring's stress the next step's damper
+    starts from (felt_pk2_stress.py, carried_stresses.py) and for the damper's work
     over the step (damper_step_work.py).
     """
     return green_lagrange_strain(displacement_gradients(displacements_m, geometry))

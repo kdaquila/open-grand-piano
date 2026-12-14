@@ -38,7 +38,7 @@ def awkward_state(step: int) -> DropState:
         a_m_per_s2=rng.normal(size=7) * 1e5,
         pulls_n=rng.normal(size=7),
         strains=jnp.asarray(rng.normal(size=felt) * 1e-2),
-        squeeze_pa=jnp.asarray(rng.normal(size=felt) * 1e7),
+        spring_pa=jnp.asarray(rng.normal(size=felt) * 1e7),
         damper_pa=jnp.asarray(rng.normal(size=felt) * 1e6),
         integrator_loss_j=1e-7 / 3,
         felt_loss_j=0.026 / 7,

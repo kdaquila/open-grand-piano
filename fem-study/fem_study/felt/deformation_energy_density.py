@@ -9,7 +9,6 @@ from fem_study.felt.types.felt_law import FeltLaw
 @jaxtyped(typechecker=beartype)
 def deformation_energy_density(
     deformation_entries: Float[Array, "9"],
-    axes: Float[Array, "3 3"],
     carried_pa: Float[Array, "3 3"],
     law: FeltLaw,
     factor: float,
@@ -23,4 +22,4 @@ def deformation_energy_density(
     deformation = deformation_entries.reshape(3, 3)
     eye = jnp.eye(3, dtype=deformation.dtype)
     strains = 0.5 * (deformation.T @ deformation - eye)
-    return step_energy_density(strains, axes, carried_pa, law, factor)
+    return step_energy_density(strains, carried_pa, law, factor)

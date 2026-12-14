@@ -13,6 +13,13 @@ VELOCITY_M_PER_S: float = 1.3
 # against a wire starts about as stiff as the mapped law against the flat face.
 WIRE_STIFFENING: float = 1 / 0.209
 
+# The felt law's k (Pa) and m (felt/types/felt_law.py), pinned by data: first fitted so the
+# felt's free-sided slow squeeze follows the old gate law's (the mapped law × WIRE_STIFFENING,
+# gate_column_law.py) over 2–15%, by runs/fit_uniaxial_squeeze.py (worst misfit 3.1%). The
+# fit to Stulov's drop on the 1 mm wire replaces them (the plan, session 2 of the rebuild).
+POWER_MODULUS_PA: float = 2.017e11
+POWER_EXPONENT: float = 3.476
+
 # The wire: a rigid 1 mm rod, as Stulov's thinnest dummy and middle C's 1.006 mm string.
 WIRE_RADIUS_M: float = 0.5e-3
 

@@ -6,6 +6,7 @@ import sys
 import jax
 import numpy as np
 
+from fem_study.felt.felt_law_text import felt_law_text
 from fem_study.felt_gate.gate_drop_checkpoint import gate_drop_checkpoint
 from fem_study.felt_gate.gate_drop_diagnosis import gate_drop_diagnosis
 from fem_study.felt_gate.gate_drop_hook import gate_drop_hook
@@ -87,8 +88,7 @@ def felt_gate_drop(options: GateDropOptions) -> None:
         start = gate_drop_resume(record, settings, commit)
         print(f"resuming from step {start.step} ({start.time_s * 1e3:.3f} ms)", flush=True)
     print(
-        f"{masses.shape[0]} unknowns; E_r {law.relaxed_modulus_pa:.4g} Pa, "
-        f"η {law.viscosity_pa_s:.4g} Pa·s",
+        f"{masses.shape[0]} unknowns; {felt_law_text(law)}",
         flush=True,
     )
     print(f"arrival {arrival * 1e3:.2f} mJ; Stulov's peak {stulov_peak:.1f} N", flush=True)

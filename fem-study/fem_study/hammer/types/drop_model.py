@@ -13,7 +13,6 @@ from fem_study.solid.types.reference_geometry import ReferenceGeometry
     jax.tree_util.register_dataclass,
     data_fields=[
         "geometry",
-        "axes",
         "slots",
         "masses_kg",
         "contact_nodes",
@@ -36,8 +35,6 @@ class DropModel:
     """
 
     geometry: ReferenceGeometry
-    # The felt's own axes at every Gauss point (felt_point_axes.py).
-    axes: Float[Array, "elements points 3 3"]
     # Where each node's displacement comes from in the extended unknowns.
     slots: Int[Array, "nodes 3"]
     # The mass behind each unknown, in kg; the head's own share sits on w.

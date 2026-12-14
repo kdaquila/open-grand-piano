@@ -25,7 +25,7 @@ def load_drop_checkpoint(path: Path) -> DropCheckpoint:
             a_m_per_s2=np.array(data["a_m_per_s2"]),
             pulls_n=np.array(data["pulls_n"]),
             strains=jnp.asarray(data["strains"]),
-            squeeze_pa=jnp.asarray(data["squeeze_pa"]),
+            spring_pa=jnp.asarray(data["spring_pa"]),
             damper_pa=jnp.asarray(data["damper_pa"]),
             integrator_loss_j=float(data["integrator_loss_j"]),
             felt_loss_j=float(data["felt_loss_j"]),
