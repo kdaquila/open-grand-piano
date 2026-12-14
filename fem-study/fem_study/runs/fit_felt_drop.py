@@ -43,14 +43,9 @@ def fit_felt_drop() -> None:
     )
     drops: list[tuple[np.ndarray, np.ndarray]] = []
 
-    def evaluate(x: np.ndarray, label: str) -> np.ndarray:
-        """One drop at x (fit_evaluation.py), kept with its misses."""
-        misses = fit_evaluation(x, target, len(drops) + 1, label)
-        drops.append((x, misses))
-        return misses
-
     x = fit_variables(gate_felt_law())
-    r = evaluate(x, "start")
+    r = fit_evaluation(x, target, 1, "start")
+    drops.append((x, r))
     reason = None
     if np.max(np.abs(r)) <= 1:
         reason = "done: every miss inside Stulov's accuracy"
@@ -58,7 +53,9 @@ def fit_felt_drop() -> None:
     for i in range(3) if reason is None else ():
         h = np.zeros(3)
         h[i] = FIT_DIFFERENCE_STEPS[i]
-        jacobian[:, i] = (evaluate(x + h, f"difference {i}") - r) / h[i]
+        nudged = fit_evaluation(x + h, target, len(drops) + 1, f"difference {i}")
+        drops.append((x + h, nudged))
+        jacobian[:, i] = (nudged - r) / h[i]
     cut_before = False
     while reason is None:
         best = min(drops, key=lambda d: float(np.max(np.abs(d[1]))))
@@ -71,14 +68,16 @@ def fit_felt_drop() -> None:
             reason = "the box cut two steps running: the fit wants to leave the admitted box"
             break
         cut_before = cut
-        tried = evaluate(trial, "step")
+        tried = fit_evaluation(trial, target, len(drops) + 1, "step")
+        drops.append((trial, tried))
         jacobian = broyden_update(jacobian, trial - x, tried - r)
         if np.max(np.abs(tried)) <= 1:
             reason = "done: every miss inside Stulov's accuracy"
             break
         if np.max(np.abs(tried)) > np.max(np.abs(r)) and len(drops) < FIT_MAX_DROPS:
             half = x + (trial - x) / 2
-            halved = evaluate(half, "halved step")
+            halved = fit_evaluation(half, target, len(drops) + 1, "halved step")
+            drops.append((half, halved))
             jacobian = broyden_update(jacobian, half - x, halved - r)
             tried = halved if np.max(np.abs(halved)) < np.max(np.abs(tried)) else tried
             if np.max(np.abs(halved)) <= 1:
