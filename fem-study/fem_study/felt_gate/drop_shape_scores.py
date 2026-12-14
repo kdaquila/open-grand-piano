@@ -23,13 +23,14 @@ def drop_shape_scores(record: DropRecord) -> list[ScoreLine]:
     the energy the time integrator took, over the arrival energy (drop_integrator_loss.py),
     the felt damper's (felt/damper_step_work.py), and what the balance leaves unaccounted:
     arrival - (kinetic + stored + the two losses) at the end, the trapezoid's error on the
-    felt's spring, which should be tiny.
+    felt's spring, which should be tiny. Records made with the old hereditary law kept no
+    felt loss, so those two lines are left out for them.
     """
     u, f = record.travels_m, record.forces_n
     arrival = record.arrival_j
     felt_loss = float(record.felt_loss_j[-1])
     left = arrival - float(record.total_j[-1]) - felt_loss - float(record.integrator_loss_j[-1])
-    return [
+    lines = [
         score_line(
             "exponent p, 10–50%",
             rising_exponent(u, f, 0.1, 0.5),
@@ -75,6 +76,11 @@ def drop_shape_scores(record: DropRecord) -> list[ScoreLine]:
             False,
             f"of the arrival energy, taken by generalized-α (ρ∞ {record.spectral_radius:g})",
         ),
+    ]
+    if record.law is None:
+        return lines
+    return [
+        *lines,
         score_line(
             "felt's loss",
             100 * felt_loss / arrival,
