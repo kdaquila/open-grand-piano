@@ -10,7 +10,7 @@ The felt matters to the sound only through what it does to the string. This page
 3. **Trends:** directions and signs that real hammers show, with no exact number.
 4. **Sound-facing checks:** what the string should show in the strike runs.
 
-**How each row was read:** *primary* (the source itself), *figure* (read by eye from a figure in the source), *secondary* (another source's citation of it), *excerpt* (a search excerpt or an abstract), *ours* (our own estimate or calculation). Rows marked "(agent)" were read by a research subagent and not rechecked by hand; the KTH lecture rows were rechecked by a second fetch. **Status** is today's model: the mapped law (n = 3.8, E_d = 1.60e13 Pa) and its wire-stiffened start (E_d × 4.8).
+**How each row was read:** *primary* (the source itself), *figure* (read by eye from a figure in the source), *secondary* (another source's citation of it), *excerpt* (a search excerpt or an abstract), *ours* (our own estimate or calculation). Rows marked "(agent)" were read by a research subagent and not rechecked by hand; the KTH lecture rows were rechecked by a second fetch. **Status** is today's model: the mapped law (n = 3.8, E_d = 1.60e13 Pa) and its wire-stiffened start (E_d × 4.8). The owner chose to replace it with a nonlinear Kelvin–Voigt law, Stulov's in the limit τ₀ → 0 (decision of 2026-12-13, being built); the statuses are updated once it is admitted.
 
 ## 1. Hard bounds
 
@@ -67,7 +67,7 @@ The gate only rules out a hammer that is grossly wrong or out of range, judged o
 **One meshed drop:**
 - 1.3 m/s with 36 g, against the rigid 1 mm wire.
 - The 6281-unknown graded mesh, (8, 2, 4, 6) with a width grading of 2.
-- 5 µs steps, about 1.3 hours.
+- 5 µs steps by generalized-α at ρ∞ = 0.8, which damps the lightest felt nodes' MHz ringing that average acceleration kept alive (decided 2026-12-13; [the plan](fem-study-plan.md)'s decisions). The medium mesh now drops in about 90 s; the gate mesh's time is to be measured (once estimated at 1.3 hours).
 - No stand-in, no speed-up work, no coarser mesh.
 
 **Run once, score many times:**
@@ -86,7 +86,7 @@ The gate only rules out a hammer that is grossly wrong or out of range, judged o
 **The hammer's energy** (decided 2026-12-13): the felt's memory makes its stored energy ambiguous, since its stress is (1 − γ)·q + H, a relaxed spring plus a remembered stress fading over τ₀. The record carries two bounds on the true total: the **relaxed energy** (kinetic + contact + (1 − γ)·ψ + the rate-free springs), a lower bound because the fading part's energy is never negative, and the **instant energy** (the same with the whole ψ), an upper bound. The stop rule and the gate's energy metric use the relaxed energy, which can't raise a false alarm; the instant energy is context, showing how much sits in the memory. A stored-energy function for Stulov's law in Simo's form exists only for special cases, so the energy is bounded, not pinned down.
 
 **Live reporting:** the owner can watch the run as it goes.
-- The record is appended and flushed as the drop steps, not written at the end, so a partial record is always readable. It is JSON Lines: a header (the law, the mesh, the step, speed and mass, the arrival energy, Stulov's peak, the git commit), one line per step (time, travel, speed, force, kinetic, relaxed and instant energy, Newton updates, wall time) and a last line saying how it ended. A run writes to `fem-study/results/` (git-ignored); only a drop that ends by letting go is copied to `fem-study/records/`, the gate's committed record. The felt tests call a record stale when its law or mesh differs from today's.
+- The record is appended and flushed as the drop steps, not written at the end, so a partial record is always readable. It is JSON Lines: a header (the law, the mesh, the step and its ρ∞, speed and mass, the arrival energy, Stulov's peak, the git commit), one line per step (time, travel, speed, force, kinetic, relaxed and instant energy, Newton updates, wall time, the contact's deepest overlap and symmetry crossing, and the integrator's loss so far) and a last line saying how it ended. A run writes to `fem-study/results/` (git-ignored); only a drop that ends by letting go is copied to `fem-study/records/`, the gate's committed record. The felt tests call a record stale when its law or mesh differs from today's.
 - A viewer reads the partial record and redraws on refresh: force against time, force against compression, energy, Newton iterations and seconds per step.
 - The viewer is a local web page (decided 2026-12-13): `uv run python -m fem_study.runs.view_felt_gate`, from `fem-study/`, serves it on http://127.0.0.1:8765/ (read-only, this machine only). It polls the records every few seconds, overlays any of them (the live run, the gate's record, earlier tries kept in `results/` under their start times) against Stulov's drop at the record's speed and mass with the gate's bands shaded, and shows each run's state, wall time and a rough time left. The plots are Plotly's, loaded from its CDN (so the page needs internet), with hover readouts, zoom and legend toggles.
 
@@ -108,7 +108,8 @@ The gate only rules out a hammer that is grossly wrong or out of range, judged o
 - each gate metric's margin to ±10% (S3's "good" level);
 - H1–H3 against their bounds;
 - R4: the wire's force over the flat face's, from slow presses of both at strike stiffness (about 2 minutes);
-- the instant tangent, as a line on solver cost.
+- the instant tangent, as a line on solver cost;
+- **the integrator's loss** (added 2026-12-13): the energy the time step removed beyond what average-acceleration Newmark's own scheme would, −ΔT − Δq·½(fₙ + fₙ₊₁) summed over the steps (`hammer/drop_integrator_loss.py`), as a share of the arrival energy, shown against 1%. It is zero at ρ∞ = 1 and, for a linear spring, the whole numerical loss; it tells the integrator's share of the falling energy from the felt's. On the medium mesh with today's law: 0.0005%.
 
 **Scoring:** `uv run pytest -m felt`, from `fem-study/`, scores the gate's record line by line (`tests/felt_gate/test_felt_gate.py`). Without a record, or with one that didn't let go or ran with another law, mesh, step, speed or mass, every line **skips** and says why (decided 2026-12-13: the agent reads the skips). `uv run python -m fem_study.runs.score_felt_gate [record] [--presses]` prints the scorecard for any record, a stale or unfinished one under a warning in capitals; `--presses` adds R4 (about two minutes).
 
