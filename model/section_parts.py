@@ -188,50 +188,6 @@ PARTS: list[Part] = [
         shapes=(Rect(212.7, 665.9, 22.0, 11.9, "maple"),),
     ),
     Part(
-        "102",
-        "Lid",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="The main lid.",
-        shapes=(
-            Poly(
-                ((1721.4, 974.8), (1721.4, 1000.3), (604.1, 1000.3), (604.1, 974.8)),
-                "lacquer",
-            ),
-        ),
-    ),
-    Part(
-        "102C",
-        "Front lid",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="The front flap of the lid, which folds back.",
-        shapes=(Poly(((600.5, 1000.3), (180.0, 1000.3), (139.6, 990.2), (139.6, 974.8), (600.5, 974.8)), "lacquer"),),
-    ),
-    Part(
-        "102A",
-        "Lid button",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Bumper under the lid where it rests on the rim.",
-        shapes=(Rect(2678.1, 971.2, 14.3, 3.6, "felt"),),  # on the outer rim's top at the tail (shell.py)
-    ),
-    Part(
-        "102B",
-        "Lid hinge",
-        aka="",
-        system="lid",
-        anchor="lid",
-        desc="Hinge joining the front lid to the main lid.",
-        shapes=(
-            Circle(602.3, 1004.5, 4.2, "brass"),
-            Rect(600.5, 999.7, 3.6, 4.8, "steel"),
-        ),
-    ),
-    Part(
         "103A",
         "Lid prop rail felt",
         aka="",

@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, case, damper, mechanism, pedals, section, shift, sostenuto, string_path
+from model import action, case, damper, lid, mechanism, pedals, section, shift, sostenuto, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -70,6 +70,7 @@ CAMERAS: kit.Cameras = {
     "3D: bridge pins": kit.Look((1040.0, 960.0, -30.0), (1077.0, 853.0, -2.0), 50.0),
     "3D: soundboard and ribs": kit.Look((1060.0, 300.0, -60.0), (1100.0, 805.0, 0.0), 35.0),
     "3D: plate and strut": kit.Look((600.0, 1500.0, -500.0), (1000.0, 835.0, 15.0), 45.0),
+    "3D: spine hinge": kit.Look((480.0, 900.0, -960.0), (700.0, 975.0, -705.0), 50.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -97,6 +98,8 @@ VIEW_PARTS: kit.ViewParts = {
     "3D: rim and beams": {"1", "68", "83", "84", "85", "99", "100", "100A", "101"},
     # From below: the soundboard's diagonal ribs, cut to middle C's slice, with the bridge above them.
     "3D: soundboard and ribs": {"62", "79", "80", "80A", "81", "82"},
+    # From outside the spine, under the lid's overhang: the front spine hinge, its leaves in the rim and the lid.
+    "3D: spine hinge": {"100", "100A", "102", "102D"},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
@@ -226,6 +229,7 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(sostenuto.report(rig))
     derived.extend(shift.report(rig, section.posed_rig(values)[1].frame_up))
     derived.extend(case.report())
+    derived.extend(lid.report())
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:
@@ -233,7 +237,7 @@ def measure(P: kit.Params) -> kit.Report:
             for loop in outlines(shape):
                 xs.extend(x for x, _ in loop)
                 ys.extend(y + moved[part.anchor] for _, y in loop)
-    derived.append(["Length, key slip to tail", max(xs) - min(xs), "mm"])
+    derived.append(["Middle C's section, front to back (the closed lid's length is above)", max(xs) - min(xs), "mm"])
     derived.append(["Height, floor to the highest point (the lid hinge)", max(ys), "mm"])
     cited, designed, _ = section.counts(ps)
     return {"derived": derived, "sourced": cited, "designed": designed, "parts": len(ps)}
