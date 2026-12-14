@@ -18,6 +18,7 @@ Sources: docs/research/shell.md.
 import math
 
 from model import placement, shell
+from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Circle, Plan, Point, Rect, Side
 
@@ -38,17 +39,18 @@ HANCOCK = (
 )
 KAWAI_PATENT = "Kawai, US patent 6,469,237 (a grand's top board ordinarily weighs 40-50 kg)"
 
-# Heights in the drawing (the ported lid's and outer rim's): the lid rests on its buttons on the rim.
-RIM_TOP = 971.2  # the outer rim's top ("100")
-UNDERSIDE = 974.8  # the closed lid's underside ("102", "102C")
-TOP = 1000.3  # the closed lid's top
+BUTTON = (14.3, 3.6)  # the lid button, along x and high (the prototype's)
+THICKNESS = 25.5  # the lid's and the flap's (the prototype's, kept as a design)
+# Heights in the drawing: the lid rests on its buttons on the outer rim's top.
+RIM_TOP = placement.heights(next(p for p in PORTED if p.id == "100"))[1]  # the outer rim's top
+UNDERSIDE = RIM_TOP + BUTTON[1]  # the closed lid's underside
+TOP = UNDERSIDE + THICKNESS  # the closed lid's top
 # kg/mm³: yellow poplar's 455 kg/m³ at 12% moisture (The Wood Database, wood-database.com/yellow-poplar,
 # read 2026-12-13), for the core (estimate: the core's wood isn't published; veneers ignored)
 DENSITY = 455e-9
 FLAP_FRONT, FLAP_BACK = 139.6, 600.5  # the front flap, along x (the prototype's)
 LID_FRONT = 604.1  # the main lid's front edge, behind the flap's hinge (the prototype's)
 FLAP_PIN = 60.625 * 25.4  # the flap hinge's pin, across the case (Steve's)
-BUTTON = (14.3, 3.6)  # the lid button, along x and high (the prototype's)
 
 # The spine hinges (design, but their pin): each leaf 6 in along the spine, 30 mm across (inside the
 # outer rim's 31.75), 2.4 mm thick, mortised flush; the knuckle 9 mm across round a .151 in pin.
@@ -57,7 +59,7 @@ LEAF_LENGTH = 152.4
 LEAF_WIDTH = 30.0
 LEAF_THICK = 2.4
 KNUCKLE = 9.0
-PIN = 0.151 * 25.4
+PIN = 0.151 * 25.4  # the pin's diameter (a technician's figure for Steinway's); not drawn
 KNUCKLE_STEPS = 16  # sides of the knuckle's outline
 # The pin's axis: along x, at the rim's outside face, halfway between the rim's top and the lid's underside.
 AXIS: Point = (shell.BASS_SIDE, (RIM_TOP + UNDERSIDE) / 2)  # (z, y)
@@ -100,9 +102,12 @@ def knuckle() -> tuple[Point, ...]:
 def hinge_shapes() -> tuple[Plan | Side, ...]:
     """The three spine hinges: each a leaf in the rim's top, a leaf in the lid's underside, a knuckle."""
     z0, z1 = shell.BASS_SIDE, shell.BASS_SIDE + LEAF_WIDTH
+    spine_end = shell.station(*shell.STATIONS[0])[0]  # where the spine's straight run ends
     out: list[Plan | Side] = []
     for x in HINGE_XS:
         x0, x1 = x - LEAF_LENGTH / 2, x + LEAF_LENGTH / 2
+        if x0 < LID_FRONT or x1 > spine_end:
+            raise ValueError(f"the spine hinge at x = {x:g} isn't under the main lid on the spine's straight run")
         leaf = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
         out.append(Plan(leaf, RIM_TOP - LEAF_THICK, RIM_TOP, "brass"))
         out.append(Plan(leaf, UNDERSIDE, UNDERSIDE + LEAF_THICK, "brass"))
@@ -114,8 +119,9 @@ def button_x() -> float:
     """Where the lid button starts along x: in the middle of the outer rim's top at the tail, across
     middle C's slice (the rim crosses it on a slant)."""
     lo, hi = placement.SLICE
-    zs = (lo, (lo + hi) / 2, hi)
     inside = shell.offset(shell.outline(), shell.RIM)
+    # The band's ends and middle, and every point of either face inside it.
+    zs = [lo, (lo + hi) / 2, hi, *(z for _, z in [*inside, *shell.outline()] if lo < z < hi)]
     x0 = max(shell.tail_at(z, inside) for z in zs)
     x1 = min(shell.tail_at(z) for z in zs)
     if x1 - x0 < BUTTON[0]:
@@ -167,8 +173,8 @@ def parts() -> dict[str, Part]:
             f"Three (an estimate: no count for the D was found; one generic source gives grands two), at x = "
             f"{', '.join(f'{x:g}' for x in HINGE_XS)} mm. Straight-style (Steve's, for the D, no dimensions): "
             f"leaves {LEAF_LENGTH:g} by {LEAF_WIDTH:g} by {LEAF_THICK:g} mm mortised into the rim's top and the "
-            f"lid's underside, a {KNUCKLE:g} mm knuckle at the rim's outside face round a .151 in pin (a technician's "
-            "figure for Steinway's); the leaves and knuckle are designs.",
+            f"lid's underside, a {KNUCKLE:g} mm knuckle at the rim's outside face round a .151 in ({PIN:.2f} mm) "
+            "pin (a technician's figure for Steinway's); the leaves and knuckle are designs.",
         ),
     }  # fmt: skip
 
