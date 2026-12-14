@@ -226,9 +226,27 @@ HEAD_WIDTH = 12.0  # the head across the strings: concert hammers are up to 12 m
 # pedal needs no more, so the shifted head clears the next note's left string too (shift.py)
 SHANK_WIDTH = 12.7  # the shank across the strings: the owner's square shank, 1/2 inch (shankThickness's default)
 MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
-KNUCKLE = 5.3  # the knuckle's radius, as the prototype drew it
-KNUCKLE_AT = 16.0  # the knuckle's centre, out along the shank from the centre pin (PIO Table 6)
+# The knuckle's radius: Igrec's model's 10.5 mm across (PIO Table 6; 10-11 mm "work in most actions", p. 313).
+KNUCKLE = 10.5 / 2
+# The knuckle distance, measured straight from the centre pin to the knuckle's core, as Igrec measures it
+# (PIO Table 6: 16.0 mm in his model; 15-19 mm on WNG's shanks, and Steinway's moved from about 15.5 to
+# 17 mm, Hamburg in the 1970s and New York in 1984, pp. 312-313). 18.5 mm, a design (step 1.5c): where the
+# prototype's knuckle stood (16 mm along the shank, 9.35 below its axis), which gives Igrec's shank stage at rest
+# (the hammer turning 5.8 times the wippen, his 5.78) with the rigid regulation's lower leverage; his 16 or
+# Steinway's 17 would need the capstan further from the wippen still (docs/research/keys.md, K12).
+KNUCKLE_DISTANCE = 18.5
 KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
+# The knuckle distance is held as the shank's thickness changes, so a thicker shank brings the core nearer the
+# pin along it (17.1 mm along at 8 mm, 14.9 at 16), as a shank of another size would be glued to the same spec.
+
+
+def knuckle_at(shank: float) -> tuple[float, float]:
+    """The knuckle's core in the hammer's (u, n) about the centre pin: KNUCKLE_DOWN under the shank's
+    underside, and KNUCKLE_DISTANCE from the pin in a straight line."""
+    n = shank / 2 + KNUCKLE_DOWN
+    return math.sqrt(KNUCKLE_DISTANCE**2 - n**2), -n
+
+
 FLANGE_FRONT = 20.0  # the hammer flange reaches this far in front of its centre pin (as the prototype drew it)
 FLANGE_HALF = 7.7  # and this far above and below it
 # The pinblock (step 1.3b): 7 plies of hard maple crossed at 45-90° (Steinway's Hexagrip), 39.2 mm thick
@@ -678,7 +696,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         "maple_soft",
     )  # fmt: skip
     cross_pin = Circle(*gh.hammer(D, 0.0), CROSS_PIN / 2, "steel")
-    kx, ky = gh.hammer(KNUCKLE_AT, -S / 2 - KNUCKLE_DOWN)
+    kx, ky = gh.hammer(*knuckle_at(S))
     px, py = g.pivot
 
     return across_keyboard(
@@ -699,8 +717,11 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             "47": like(
                 "47",
                 (Circle(kx, ky, KNUCKLE, "leather"),),
-                f"{PIO}, pp. 170-172 (Table 6)",
-                "16 mm out from the centre pin (Table 6); its size and drop below the shank are estimates.",
+                "design",
+                f"Its core {KNUCKLE_DISTANCE:g} mm from the centre pin in a straight line, a design within "
+                f"the 15-19 mm of WNG's shanks (Igrec's model 16.0, Steinway's 17 since 1984: {PIO}, "
+                f"Table 6 and pp. 312-313), where it gives Igrec's shank stage at rest; {2 * KNUCKLE:g} mm "
+                "across (Table 6). How far it hangs below the shank is an estimate.",
                 "46",
             ),
             "48": like(

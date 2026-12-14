@@ -37,8 +37,12 @@ FRONT = 35.6
 TAIL = 511.6
 TOP_THICK = 2.0  # mm: the natural's key top (an estimate: no source gives it; Steve's say only "thicker")
 STICK_TOP: tuple[Point, Point] = ((FRONT, KEY_BED + KEY_TOP_HEIGHT - TOP_THICK), (TAIL, 694.7))
-UNDERSIDE: tuple[Point, Point] = ((FRONT, 683.13), (TAIL, 678.27))  # the prototype's, through the balance point
-BALANCE: Point = (268.5, 680.75)  # the balance rail bearing's top, where the key rocks (the prototype's)
+# The key's underside: the prototype's, through its balance point; 0.02 mm under the bearing's top at the
+# balance point moved in step 1.5c, as drawn.
+UNDERSIDE: tuple[Point, Point] = ((FRONT, 683.13), (TAIL, 678.27))
+# The balance rail bearing's top, where the key rocks: the prototype's 268.5 moved 2.5 mm back in step 1.5c, so the
+# key ratio is Igrec's 0.47 measured as he measures it, straight along the magic line (action.stack_report).
+BALANCE: Point = (271.0, 680.75)
 
 # The white key top: one piece with its front (Steve's, Steingraeber's). Its head is a white key's whole
 # width; its tail, between the sharps, only C's share of it.
@@ -130,7 +134,7 @@ BUSHING = 2.4  # mm: the balance hole's cloth, thick
 BUSHING_DEEP = 9.5  # mm: how far down the hole it lines, from the key's top
 BUSHING_GAP = 1.2  # mm: between the pin and its cloth each side, room for the key's rock about the bearing below
 # (the hole's top moves up to 1.0 mm sideways at the dip; in a real key the cloth gives instead)
-BUTTON = (260.2, 16.6, 5.5)  # the key button: its front, length and height (design), over the pin's top
+BUTTON = (BALANCE[0] - 8.3, 16.6, 5.5)  # the key button: its front, length and height (design), over the pin's top
 STOP_RAIL = (206.2, 35.6, 7.1)  # the key stop rail: its front, length and height, over its prop
 STOP_CLEAR = 3.0  # mm: the key stop rail over the keys at rest, so they can lift a little (PIO p. 166)
 PROP_X = 222.8  # the key stop rail prop's rod, between two keys
