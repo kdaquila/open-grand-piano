@@ -9,6 +9,7 @@ from fem_study.felt_gate.drop_scores import drop_scores
 from fem_study.felt_gate.gate_drop_settings import (
     MESH,
     PENALTY_PA_PER_M,
+    SPECTRAL_RADIUS,
     TIME_STEP_S,
     WIDTH_GRADING,
     WIRE_RADIUS_M,
@@ -83,6 +84,7 @@ def stulov_like_record(path: Path, end: str) -> Path:
             "unknowns": 6281,
         },
         "time_step_s": TIME_STEP_S,
+        "spectral_radius": SPECTRAL_RADIUS,
         "velocity_m_per_s": 1.3,
         "hammer_mass_kg": STULOV_DEVICE_MASS_KG,
         "arrival_j": arrival,

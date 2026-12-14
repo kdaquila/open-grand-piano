@@ -41,3 +41,7 @@ class DropStepReport:
     # the step's answer isn't physical, whatever Newton says.
     deepest_overlap_m: float
     mirror_crossing_m: float
+    # The energy the time integrator has taken out of the whole hammer since the start,
+    # in joules, beyond what Newmark's average acceleration would (hammer/drop_integrator_loss.py):
+    # 0 with ρ∞ = 1. It's part of the fall in relaxed_j that isn't the felt's own loss.
+    integrator_loss_j: float = 0.0

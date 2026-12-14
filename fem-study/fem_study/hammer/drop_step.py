@@ -14,24 +14,25 @@ from fem_study.hammer.types.drop_model import DropModel
 @jaxtyped(typechecker=beartype)
 def drop_step(
     target: Float[np.ndarray, " unknowns"],
-    masses_kg: Float[np.ndarray, " unknowns"],
+    inertia_n_per_m: Float[np.ndarray, " unknowns"],
     model: DropModel,
     carried_pa: Float[Array, "elements points 3 3"],
     fraction: float,
     face_height_m: float,
-    time_step_s: float,
     tolerance_n: float,
     max_move_m: float = 25e-6,
 ) -> tuple[Float[np.ndarray, " unknowns"], int] | None:
-    """One Newmark step's unknowns and its Newton updates, by minimising its potential.
+    """One time step's unknowns and its Newton updates, by minimising its potential.
 
     Returns the unknowns and how many Newton updates it took (0 if the target already
     balanced), or None if it fails.
 
-    Newmark's average-acceleration step is the minimum of
-        Φ(q) = Π(q) + (2/Δt²)·Σ m·(q - q̃)²,
-    with Π the drop's step potential (drop_energy.py) and q̃ = q + Δt·v + Δt²/4·a the
-    target (the step's inertia pulls q toward it). ∂Φ/∂q = 0 is the step's force balance.
+    A generalized-α step (Newmark's average acceleration when ρ∞ = 1) is the minimum of
+        Φ(q) = Π(q) + ½·Σ k·(q - q̃)²,
+    with Π the drop's step potential (drop_energy.py), k the inertia's stiffness
+    (stepping/alpha_inertia.py; 4m/Δt² for average acceleration) and q̃ the target the
+    inertia pulls q toward (stepping/alpha_target.py; q + Δt·v + Δt²/4·a for average
+    acceleration). ∂Φ/∂q = 0 is the step's force balance.
     Each Newton update is halved until Φ falls (an Armijo line search): felt stiffens as
     cᵖ, so a full update can land deep in the steep part and the next ones then crawl back
     by a factor of about p each. Near the answer Φ's changes sink below its roundoff, so an
@@ -52,8 +53,7 @@ def drop_step(
     algorithm" (2000); Nocedal and Wright, "Numerical Optimization" (2006),
     section 3.1.
     """
-    dt, face = time_step_s, face_height_m
-    inertia = 4 * masses_kg / dt**2
+    face, inertia = face_height_m, inertia_n_per_m
     inertia_matrix = diags_array(inertia)
 
     q = target.copy()

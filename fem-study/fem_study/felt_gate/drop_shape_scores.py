@@ -2,7 +2,11 @@ import numpy as np
 from beartype import beartype
 from jaxtyping import jaxtyped
 
-from fem_study.felt_gate.gate_drop_settings import EXPONENT_BAND, MAX_NEWTON_UPDATES
+from fem_study.felt_gate.gate_drop_settings import (
+    EXPONENT_BAND,
+    MAX_INTEGRATOR_LOSS,
+    MAX_NEWTON_UPDATES,
+)
 from fem_study.felt_gate.rising_exponent import rising_exponent
 from fem_study.felt_gate.score_line import score_line
 from fem_study.felt_gate.types.drop_record import DropRecord
@@ -14,7 +18,8 @@ def drop_shape_scores(record: DropRecord) -> list[ScoreLine]:
     """The drop's lines shown on the scorecard but not gated: the curve's shape and cost.
 
     p from 10% to 50%, from 5% to 15% and from 85% to 95% of the peak force (the curve at
-    its foot and near its peak; rising_exponent.py), and the most Newton updates in a step.
+    its foot and near its peak; rising_exponent.py), the most Newton updates in a step, and
+    the energy the time integrator took, over the arrival energy (drop_integrator_loss.py).
     """
     u, f = record.travels_m, record.forces_n
     return [
@@ -53,5 +58,14 @@ def drop_shape_scores(record: DropRecord) -> list[ScoreLine]:
             (0.0, float(MAX_NEWTON_UPDATES)),
             False,
             "the stop rule's limit is 60",
+        ),
+        score_line(
+            "integrator's loss",
+            100 * float(record.integrator_loss_j[-1]) / record.arrival_j,
+            "%",
+            None,
+            (0.0, 100 * MAX_INTEGRATOR_LOSS),
+            False,
+            f"of the arrival energy, taken by generalized-α (ρ∞ {record.spectral_radius:g})",
         ),
     ]

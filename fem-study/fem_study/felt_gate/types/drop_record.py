@@ -25,6 +25,8 @@ class DropRecord:
     wire_radius_m: float
     unknowns: int
     time_step_s: float
+    # Generalized-α's ρ∞ (gate_drop_settings.py); 1 for records made before it was named.
+    spectral_radius: float
     velocity_m_per_s: float
     hammer_mass_kg: float
     # ½·M·V² (J) and Stulov's peak force at the same speed and mass (N).
@@ -41,5 +43,7 @@ class DropRecord:
     instant_j: Float[np.ndarray, " steps"]
     newton_updates: Int[np.ndarray, " steps"]
     wall_s: Float[np.ndarray, " steps"]
+    # The integrator's loss so far, J (hammer/types/drop_step_report.py); 0 in older records.
+    integrator_loss_j: Float[np.ndarray, " steps"]
     # How the drop ended ("let go", or "stopped: ..."), or None while it runs.
     end: str | None

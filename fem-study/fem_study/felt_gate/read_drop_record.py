@@ -16,7 +16,8 @@ def read_drop_record(path: Path) -> DropRecord:
 
     A typed wrapper around json: the header (gate_record_header.py), every step line in
     order, and the end line if there is one. A half-written last line, from a run still
-    going, is skipped. Raises ValueError if there's no header.
+    going, is skipped. Records made before ρ∞ and the integrator's loss were recorded
+    read as ρ∞ = 1 and no loss. Raises ValueError if there's no header.
     """
     header: dict[str, Any] | None = None
     steps: list[dict[str, Any]] = []
@@ -40,6 +41,7 @@ def read_drop_record(path: Path) -> DropRecord:
     columns = {key: np.array([float(step[key]) for step in steps]) for key in keys}
     columns["instant_j"] = np.array([float(step["instant_j"]) for step in steps])
     columns["wall_s"] = np.array([float(step["wall_s"]) for step in steps])
+    loss = [float(step.get("integrator_loss_j", 0.0)) for step in steps]
     return DropRecord(
         law=FeltLaw(**{key: float(value) for key, value in header["law"].items()}),
         elements=(counts[0], counts[1], counts[2], counts[3]),
@@ -48,6 +50,7 @@ def read_drop_record(path: Path) -> DropRecord:
         wire_radius_m=float(mesh["wire_radius_m"]),
         unknowns=int(mesh["unknowns"]),
         time_step_s=float(header["time_step_s"]),
+        spectral_radius=float(header.get("spectral_radius", 1.0)),
         velocity_m_per_s=float(header["velocity_m_per_s"]),
         hammer_mass_kg=float(header["hammer_mass_kg"]),
         arrival_j=float(header["arrival_j"]),
@@ -63,5 +66,6 @@ def read_drop_record(path: Path) -> DropRecord:
         instant_j=columns["instant_j"],
         newton_updates=np.array([int(step["newton_updates"]) for step in steps], dtype=np.int64),
         wall_s=columns["wall_s"],
+        integrator_loss_j=np.array(loss),
         end=end,
     )

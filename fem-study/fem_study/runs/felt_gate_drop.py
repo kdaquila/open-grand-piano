@@ -12,6 +12,7 @@ from fem_study.felt_gate.gate_drop_settings import (
     PENALTY_PA_PER_M,
     RESULTS_DIR,
     RUN_RECORD_PREFIX,
+    SPECTRAL_RADIUS,
     STULOV_TIME_STEP_S,
     TIME_STEP_S,
     VELOCITY_M_PER_S,
@@ -68,7 +69,7 @@ def felt_gate_drop() -> None:
     print(f"recording to {record}", flush=True)
     hook = functools.partial(gate_drop_hook, record, arrival, stulov_peak)
     try:
-        felt_drop(model, speed, TIME_STEP_S, crown, hook)
+        felt_drop(model, speed, TIME_STEP_S, crown, hook, spectral_radius=SPECTRAL_RADIUS)
     except (RuntimeError, KeyboardInterrupt) as stop:
         append_json_line(record, {"kind": "end", "end": str(stop) or "interrupted"})
         raise

@@ -27,6 +27,18 @@ PENALTY_PA_PER_M: float = 1e14
 # is updated exactly over a step, so τ₀ = 2 µs needn't be resolved.
 TIME_STEP_S: float = 5e-6
 
+# The time step's high-frequency damping, generalized-α's ρ∞ (the owner's decision of
+# 2026-12-13): the lightest felt nodes ring at MHz, far beyond the 5 µs step, and average
+# acceleration (ρ∞ = 1) keeps them alive, flipping sign every step; 0.8 shrinks them by
+# about a fifth per step while damping a 10 kHz mode at ξ ≈ 2e-5
+# (stepping/generalized_alpha_weights.py). For the hammer and felt only, so far.
+SPECTRAL_RADIUS: float = 0.8
+
+# The scorecard's shown band for the integrator's loss, as a share of the arrival energy:
+# small next to the felt's own loss (about three quarters of the arrival energy at a
+# rebound of 0.26), so the felt, not the integrator, sets the rebound. A design choice.
+MAX_INTEGRATOR_LOSS: float = 0.01
+
 # Stulov's reference drop's time step, in seconds (hammer/stulov_hammer_drop.py).
 STULOV_TIME_STEP_S: float = 2e-8
 
