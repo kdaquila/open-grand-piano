@@ -11,7 +11,13 @@ typical grand's lid is a solid core just over ½ in under cross-banding and vene
 The main lid turns on three brass butt hinges on the spine (an estimate: no count for the D was found,
 and one generic source gives grands two), straight-style as Steve's lists for the D: one leaf
 mortised into the outer rim's top, the other into the lid's underside, the knuckle at the rim's outside
-face, under the lid's overhang. Its pin is the axis the lid opens about (step 1.4c).
+face, under the lid's overhang. Its pin is the axis the lid opens about.
+
+The lid opens (step 1.4c) on the Pose folder's Lid slider: closed, on the short stick or on the long,
+about 10° and 38° (Robjohns, for grands in general). Opened, the flap lies folded back on the lid. The
+model draws the lid closed, where the collision check checks it; the open poses are turns of rigid
+bodies (turns) that Blender's pivots make and its self-test follows, and the prop's geometry
+(prop.py) is worked out so each stick meets the lid square in them.
 Sources: docs/research/shell.md.
 """
 
@@ -38,6 +44,10 @@ HANCOCK = (
     "http://www.hancockrestorations.com/PDF%20Files/Hancock%20PTG%20Articles%201%20and%202.pdf (read 2026-12-13)"
 )
 KAWAI_PATENT = "Kawai, US patent 6,469,237 (a grand's top board ordinarily weighs 40-50 kg)"
+ROBJOHNS = (
+    "H. Robjohns, Recording real pianos, Sound On Sound, May 1999 (a grand's lid about 38° open on the long "
+    "stick, 10° on the short). https://www.soundonsound.com/techniques/recording-real-pianos (read 2026-12-13)"
+)
 
 BUTTON = (14.3, 3.6)  # the lid button, along x and high (the prototype's)
 THICKNESS = 25.5  # the lid's and the flap's (the prototype's, kept as a design)
@@ -51,6 +61,7 @@ DENSITY = 455e-9
 FLAP_FRONT, FLAP_BACK = 139.6, 600.5  # the front flap, along x (the prototype's)
 LID_FRONT = 604.1  # the main lid's front edge, behind the flap's hinge (the prototype's)
 FLAP_PIN = 60.625 * 25.4  # the flap hinge's pin, across the case (Steve's)
+FLAP_KNUCKLE: Point = (602.3, 1004.5)  # the flap hinge's pin in the section (the prototype's)
 
 # The spine hinges (design, but their pin): each leaf 6 in along the spine, 30 mm across (inside the
 # outer rim's 31.75), 2.4 mm thick, mortised flush; the knuckle 9 mm across round a .151 in pin.
@@ -63,6 +74,69 @@ PIN = 0.151 * 25.4  # the pin's diameter (a technician's figure for Steinway's);
 KNUCKLE_STEPS = 16  # sides of the knuckle's outline
 # The pin's axis: along x, at the rim's outside face, halfway between the rim's top and the lid's underside.
 AXIS: Point = (shell.BASS_SIDE, (RIM_TOP + UNDERSIDE) / 2)  # (z, y)
+
+# The lid's poses, the Pose folder's Lid slider: 0 closed, 1 on the short stick, 2 on the long.
+ANGLES = (0.0, 10.0, 38.0)  # the lid's opening on each, degrees (Robjohns, grands in general)
+SHORT, LONG = 1, 2
+
+# The rigid bodies the lid's poses turn: the lid (with its button, the flap's hinge, the spine hinges'
+# lid leaves and the prop's cups, prop.py) about the spine hinges' pin; the flap, on the lid, about its
+# hinge's pin. The spine hinges' rim leaves and knuckles stay on the case.
+# Parts drawn wholly out of middle C's cut (validate.py): the spine hinges' lid leaves, on the spine.
+OFF_CUT = {"102E"}
+BODY: dict[str, str] = {"102": "lid", "102A": "lid", "102B": "lid", "102E": "lid", "102C": "flap"}
+BODY_PARENT: dict[str, str | None] = {"lid": None, "flap": "lid"}
+BODY_ANCHOR = {"lid": "keyBed", "flap": "keyBed"}  # on the rim, which hangs from the key bed
+
+Vec3 = tuple[float, float, float]
+# A turn in 3D: a point on its axis (x, y, z), the axis (a unit vector) and the angle (degrees,
+# anticlockwise looking down the axis towards its tail).
+Turn = tuple[Vec3, Vec3, float]
+
+
+def stick(lid_pose: float) -> int:
+    """Which pose the Lid slider's value is: 0 closed, 1 on the short stick, 2 on the long."""
+    return min(max(math.floor(lid_pose + 0.5), 0), LONG)  # halves up, not to even
+
+
+def angle(lid_pose: float) -> float:
+    """How far the lid is open, degrees."""
+    return ANGLES[stick(lid_pose)]
+
+
+def turned(pt: Vec3, turn: Turn) -> Vec3:
+    """A point turned about a turn's axis (Rodrigues' rotation)."""
+    (cx, cy, cz), (kx, ky, kz), deg = turn
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+    vx, vy, vz = pt[0] - cx, pt[1] - cy, pt[2] - cz
+    dot = kx * vx + ky * vy + kz * vz
+    wx, wy, wz = ky * vz - kz * vy, kz * vx - kx * vz, kx * vy - ky * vx  # k cross v
+    return (
+        cx + vx * c + wx * s + kx * dot * (1 - c),
+        cy + vy * c + wy * s + ky * dot * (1 - c),
+        cz + vz * c + wz * s + kz * dot * (1 - c),
+    )
+
+
+def carried(pt: Vec3, body: str | None, turns_: dict[str, Turn], parent: dict[str, str | None]) -> Vec3:
+    """A point on a body, turned with it and then with each body it rides on."""
+    while body is not None:
+        pt = turned(pt, turns_[body])
+        body = parent[body]
+    return pt
+
+
+def turns(lid_pose: float) -> dict[str, Turn]:
+    """The lid's and the flap's turns from closed: the lid about the spine hinges' pin (anticlockwise
+    seen from the front, its treble edge rising), the flap folded right back over onto the lid."""
+    a = angle(lid_pose)
+    z, y = AXIS
+    fx, fy = FLAP_KNUCKLE
+    return {
+        "lid": ((HINGE_XS[0], y, z), (-1.0, 0.0, 0.0), a),
+        "flap": ((fx, fy, 0.0), (0.0, 0.0, 1.0), -180.0 if a else 0.0),
+    }
 
 
 def lid_band() -> tuple[float, float]:
@@ -99,8 +173,9 @@ def knuckle() -> tuple[Point, ...]:
     )
 
 
-def hinge_shapes() -> tuple[Plan | Side, ...]:
-    """The three spine hinges: each a leaf in the rim's top, a leaf in the lid's underside, a knuckle."""
+def hinge_shapes(half: str) -> tuple[Plan | Side, ...]:
+    """The three spine hinges' halves: on the "rim", each a leaf in the rim's top and the knuckle; on
+    the "lid", each a leaf in the lid's underside."""
     z0, z1 = shell.BASS_SIDE, shell.BASS_SIDE + LEAF_WIDTH
     spine_end = shell.station(*shell.STATIONS[0])[0]  # where the spine's straight run ends
     out: list[Plan | Side] = []
@@ -109,9 +184,11 @@ def hinge_shapes() -> tuple[Plan | Side, ...]:
         if x0 < LID_FRONT or x1 > spine_end:
             raise ValueError(f"the spine hinge at x = {x:g} isn't under the main lid on the spine's straight run")
         leaf = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
-        out.append(Plan(leaf, RIM_TOP - LEAF_THICK, RIM_TOP, "brass"))
-        out.append(Plan(leaf, UNDERSIDE, UNDERSIDE + LEAF_THICK, "brass"))
-        out.append(Side(knuckle(), x0, x1, "brass"))
+        if half == "rim":
+            out.append(Plan(leaf, RIM_TOP - LEAF_THICK, RIM_TOP, "brass"))
+            out.append(Side(knuckle(), x0, x1, "brass"))
+        else:
+            out.append(Plan(leaf, UNDERSIDE, UNDERSIDE + LEAF_THICK, "brass"))
     return tuple(out)
 
 
@@ -135,7 +212,7 @@ def parts() -> dict[str, Part]:
     b, t = lid_band()
     return {
         "102": Part(
-            "102", "Lid", "", "lid", "lid", "The main lid.",
+            "102", "Lid", "", "lid", "keyBed", "The main lid.",
             (Plan(lid_plan(), UNDERSIDE, TOP, "lacquer"),),
             f"{shell.STEINWAY_D}; {shell.YAMAHA}; {shell.LIVING_PIANOS}; {HANCOCK}; {KAWAI_PATENT}",
             f"The closed lid's outline is Steinway's published 274 by 156 cm: a grand is measured to the lid's "
@@ -146,35 +223,43 @@ def parts() -> dict[str, Part]:
             "patent).",
         ),
         "102C": Part(
-            "102C", "Front lid", "", "lid", "lid", "The front flap of the lid, which folds back.",
+            "102C", "Front lid", "", "lid", "keyBed", "The front flap of the lid, which folds back.",
             (Plan(flap_plan(), UNDERSIDE, TOP, "lacquer"),),
             f"{shell.STEINWAY_D}; {shell.YAMAHA}",
             "As wide as the lid, overhanging the rim with it; as thick as the lid. Its depth, front to back, is the "
             "prototype's estimate (none found).",
         ),
         "102A": Part(
-            "102A", "Lid button", "", "lid", "lid", "Bumper under the lid where it rests on the rim.",
+            "102A", "Lid button", "", "lid", "keyBed", "Bumper under the lid where it rests on the rim.",
             (Rect(button_x(), RIM_TOP, *BUTTON, "felt"),),
             note="On the outer rim's top at the tail, in middle C's slice; its size is the prototype's.",
         ),
         "102B": Part(
-            "102B", "Lid hinge", "", "lid", "lid", "Hinge joining the front lid to the main lid.",
-            (Circle(602.3, 1004.5, 4.2, "brass", z=hinge), Rect(600.5, 999.7, 3.6, 4.8, "steel", z=hinge)),
+            "102B", "Lid hinge", "", "lid", "keyBed", "Hinge joining the front lid to the main lid.",
+            (Circle(*FLAP_KNUCKLE, 4.2, "brass", z=hinge), Rect(600.5, 999.7, 3.6, 4.8, "steel", z=hinge)),
             STEVES_HINGES,
             f"The sectional brass hinge sold for Steinway's front lid: eleven 5 in sections and one of 4 in on a "
             f"60⅝ in ({FLAP_PIN:.0f} mm) pin, centred on the lid ({(t - b - FLAP_PIN) / 2:.0f} mm short of each "
             "end). Its section, a knuckle on the lid's top, is the prototype's.",
         ),
         "102D": Part(
-            "102D", "Spine hinge", "Lid butt hinge", "lid", "lid",
-            "Brass butt hinges joining the main lid to the outer rim along the spine; the lid opens about their pin.",
-            hinge_shapes(),
+            "102D", "Spine hinge", "Lid butt hinge", "lid", "keyBed",
+            "Brass butt hinges joining the main lid to the outer rim along the spine; the lid opens about their "
+            "pin. The leaves in the rim and the knuckles, which stay on the case.",
+            hinge_shapes("rim"),
             f"{STEVES_HINGES}; {PTG_PINS}",
             f"Three (an estimate: no count for the D was found; one generic source gives grands two), at x = "
             f"{', '.join(f'{x:g}' for x in HINGE_XS)} mm. Straight-style (Steve's, for the D, no dimensions): "
             f"leaves {LEAF_LENGTH:g} by {LEAF_WIDTH:g} by {LEAF_THICK:g} mm mortised into the rim's top and the "
             f"lid's underside, a {KNUCKLE:g} mm knuckle at the rim's outside face round a .151 in ({PIN:.2f} mm) "
             "pin (a technician's figure for Steinway's); the leaves and knuckle are designs.",
+        ),
+        "102E": Part(
+            "102E", "Spine hinge lid leaf", "", "lid", "keyBed",
+            "The spine hinges' leaves in the lid's underside, which turn with the lid.",
+            hinge_shapes("lid"),
+            f"{STEVES_HINGES}; {PTG_PINS}",
+            "The other half of each spine hinge (102D), drawn apart so it turns with the lid: a design.",
         ),
     }  # fmt: skip
 

@@ -12,11 +12,14 @@ parts, with their names. Exits 1 and lists the problems if there are any.
 import sys
 from pathlib import Path
 
-from model import frame, string_path
+from model import frame, lid, prop, string_path
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, SYSTEMS, anchor_offsets, parts
 from model.section_types import Part
 from model.shapes import Line, Plan, Side, loop_area, outlines
+
+# The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
+OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
 
 
 def problems() -> list[str]:
@@ -84,7 +87,7 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             found.append(f"{where}: no source (write 'estimate' if it has none)")
         if not p.shapes:
             found.append(f"{where}: no shapes")
-        elif not any(isinstance(s, Side) or outlines(s) for s in p.shapes):
+        elif p.id not in OFF_CUT and not any(isinstance(s, Side) or outlines(s) for s in p.shapes):
             found.append(f"{where}: nothing of it in middle C's cut (a plan shape must cross it, unless another does)")
         for i, s in enumerate(p.shapes):
             if s.m not in MATERIALS:

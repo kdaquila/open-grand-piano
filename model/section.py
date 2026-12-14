@@ -9,7 +9,20 @@ shapes drawn from cited parameters.
 
 from dataclasses import dataclass, replace
 
-from model import action, case, damper, lid, mechanism, pedals, placement, shift, sostenuto, soundboard, string_path
+from model import (
+    action,
+    case,
+    damper,
+    lid,
+    mechanism,
+    pedals,
+    placement,
+    prop,
+    shift,
+    sostenuto,
+    soundboard,
+    string_path,
+)
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
 from model.shapes import Band, Solid, slid, solids
@@ -59,7 +72,6 @@ ANCHORS: list[Anchor] = [
     Anchor(
         "plate", "Plate", "keyBed", "the plate's flat top along the string's front, above the key bed", 211.5, 150, 300
     ),
-    Anchor("lid", "Lid", "keyBed", "the top of the closed lid, above the key bed", 348.7, 250, 450),
 ]
 
 
@@ -76,7 +88,9 @@ AFTER: dict[str, tuple[str, ...]] = {
     ),
     "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK, *shift.DRAWN_TRAPWORK),
     "2": shift.DRAWN_FRAME,
-    "12A": ("102", "102C", "102A", "102B", "102D"),
+    "12A": (
+        "102", "102C", "102A", "102B", "102D", "102E", "108D", "103", "103A", "103B", "108", "108A", "108B", "108C",
+    ),
 }  # fmt: skip
 
 
@@ -103,6 +117,7 @@ def parts(values: dict[str, float]) -> list[Part]:
         | soundboard.parts(string_path.bridge_x(v))
         | case.parts()
         | lid.parts()
+        | prop.parts()
     )
     front = action.front_rail(rig)
     slides = {b: mechanism.slide_of(b, pose) for b in mechanism.BODY_PARENT}
@@ -130,7 +145,8 @@ def slid_part(part: Part, dz: float) -> Part:
 def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
     """The action's rig for the values (the string path's and anchors' parameters; any missing take
     their defaults), and its pose at their keyDepth, sustainDepth, sostenutoDepth, sostenutoHeld and
-    softDepth, the key frame as high above the key bed as the keyboard anchor sets it."""
+    softDepth, the key frame as high above the key bed as the keyboard anchor sets it, and the lid at
+    their lidPose."""
     v = string_path.defaults() | {k: x for k, x in values.items() if k in KEYS}
     moved = anchor_offsets({a.key: values.get(a.key, a.drawn) for a in ANCHORS})
     rig = action.rig_of(v, moved["plate"] - moved["keyboard"])
@@ -141,6 +157,7 @@ def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
         held=values.get(SOSTENUTO_HELD, 0.0) >= 0.5,
         soft=values.get(SOFT_DEPTH, 0.0),
         frame_up=round(moved["keyboard"] - moved["keyBed"], 9),
+        lid=values.get(LID_POSE, 0.0),
     )
 
 
@@ -158,7 +175,8 @@ KEYS = {p.key for p in string_path.PARAMS}
 KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
 SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,
 SOSTENUTO_DEPTH = "sostenutoDepth"  # the sostenuto pedal,
-SOFT_DEPTH = "softDepth"  # and the soft pedal;
+SOFT_DEPTH = "softDepth"  # the soft pedal,
+LID_POSE = "lidPose"  # and the lid: 0 closed, 1 on the short stick, 2 on the long (lid.stick);
 SOSTENUTO_HELD = "sostenutoHeld"  # and the pose's memory: 1 if the sostenuto holds the damper up (remember)
 
 

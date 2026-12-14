@@ -114,7 +114,8 @@ class Pose:
     follow (pedals.py); sostenuto, how far the middle pedal is, and held, whether its rod holds the
     damper up (sostenuto.py); soft, how far the left pedal is, which shifts the key frame (shift.py),
     and frame_up, how far the key frame stands above the key bed beyond the drawing's (the keyboard
-    anchor's), which the soft pedal's chain reaches up to."""
+    anchor's), which the soft pedal's chain reaches up to; and lid, the Lid slider's pose (lid.stick: 0
+    closed, 1 on the short stick, 2 on the long), which turns the lid and the prop (lid.py, prop.py)."""
 
     depth: float
     key: float
@@ -127,6 +128,7 @@ class Pose:
     held: bool = False
     soft: float = 0.0
     frame_up: float = 0.0
+    lid: float = 0.0
 
 
 # Geometry.

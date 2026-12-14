@@ -7,7 +7,7 @@ import math
 import bpy
 
 import kit
-from model import action, case, damper, lid, mechanism, pedals, section, shift, sostenuto, string_path
+from model import action, case, damper, lid, mechanism, pedals, prop, section, shift, sostenuto, string_path
 from model.section import ANCHORS, NOTE, SYSTEMS
 from model.shapes import Solid, outlines
 
@@ -39,6 +39,16 @@ SCHEMA: list[kit.SchemaEntry] = (
             "mm",
         ],
         ["Pose", section.SOFT_DEPTH, "Soft pedal depth, at its front", 0.0, 0.0, shift.DEPTH_MAX, 0.1, "mm"],
+        [
+            "Pose",
+            section.LID_POSE,
+            "Lid: 0 closed, 1 short stick, 2 long stick",
+            0.0,
+            0.0,
+            float(lid.LONG),
+            1.0,
+            "pose",
+        ],
     ]
     + [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS]
     + [[f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS]
@@ -71,6 +81,8 @@ CAMERAS: kit.Cameras = {
     "3D: soundboard and ribs": kit.Look((1060.0, 300.0, -60.0), (1100.0, 805.0, 0.0), 35.0),
     "3D: plate and strut": kit.Look((600.0, 1500.0, -500.0), (1000.0, 835.0, 15.0), 45.0),
     "3D: spine hinge": kit.Look((480.0, 900.0, -960.0), (700.0, 975.0, -705.0), 50.0),
+    "3D: lid open": kit.Look((-2600.0, 2300.0, 2600.0), (1300.0, 1100.0, 0.0), 30.0),
+    "3D: prop": kit.Look((450.0, 1500.0, 1250.0), (1050.0, 940.0, 450.0), 32.0),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -99,13 +111,15 @@ VIEW_PARTS: kit.ViewParts = {
     # From below: the soundboard's diagonal ribs, cut to middle C's slice, with the bridge above them.
     "3D: soundboard and ribs": {"62", "79", "80", "80A", "81", "82"},
     # From outside the spine, under the lid's overhang: the front spine hinge, its leaves in the rim and the lid.
-    "3D: spine hinge": {"100", "100A", "102", "102D"},
+    "3D: spine hinge": {"100", "100A", "102", "102D", "102E"},
+    # Inside the bent side's front, the lid hidden: the prop, its hinge, rail and catch, on the rims.
+    "3D: prop": {"100", "100A", "103", "103A", "103B", "108", "108A", "108B", "108C"},
 }  # fmt: skip
 
 ANCHOR_LABELS = {"floor": "Floor"} | {a.key: a.label for a in ANCHORS}
 
 # The sliders that only pose the drawing (kit: they turn its pivots, with no rebuild).
-POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH, section.SOFT_DEPTH}
+POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH, section.SOFT_DEPTH, section.LID_POSE}
 # The pose's memory (kit.pose): whether the sostenuto holds the damper, from the order the sliders moved in.
 STATE = [(section.SOSTENUTO_HELD, "Held by sostenuto")]
 remember = section.remember
@@ -172,10 +186,15 @@ def make_pivots(values: dict[str, float], root: bpy.types.Collection, objects: d
         b: (x, y, 0.0) for b, ((x, y), _) in mechanism.body_turns(rig, rest).items()
     }
     at |= {b: (shift.SIDE_X, y, z) for b, ((z, y), _) in mechanism.side_turns(rest).items()}
+    # And those that turn in 3D (the lid's and the prop's), each about its own axis.
+    free = mechanism.turns(rest)
+    at |= {b: pin for b, (pin, _, _) in free.items()}
     for body, (x, y, z) in at.items():
         e = bpy.data.objects.new(f"{PIVOT}{body}", None)
         e.empty_display_size = 0.005
         e["pivot"] = body
+        if body in free:
+            e.rotation_mode = "AXIS_ANGLE"
         dy = moved[mechanism.BODY_ANCHOR[body]]
         e.location = kit.at3(x, y + dy, z)
         c.objects.link(e)
@@ -198,6 +217,11 @@ def pose(values: dict[str, float]) -> None:
     turns = {b: (math.radians(a), 0.0, 0.0) for b, (_, a) in mechanism.body_turns(rig, p).items()}  # about Blender's x
     # Seen from the front (z towards the treble, y up), anticlockwise is clockwise about Blender's y.
     turns |= {b: (0.0, -math.radians(a), 0.0) for b, (_, a) in mechanism.side_turns(p).items()}
+    for body, (_, (kx, ky, kz), a) in mechanism.turns(p).items():
+        e = bpy.data.objects.get(f"{PIVOT}{body}")
+        if e is not None:
+            # The section's axis (x, y, z) is Blender's (z, x, y): kit.at3.
+            e.rotation_axis_angle = (math.radians(a), kz, kx, ky)
     for body, euler in turns.items():
         e = bpy.data.objects.get(f"{PIVOT}{body}")
         if e is not None:
@@ -230,6 +254,7 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(shift.report(rig, section.posed_rig(values)[1].frame_up))
     derived.extend(case.report())
     derived.extend(lid.report())
+    derived.extend(prop.report(moved))
     xs: list[float] = []
     ys: list[float] = []
     for part in ps:

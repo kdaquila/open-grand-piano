@@ -36,7 +36,7 @@ OperatorResult = set[Literal["RUNNING_MODAL", "CANCELLED", "FINISHED", "PASS_THR
 
 # A schema entry: [folder, key, label, default, min, max, step, unit]; unit "mm" is a length
 # (stored in metres, shown in the scene's unit, millimetres), "deg" an angle in degrees (stored as
-# it's shown).
+# it's shown), "pose" one of a few numbered poses (whole numbers, stored as shown).
 SchemaEntry = list[Any]
 
 
@@ -629,12 +629,17 @@ def make_classes(drawing: Drawing) -> list[type]:
 
     def prop(entry: SchemaEntry) -> Any:
         _folder, key, label, _d, lo, hi, _step, unit = entry
-        assert unit in ("mm", "deg"), f"{key}: no unit {unit!r}"
+        assert unit in ("mm", "deg", "pose"), f"{key}: no unit {unit!r}"
         update = posed if key in drawing.POSE_KEYS else moved
         if unit == "deg":
             # Kept in degrees, not as Blender's radians-backed angle, so the model reads it as it's shown.
             return bpy.props.FloatProperty(
                 name=f"{label} (°)", default=stored_defaults[key], min=lo, max=hi, step=1, precision=2, update=update
+            )
+        if unit == "pose":
+            # Whole steps (Blender's step is in hundredths), shown without decimals.
+            return bpy.props.FloatProperty(
+                name=label, default=stored_defaults[key], min=lo, max=hi, step=100, precision=0, update=update
             )
         # With units, precision counts significant digits: 4 shows 651.6 mm.
         return bpy.props.FloatProperty(
