@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
-from model import string_path
+from model import keys, string_path
 from model.section_types import Part
 from model.shapes import Line, Loop, Point, Poly, Rect, Shape, rotated
 
@@ -42,13 +42,13 @@ REST_CLEAR = 3.0  # mm: the shank rest felt under the shank, at rest (p. 178)
 BACKCHECK_CLEAR = 3.0  # mm: the hammer's tail from the backcheck at let-off, 2-4 mm on short keys (p. 368)
 TOUCH_IN = 13.0  # mm: the touch point, in from the key's front, where the dip is measured (p. 280)
 
-# The key, as ported: its front, its top at the touch point, and the top of the balance rail bearing
-# it rocks on. Behind the step at x = 165.1 its top runs straight to its tail.
-KEY_FRONT = 35.6
-KEY_TOP_FRONT = 732.4  # the white key top's top
-BALANCE: Point = (268.5, 680.75)
-KEY_TOP: tuple[Point, Point] = ((165.1, 703.9), (511.6, 694.7))
-KEY_UNDERSIDE_FRONT: Point = (35.6, 683.13)  # the key's front bottom corner, which meets the punching
+# The key (keys.py, step 1.5b): its front, its top at the touch point, the top of the balance rail bearing
+# it rocks on, and its stick's top, straight from its front to its tail.
+KEY_FRONT = keys.FRONT
+KEY_TOP_FRONT = keys.STICK_TOP[0][1] + keys.TOP_THICK  # the white key top's top
+BALANCE: Point = keys.BALANCE
+KEY_TOP: tuple[Point, Point] = keys.STICK_TOP
+KEY_UNDERSIDE_FRONT: Point = keys.UNDERSIDE[0]  # the key's front bottom corner, which meets the punching
 
 # The front rail and its punchings: the rail stands on the key frame (665.9); the punchings stack on it.
 FRAME_TOP = 665.9
@@ -82,13 +82,18 @@ DROP_SRC = (
     "bottom of string, 2023: forum, relaying the spec; a 1922 O measured 145 and 80.4); a Baldwin's 64 mm "
     "(PTG forum, Action spread, 2022)"
 )
-HEEL = 719.4  # the wippen's underside over the capstan
+# The wippen's underside over the capstan: low enough (step 1.5b) that the balance point, the capstan's
+# contact with the heel felt and the wippen's centre pin lie on one line at half the key's travel, within
+# 0.1 mm at the defaults (Igrec's magic line, within +-2 mm: Pianos Inside Out, pp. 314, 378); the report
+# gives the miss. The prototype's 719.4 missed it by 9 mm.
+HEEL = 710.0
 HEEL_FELT = 2.9
 # Behind the repetition lever's post its top falls away under the lever's tail and the shank rest rail,
-# so the wippen is 12 mm deep there, and rises again round its centre pin.
+# and rises again round its centre pin; its heel runs low under the capstan, then rises over the wippen
+# rail to the flange.
 WIPPEN: tuple[Point, ...] = (
-    (349.6, 740.3), (358.8, HEEL), (439.1, HEEL), (454.3, 725.3), (454.3, 735.5), (445.3, 735.5), (442.3, 732.0),
-    (423.3, 732.0), (417.3, 735.0), (411.4, 735.0), (402.0, 746.3), (393.0, 746.3), (372.6, 747.8),
+    (349.6, 740.3), (358.8, HEEL), (424.0, HEEL), (437.0, 720.0), (454.3, 725.3), (454.3, 735.5), (445.3, 735.5),
+    (442.3, 732.0), (423.3, 732.0), (417.3, 735.0), (411.4, 735.0), (402.0, 746.3), (393.0, 746.3), (372.6, 747.8),
     (372.6, 754.3), (361.1, 754.3), (361.1, 747.8), (349.6, 747.8),
 )  # fmt: skip
 JACK_PIN_Y = 752.3
@@ -111,9 +116,13 @@ POST_SEAT = 746.3
 LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
 REST_RAIL_X = 424.3  # the shank rest rail, between the repetition lever's tail and the wippen flange
 REST_RAIL = 5.75  # its height, under its felt (its underside 734.5 at the defaults, over the wippen's)
-SPOON: tuple[float, float] = (421.3, 713.9)  # the spoon, under the wippen's back (unused: the key lifts the damper)
+SPOON: tuple[float, float, float] = (
+    418.0,
+    707.5,
+    3.0,
+)  # the spoon under the heel's back, its height (unused: the key lifts the damper)
 WIPPEN_FLANGE: tuple[float, float, float, float] = (442.3, 719.3, 12.0, 17.0)  # round the centre pin, on its rail
-WIPPEN_RAIL: tuple[float, float, float, float] = (440.3, 707.0, 18.0, 12.5)  # under the flange, over the key's rise
+WIPPEN_RAIL: tuple[float, float, float, float] = (440.3, 711.0, 18.0, 8.5)  # under the flange, over the key's rise
 BACKCHECK_UNDER = 2.0  # the backcheck wire's knee under the hammer head's lowest corner, at rest
 
 # Bodies a pose turns, each by its own angle about its own pin, nested where one rides on another.
@@ -604,14 +613,47 @@ def stack_report(rig: Rig, key_bed: float) -> list[list[object]]:
         ["Hammer's centre pin, above the key bed (Steinway: 146)", rig.pivot[1] - key_bed, "mm"],
         ["Strings to the hammer's centre pin (Steinway C, D: 49.2)", strike - rig.pivot[1], "mm"],
         ["Wippen's centre pin, above the key bed (Steinway: 82.6)", wippen[1] - key_bed, "mm"],
-        ["Action spread, the hammer's centre pin to the wippen's, straight (Steinway: 111.5)", math.dist(wippen, rig.pivot), "mm"],
+        [
+            "Action spread, the hammer's centre pin to the wippen's, straight (Steinway: 111.5)",
+            math.dist(wippen, rig.pivot),
+            "mm",
+        ],
         ["The wippen's centre pin to the capstan (Erwin: about 66)", wippen[0] - rig.capstan_x, "mm"],
         [
-            "Key ratio, balance to capstan over balance to the key's front (about 50 %; the key is step 1.5b's)",
-            100.0 * (rig.capstan_x - BALANCE[0]) / (BALANCE[0] - KEY_FRONT),
+            "Key ratio, balance to capstan over the touch point to balance (Igrec's model: 47 %)",
+            100.0 * (rig.capstan_x - BALANCE[0]) / (BALANCE[0] - KEY_FRONT - TOUCH_IN),
             "%",
         ],
+        [
+            "Magic line: the capstan's contact off the line from the balance to the wippen's pin, at half the dip "
+            "(Igrec: within 2)",
+            magic_miss(rig),
+            "mm",
+        ],
+        [
+            "Magic line's slope (Igrec's model: 19)",
+            math.degrees(math.atan2(wippen[1] - BALANCE[1], wippen[0] - BALANCE[0])),
+            "°",
+        ],
+        ["White key's top at its front, above the key bed", KEY_TOP_FRONT - key_bed, "mm"],
+        ["C sharp's top above the naturals' (K7: about 12-13)", keys.SHARP_HEIGHT - keys.TOP_THICK, "mm"],
+        [
+            "C sharp held down: its front above the naturals' tops (Igrec: about 1.5 or more)",
+            keys.sharp_held(DIP, TOUCH_IN),
+            "mm",
+        ],
     ]
+
+
+def magic_miss(rig: Rig) -> float:
+    """How far the capstan's contact with the heel felt lies off the line from the key's balance point to the
+    wippen's centre pin, at half the key's dip (Igrec's magic line, Pianos Inside Out, pp. 314, 378): mm,
+    positive above it."""
+    w = pins(rig)[0]
+    p = pose(rig, DIP / 2)
+    c = turn((rig.capstan_x, stack(rig, (0, HEEL))[1] - HEEL_FELT), BALANCE, p.key)
+    dx, dy = w[0] - BALANCE[0], w[1] - BALANCE[1]
+    return ((c[1] - BALANCE[1]) * dx - (c[0] - BALANCE[0]) * dy) / math.hypot(dx, dy)
 
 
 def rig_of(values: dict[str, float], rel: float) -> Rig:
@@ -874,7 +916,7 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "31": part("31", on(jack, Poly(tuple(tender_loop(rig)), "felt_red")), "design", OWNER),
         "32": part("32", on(wip, Rect(kx + 5.0, at(0, JACK_SCREW_Y)[1], 2.8, 16.0, "steel")), "design", OWNER),
         "32A": part("32A", on(wip, Rect(kx + 3.0, at(0, TOE_TOP)[1], 2.6, 5.0, "felt")), "design", OWNER),
-        "33": part("33", on(wip, Rect(*at(*SPOON), 5.0, 6.0, "steel")), "design",
+        "33": part("33", on(wip, Rect(*at(*SPOON[:2]), 5.0, SPOON[2], "steel")), "design",
                    f"{OWNER}: under the wippen's back; unused, since the key's tail lifts the damper."),
         "22": part("22", on(key, block), "design",
                    f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368)."),

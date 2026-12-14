@@ -91,10 +91,14 @@ ANCHORS: list[Anchor] = [
         "White keys",
         "keyBed",
         "the top of a white key at its front, above the key bed",
-        80.8,
+        62.0,
         40,
-        100,
-        note="the range's top came down from 120 mm with the strings (step 1.5a), keeping the action's room under them",
+        65,
+        "design",
+        "step 1.5b's design (model/keys.py): between the 60 mm the Model M section in Igrec's Pianos Inside Out "
+        "(pp. 22-23) shows, read off the drawing, and the 'about 64 mm standard' a forum gives (an excerpt); the "
+        "prototype's 80.8 put the key's top level with the wippen's centre pin. Its range's top, 65 mm, keeps the key "
+        "clear of the wippen's rail and spoon at the bottom of its dip",
     ),
     Anchor(
         "plate",

@@ -24,6 +24,7 @@ JOINS: list[Join] = [
     Join("69A", "68", "the pivot pin in the flange's recess in the end block"),
     # The keys.
     Join("8", "6", "the balance pin driven into the balance rail"),
+    Join("8", "2", "the balance pin driven through the balance rail into the key frame"),
     Join("8", "9", "the balance pin through the balance rail bearing"),
     Join("8", "15", "the balance pin in the key's balance hole"),
     Join("8", "19", "the balance pin through the key button"),

@@ -15,7 +15,7 @@ import re
 from dataclasses import replace
 from itertools import pairwise
 
-from model import shell
+from model import keys, shell
 from model.section_types import Part
 from model.shapes import Band, Path, Plan, Point, Shape, across, outlines, translated
 
@@ -40,8 +40,8 @@ MOVING = {
 }  # fmt: skip
 PER_NOTE = {"42", "42A"}  # middle C's let-off screw and button, which don't move
 BANDS: dict[str, Band] = {
-    "16": (-11.25, 11.25),  # middle C's white key top: a white key's share, 1 mm clear of the next
-    "17": (8.0, 18.0),  # C sharp's black key top, beside it (estimate)
+    "16": keys.HEAD_BAND,  # middle C's white key top (its head; its tail is narrower: keys.py)
+    "17": keys.SHARP_BAND,  # C sharp's black key top, beside it (estimate)
     # The lyre, wide enough for three pedals (design; the pedals themselves are placed in pedals.py).
     "86": (LYRE_Z - 115.0, LYRE_Z + 115.0),
     "87": (LYRE_Z - 115.0, LYRE_Z + 115.0),

@@ -16,8 +16,16 @@ the axes say. Step 1.4a kept it (moving it moves every part's x); until it goes,
 measure along x from the key slip's face, not from 0.
 """
 
+from model import keys
 from model.section_types import Part
 from model.shapes import Circle, Line, Path, Poly, Rect
+
+# The key frame and its rails (step 1.5b).
+FRAME_NOTE = (
+    "The agent's design (step 1.5b): no source gives the key frame's or its rails' sections (research K5). The "
+    "prototype's sizes, laid out like the Model M section in Igrec's Pianos Inside Out (pp. 22-23), are kept and "
+    "checked to carry the redrawn key."
+)
 
 PARTS: list[Part] = [
     Part(
@@ -114,6 +122,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Block that locates the key frame side to side and stops it shifting on the key bed.",
         shapes=(Rect(534.6, 654.0, 68.3, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "2",
@@ -123,6 +133,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="The wooden frame the keys sit on; it lifts out with the action as one unit.",
         shapes=(Rect(35.6, 654.0, 499.0, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "10",
@@ -132,6 +144,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Rear rail of the key frame, where the key tails rest.",
         shapes=(Rect(463.3, 665.9, 71.3, 7.1, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "11A",
@@ -141,6 +155,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Felt beneath the back rail cloth that sets its height and softness.",
         shapes=(Path("M 426.5,673.0 Q 474.0,677.8 521.5,673.0 Z", "felt"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "11",
@@ -152,6 +168,8 @@ PARTS: list[Part] = [
         shapes=(
             Path("M 521.5,676.0 Q 474.0,681.3 426.5,676.0 L 426.5,673.0 Q 474.0,677.8 521.5,673.0 Z", "cloth_red"),
         ),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "6",
@@ -161,6 +179,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Middle rail of the key frame; the fulcrum the key rocks on.",
         shapes=(Rect(261.4, 665.9, 47.5, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "3",
@@ -179,6 +199,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Adjustable insert under the balance rail that lets the technician bed the key frame firmly on the key bed.",
         shapes=(Path("M 291.1,654.0 Q 285.1,649.2 279.2,654.0 Z", "brass"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "12A",
@@ -188,6 +210,8 @@ PARTS: list[Part] = [
         anchor="keyboard",
         desc="Block on the key frame that anchors the key stop rail prop.",
         shapes=(Rect(212.7, 665.9, 22.0, 11.9, "maple"),),
+        src="design",
+        note=FRAME_NOTE,
     ),
     Part(
         "106",
@@ -320,12 +344,13 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The wooden lever you press: a seesaw that lifts the action at its back end.",
-        shapes=(
-            Poly(
-                ((511.6, 694.7), (165.1, 703.9), (165.1, 724.7), (35.6, 727.1), (35.6, 683.13), (511.6, 678.27)),
-                "basswood",
-            ),
-        ),
+        shapes=(keys.key(),),
+        src="design",
+        note="The agent's design (step 1.5b; model/keys.py): one straight top from 62 mm above the key bed at its front "
+        "(the White keys anchor) down to the prototype's tail, so it thins from 28.5 to 16.4 mm as the Model M's does "
+        "(Igrec, Pianos Inside Out, pp. 22-23); the prototype's length, underside and balance point, which give a key "
+        "ratio of 0.465 from the touch point (Igrec's model action: 0.47, p. 280). Middle C's key length on a D isn't "
+        "published (research K1).",
     ),
     Part(
         "16",
@@ -334,7 +359,10 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The playing surface of a natural key.",
-        shapes=(Poly(((165.1, 730.0), (35.6, 732.4), (35.6, 727.1), (165.1, 724.7)), "ivory"),),
+        shapes=keys.white_top(),
+        src=f"{keys.STEINGRAEBER}; {keys.STEVE}",
+        note="One piece with its front: a 50 mm head the white key's width, then C's tail between the sharps, 6 in "
+        "overall (Steve's); its thickness, 2 mm, is an estimate (no source gives it).",
     ),
     Part(
         "17",
@@ -343,7 +371,12 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="The raised playing surface of a sharp key.",
-        shapes=(Poly(((171.1, 738.3), (79.0, 739.5), (73.1, 732.4), (171.1, 731.2)), "ebony"),),
+        shapes=(keys.sharp(),),
+        src=keys.STEVE,
+        note="C sharp's: Steve's grand sharp, 3 3/4 in long and 0.595 in (15.1 mm) tall, so it stands 13.1 mm above "
+        "the naturals; held down (10 mm at its touch point, its key on middle C's balance rail) its front edge still "
+        "stands 2.2 mm above them, where Igrec asks about 1.5 mm or more (p. 165); the 0.550 in sharp would leave 1.1. "
+        "Its front 1.5 mm behind the naturals' heads and its slanted front face are designs; its key isn't drawn.",
     ),
     Part(
         "15A",
@@ -375,7 +408,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Wooden cap over the balance hole on top of the key.",
-        shapes=(Rect(259.6, 707.5, 16.6, 4.8, "maple", r=1.8),),
+        shapes=(keys.button(),),
+        src="design",
+        note="The agent's design (step 1.5b): on the key's top, over the balance pin's top.",
     ),
     Part(
         "20",
@@ -384,10 +419,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Cloth lining around the balance pin hole in the key.",
-        shapes=(
-            Rect(272.6, 695.6, 2.4, 9.5, "cloth_red"),
-            Rect(262.0, 695.6, 2.4, 9.5, "cloth_red"),
-        ),
+        shapes=keys.bushings(),
+        src="design",
+        note="The agent's design (step 1.5b): at the top of the balance hole, either side of the pin.",
     ),
     Part(
         "8",
@@ -396,7 +430,11 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Round pin in the balance rail that the key pivots around.",
-        shapes=(Rect(266.7, 667.1, 3.0, 47.5, "steel"),),
+        shapes=(keys.balance_pin(),),
+        src="Wessell, Nickel & Gross, Key pins. https://technicians.wessellnickelandgross.com/action-parts/key-pins "
+        "(read 2026-12-13)",
+        note="The American standard pin, 3.71 mm by 54 mm (67 also sold; European 3.5 mm); driven through the balance "
+        "rail into the key frame (a design), its top inside the key button.",
     ),
     Part(
         "9",
@@ -414,7 +452,9 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Felt strip along the balance rail that quiets the key's rocking.",
-        shapes=(Rect(242.9, 677.8, 16.6, 1.2, "felt"),),
+        shapes=(Rect(276.5, 677.8, 16.6, 1.2, "felt"),),
+        src="design",
+        note="The agent's design (step 1.5b): on the balance rail behind the bearing, under the key; the prototype's hung in front of the rail.",
     ),
     Part(
         "4",
@@ -462,10 +502,10 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Post that holds the key stop rail in place above the keys.",
-        shapes=(
-            Path("M 229.9,732.4 Q 223.9,741.9 218.0,732.4 Z", "felt"),
-            Rect(222.8, 677.8, 2.4, 54.6, "steel"),
-        ),
+        shapes=keys.stop_prop(),
+        src="design",
+        note="The agent's design (step 1.5b): its rod up from its block between two keys, carrying the rail on a felt "
+        "washer.",
     ),
     Part(
         "13",
@@ -474,7 +514,10 @@ PARTS: list[Part] = [
         system="keys",
         anchor="keyboard",
         desc="Rail just above the keys that stops them jumping up if the action is jarred or moved.",
-        shapes=(Rect(180.0, 726.5, 35.6, 7.1, "maple"),),
+        shapes=(keys.stop_rail(),),
+        src="design",
+        note="The agent's design (step 1.5b): behind the key tops, 3 mm over the keys at rest so they can lift a little "
+        "(Igrec, Pianos Inside Out, p. 166).",
     ),
     Part(
         "67",
