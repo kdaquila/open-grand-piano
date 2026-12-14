@@ -41,7 +41,7 @@ BIRCH_RAIL = (602.9, soundboard.BELLY_RAIL, 651.6)  # on the key bed's top
 
 BRACES_VOLUME = 2907 * 25.4**3  # mm³, the five together (Steinway D)
 FRONT = BIRCH_RAIL[1]  # the birch belly rail's back face, where the beams start
-FOOT = 692.0  # the beams' feet: the rim's foot, as the prototype drew it (estimate)
+FOOT = 669.7  # the beams' feet: the rim's foot (the prototype's 692.0, lowered 22.3 mm with the strings in 1.5a)
 CLEAR = 5.0  # the beams' tops below the lowest rib over them (design)
 WIDTH = 88.9  # across, 3½ in (design: the five together come to about Steinway's volume)
 BACK = 1.0  # each beam's end short of the inner rim's face (design: doweled to it, not let in)
@@ -121,11 +121,12 @@ def outlines() -> list[tuple[Point, ...]]:
     return out
 
 
-def top() -> float:
+def top(board: float = 0.0) -> float:
     """The beams' tops: CLEAR below the lowest point of the ribs' undersides over them (the board's
-    underside, less a rib's height, along middle C's string)."""
+    underside, less a rib's height, along middle C's string), with the board board mm above its drawn
+    height (the plate anchor's move from the key bed's: section.board_offset)."""
     xs = (soundboard.FRONT, soundboard.FRONT + soundboard.TAPER, soundboard.END - soundboard.TAPER, soundboard.END)
-    return min(soundboard.underside(x) for x in xs) - soundboard.RIB_HEIGHT - CLEAR
+    return min(soundboard.underside(x) for x in xs) - soundboard.RIB_HEIGHT - CLEAR + board
 
 
 def area(pts: tuple[Point, ...]) -> float:
@@ -133,37 +134,39 @@ def area(pts: tuple[Point, ...]) -> float:
     return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1], strict=True))) / 2
 
 
-def volume() -> float:
+def volume(board: float = 0.0) -> float:
     """The five beams' volume, mm³."""
-    return sum(area(p) for p in outlines()) * (top() - FOOT)
+    return sum(area(p) for p in outlines()) * (top(board) - FOOT)
 
 
-def rail(x0: float, x1: float, foot: float, m: str) -> Poly:
+def rail(x0: float, x1: float, foot: float, m: str, board: float) -> Poly:
     """A lamination of the belly rail from x0 to x1, from its foot up to the soundboard's underside (straight
-    there: both ends are in the board's taper)."""
-    return Poly(((x0, foot), (x1, foot), (x1, soundboard.underside(x1)), (x0, soundboard.underside(x0))), m)
+    there: both ends are in the board's taper), the board board mm above its drawn height."""
+    u0, u1 = soundboard.underside(x0) + board, soundboard.underside(x1) + board
+    return Poly(((x0, foot), (x1, foot), (x1, u1), (x0, u0)), m)
 
 
-def parts() -> dict[str, Part]:
-    """The belly rail's laminations and the beams, by number."""
-    y1 = top()
+def parts(board: float = 0.0) -> dict[str, Part]:
+    """The belly rail's laminations and the beams, by number, their tops under the soundboard, which stands
+    board mm above its drawn height (the Plate slider moves the board; the rails' and beams' feet stay)."""
+    y1 = top(board)
     if not (SPRUCE_RAIL[0] >= soundboard.FRONT and BIRCH_RAIL[1] <= soundboard.FRONT + soundboard.TAPER):
         raise ValueError("the belly rail must stand under the soundboard's front taper")
     return {
         "85": Part(
             "85", "Belly rail, birch", "", "case", "keyBed",
             "Birch part of the belly rail, standing on the key bed; the soundboard's front edge is glued on it.",
-            (rail(*BIRCH_RAIL, "birch"),),
+            (rail(*BIRCH_RAIL, "birch", board),),
             f"{STEINWAY_M}; {IGREC}",
             "Birch behind spruce (Steinway M's section); the soundboard is glued on it (Igrec, p. 20), so its top "
-            "is drawn to the board's underside (the Plate slider moves the board, not the rail). Its thickness is "
-            "the prototype's estimate.",
+            "is drawn to the board's underside, following it as the Plate slider moves it. Its thickness is the "
+            "prototype's estimate.",
             across=placement.CASE_INSIDE,
         ),
         "84": Part(
             "84", "Belly rail, spruce", "", "case", "keyBed",
             "Spruce part of the belly rail, in front of the birch; the soundboard's front edge is glued on it.",
-            (rail(*SPRUCE_RAIL, "spruce"),),
+            (rail(*SPRUCE_RAIL, "spruce", board),),
             f"{STEINWAY_M}; {IGREC}",
             "Spruce in front of birch (Steinway M's section); the soundboard is glued on it (Igrec, p. 20), so its "
             "top follows the board's underside. Its section is the prototype's estimate.",
@@ -178,19 +181,20 @@ def parts() -> dict[str, Part]:
             f"Five, solid spruce (Steinway D). Their layout, one straight back under middle C and two fanning "
             f"to each side, is a design, as is their section: {WIDTH:g} mm wide, {y1 - FOOT:.0f} mm deep, their "
             f"tops {CLEAR:g} mm under the ribs and their feet at the rim's foot, which makes the five "
-            f"{volume() / 1e3:,.0f} cm³ against Steinway's {BRACES_VOLUME / 1e3:,.0f}. Each starts against "
+            f"{volume(board) / 1e3:,.0f} cm³ against Steinway's {BRACES_VOLUME / 1e3:,.0f}. Each starts against "
             "the belly rail and is doweled to the inner rim at its end.",
         ),
     }  # fmt: skip
 
 
-def report() -> list[list[object]]:
-    """What the shell works out to, as [label, value, unit] rows."""
+def report(board: float = 0.0) -> list[list[object]]:
+    """What the shell works out to, as [label, value, unit] rows, the board board mm above its drawn
+    height."""
     return [
         [
             "Rim's outside, where middle C's plane meets it, behind the key slip",
             shell.TAIL_AT_C4 - shell.KEY_SLIP_X,
             "mm",
         ],
-        ["Beams: the five together (Steinway D's: 47,637 cm³)", volume() / 1e3, "cm³"],
+        ["Beams: the five together (Steinway D's: 47,637 cm³)", volume(board) / 1e3, "cm³"],
     ]

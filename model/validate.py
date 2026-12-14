@@ -116,6 +116,8 @@ def anchor_problems() -> list[str]:
             found.append(f"anchor {a.key}: no parent {a.parent!r}")
         if not a.lo <= a.drawn <= a.hi:
             found.append(f"anchor {a.key}: its drawn height {a.drawn} is outside its range {a.lo}-{a.hi}")
+        if not a.lo <= a.value <= a.hi:
+            found.append(f"anchor {a.key}: its default {a.value} is outside its range {a.lo}-{a.hi}")
     drawn = anchor_offsets({a.key: a.drawn for a in ANCHORS})
     if any(abs(v) > 1e-9 for v in drawn.values()):
         found.append(f"the anchors at their drawn heights move parts: {drawn}")

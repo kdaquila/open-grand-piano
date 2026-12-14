@@ -50,7 +50,7 @@ SCHEMA: list[kit.SchemaEntry] = (
             "pose",
         ],
     ]
-    + [["Anchors", a.key, a.label, a.drawn, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS]
+    + [["Anchors", a.key, a.label, a.value, a.lo, a.hi, 0.1, "mm"] for a in ANCHORS]
     + [[f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS]
 )
 
@@ -248,11 +248,12 @@ def measure(P: kit.Params) -> kit.Report:
     derived.extend(string_path.measured(values))
     rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
     derived.extend(action.report(rig))
+    derived.extend(action.stack_report(rig, drawn_height("keyBed") + moved["keyBed"] - moved["keyboard"]))
     derived.extend(damper.report(rig))
     derived.extend(pedals.report(rig))
     derived.extend(sostenuto.report(rig))
     derived.extend(shift.report(rig, section.posed_rig(values)[1].frame_up))
-    derived.extend(case.report())
+    derived.extend(case.report(section.board_offset(moved)))
     derived.extend(lid.report())
     derived.extend(prop.report(moved))
     xs: list[float] = []

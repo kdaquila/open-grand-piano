@@ -61,6 +61,8 @@ FLANGE = (513.0, 12.0, 16.0)  # the top flange: its front, length and height
 GUIDE_RAIL = (512.0, 818.0, 28.0, 12.0)  # on the front belly rail (its top 818.0), reaching forward over the wire
 STOP_RAIL = (538.0, 554.4)  # its front and back: screwed to the spruce belly rail's face (552.4)
 STOP_FELT = 3.0
+FRONT_BELLY_FOOT = 785.9  # the front belly rail's underside, as drawn (it hangs from the plate anchor)
+STOP_UNDER = 1.6  # the stop rail's top under it
 SPRING_X = 566.0  # the tray spring, beside middle C's underlever, up to the spruce belly rail's underside
 BELLY_UNDERSIDE = 738.3
 HEAD_UP = 14.0  # the head's height above its felt
@@ -383,9 +385,10 @@ def parts(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str,
     felt_up = string_path.DAMPER_FELT_UP
     head_bottom = yd + felt_up  # the plate's frame
     attach = (xd + ATTACH, head_bottom + rig.rel + WIRE_IN)  # the keyboard's frame
-    bend = gy + gh + BEND_UP
+    bend = gy + gh + BEND_UP + rig.rel  # the guide rail hangs from the plate anchor, with the front belly rail
     wire = Line(((WIRE_X, top + 2.0), (WIRE_X, bend), attach), WIRE, "steel", z=WIRE_Z)
     s0, s1 = STOP_RAIL
+    stop_top = FRONT_BELLY_FOOT + rig.rel - STOP_UNDER  # under the front belly rail, which follows the plate
     spring = Line(action.zigzag((SPRING_X, top_of_tray), (SPRING_X, BELLY_UNDERSIDE - 3.0)), 1.6, "steel")
     half = FELT_WIDTH / 2
     # Two wedges between middle C's three strings, clear of each by 0.4 mm.
@@ -397,11 +400,11 @@ def parts(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str,
     )
     return {
         "59": part("59", (Rect(gx, gy, gw, gh, "maple"),), "design",
-                   f"{OWNER}: on the front belly rail, reaching forward over the wire, its hole bushed.", "keyBed"),
+                   f"{OWNER}: on the front belly rail, reaching forward over the wire, its hole bushed.", "plate"),
         "58": part("58", on(damp, wire), "design",
                    f"{OWNER}: straight up through the guide rail, bent above it to the head; between middle C's "
                    "unison and the next note's."),
-        "57": part("57", (Rect(s0, d.stop + STOP_FELT, s1 - s0, BELLY_UNDERSIDE + 46.0 - d.stop - STOP_FELT, "maple"),
+        "57": part("57", (Rect(s0, d.stop + STOP_FELT, s1 - s0, stop_top - d.stop - STOP_FELT, "maple"),
                           Rect(s0 + 1.0, d.stop, s1 - s0 - 3.0, STOP_FELT, "felt_green")),
                    f"{PIO}, p. 178",
                    f"{FREE_PLAY:.0f} mm of free play at the head with the key held down (1-3 mm); the rail a design."),

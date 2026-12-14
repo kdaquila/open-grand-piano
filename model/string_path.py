@@ -133,9 +133,11 @@ PARAMS: list[Param] = [
         f"({PIO}, p. 73)",
     ),
     Param(
-        "blowDistance", "Blow distance, the hammer at rest", 47, 40, 55, "mm", "sourced",
-        f"{PIO}, pp. 170-172 (Table 6); Kawai regulation manual, pp. 15-17 (46 mm)",
-        "from the crown to the string, 45-48 mm in grands",
+        "blowDistance", "Blow distance, the hammer at rest", 47.6, 40, 55, "mm", "sourced",
+        "Steinway & Sons, Technical Reference Guide: Grand Regulation (search excerpt only, 2026-12-13): "
+        f"1 7/8 in on the C and D, 1 3/4 in on smaller Steinways; {PIO}, pp. 170-172 (Table 6)",
+        "from the crown to the string's underside, 45-48 mm in grands (Igrec; Kawai's manual gives 46 mm); "
+        "Steinway's 1 7/8 in since step 1.5a",
     ),
     Param(
         "hammerDistance", "Hammer, out along the shank", 131.5, 115, 150, "mm", "sourced",
