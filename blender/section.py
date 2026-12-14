@@ -74,6 +74,7 @@ CAMERAS: kit.Cameras = {
     "3D: rim and beams": kit.Look((-900.0, 3700.0, -1900.0), (1350.0, 700.0, 0.0), 38.0),
     "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
+    "3D: keys": kit.Look((-260.0, 900.0, 260.0), (170.0, 705.0, 0.0), 40.0),
     "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
     "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0),
     "3D: soft pedal": kit.Look((-250.0, 380.0, -900.0), (480.0, 600.0, -150.0), 24.0),
@@ -97,6 +98,8 @@ VIEW_PARTS: kit.ViewParts = {
     # Inside the case: every part but the lid's (the lid, its props, the music desk), which would hide it.
     "3D: middle C's slice": {p.id for p in section.PARTS if p.system != "lid"},
     "3D: hammer and strings": {p.id for p in section.PARTS if p.system != "lid"},
+    # Middle C's key, its white key top and C sharp's beside it, on the key frame and its rails (step 1.5b).
+    "3D: keys": {p.id for p in section.PARTS if p.system == "keys"} | {"21", "24"},
     # The damper, and what it works with: the key, the hammer and the strings.
     "3D: damper": {p.id for p in section.PARTS if p.system == "dampers"}
     | {"15", "24", "22", "23", "46", "47", "48", "48A", "62"},
