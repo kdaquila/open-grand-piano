@@ -58,7 +58,7 @@ def fit_drop(
         felt_drop(
             model, velocity_m_per_s, TIME_STEP_S, crown, hook, spectral_radius=SPECTRAL_RADIUS
         )
-    except Exception as stop:
+    except BaseException as stop:  # a stop rule, a failed step or Ctrl+C: the record says so
         append_json_line(record, {"kind": "end", "end": str(stop)})
         raise
     append_json_line(record, {"kind": "end", "end": "let go"})

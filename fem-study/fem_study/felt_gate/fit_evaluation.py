@@ -22,8 +22,9 @@ def fit_evaluation(
     """One fit drop at the fit's variables x: its scaled misses (fit_misses.py).
 
     Runs the drop (fit_drop.py, at T-a on the fit's mesh), prints what it did, and appends
-    a line to results/felt_fit_log.jsonl: the drop's number and label, x, the misses and
-    the outcome's contact (s), peak force (N), maximum compression (m), p and rebound.
+    a line to results/felt_fit_log.txt (JSON Lines, named so the viewer doesn't list it as
+    a drop): the drop's number and label, x, the misses and the outcome's contact (s),
+    peak force (N), maximum compression (m), p and rebound.
     """
     law = fit_law(x)
     print(f"drop {number} ({label}): {felt_law_text(law)}", flush=True)
@@ -33,7 +34,7 @@ def fit_evaluation(
     line: dict[str, object] = {"drop": number, "label": label, "record": path.name}
     line |= {"x": x.tolist(), "misses": misses.tolist()}
     line |= {key: getattr(outcome, key) for key in outcome.__dataclass_fields__}
-    with (RESULTS_DIR / "felt_fit_log.jsonl").open("a", encoding="utf-8") as stream:
+    with (RESULTS_DIR / "felt_fit_log.txt").open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(line) + "\n")
     print(
         f"  contact {outcome.contact_s * 1e3:.3f} ms, peak {outcome.peak_force_n:.2f} N,"
