@@ -13,6 +13,7 @@ from model import (
     action,
     case,
     damper,
+    keys,
     lid,
     mechanism,
     pedals,
@@ -91,7 +92,7 @@ ANCHORS: list[Anchor] = [
         "White keys",
         "keyBed",
         "the top of a white key at its front, above the key bed",
-        62.0,
+        keys.KEY_TOP_HEIGHT,
         40,
         65,
         "design",
@@ -106,13 +107,13 @@ ANCHORS: list[Anchor] = [
         "keyBed",
         "the plate's flat top along the string's front, above the key bed",
         211.5,
-        180,
+        184,
         215,
         "design",
         "drawn at the prototype's 211.5; its default puts the strings' underside at middle C's strike point "
         f"{STRING_PLANE:.1f} mm above the key bed ({STRING_PLANE_SRC}). Its range, from 150-300 mm, is now "
-        "where the action fits under the strings (below 180 the key meets the wippen) and the music desk clears "
-        "the pinblock (above 215)",
+        "where the action fits under the strings (below 184 the key meets the wippen's heel, since step 1.5b "
+        "lowered it to the magic line; 180 before) and the music desk clears the pinblock (above 215)",
         189.2,
     ),
 ]

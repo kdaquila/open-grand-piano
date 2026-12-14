@@ -115,7 +115,7 @@ SEAT_36A: tuple[float, float] = (411.4, 735.0)  # where the regulating button si
 POST_SEAT = 746.3
 LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
 REST_RAIL_X = 424.3  # the shank rest rail, between the repetition lever's tail and the wippen flange
-REST_RAIL = 5.75  # its height, under its felt (its underside 734.5 at the defaults, over the wippen's)
+REST_RAIL = 5.75  # its height, under its felt (its underside 742.2 at the defaults, over the wippen's)
 SPOON: tuple[float, float, float] = (
     418.0,
     707.5,
