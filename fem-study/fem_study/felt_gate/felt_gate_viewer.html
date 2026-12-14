@@ -94,8 +94,11 @@ async function refresh() {
     state.names = await getJson("/records");
     if (state.firstLoad) {
       const newestRun = state.names.filter(n => n.name.startsWith("results/felt_gate_drop_")).reduce((a, b) => (!a || b.changed_s > a.changed_s ? b : a), null);  // the most recently written run
-      if (newestRun) state.selected.add(newestRun.name);
-      if (state.names.some(n => n.name === "records/felt_gate_drop.jsonl")) state.selected.add("records/felt_gate_drop.jsonl");
+      const gate = state.names.find(n => n.name === "records/felt_gate_drop.jsonl");
+      if (gate) state.selected.add(gate.name);
+      // The gate's record is a copy of the run that made it, written after it: tick the newest
+      // run only if it is newer (a run still going), so one drop isn't drawn twice.
+      if (newestRun && (!gate || newestRun.changed_s > gate.changed_s)) state.selected.add(newestRun.name);
       state.firstLoad = false;
     }
     const pickerKey = state.names.map(n => n.name).join("|");
