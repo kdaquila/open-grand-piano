@@ -13,10 +13,9 @@ from fem_study.solid.types.reference_geometry import ReferenceGeometry
 def felt_step_energy(
     displacements_m: Float[Array, "nodes 3"],
     geometry: ReferenceGeometry,
-    axes: Float[Array, "elements points 3 3"],
     carried_pa: Float[Array, "elements points 3 3"],
     law: FeltLaw,
-    fraction: float,
+    factor: float,
 ) -> Float[Array, ""]:
     """The felt's step potential with its nodes displaced so, in joules.
 
@@ -24,5 +23,5 @@ def felt_step_energy(
     steel's strain_energy: its gradient gives the felt's nodal forces for this time step.
     """
     strains = green_lagrange_strain(displacement_gradients(displacements_m, geometry))
-    density = step_energy_density(strains, axes, carried_pa, law, fraction)
+    density = step_energy_density(strains, carried_pa, law, factor)
     return jnp.sum(density * geometry.point_volumes)

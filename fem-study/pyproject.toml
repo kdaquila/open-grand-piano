@@ -34,6 +34,14 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# Two bins beyond the fast one (.claude/rules/fem-study.md): dormant runs slow checks and
+# writes the felt gate's record; felt scores that record. Both stay out of the default run;
+# `-m dormant` or `-m felt` picks one (a later -m replaces this one).
+markers = [
+    "dormant: slow, special-purpose checks, run at milestones (-m dormant)",
+    "felt: the felt's gate, scored from its recorded drop (-m felt)",
+]
+addopts = ["-m", "not dormant and not felt"]
 
 [tool.pyrefly]
 project-includes = ["fem_study", "tests"]

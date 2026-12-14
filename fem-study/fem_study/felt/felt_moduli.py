@@ -8,14 +8,13 @@ from fem_study.felt.deformation_energy_density import deformation_energy_density
 from fem_study.felt.types.felt_law import FeltLaw
 
 
-@partial(jax.jit, static_argnames=("law", "fraction"))
+@partial(jax.jit, static_argnames=("law", "factor"))
 @jaxtyped(typechecker=beartype)
 def felt_moduli(
     deformation: Float[Array, "3 3"],
-    axes: Float[Array, "3 3"],
     carried_pa: Float[Array, "3 3"],
     law: FeltLaw,
-    fraction: float,
+    factor: float,
 ) -> Float[Array, "3 3 3 3"]:
     """The felt's tangent moduli Aᵢⱼₖₗ = ∂²Π/∂Fᵢⱼ∂Fₖₗ at one point, in pascals.
 
@@ -25,7 +24,5 @@ def felt_moduli(
     the felt in every direction is read off it (weakest_wave_stiffness.py).
     Source: Bonet and Wood (2008), section 6.6, for tangent moduli in F.
     """
-    flat = jax.hessian(deformation_energy_density)(
-        deformation.ravel(), axes, carried_pa, law, fraction
-    )
+    flat = jax.hessian(deformation_energy_density)(deformation.ravel(), carried_pa, law, factor)
     return flat.reshape(3, 3, 3, 3)
