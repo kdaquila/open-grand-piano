@@ -15,7 +15,8 @@ def read_drop_record(path: Path) -> DropRecord:
     """Read a gate drop's JSON Lines record (runs/felt_gate_drop.py) into a DropRecord.
 
     A typed wrapper around json: the header (gate_record_header.py), every step line in
-    order, and the end line if there is one. A half-written last line, from a run still
+    order, the end line if there is one, and the commit of each resume line
+    (gate_drop_resume.py). A half-written last line, from a run still
     going, is skipped. Records made before ρ∞ and the integrator's loss were recorded
     read as ρ∞ = 1 and no loss; records made before the Kelvin–Voigt law read with no law
     (law None), their relaxed energy as the total and no felt loss. Raises ValueError if
@@ -24,6 +25,7 @@ def read_drop_record(path: Path) -> DropRecord:
     header: dict[str, Any] | None = None
     steps: list[dict[str, Any]] = []
     end: str | None = None
+    resumes: list[str] = []
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             entry = json.loads(line)
@@ -35,6 +37,8 @@ def read_drop_record(path: Path) -> DropRecord:
             steps.append(entry)
         elif entry.get("kind") == "end":
             end = str(entry["end"])
+        elif entry.get("kind") == "resume":
+            resumes.append(str(entry["commit"]))
     if header is None:
         raise ValueError(f"{path} has no header line")
     mesh = header["mesh"]
@@ -74,4 +78,5 @@ def read_drop_record(path: Path) -> DropRecord:
         wall_s=columns["wall_s"],
         integrator_loss_j=np.array(loss),
         end=end,
+        resume_commits=tuple(resumes),
     )

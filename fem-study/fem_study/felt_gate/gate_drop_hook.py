@@ -11,14 +11,19 @@ from fem_study.io.append_json_line import append_json_line
 
 @jaxtyped(typechecker=beartype)
 def gate_drop_hook(
-    record_path: Path, arrival_j: float, stulov_peak_n: float, report: DropStepReport
+    record_path: Path,
+    arrival_j: float,
+    stulov_peak_n: float,
+    report: DropStepReport,
+    stop_after_step: int | None = None,
 ) -> None:
     """Record one step of the gate's drop, print it, and stop the drop if it goes wrong.
 
     felt_drop.py's progress hook: appends the step to the record (flushed, so a viewer
     can read it during the run), prints one line, and raises RuntimeError("stopped: ...")
-    when a stop rule trips (drop_stop_reason.py). Bind the first three with
-    functools.partial.
+    when a stop rule trips (drop_stop_reason.py). Bind the first three, and
+    stop_after_step if wanted, with functools.partial. stop_after_step, for testing a
+    resume, raises KeyboardInterrupt once that step is recorded, as Ctrl+C would.
     """
     append_json_line(record_path, {"kind": "step", **dataclasses.asdict(report)})
     gain = report.total_j / arrival_j - 1
@@ -28,6 +33,8 @@ def gate_drop_hook(
         f"  energy {gain:+7.2%}  Newton {report.newton_updates:3d}  {report.wall_s:5.1f} s",
         flush=True,
     )
+    if stop_after_step is not None and report.step >= stop_after_step:
+        raise KeyboardInterrupt(f"stopped after step {report.step} (--stop-after)")
     reason = drop_stop_reason(report, arrival_j, stulov_peak_n)
     if reason is not None:
         raise RuntimeError(f"stopped: {reason} at {report.time_s * 1e3:.3f} ms")

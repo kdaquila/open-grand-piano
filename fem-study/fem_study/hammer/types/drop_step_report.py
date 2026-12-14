@@ -43,3 +43,6 @@ class DropStepReport:
     # in joules, beyond what Newmark's average acceleration would (hammer/drop_integrator_loss.py):
     # 0 with ρ∞ = 1. It's the part of the fall in total_j that isn't the felt's own loss.
     integrator_loss_j: float = 0.0
+    # The step's number, counting the starting state as 0 (a resumed drop carries on
+    # counting from its checkpoint's step).
+    step: int = 0

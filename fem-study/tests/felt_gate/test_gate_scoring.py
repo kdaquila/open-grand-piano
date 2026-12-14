@@ -146,3 +146,16 @@ def test_a_record_is_read_whole(tmp_path: Path) -> None:
     record: DropRecord = read_drop_record(stulov_like_record(tmp_path / "r.jsonl", "let go"))
     assert record.times_s[0] == 0.0 and np.all(np.diff(record.times_s) > 0)
     assert record.law == gate_felt_law() and record.end == "let go"
+
+
+def test_a_record_from_a_dirty_tree_or_resumed_under_another_commit_is_stale(
+    tmp_path: Path,
+) -> None:
+    """The gate takes only records made under one clean commit (the plan's guardrails)."""
+    record = read_drop_record(stulov_like_record(tmp_path / "r.jsonl", "let go"))
+    dirty = record_staleness(dataclasses.replace(record, commit="abc+changes"), gate_felt_law())
+    assert dirty is not None and "uncommitted" in dirty
+    same = dataclasses.replace(record, resume_commits=("test", "test"))
+    assert record_staleness(same, gate_felt_law()) is None
+    other = record_staleness(dataclasses.replace(record, resume_commits=("x",)), gate_felt_law())
+    assert other is not None and "another commit" in other

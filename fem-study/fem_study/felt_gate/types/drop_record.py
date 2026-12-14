@@ -50,3 +50,6 @@ class DropRecord:
     integrator_loss_j: Float[np.ndarray, " steps"]
     # How the drop ended ("let go", or "stopped: ..."), or None while it runs.
     end: str | None
+    # The commit each resume ran under, in order (felt_gate/gate_drop_resume.py); none
+    # for a drop run in one go. The gate takes only records made under one commit.
+    resume_commits: tuple[str, ...] = ()
