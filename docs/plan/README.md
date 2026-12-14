@@ -15,6 +15,7 @@ The reference piano is built in milestones, each a few steps, each step one bran
 | [1. The section, sourced](milestone-1.md) | The 2D section along middle C, ported from the prototype, then its string path, its frame and soundboard, its shell and its keys drawn from cited parameters: what the FEM studies need first | in progress |
 | [2. The key, working](milestone-2.md) | Middle C's key, action, damper and pedals as one mechanism pressed slowly (never a flying hammer), with poses for the key's depth and the pedals, and the collision check run through the whole stroke | done (2.1 to 2.5) |
 | [3. Into 3D](milestone-3.md) | The piano in 3D: first a placeholder case with middle C's slice inside it, every overlap resolved (3.1, 3.2, pulled forward); later real solids, note by note | 3.1, 3.2 and 3.3 done; the rest later |
+| [4. Fits and finish](milestone-4.md) | Typed joins with real holes and seats where cheap, so the overlap check grows stricter; inserted parts' ends standing proud; springs stretching between their seats in each pose | later (after 1.5) |
 
 ## Decisions
 
@@ -69,6 +70,7 @@ The reference piano is built in milestones, each a few steps, each step one bran
 - **2026-12-13: step 1.4 in two parts,** the structure (1.4a) and the lid and its prop (1.4b); the owner left the detailed dimensions to the agent, to review in the model.
 - **2026-12-13: Steinway's published size is the closed lid's** (the owner's choice), following Yamaha's way of measuring a grand, to the lid's end; the width is taken the same way. The rim sits ¾ in (a design) inside the lid all round, so the photo's stations are rescaled to it.
 - **2026-12-13: the lid in two steps:** the closed lid and the refit (1.4b), then the lid opening (1.4c), a new kind of motion with its own checks.
+- **2026-12-13: a later milestone, fits and finish** (the owner's request): typed joins, proud ends and springs rebuilt per pose, after step 1.5. Docs only for now.
 - **2026-12-13: the lid opens on a Pose slider** (closed, short stick, long stick), turning about the spine hinges' pin, and **the props move to the bent side's rim,** where grands have them, out of middle C's slice (both for 1.4c).
 - **2026-12-13: five beams under the soundboard, with the D's volume** (designs): one straight back under middle C, two fanning to each side, 3½ in wide, their tops 5 mm under the ribs and their feet at the rim's foot; the rim split into an outer 1¼ in and an inner 2 in.
 - **2026-12-13: the shell's heights are worked out from the soundboard's drawn height** (the belly rail's top, the inner rim's, the beams'), so when step 1.5 lowers the string plane's drawn height to the D's 194 mm they follow without being redrawn. The Plate slider moves the board but not them (they hang from the key bed), as it already did the inner rim; the key bed stays 38 mm until the trapwork under it is refitted.
