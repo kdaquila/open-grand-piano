@@ -28,13 +28,13 @@ def drop_scores(record: DropRecord, stulov: StulovTargets) -> list[ScoreLine]:
     Gated (the requirements page's gate table): contact time above 1% of the peak force,
     peak force, maximum compression, the rising force's exponent p (10% to 90%), the
     rebound ratio (the last step's outgoing speed over the arriving one; the record ends
-    20 force-free steps after letting go) and the largest relaxed energy over the arrival
-    energy. Then the lines shown, not gated (drop_shape_scores.py).
+    20 force-free steps after letting go) and the largest total energy (kinetic and
+    stored) over the arrival energy. Then the lines shown, not gated (drop_shape_scores.py).
     """
     t, u, f = record.times_s, record.travels_m, record.forces_n
     contact, peak, deepest = contact_time(t, f, CONTACT_FLOOR), float(np.max(f)), float(np.max(u))
     rebound = -float(record.speeds_m_per_s[-1]) / record.velocity_m_per_s
-    gain = float(np.max(record.relaxed_j)) / record.arrival_j - 1
+    gain = float(np.max(record.total_j)) / record.arrival_j - 1
     target_contact, target_peak = stulov.contact_s * 1e3, stulov.peak_force_n
     target_deepest = stulov.max_compression_m * 1e3
 
@@ -91,7 +91,7 @@ def drop_scores(record: DropRecord, stulov: StulovTargets) -> list[ScoreLine]:
             None,
             (-100.0, MAX_ENERGY_GAIN * 100),
             True,
-            "largest relaxed energy (a lower bound) over arrival",
+            "largest kinetic + stored energy over arrival",
         ),
     ]
     return gated + drop_shape_scores(record)

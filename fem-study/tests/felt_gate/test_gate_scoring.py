@@ -18,6 +18,7 @@ from fem_study.felt_gate.gate_felt_law import gate_felt_law
 from fem_study.felt_gate.gate_stulov_targets import gate_stulov_targets
 from fem_study.felt_gate.material_scores import material_scores
 from fem_study.felt_gate.meshed_head_mass import meshed_head_mass
+from fem_study.felt_gate.ramp_stress import ramp_stress
 from fem_study.felt_gate.read_drop_record import read_drop_record
 from fem_study.felt_gate.record_staleness import record_staleness
 from fem_study.felt_gate.scorecard_text import scorecard_text
@@ -41,11 +42,11 @@ def test_stulovs_drop_gives_the_requirements_pages_targets() -> None:
 
 
 def test_the_strike_ramp_reproduces_h2s_numbers() -> None:
-    """The mapped law gives 2.95 MPa through the ramp, felt pads 0.0002–0.03 MPa (H2)."""
-    m = stulov_mapped_law()
-    ours = strike_ramp_stress(
-        m.instant_modulus_pa, m.exponent, m.hereditary_amplitude, m.relaxation_time_s, 0.05, 0.85e-3
-    )
+    """The mapped law gives 2.95 MPa through the ramp, felt pads 0.0002–0.03 MPa (H2).
+
+    2.95 MPa is the hereditary law's value; its Kelvin–Voigt limit gives the same.
+    """
+    ours = ramp_stress(stulov_mapped_law(), 0.05, 0.85e-3)
     assert ours == pytest.approx(2.95e6, rel=0.01)
     assert strike_ramp_stress(5e6, 2.5, 0.99, 20e-6, 0.05, 0.85e-3) == pytest.approx(
         0.000185e6, rel=0.01
@@ -102,8 +103,8 @@ def stulov_like_record(path: Path, end: str) -> Path:
             "speed_m_per_s": v[k],
             "force_n": f[k],
             "kinetic_j": kinetic,
-            "relaxed_j": min(kinetic, arrival),
-            "instant_j": arrival,
+            "total_j": min(kinetic, arrival),
+            "felt_loss_j": arrival - min(kinetic, arrival),
             "newton_updates": 5,
             "wall_s": 18.0,
             "deepest_overlap_m": 5e-6,
@@ -133,10 +134,10 @@ def test_a_record_with_another_law_or_no_let_go_is_named_stale(tmp_path: Path) -
     reason = record_staleness(record, gate_felt_law())
     assert reason is not None and "didn't let go" in reason
     finished = dataclasses.replace(record, end="let go")
-    softer = dataclasses.replace(gate_felt_law(), instant_modulus_pa=1.0)
+    softer = dataclasses.replace(gate_felt_law(), relaxed_modulus_pa=1.0)
     other = record_staleness(finished, softer)
     assert other is not None and "law differs" in other
-    text = scorecard_text("t", material_scores(record.law, 1000.0), reason)
+    text = scorecard_text("t", material_scores(gate_felt_law(), 1000.0), reason)
     assert "DIDN'T LET GO" in text
 
 

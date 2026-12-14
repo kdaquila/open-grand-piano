@@ -44,7 +44,7 @@
 </div>
 <div id="note">
   Shaded: the gate's bands around Stulov's key 40 drop at the record's speed and mass (light: the gate, ±20–25%; dark: the scorecard's "good", ±10%).
-  Energy: <b>relaxed</b> (solid) is the lower bound the stop rule uses; <b>instant</b> (dotted, hidden at first: click its legend entry) the upper bound.
+  Energy: <b>total</b> (solid) is kinetic + stored, what the stop rule uses; <b>+ felt loss</b> (dotted) adds the felt damper's work, which with the integrator's loss should come back to the arrival line.
   Each dot on a curve is one 5 µs step; hovering it shows the step's number.
   Wall time: a step of 5 µs of simulated time costs seconds of computing; the line is the run's total so far.
   Click a legend entry to hide a curve, drag to zoom, double-click to zoom back out. Zoom is kept across refreshes.
@@ -174,10 +174,13 @@ async function draw() {
       hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y:.1f} N<extra></extra>` });
     forceCompression.push({ x: column(s, "travel_m", 1e3), y: column(s, "force_n", 1), name: label, line: { color: colour }, ...each(),
       hovertemplate: `${label}<br>step %{customdata}, %{x:.4f} mm, %{y:.1f} N<extra></extra>` });
-    for (const [key, kind, line, visible] of [["relaxed_j", "relaxed", { color: colour }, true],
-        ["kinetic_j", "kinetic", { color: colour, dash: "dash", width: 1 }, true],
-        ["instant_j", "instant", { color: colour, dash: "dot", width: 1 }, "legendonly"]]) {
-      energy.push({ x: t, y: column(s, key, 1e3), name: label + " " + kind, line, visible, ...each(),
+    // Records made before the Kelvin–Voigt law call the total "relaxed_j" and have no felt loss.
+    const total = s.map(step => (step.total_j ?? step.relaxed_j) * 1e3);
+    const withLoss = s.map((step, k) => total[k] + (step.felt_loss_j ?? 0) * 1e3);
+    for (const [y, kind, line, visible] of [[total, "total", { color: colour }, true],
+        [column(s, "kinetic_j", 1e3), "kinetic", { color: colour, dash: "dash", width: 1 }, true],
+        [withLoss, "+ felt loss", { color: colour, dash: "dot", width: 1 }, true]]) {
+      energy.push({ x: t, y, name: label + " " + kind, line, visible, ...each(),
         hovertemplate: `${label} ${kind}<br>step %{customdata}, %{x:.3f} ms, %{y:.3f} mJ<extra></extra>` });
     }
     newton.push({ x: t, y: column(s, "newton_updates", 1), name: label, mode: "markers", marker: { color: colour, size: 5 }, customdata: steps,
@@ -234,7 +237,9 @@ function drawStatus(list, reference) {
     const perStep = recent.length ? recent.reduce((sum, step) => sum + step.wall_s, 0) / recent.length : 0;
     const peak = s.reduce((m, step) => Math.max(m, step.force_n), 0);
     const rows = [
-      ["E_d", h.law.instant_modulus_pa.toExponential(3) + " Pa, n " + h.law.exponent],
+      h.law.relaxed_modulus_pa !== undefined
+        ? ["law", "E_r " + h.law.relaxed_modulus_pa.toExponential(3) + " Pa, η " + h.law.viscosity_pa_s.toExponential(3) + " Pa·s, n " + h.law.exponent]
+        : ["law", "Stulov form, E_d " + h.law.instant_modulus_pa.toExponential(3) + " Pa, n " + h.law.exponent],
       ["mesh", h.mesh.elements.join(",") + ", " + h.mesh.unknowns + " unknowns, wire r " + h.mesh.wire_radius_m * 1e3 + " mm"],
       ["drop", h.velocity_m_per_s + " m/s, " + h.hammer_mass_kg * 1e3 + " g, " + h.time_step_s * 1e6 + " µs steps"],
       ["steps", `${s.length - 1}, to ${last ? (last.time_s * 1e3).toFixed(3) : 0} ms`],

@@ -5,7 +5,7 @@ import numpy as np
 
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.press_curve import press_curve
-from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
+from fem_study.hammer.stulov_instant_law import stulov_instant_law
 from fem_study.materials import middle_c_hammer as hammer
 
 # The head travels pressed, in metres: up to the deepest squeeze of the calibration's drop
@@ -34,13 +34,13 @@ def check_string_dummies() -> None:
     wire sinks in more easily, a broad face reaches more of the softer outside. Our felt
     should do the same, so each wire's force is printed as a ratio to the flat face's, at
     the same head travel (the travel counted from first touch, as he measured it). The
-    law is Stulov's mapped straight over (hammer/stulov_mapped_law.py), pressed with no
-    memory, so it's the instant curve; the comparison is relative. Then the 1 mm wire again
-    on a mesh finer across, to check the patch is resolved.
+    law is Stulov's mapped straight over, its spring at his instant modulus
+    (hammer/stulov_instant_law.py), so it's the instant curve; the comparison is relative.
+    Then the 1 mm wire again on a mesh finer across, to check the patch is resolved.
     Run from fem-study/: uv run python -m fem_study.runs.check_string_dummies
     """
     jax.config.update("jax_enable_x64", True)
-    law = stulov_mapped_law()
+    law = stulov_instant_law()
     crown = hammer.HEAD_THICKNESS_M / 2 + hammer.FELT_THICKNESS_M
     curves = {}
     for counts, radii in ((MESH, FACES_M), (FINER_ACROSS, FACES_M[:2])):

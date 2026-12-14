@@ -16,7 +16,8 @@ class DropRecord:
     starting state first; a record still being written holds the steps so far and no end.
     """
 
-    law: FeltLaw
+    # None for a record made with a law of another form (before the Kelvin–Voigt law).
+    law: FeltLaw | None
     # Element counts (arc, leg, thickness, width), the width grading, the contact
     # stiffness (Pa/m), the wire's radius (m; 0 for a flat face) and the unknowns.
     elements: tuple[int, int, int, int]
@@ -39,8 +40,10 @@ class DropRecord:
     speeds_m_per_s: Float[np.ndarray, " steps"]
     forces_n: Float[np.ndarray, " steps"]
     kinetic_j: Float[np.ndarray, " steps"]
-    relaxed_j: Float[np.ndarray, " steps"]
-    instant_j: Float[np.ndarray, " steps"]
+    # Kinetic + stored, and the felt damper's work so far, J (hammer/types/drop_step_report.py).
+    # Older records give their relaxed energy as the total and no felt loss.
+    total_j: Float[np.ndarray, " steps"]
+    felt_loss_j: Float[np.ndarray, " steps"]
     newton_updates: Int[np.ndarray, " steps"]
     wall_s: Float[np.ndarray, " steps"]
     # The integrator's loss so far, J (hammer/types/drop_step_report.py); 0 in older records.

@@ -21,7 +21,7 @@ def gate_drop_hook(
     functools.partial.
     """
     append_json_line(record_path, {"kind": "step", **dataclasses.asdict(report)})
-    gain = report.relaxed_j / arrival_j - 1
+    gain = report.total_j / arrival_j - 1
     print(
         f"  {report.time_s * 1e3:6.3f} ms {report.travel_m * 1e3:7.4f} mm"
         f" {report.force_n:8.2f} N {report.speed_m_per_s:+7.3f} m/s"

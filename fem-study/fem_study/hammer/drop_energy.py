@@ -13,13 +13,13 @@ from fem_study.hammer.surface_points import surface_points
 from fem_study.hammer.types.drop_model import DropModel
 
 
-@partial(jax.jit, static_argnames=("fraction", "face_height_m"))
+@partial(jax.jit, static_argnames=("factor", "face_height_m"))
 @jaxtyped(typechecker=beartype)
 def drop_energy(
     unknowns: Float[Array, " unknowns"],
     model: DropModel,
     carried_pa: Float[Array, "elements points 3 3"],
-    fraction: float,
+    factor: float,
     face_height_m: float,
 ) -> Float[Array, ""]:
     """The felt's step potential plus the face's contact energy, in joules.
@@ -31,7 +31,7 @@ def drop_energy(
     stands in for the mirror half of the felt (mirror_overlaps.py).
     """
     u = drop_displacements(unknowns, model)
-    felt = felt_step_energy(u, model.geometry, model.axes, carried_pa, model.law, fraction)
+    felt = felt_step_energy(u, model.geometry, model.axes, carried_pa, model.law, factor)
     points = surface_points(u, model)
     overlap = face_overlaps(points, face_height_m, model.face_radius_m)
     mirror = mirror_overlaps(points)

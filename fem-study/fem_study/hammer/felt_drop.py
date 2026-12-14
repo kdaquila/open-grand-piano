@@ -7,10 +7,12 @@ from beartype import beartype
 from jaxtyping import Float, jaxtyped
 
 from fem_study.felt.carried_stresses import carried_stresses
-from fem_study.felt.felt_point_stretches import felt_point_stretches
+from fem_study.felt.damper_share import damper_share
+from fem_study.felt.damper_step_work import damper_step_work
+from fem_study.felt.felt_point_strains import felt_point_strains
 from fem_study.felt.squeeze_pk2_stress import squeeze_pk2_stress
-from fem_study.felt.step_fraction import step_fraction
-from fem_study.felt.updated_memory import updated_memory
+from fem_study.felt.step_factor import step_factor
+from fem_study.felt.stretch_tensor import stretch_tensor
 from fem_study.hammer.drop_displacements import drop_displacements
 from fem_study.hammer.drop_gradient import drop_gradient
 from fem_study.hammer.drop_integrator_loss import drop_integrator_loss
@@ -50,20 +52,22 @@ def felt_drop(
     lightest felt nodes', ringing at MHz). Each step minimises its potential by Newton's
     method with a line search (drop_step.py), starting from the step's target. The energy
     the integrator removes is tallied (drop_integrator_loss.py) and reported.
-    The felt's memory starts at zero, is carried into each step's potential and updated
-    once the step converges (felt/updated_memory.py). The force is
+    The felt's damper starts from the step's squeeze stress (felt/carried_stresses.py),
+    which is updated once the step converges, and the work it takes is tallied
+    (felt/damper_step_work.py). The force is
     the whole hammer's, 4× the quarter's. Runs until the felt has let go of the face: no
     force for let_go_steps steps in a row with the head moving away. One step isn't
     enough, since on a coarse mesh the force can drop to zero between nodes while the
     felt is still squeezed. progress, if given, is called with the starting state and
     then after each step with a report (types/drop_step_report.py): speed, energies,
     Newton updates, wall time and the contact's deepest overlap and symmetry crossing
-    besides the three returned, and the integrator's loss so far. It may raise to stop a
-    run going wrong. Every unknown must have mass.
+    besides the three returned, and the felt's and the integrator's losses so far. It may
+    raise to stop a run going wrong. Every unknown must have mass.
     """
     law, dt = model.law, time_step_s
-    fraction = step_fraction(law, dt)
-    relaxed_share = 1 - law.hereditary_amplitude
+    share = damper_share(law, dt)
+    factor = step_factor(share)
+    volumes = model.geometry.point_volumes
     size = model.masses_kg.shape[0]
     masses = np.asarray(model.masses_kg)
     if np.any(masses <= 0):
@@ -72,45 +76,46 @@ def felt_drop(
     inertia = alpha_inertia(masses, weights, dt)
     face = face_height_m
     q, a, pulls = np.zeros(size), np.zeros(size), np.zeros(size)  # pulls: ∂Π/∂q, N
-    loss = 0.0
+    loss, felt_loss = 0.0, 0.0
     v = drop_start_velocities(model, velocity_m_per_s)
     u = drop_displacements(jnp.asarray(q), model)
-    instant = squeeze_pk2_stress(felt_point_stretches(u, model.geometry), law)
-    memory = jnp.zeros_like(instant)
+    strains = felt_point_strains(u, model.geometry)
+    eye = jnp.eye(3, dtype=strains.dtype)
+    instant = squeeze_pk2_stress(stretch_tensor(eye + 2 * strains), law)
+    damper = jnp.zeros_like(instant)
     times, travels, forces = [0.0], [0.0], [0.0]
     if progress is not None:
         kinetic = drop_kinetic_energy(masses, v)
-        start = DropStepReport(
-            0.0, 0.0, float(v[-1]), 0.0, kinetic, kinetic, kinetic, 0, 0.0, 0.0, 0.0
-        )
+        start = DropStepReport(0.0, 0.0, float(v[-1]), 0.0, kinetic, kinetic, 0.0, 0, 0.0, 0.0, 0.0)
         progress(start)
     touched, free_steps = False, 0
     while len(times) < 100_000:
         started = time.perf_counter()
-        carried = carried_stresses(memory, instant, law, dt)
+        carried = carried_stresses(instant, share)
         predicted = alpha_predictor(q, v, a, weights, dt)
         target = alpha_target(predicted, a, pulls, masses, inertia, weights)
-        step = drop_step(target, inertia, model, carried, fraction, face, 1e-7)
+        step = drop_step(target, inertia, model, carried, factor, face, 1e-7)
         if step is None:
             raise RuntimeError(f"a drop step didn't converge at {times[-1] * 1e3:.3f} ms")
         guess, updates = step
-        pull = drop_gradient(jnp.asarray(guess), model, carried, fraction, face)
+        pull = drop_gradient(jnp.asarray(guess), model, carried, factor, face)
         new_pulls = np.asarray(pull, dtype=np.float64)
         new_v, new_a = alpha_kinematics(guess, predicted, v, a, weights, dt)
         loss += drop_integrator_loss(masses, v, new_v, guess - q, pulls, new_pulls)
         q, v, a, pulls = guess, new_v, new_a, new_pulls
         u = drop_displacements(jnp.asarray(q), model)
-        after = squeeze_pk2_stress(felt_point_stretches(u, model.geometry), law)
-        memory = updated_memory(memory, instant, after, law, dt)
-        instant = after
+        new_strains = felt_point_strains(u, model.geometry)
+        after = squeeze_pk2_stress(stretch_tensor(eye + 2 * new_strains), law)
+        new_damper = share * (instant - after)
+        felt_loss += 4 * damper_step_work(strains, new_strains, damper, new_damper, volumes)
+        strains, instant, damper = new_strains, after, new_damper
         force = 4 * face_force(jnp.asarray(q), model, face)
         times.append(times[-1] + dt)
         travels.append(float(q[-1]))
         forces.append(force)
         if progress is not None:
             kinetic = drop_kinetic_energy(masses, v)
-            relaxed = kinetic + drop_stored_energy(q, model, relaxed_share, face)
-            whole = kinetic + drop_stored_energy(q, model, 1.0, face)
+            total = kinetic + drop_stored_energy(q, model, face)
             points = surface_points(u, model)
             deepest = float(jnp.max(face_overlaps(points, face, model.face_radius_m)))
             crossing = float(jnp.max(mirror_overlaps(points)))
@@ -121,8 +126,8 @@ def felt_drop(
                 float(v[-1]),
                 force,
                 kinetic,
-                relaxed,
-                whole,
+                total,
+                felt_loss,
                 updates,
                 took,
                 deepest,

@@ -1,40 +1,37 @@
-import math
-from collections.abc import Callable
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 
 from fem_study.felt.carried_stresses import carried_stresses
-from fem_study.felt.felt_point_stretches import felt_point_stretches
+from fem_study.felt.damper_share import damper_share
+from fem_study.felt.felt_point_strains import felt_point_strains
 from fem_study.felt.felt_step_energy import felt_step_energy
 from fem_study.felt.squeeze_pk2_stress import squeeze_pk2_stress
 from fem_study.felt.step_energy_density import step_energy_density
-from fem_study.felt.step_fraction import step_fraction
+from fem_study.felt.step_factor import step_factor
+from fem_study.felt.stretch_tensor import stretch_tensor
 from fem_study.felt.types.felt_law import FeltLaw
-from fem_study.felt.updated_memory import updated_memory
 from fem_study.materials.hammer_felt import (
     BASE_MODULUS_PA,
     EXPONENT,
-    HEREDITARY_AMPLITUDE,
-    INSTANT_MODULUS_PA,
-    RELAXATION_TIME_S,
+    RELAXED_MODULUS_PA,
     SHEAR_MODULUS_PA,
     TENSION_MODULUS_PA,
+    VISCOSITY_PA_S,
 )
 from fem_study.mesh.types.wire_mesh import WireMesh
 from fem_study.solid.reference_geometry import reference_geometry
 
 LAW = FeltLaw(
-    instant_modulus_pa=INSTANT_MODULUS_PA,
+    relaxed_modulus_pa=RELAXED_MODULUS_PA,
     exponent=EXPONENT,
-    hereditary_amplitude=HEREDITARY_AMPLITUDE,
-    relaxation_time_s=RELAXATION_TIME_S,
+    viscosity_pa_s=VISCOSITY_PA_S,
     tension_modulus_pa=TENSION_MODULUS_PA,
     shear_modulus_pa=SHEAR_MODULUS_PA,
     base_modulus_pa=BASE_MODULUS_PA,
 )
-TAU = RELAXATION_TIME_S
+# The law's own time, η/E_r: about 2 ms for felt pads.
+TAU = VISCOSITY_PA_S / RELAXED_MODULUS_PA
 SIDE_M = 10e-3
 
 
@@ -44,120 +41,91 @@ def squeeze(c: float) -> jnp.ndarray:
 
 
 def stepped_stresses(compressions: np.ndarray, time_step_s: float, law: FeltLaw) -> np.ndarray:
-    """The third axis's nominal stress after each step, by the update: μ·((1 - γ)·S + H).
+    """The third axis's nominal stress after each step, by the update: μ·(a·Sₙ₊₁ + b).
 
-    S and H are paired with the strain E, so the force per slack area is μ times them.
+    S is paired with the strain E, so the force per slack area is μ times it; b = -r·Sₙ.
     """
-    gamma = law.hereditary_amplitude
-    memory = jnp.zeros((3, 3))
+    share = damper_share(law, time_step_s)
     instant = squeeze_pk2_stress(squeeze(float(compressions[0])), law)
-    out = [float((1 - compressions[0]) * ((1 - gamma) * instant[2, 2] + memory[2, 2]))]
+    out = [float((1 - compressions[0]) * instant[2, 2])]
     for c in compressions[1:]:
         after = squeeze_pk2_stress(squeeze(float(c)), law)
-        memory = updated_memory(memory, instant, after, law, time_step_s)
+        stress = step_factor(share) * after + carried_stresses(instant, share)
         instant = after
-        out.append(float((1 - c) * ((1 - gamma) * instant[2, 2] + memory[2, 2])))
+        out.append(float((1 - c) * stress[2, 2]))
     return np.array(out)
 
 
-def stulov_stresses(
-    times_s: np.ndarray,
-    history: Callable[[np.ndarray], np.ndarray],
-    law: FeltLaw,
-    simo: bool = False,
-    refine: int = 50,
-) -> np.ndarray:
-    """Stulov's law σ = E_d·[cᵖ - (γ/τ₀)∫cᵖ·e^((ξ-t)/τ₀)dξ] by a fine trapezoid rule.
+def kelvin_voigt_stresses(times_s: np.ndarray, c: np.ndarray, law: FeltLaw) -> np.ndarray:
+    """The law's nominal stress μ·(E_r·s + η·ds/dt), s = cⁿ/μ, the rate by central differences.
 
-    With simo, the same law for the stress paired with E, cᵖ/μ, turned back into a force
-    per slack area: σ = μ·E_d·[cᵖ/μ - (γ/τ₀)∫cᵖ/μ·e^((ξ-t)/τ₀)dξ], with μ = 1 - c.
+    s is the squeeze stress paired with E per unit modulus, μ = 1 - c.
     """
-    fine = np.linspace(times_s[0], times_s[-1], (len(times_s) - 1) * refine + 1)
-    c = np.maximum(history(fine), 0.0)
-    stretch = 1 - c if simo else np.ones_like(c)
-    f = c**law.exponent / stretch
-    h = fine[1] - fine[0]
-    decay = math.exp(-h / law.relaxation_time_s)
-    integral = np.zeros_like(fine)
-    for k in range(1, len(fine)):
-        integral[k] = integral[k - 1] * decay + 0.5 * h * (f[k - 1] * decay + f[k])
-    sigma = (
-        stretch
-        * law.instant_modulus_pa
-        * (f - law.hereditary_amplitude / law.relaxation_time_s * integral)
-    )
-    return sigma[::refine]
+    paired = np.maximum(c, 0.0) ** law.exponent / (1 - c)
+    rate = np.gradient(paired, times_s)
+    return (1 - c) * (law.relaxed_modulus_pa * paired + law.viscosity_pa_s * rate)
 
 
 def pulse(t: np.ndarray) -> np.ndarray:
-    """A smooth squeeze to 15% and back over 10 relaxation times."""
+    """A smooth squeeze to 15% and back over 10 of the law's times η/E_r."""
     return 0.15 * np.sin(np.pi * np.clip(t / (10 * TAU), 0, 1)) ** 2
 
 
-def test_the_stepped_memory_follows_its_hereditary_integral() -> None:
-    """The one-variable update reproduces the hereditary integral of S through a squeeze."""
-    times = np.linspace(0, 12 * TAU, 601)
-    stepped = stepped_stresses(pulse(times), times[1] - times[0], LAW)
-    exact = stulov_stresses(times, pulse, LAW, simo=True)
-    assert np.max(np.abs(stepped - exact)) < 1e-3 * np.max(np.abs(exact))
+def test_the_stepped_stress_follows_the_law_and_converges_at_first_order() -> None:
+    """Backward Euler's stress tends to the law's; halving the step halves its error."""
+    errors = []
+    for count in (401, 801):
+        times = np.linspace(0, 10 * TAU, count)
+        stepped = stepped_stresses(pulse(times), times[1] - times[0], LAW)
+        fine = np.linspace(0, 10 * TAU, 64 * (count - 1) + 1)
+        exact = kelvin_voigt_stresses(fine, pulse(fine), LAW)[::64]
+        errors.append(np.max(np.abs(stepped - exact)) / np.max(np.abs(exact)))
+    assert errors[0] < 0.02
+    assert 1.8 < errors[0] / errors[1] < 2.2
 
 
-def test_remembering_s_stays_near_stulovs_law() -> None:
-    """Remembering S, not Stulov's T, changes a 6% squeeze by under 5% of its peak stress.
-
-    It is 10% for the 15% pulse: with γ near 1 the memory almost cancels the instant
-    stress on release, so a small change in the memory is a bigger share of what's left.
-    """
-    times = np.linspace(0, 12 * TAU, 601)
-    stepped = stepped_stresses(pulse(times) * 0.4, times[1] - times[0], LAW)
-    stulov = stulov_stresses(times, lambda t: pulse(t) * 0.4, LAW)
-    assert np.max(np.abs(stepped - stulov)) < 0.05 * np.max(np.abs(stulov))
-
-
-def test_fast_squeezes_meet_the_instant_stiffness_and_slow_ones_the_static() -> None:
-    """A squeeze in 1% of τ₀ meets E_d·cᵖ; one over 10⁵·τ₀ meets (1 - γ)·E_d·cᵖ."""
-    c = np.linspace(0, 0.1, 101)
-    instant = INSTANT_MODULUS_PA * 0.1**EXPONENT
-    fast = stepped_stresses(c, 0.01 * TAU / 100, LAW)[-1]
-    slow = stepped_stresses(c, 1e5 * TAU / 100, LAW)[-1]
-    assert abs(fast / instant - 1) < 0.01
-    assert abs(slow / ((1 - HEREDITARY_AMPLITUDE) * instant) - 1) < 0.01
+def test_a_slow_squeeze_meets_the_spring_and_a_steady_one_adds_the_damper() -> None:
+    """Over 10⁵·η/E_r a squeeze meets E_r·cⁿ; at a steady rate the damper adds its stress."""
+    c = np.linspace(0, 0.1, 1001)
+    spring = RELAXED_MODULUS_PA * 0.1**EXPONENT
+    slow = stepped_stresses(c, 1e5 * TAU / 1000, LAW)[-1]
+    assert abs(slow / spring - 1) < 1e-4
+    duration = 2 * TAU
+    steady = stepped_stresses(c, duration / 1000, LAW)[-1]
+    # d(cⁿ/μ)/dt = (n·cⁿ⁻¹/μ + cⁿ/μ²)·ċ, times μ for the nominal stress.
+    rate = 0.1 / duration
+    damper = VISCOSITY_PA_S * (EXPONENT * 0.1 ** (EXPONENT - 1) + 0.1**EXPONENT / 0.9) * rate
+    assert abs(steady / (spring + damper) - 1) < 2e-3
 
 
-def test_a_squeeze_and_release_loses_energy_only_with_memory() -> None:
-    """∮σ dc > 0 around a squeeze with γ = 0.99, and about 0 with γ = 0 (no memory)."""
+def test_a_squeeze_and_release_loses_energy_only_with_a_damper() -> None:
+    """∮σ dc > 0 around a squeeze with η > 0, and about 0 with η = 0."""
     times = np.linspace(0, 10 * TAU, 2001)
     c = pulse(times)
-    elastic = FeltLaw(INSTANT_MODULUS_PA, EXPONENT, 0.0, TAU, 0.0, 0.0, 0.0)
+    elastic = FeltLaw(RELAXED_MODULUS_PA, EXPONENT, 0.0, 0.0, 0.0, 0.0)
     lost = np.trapezoid(stepped_stresses(c, times[1] - times[0], LAW), c)
     lost_elastic = np.trapezoid(stepped_stresses(c, times[1] - times[0], elastic), c)
-    stored_peak = INSTANT_MODULUS_PA * 0.15 ** (EXPONENT + 1) / (EXPONENT + 1)
+    stored_peak = RELAXED_MODULUS_PA * 0.15 ** (EXPONENT + 1) / (EXPONENT + 1)
     assert lost > 0.05 * stored_peak
-    assert abs(lost_elastic) < 1e-6 * stored_peak
+    assert abs(lost_elastic) < 1e-5 * stored_peak
 
 
 def test_the_step_potential_gives_the_stepped_stress() -> None:
-    """-λ·∂Π/∂E_zz at the step's end is λ·((1 - γ)·Sₙ₊₁ + Hₙ₊₁) from the update, plus E₀·c."""
+    """-λ·∂Π/∂E_zz at the step's end is λ·(a·Sₙ₊₁ - r·Sₙ) from the update, plus E₀·c."""
     dt = 0.3 * TAU
-    memory = jnp.zeros((3, 3)).at[2, 2].set(2.0e4)
+    share = damper_share(LAW, dt)
     before = squeeze_pk2_stress(squeeze(0.08), LAW)
     after_c = 0.1
     stretch = 1 - after_c
     after = squeeze_pk2_stress(squeeze(after_c), LAW)
-    expected = (
-        stretch
-        * (
-            (1 - HEREDITARY_AMPLITUDE) * after[2, 2]
-            + updated_memory(memory, before, after, LAW, dt)[2, 2]
-        )
-        + BASE_MODULUS_PA * after_c
-    )
-    carried = carried_stresses(memory, before, LAW, dt)
+    expected = stretch * ((1 + share) * after[2, 2] - share * before[2, 2])
+    expected += BASE_MODULUS_PA * after_c
+    carried = carried_stresses(before, share)
 
     def density(e_zz: jnp.ndarray) -> jnp.ndarray:
         """The step potential of a point stretched by E_zz alone."""
         strains = jnp.zeros((3, 3)).at[2, 2].set(e_zz)
-        return step_energy_density(strains, jnp.eye(3), carried, LAW, step_fraction(LAW, dt))
+        return step_energy_density(strains, jnp.eye(3), carried, LAW, step_factor(share))
 
     slope = jax.grad(density)(jnp.asarray(0.5 * (stretch**2 - 1)))
     assert abs(float(-stretch * slope) / float(expected) - 1) < 1e-12
@@ -188,17 +156,19 @@ def squeezed_cube(compressions: np.ndarray, time_step_s: float, confined: bool) 
         held[:, :2] = True
     top = lattice[:, 2] == 2
     axes = jnp.broadcast_to(jnp.eye(3), (1, 27, 3, 3))
-    memory = jnp.zeros((1, 27, 3, 3))
     displacements = jnp.zeros((27, 3))
-    instant = squeeze_pk2_stress(felt_point_stretches(displacements, geometry), LAW)
-    fraction = step_fraction(LAW, time_step_s)
+    eye = jnp.eye(3)
+    strains = felt_point_strains(displacements, geometry)
+    instant = squeeze_pk2_stress(stretch_tensor(eye + 2 * strains), LAW)
+    share = damper_share(LAW, time_step_s)
+    factor = step_factor(share)
     stresses = []
     for c in compressions[1:]:
-        carried = carried_stresses(memory, instant, LAW, time_step_s)
+        carried = carried_stresses(instant, share)
 
         def energy(u: jnp.ndarray, carried: jnp.ndarray = carried) -> jnp.ndarray:
             """The cube's step potential."""
-            return felt_step_energy(u.reshape(27, 3), geometry, axes, carried, LAW, fraction)
+            return felt_step_energy(u.reshape(27, 3), geometry, axes, carried, LAW, factor)
 
         u = displacements.at[top, 2].set(-c * SIDE_M).ravel()
         free = ~held.ravel()
@@ -209,9 +179,8 @@ def squeezed_cube(compressions: np.ndarray, time_step_s: float, confined: bool) 
             hessian = jax.hessian(energy)(u)[np.ix_(free, free)]
             u = u.at[free].add(-jnp.linalg.solve(hessian, gradient[free]))
         displacements = u.reshape(27, 3)
-        after = squeeze_pk2_stress(felt_point_stretches(displacements, geometry), LAW)
-        memory = updated_memory(memory, instant, after, LAW, time_step_s)
-        instant = after
+        strains = felt_point_strains(displacements, geometry)
+        instant = squeeze_pk2_stress(stretch_tensor(eye + 2 * strains), LAW)
         top_force = -float(jnp.sum(jax.grad(energy)(u).reshape(27, 3)[top, 2]))
         stresses.append(top_force / SIDE_M**2)
     return np.array(stresses)
@@ -220,7 +189,7 @@ def squeezed_cube(compressions: np.ndarray, time_step_s: float, confined: bool) 
 def test_a_felt_cube_squeezes_alike_confined_or_free() -> None:
     """With Poisson's ratio 0, confined and free cubes carry the material point's stress.
 
-    The point's stress is the hereditary one plus the small-strain spring's E₀·c.
+    The point's stress is the Kelvin–Voigt one plus the small-strain spring's E₀·c.
     """
     c = np.concatenate([np.linspace(0, 0.15, 8), np.full(3, 0.15), np.linspace(0.15, 0.1, 4)])
     dt = 0.5 * TAU

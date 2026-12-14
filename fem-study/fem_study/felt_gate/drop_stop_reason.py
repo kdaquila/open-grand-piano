@@ -20,15 +20,15 @@ def drop_stop_reason(report: DropStepReport, arrival_j: float, stulov_peak_n: fl
     The stop rules (docs/fem-felt-requirements.md, the gate), checked in order:
     - force: F > 3 · Stulov's peak force at the same speed and mass;
     - Newton: more than 60 updates in one step (normal is a handful);
-    - energy: kinetic + contact + the felt's relaxed energy above (1 + 0.5%) · ½·M·V².
-      The relaxed energy is a lower bound on what the hammer holds
-      (types/drop_step_report.py), so this rule can't trip on a healthy drop;
+    - energy: kinetic + contact + the felt's stored energy above (1 + 0.5%) · ½·M·V².
+      The felt's damper only takes energy (types/drop_step_report.py), so a healthy drop's
+      total never rises;
     - a physical answer: no surface node more than 20 µm into the face, or more than 1 µm
       across the y = 0 symmetry plane;
     - backstops: head travel past 1.2 mm or time past 5 ms.
     arrival_j is ½·M·V² in joules, stulov_peak_n Stulov's peak in newtons.
     """
-    gain = report.relaxed_j / arrival_j - 1
+    gain = report.total_j / arrival_j - 1
     rules = [
         (
             report.force_n > MAX_FORCE_OVER_STULOV * stulov_peak_n,

@@ -17,7 +17,7 @@ def drop_step(
     inertia_n_per_m: Float[np.ndarray, " unknowns"],
     model: DropModel,
     carried_pa: Float[Array, "elements points 3 3"],
-    fraction: float,
+    factor: float,
     face_height_m: float,
     tolerance_n: float,
     max_move_m: float = 25e-6,
@@ -57,19 +57,19 @@ def drop_step(
     inertia_matrix = diags_array(inertia)
 
     q = target.copy()
-    start = float(drop_energy(jnp.asarray(q), model, carried_pa, fraction, face))
+    start = float(drop_energy(jnp.asarray(q), model, carried_pa, factor, face))
     for updates in range(200):
         gradient = np.asarray(
-            drop_gradient(jnp.asarray(q), model, carried_pa, fraction, face), dtype=np.float64
+            drop_gradient(jnp.asarray(q), model, carried_pa, factor, face), dtype=np.float64
         )
         residual = inertia * (q - target) + gradient
         if float(np.max(np.abs(residual))) < tolerance_n:
             return q, updates
-        stiffness = drop_stiffness(jnp.asarray(q), model, carried_pa, fraction, face, False)
+        stiffness = drop_stiffness(jnp.asarray(q), model, carried_pa, factor, face, False)
         update = -np.asarray(spsolve((stiffness + inertia_matrix).tocsc(), residual))
         slope = float(residual @ update)
         if not slope < 0:
-            stiffness = drop_stiffness(jnp.asarray(q), model, carried_pa, fraction, face, True)
+            stiffness = drop_stiffness(jnp.asarray(q), model, carried_pa, factor, face, True)
             update = -np.asarray(spsolve((stiffness + inertia_matrix).tocsc(), residual))
             slope = float(residual @ update)
         largest = float(np.max(np.abs(update)))
@@ -78,11 +78,11 @@ def drop_step(
         alpha = 1.0
         while alpha > 1e-8:
             trial = q + alpha * update
-            felt = float(drop_energy(jnp.asarray(trial), model, carried_pa, fraction, face))
+            felt = float(drop_energy(jnp.asarray(trial), model, carried_pa, factor, face))
             value = felt + 0.5 * float(inertia @ (trial - target) ** 2)
             if value <= start + 1e-4 * alpha * slope:
                 break
-            pull = drop_gradient(jnp.asarray(trial), model, carried_pa, fraction, face)
+            pull = drop_gradient(jnp.asarray(trial), model, carried_pa, factor, face)
             left = inertia * (trial - target) + np.asarray(pull, dtype=np.float64)
             halved = float(np.max(np.abs(left))) <= 0.5 * float(np.max(np.abs(residual)))
             if halved and value <= start + 1e-12 * abs(start):

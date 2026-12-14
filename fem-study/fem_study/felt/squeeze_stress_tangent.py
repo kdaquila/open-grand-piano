@@ -13,16 +13,16 @@ def squeeze_stress_tangent(
 ) -> Float[Array, "*points 3 3"]:
     """How the squeeze stress T (squeeze_stress.py) changes when U changes by dU, in pascals.
 
-    T = Σₖ g(μₖ)·nₖnₖᵀ with g(μ) = E_d·max(1 - μ, 0)ᵖ is a function of the matrix U, so
+    T = Σₖ g(μₖ)·nₖnₖᵀ with g(μ) = E_r·max(1 - μ, 0)ᵖ is a function of the matrix U, so
     its change is the Daleckiĭ–Kreĭn formula: in U's eigenvector basis,
         dT'ᵢⱼ = dU'ᵢⱼ·(g(μᵢ) - g(μⱼ))/(μᵢ - μⱼ),
     and where two stretches are (nearly) equal the divided difference becomes the slope
-    g'(μ) = -p·E_d·max(1 - μ, 0)ᵖ⁻¹. That limit keeps the felt's stiffness finite in
+    g'(μ) = -p·E_r·max(1 - μ, 0)ᵖ⁻¹. That limit keeps the felt's stiffness finite in
     unsqueezed felt, where all three stretches are 1.
     Source: Higham, "Functions of Matrices" (2008), theorem 3.11.
     """
     principal, directions = jnp.linalg.eigh(stretches)
-    p, modulus = law.exponent, law.instant_modulus_pa
+    p, modulus = law.exponent, law.relaxed_modulus_pa
     squeeze = jnp.maximum(1 - principal, 0.0)
     values = modulus * squeeze**p
     gap = principal[..., :, None] - principal[..., None, :]

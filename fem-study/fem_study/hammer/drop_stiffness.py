@@ -16,7 +16,7 @@ def drop_stiffness(
     unknowns: Float[Array, " unknowns"],
     model: DropModel,
     carried_pa: Float[Array, "elements points 3 3"],
-    fraction: float,
+    factor: float,
     face_height_m: float,
     downhill: bool,
 ) -> csc_array:
@@ -39,7 +39,7 @@ def drop_stiffness(
         model.axes,
         carried_pa,
         model.law,
-        fraction,
+        factor,
     )
     if downhill:
         blocks = downhill_stiffnesses(blocks)

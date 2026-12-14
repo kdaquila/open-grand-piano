@@ -4,6 +4,7 @@ from jaxtyping import jaxtyped
 
 from fem_study.felt_gate.gate_drop_settings import (
     EXPONENT_BAND,
+    MAX_ENERGY_GAIN,
     MAX_INTEGRATOR_LOSS,
     MAX_NEWTON_UPDATES,
 )
@@ -19,9 +20,15 @@ def drop_shape_scores(record: DropRecord) -> list[ScoreLine]:
 
     p from 10% to 50%, from 5% to 15% and from 85% to 95% of the peak force (the curve at
     its foot and near its peak; rising_exponent.py), the most Newton updates in a step, and
-    the energy the time integrator took, over the arrival energy (drop_integrator_loss.py).
+    the energy the time integrator took, over the arrival energy (drop_integrator_loss.py),
+    the felt damper's (felt/damper_step_work.py), and what the balance leaves unaccounted:
+    arrival - (kinetic + stored + the two losses) at the end, the trapezoid's error on the
+    felt's spring, which should be tiny.
     """
     u, f = record.travels_m, record.forces_n
+    arrival = record.arrival_j
+    felt_loss = float(record.felt_loss_j[-1])
+    left = arrival - float(record.total_j[-1]) - felt_loss - float(record.integrator_loss_j[-1])
     return [
         score_line(
             "exponent p, 10–50%",
@@ -67,5 +74,23 @@ def drop_shape_scores(record: DropRecord) -> list[ScoreLine]:
             (0.0, 100 * MAX_INTEGRATOR_LOSS),
             False,
             f"of the arrival energy, taken by generalized-α (ρ∞ {record.spectral_radius:g})",
+        ),
+        score_line(
+            "felt's loss",
+            100 * felt_loss / arrival,
+            "%",
+            None,
+            (0.0, 100.0),
+            False,
+            "of the arrival energy, taken by the felt's damper",
+        ),
+        score_line(
+            "energy unaccounted",
+            100 * left / arrival,
+            "%",
+            None,
+            (-100 * MAX_ENERGY_GAIN, 100 * MAX_ENERGY_GAIN),
+            False,
+            "arrival - (kinetic + stored + the two losses) at the end",
         ),
     ]

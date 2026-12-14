@@ -14,7 +14,7 @@ from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.surface_points import surface_points
 from fem_study.materials import hammer_felt as felt
 
-LAW = FeltLaw(1.6e13, 3.8, 0.99, 2e-6, felt.TENSION_MODULUS_PA, felt.SHEAR_MODULUS_PA, 6e5)
+LAW = FeltLaw(1.6e13, 3.8, 3.2e7, felt.TENSION_MODULUS_PA, felt.SHEAR_MODULUS_PA, 6e5)
 FACE_M = 14.25e-3
 
 

@@ -14,18 +14,18 @@ from fem_study.felt.types.felt_law import FeltLaw
 def squeeze_stress(
     stretches: Float[Array, "*points 3 3"], law: FeltLaw
 ) -> Float[Array, "*points 3 3"]:
-    """The stress the felt would carry if squeezed instantly to stretch U, in pascals.
+    """The stress the felt's squeeze spring carries at stretch U, in pascals.
 
-    T = Σₖ E_d·max(1 - μₖ, 0)ᵖ·nₖnₖᵀ, with μₖ and nₖ the principal stretches and their
-    directions (U's eigenvalues and eigenvectors): Stulov's instant stress E_d·cᵖ along
+    T = Σₖ E_r·max(1 - μₖ, 0)ᵖ·nₖnₖᵀ, with μₖ and nₖ the principal stretches and their
+    directions (U's eigenvalues and eigenvectors): the spring's stress E_r·cⁿ along
     each direction the felt is squeezed, with c = 1 - μ, and none along stretched ones.
-    It is the slope -∂ψ/∂U of the squeeze energy (squeeze_energy.py); the felt remembers
-    T/μ instead (squeeze_pk2_stress.py). Its derivative is squeeze_stress_tangent.py.
+    It is the slope -∂ψ/∂U of the squeeze energy (squeeze_energy.py); the felt's damper acts
+    on T/μ instead (squeeze_pk2_stress.py). Its derivative is squeeze_stress_tangent.py.
     Sources: Kartofelev and Stulov, Acta Mech. 225 (2014), eq. (11); Storåkers,
     J. Mech. Phys. Solids 34 (1986), for laws summed over principal stretches.
     """
     principal, directions = jnp.linalg.eigh(stretches)
-    values = law.instant_modulus_pa * jnp.maximum(1 - principal, 0.0) ** law.exponent
+    values = law.relaxed_modulus_pa * jnp.maximum(1 - principal, 0.0) ** law.exponent
     return jnp.einsum("...ik,...k,...jk->...ij", directions, values, directions)
 
 

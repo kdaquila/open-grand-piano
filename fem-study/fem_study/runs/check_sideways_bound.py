@@ -6,7 +6,7 @@ import numpy as np
 
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.press_curve import press_curve
-from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
+from fem_study.hammer.stulov_instant_law import stulov_instant_law
 from fem_study.materials import middle_c_hammer as hammer
 
 # Two head travels, in metres: halfway in and the calibration drop's deepest squeeze.
@@ -34,7 +34,7 @@ def check_sideways_bound() -> None:
     Run from fem-study/: uv run python -m fem_study.runs.check_sideways_bound
     """
     jax.config.update("jax_enable_x64", True)
-    mapped = stulov_mapped_law()
+    mapped = stulov_instant_law()
     crown = hammer.HEAD_THICKNESS_M / 2 + hammer.FELT_THICKNESS_M
     print("scale   travel mm   flat N   wire N   wire/flat")
     for scale in SCALES:

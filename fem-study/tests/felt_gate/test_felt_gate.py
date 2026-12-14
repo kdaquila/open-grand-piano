@@ -37,7 +37,7 @@ def gate_lines() -> dict[str, ScoreLine]:
     if reason is not None:
         pytest.skip(f"the gate record can't be scored, {reason}: run the gate's drop")
     stulov = gate_stulov_targets(record.velocity_m_per_s, record.hammer_mass_kg)
-    lines = drop_scores(record, stulov) + material_scores(record.law, DENSITY_KG_PER_M3)
+    lines = drop_scores(record, stulov) + material_scores(gate_felt_law(), DENSITY_KG_PER_M3)
     return {line.name: line for line in lines if line.gating}
 
 

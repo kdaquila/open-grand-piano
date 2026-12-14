@@ -15,7 +15,7 @@ def felt_element_energy(
     axes: Float[Array, "points 3 3"],
     carried_pa: Float[Array, "points 3 3"],
     law: FeltLaw,
-    fraction: float,
+    factor: float,
 ) -> Float[Array, ""]:
     """The step potential of one felt element with its 27 nodes displaced so, in joules.
 
@@ -23,5 +23,5 @@ def felt_element_energy(
     derivative (the element's stiffness) is a small 81×81 matrix.
     """
     h = jnp.einsum("ni,qnj->qij", displacements_m, shape_gradients)
-    density = step_energy_density(green_lagrange_strain(h), axes, carried_pa, law, fraction)
+    density = step_energy_density(green_lagrange_strain(h), axes, carried_pa, law, factor)
     return jnp.sum(density * point_volumes)

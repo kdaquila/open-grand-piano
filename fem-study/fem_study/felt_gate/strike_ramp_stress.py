@@ -13,12 +13,13 @@ def strike_ramp_stress(
     strain: float,
     duration_s: float,
 ) -> float:
-    """Stulov's hereditary stress after squeezing at a steady rate to strain, in pascals.
+    """Stulov's hereditary stress after squeezing at a steady rate to strain, in pascals: pads.
 
     σ = (1 - γ)·q + H with q = E_d·εⁿ and τ₀·dH/dt + H = γ·τ₀·dq/dt, the strain rising in a
     straight line from 0 over duration_s, stepped with the felt law's exact update
-    (felt/updated_memory.py) in 10,000 steps. Compares laws like for like at strike rate
-    (H2): their instant stresses E_d·εⁿ alone aren't comparable when their γ and τ₀ differ.
+    (Stulov's memory, updated exactly for a linearly changing q) in 10,000 steps. Felt pads'
+    law is in this form; H2 puts ours through the same squeeze (ramp_stress.py), since
+    instant stresses E_d·εⁿ alone aren't comparable when the laws' rates differ.
     Source: Kartofelev and Stulov, Acta Mech. 225 (2014), eqs. (2)–(3).
     """
     steps = 10_000

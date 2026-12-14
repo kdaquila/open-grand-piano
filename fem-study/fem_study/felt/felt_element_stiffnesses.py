@@ -8,7 +8,7 @@ from fem_study.felt.felt_element_energy import felt_element_energy
 from fem_study.felt.types.felt_law import FeltLaw
 
 
-@partial(jax.jit, static_argnames=("law", "fraction"))
+@partial(jax.jit, static_argnames=("law", "factor"))
 @jaxtyped(typechecker=beartype)
 def felt_element_stiffnesses(
     displacements_m: Float[Array, "elements 27 3"],
@@ -17,7 +17,7 @@ def felt_element_stiffnesses(
     axes: Float[Array, "elements points 3 3"],
     carried_pa: Float[Array, "elements points 3 3"],
     law: FeltLaw,
-    fraction: float,
+    factor: float,
 ) -> Float[Array, "elements 81 81"]:
     """Each felt element's stiffness for this time step: its potential's curvature, in N/m.
 
@@ -26,7 +26,7 @@ def felt_element_stiffnesses(
     """
     curvature = jax.hessian(
         lambda flat, gradients, volumes, point_axes, carried: felt_element_energy(
-            flat.reshape(27, 3), gradients, volumes, point_axes, carried, law, fraction
+            flat.reshape(27, 3), gradients, volumes, point_axes, carried, law, factor
         )
     )
     flat = displacements_m.reshape(-1, 81)

@@ -4,22 +4,19 @@
 # our hammer behaves like Stulov's typical new, unvoiced middle C hammer, not wool felt's
 # material data: his paper gives no hammer geometry (docs/fem-study-plan.md, 2026-12-13).
 
-# Fast-loading ("dynamic") Young's modulus E_d, in pascals: the felt's stiffness for a squeeze
-# much quicker than its relaxation time. Kartofelev and Stulov, "Propagation of deformation
-# waves in wool felt", Acta Mech. 225, 3103–3113 (2014), eq. (20): static modulus 0.6 MPa
-# measured on hammer-felt pads, divided by 1 - γ.
-INSTANT_MODULUS_PA: float = 60.0e6
+# Felt pads' law in the Kelvin–Voigt form (felt/types/felt_law.py), the limit τ₀ → 0 of
+# Kartofelev and Stulov, "Propagation of deformation waves in wool felt", Acta Mech. 225,
+# 3103–3113 (2014), eq. (20): E_d = 60 MPa, γ = 0.99 and τ₀ = 20 µs there, the last two
+# chosen "for realistic results". Spring E_r = (1 - γ)·E_d, in pascals: their static
+# modulus, 0.6 MPa, measured on hammer-felt pads.
+RELAXED_MODULUS_PA: float = 0.6e6
 
-# Nonlinearity exponent p: stress grows as (compression)^p. Same paper, which uses 1.5 only in
+# Nonlinearity exponent n: stress grows as (compression)^n. Same paper, which uses 1.5 only in
 # illustrative examples; the drop test fits the real value.
 EXPONENT: float = 1.5
 
-# Hereditary amplitude γ: the fraction of the instant stress that relaxes away. The static
-# modulus is (1 - γ)·E_d. Same paper, eq. (20), chosen there "for realistic results".
-HEREDITARY_AMPLITUDE: float = 0.99
-
-# Relaxation time τ₀, in seconds. Same paper, eq. (20), also chosen.
-RELAXATION_TIME_S: float = 20.0e-6
+# Damper η = γ·τ₀·E_d, in Pa·s, from the same paper's chosen γ and τ₀.
+VISCOSITY_PA_S: float = 0.99 * 20.0e-6 * 60.0e6
 
 # Density ρ, in kg/m³. Same paper, measured on the pads.
 DENSITY_KG_PER_M3: float = 1000.0
@@ -33,8 +30,8 @@ TENSION_MODULUS_PA: float = 10.0e6
 # G = E / (2(1 + ν)) with the felt law's ν = 0. Tested for sensitivity, not trusted.
 SHEAR_MODULUS_PA: float = 5.0e6
 
-# Small-strain modulus E₀, in pascals, along every principal stretch both ways. Stulov's
-# E_d·cᵖ starts with no stiffness, which in 3D leaves directions free to wander (the felt
+# Small-strain modulus E₀, in pascals, along every principal stretch both ways. The spring
+# E_r·cⁿ starts with no stiffness, which in 3D leaves directions free to wander (the felt
 # loses strong ellipticity: Knowles and Sternberg's condition (v), as stated in Voss, Ghiba,
 # Martin and Neff, arXiv:2008.04188, lemma 2.3). A placeholder of the same order as the
 # static modulus Kartofelev and Stulov (2014), eq. (20), measured on hammer-felt pads

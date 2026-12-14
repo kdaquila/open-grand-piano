@@ -12,7 +12,7 @@ def deformation_energy_density(
     axes: Float[Array, "3 3"],
     carried_pa: Float[Array, "3 3"],
     law: FeltLaw,
-    fraction: float,
+    factor: float,
 ) -> Float[Array, ""]:
     """The felt's step potential density at one point, from its deformation gradient, in J/m³.
 
@@ -23,4 +23,4 @@ def deformation_energy_density(
     deformation = deformation_entries.reshape(3, 3)
     eye = jnp.eye(3, dtype=deformation.dtype)
     strains = 0.5 * (deformation.T @ deformation - eye)
-    return step_energy_density(strains, axes, carried_pa, law, fraction)
+    return step_energy_density(strains, axes, carried_pa, law, factor)

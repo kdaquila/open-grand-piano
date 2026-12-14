@@ -30,14 +30,16 @@ def score_felt_gate(record_path: Path, presses: bool) -> None:
     law = gate_felt_law()
     record = read_drop_record(record_path)
     stulov = gate_stulov_targets(record.velocity_m_per_s, record.hammer_mass_kg)
-    lines = drop_scores(record, stulov) + material_scores(record.law, DENSITY_KG_PER_M3)
+    scored = record.law if record.law is not None else law
+    lines = drop_scores(record, stulov) + material_scores(scored, DENSITY_KG_PER_M3)
     if presses:
-        ratio = wire_over_flat(record.law, 0.46e-3)
+        ratio = wire_over_flat(scored, 0.46e-3)
         note = "slow presses at strike stiffness, to 0.46 mm; Stulov: about 1"
         lines.append(score_line("R4 wire over flat", ratio, "", None, (0.9, 1.0), False, note))
     title = (
         f"Felt gate scorecard: {record_path.name}\n"
-        f"E_d {record.law.instant_modulus_pa:.4g} Pa, n {record.law.exponent}, "
+        f"E_r {scored.relaxed_modulus_pa:.4g} Pa, η {scored.viscosity_pa_s:.4g} Pa·s, "
+        f"n {scored.exponent}, "
         f"{record.unknowns} unknowns, {record.velocity_m_per_s} m/s, "
         f"{record.hammer_mass_kg * 1e3:g} g, commit {record.commit[:12]}"
     )

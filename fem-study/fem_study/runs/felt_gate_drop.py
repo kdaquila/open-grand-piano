@@ -64,7 +64,11 @@ def felt_gate_drop() -> None:
     header = gate_record_header(law, model, MESH, WIDTH_GRADING, mass, arrival, stulov_peak, commit)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     append_json_line(record, header)
-    print(f"{masses.shape[0]} unknowns; E_d {law.instant_modulus_pa:.4g} Pa", flush=True)
+    print(
+        f"{masses.shape[0]} unknowns; E_r {law.relaxed_modulus_pa:.4g} Pa, "
+        f"η {law.viscosity_pa_s:.4g} Pa·s",
+        flush=True,
+    )
     print(f"arrival {arrival * 1e3:.2f} mJ; Stulov's peak {stulov_peak:.1f} N", flush=True)
     print(f"recording to {record}", flush=True)
     hook = functools.partial(gate_drop_hook, record, arrival, stulov_peak)

@@ -90,9 +90,9 @@ HEAD_MASS_BAND_KG: tuple[float, float] = (7.4e-3, 9.6e-3)
 
 # The material bounds, scorecard lines only (the requirements page, H1–H3), at 5% strain:
 # H1, the slow-press stress within 10× either way of measured felt's roughly 0.02–0.1 MPa
-# there; H2, the stress after a strike-rate squeeze (to 5% over 0.85 ms, memory on) within
-# 10× either way of felt pads' dynamic law put through the same squeeze; H3, the instant
-# tangent modulus below soft maple across the grain, E_T ≈ 0.8 GPa.
+# there; H2, the stress after a strike-rate squeeze (to 5% over 0.85 ms, damper on) within
+# 10× either way of felt pads' dynamic law put through the same squeeze; H3, the step
+# tangent modulus at the gate's step below soft maple across the grain, E_T ≈ 0.8 GPa.
 BOUND_STRAIN: float = 0.05
 SLOW_STRESS_BAND_PA: tuple[float, float] = (0.002e6, 1.0e6)
 STRIKE_RAMP_S: float = 0.85e-3

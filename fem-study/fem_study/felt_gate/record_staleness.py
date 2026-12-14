@@ -26,7 +26,8 @@ def record_staleness(record: DropRecord, law: FeltLaw) -> str | None:
     if record.end != "let go":
         return f"the drop didn't let go: {record.end or 'still running'}"
     if record.law != law:
-        return f"stale: the law differs (recorded {record.law}, today {law})"
+        recorded = record.law or "a law of another form, before the Kelvin–Voigt law"
+        return f"stale: the law differs (recorded {recorded}, today {law})"
     ran = (record.elements, record.width_grading, record.penalty_pa_per_m, record.wire_radius_m)
     today = (MESH, WIDTH_GRADING, PENALTY_PA_PER_M, WIRE_RADIUS_M)
     if ran != today:

@@ -12,11 +12,16 @@ from fem_study.materials import middle_c_hammer as hammer
 def stulov_mapped_law() -> FeltLaw:
     """The felt law carried straight over from Stulov's key 40 hammer: the fit's start.
 
-    By the column estimate (winkler_instant_modulus.py): n = p - 1/2, E_d from F₀ for
-    open-grand-piano's crown (radius R + F) and head width; γ = ε and τ₀ as his, since
-    each column remembers its own cⁿ as his hammer remembers uᵖ. The sideways moduli (tension,
-    shear, E₀) are hammer_felt.py's placeholders.
-    Source: Stulov, Acta Acust. 91, 1086–1097 (2005), eqs. 13–16 (materials/middle_c_hammer.py).
+    By the column estimate (winkler_instant_modulus.py): n = p - 1/2 and E_d from F₀ for
+    open-grand-piano's crown (radius R + F) and head width, each column taking its own cⁿ
+    as his hammer takes uᵖ. Then his law's limit τ₀ → 0 (types/felt_law.py):
+        E_r = (1 - ε)·E_d,  η = ε·τ₀·E_d,
+    his slow spring and the loss his memory gives when it relaxes far faster than the
+    contact (τ₀ = 2.06 µs against about 1 ms). The sideways moduli (tension, shear, E₀) are
+    hammer_felt.py's placeholders.
+    Sources: Stulov, Acta Acust. 91, 1086–1097 (2005), eqs. 13–16
+    (materials/middle_c_hammer.py); Chabassier, Chaigne and Joly, ESAIM: M2AN 48 (2014),
+    eq. (4.6), for the Kelvin–Voigt form.
     """
     p = hammer.STULOV_EXPONENT
     n = p - 0.5
@@ -29,11 +34,11 @@ def stulov_mapped_law() -> FeltLaw:
         hammer.HEAD_WIDTH_M,
         column_integral(n),
     )
+    gamma, tau = hammer.STULOV_HEREDITARY_AMPLITUDE, hammer.STULOV_RELAXATION_TIME_S
     return FeltLaw(
-        instant_modulus_pa=e_d,
+        relaxed_modulus_pa=(1 - gamma) * e_d,
         exponent=n,
-        hereditary_amplitude=hammer.STULOV_HEREDITARY_AMPLITUDE,
-        relaxation_time_s=hammer.STULOV_RELAXATION_TIME_S,
+        viscosity_pa_s=gamma * tau * e_d,
         tension_modulus_pa=felt.TENSION_MODULUS_PA,
         shear_modulus_pa=felt.SHEAR_MODULUS_PA,
         base_modulus_pa=felt.BASE_MODULUS_PA,

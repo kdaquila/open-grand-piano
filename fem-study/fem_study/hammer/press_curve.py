@@ -18,7 +18,7 @@ def press_curve(
     face_height_m: float,
     tolerance_n: float,
 ) -> tuple[Float[np.ndarray, " travels"], Float[np.ndarray, " travels"]]:
-    """The whole hammer's instant force at each head travel (N), and the deepest overlap (m).
+    """The whole hammer's slow-press force at each head travel (N), and the deepest overlap (m).
 
     Presses the felt slowly into the face, one travel after another (pressed_felt.py), each
     solve starting from the last one's felt. The force is 4× the quarter's (face_force.py).

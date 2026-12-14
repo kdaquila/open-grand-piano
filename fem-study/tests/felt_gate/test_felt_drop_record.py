@@ -1,4 +1,3 @@
-import dataclasses
 import functools
 import json
 from pathlib import Path
@@ -7,11 +6,11 @@ import numpy as np
 import pytest
 
 from fem_study.felt_gate.gate_drop_hook import gate_drop_hook
+from fem_study.felt_gate.gate_felt_law import gate_felt_law
 from fem_study.hammer.drop_kinetic_energy import drop_kinetic_energy
 from fem_study.hammer.drop_start_velocities import drop_start_velocities
 from fem_study.hammer.felt_drop import felt_drop
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
-from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
 from fem_study.materials import middle_c_hammer as hammer
 
 
@@ -24,11 +23,11 @@ def test_a_medium_flat_drop_records_every_step_and_never_gains_energy(tmp_path: 
     of the energy for a step, an artefact of so coarse a crown.
 
     Every step is in the record, the record's travels and forces match what felt_drop
-    returns, the relaxed energy (a lower bound) never rises above the arrival energy and
-    the instant energy (an upper bound) never falls below the relaxed one.
+    returns, the kinetic and stored energy never rises above the arrival energy, the felt
+    took energy, and the balance closes: arrival = total + the felt's and the
+    integrator's losses, within 0.5% of the arrival energy at every step.
     """
-    mapped = stulov_mapped_law()
-    law = dataclasses.replace(mapped, instant_modulus_pa=mapped.instant_modulus_pa * 4.8)
+    law = gate_felt_law()
     model = middle_c_drop_model(law, 0.036, 4, 2, 2, 4, 2.0, 1e14, 0.0)
     arrival = drop_kinetic_energy(np.asarray(model.masses_kg), drop_start_velocities(model, 1.3))
     path = tmp_path / "drop.jsonl"
@@ -39,5 +38,8 @@ def test_a_medium_flat_drop_records_every_step_and_never_gains_energy(tmp_path: 
     assert len(steps) == len(times)
     assert np.allclose([s["travel_m"] for s in steps], travels)
     assert np.allclose([s["force_n"] for s in steps], forces)
-    assert max(s["relaxed_j"] for s in steps) <= arrival * (1 + 1e-9)
-    assert all(s["instant_j"] >= s["relaxed_j"] for s in steps)
+    assert max(s["total_j"] for s in steps) <= arrival * (1 + 1e-9)
+    assert steps[-1]["felt_loss_j"] > 0.1 * arrival
+    for s in steps:
+        left = arrival - s["total_j"] - s["felt_loss_j"] - s["integrator_loss_j"]
+        assert abs(left) <= 0.005 * arrival

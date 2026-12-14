@@ -9,9 +9,9 @@ from fem_study.felt.step_energy_density import step_energy_density
 from fem_study.felt.stretch_tensor import stretch_tensor
 from fem_study.felt.types.felt_law import FeltLaw
 
-LAW = FeltLaw(1e10, 4.4, 0.99, 2e-6, 10e6, 5e6, 0.6e6)
+LAW = FeltLaw(1e10, 4.4, 1e5, 10e6, 5e6, 0.6e6)
 # Squeezed to 100 MPa at c = 0.1, far past G = 5 MPa: the old per-axis law buckled here.
-HARD = FeltLaw(1e8 / 0.1**7.8, 7.8, 0.99, 2e-6, 10e6, 5e6, 0.6e6)
+HARD = FeltLaw(1e8 / 0.1**7.8, 7.8, 1e5, 10e6, 5e6, 0.6e6)
 CARRIED = jnp.array([[-3e5, 1e4, 0.0], [1e4, -1e5, 2e4], [0.0, 2e4, -5e4]])
 
 
@@ -29,7 +29,7 @@ def potential_by_eigh(f: jnp.ndarray, law: FeltLaw) -> jnp.ndarray:
     principal = jnp.sqrt(squares)
     stretches = directions @ jnp.diag(principal) @ directions.T
     p = law.exponent
-    psi = jnp.sum(law.instant_modulus_pa * jnp.maximum(1 - principal, 0) ** (p + 1) / (p + 1))
+    psi = jnp.sum(law.relaxed_modulus_pa * jnp.maximum(1 - principal, 0) ** (p + 1) / (p + 1))
     return psi + jnp.sum(CARRIED * (jnp.eye(3) - stretches))
 
 

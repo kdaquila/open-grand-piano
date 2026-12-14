@@ -6,7 +6,7 @@ import numpy as np
 
 from fem_study.hammer.middle_c_drop_model import middle_c_drop_model
 from fem_study.hammer.press_curve import press_curve
-from fem_study.hammer.stulov_mapped_law import stulov_mapped_law
+from fem_study.hammer.stulov_instant_law import stulov_instant_law
 from fem_study.materials import middle_c_hammer as hammer
 
 # The head travels pressed, in metres: past Stulov's deepest squeeze at 0.69 m/s with his
@@ -24,20 +24,20 @@ def check_slow_press() -> None:
     """Press the meshed middle C felt slowly with Stulov's law mapped onto it, and compare.
 
     The felt law is mapped from Stulov's key 40 hammer by the column estimate
-    (hammer/winkler_instant_modulus.py): n = p - 1/2, E_d from F₀, γ = ε, τ₀ as his.
-    Pressed with no memory, the felt gives its instant curve, which should follow
-    Stulov's F₀·uᵖ with u in mm. Prints, for each mesh, the force, its ratio to Stulov's,
-    the local exponent d ln F / d ln u (p if the estimate holds), the deepest overlap into
-    the face and the time taken; then, on the coarse mesh at 0.46 mm, how much the force
-    moves when the unsourced moduli (shear, tension, E₀) are scaled by 1/5 and 5.
+    (hammer/winkler_instant_modulus.py): n = p - 1/2, E_d from F₀. Pressed with its spring
+    at E_d (hammer/stulov_instant_law.py), the felt gives Stulov's instant curve, which
+    should follow Stulov's F₀·uᵖ with u in mm. Prints, for each mesh, the force, its ratio
+    to Stulov's, the local exponent d ln F / d ln u (p if the estimate holds), the deepest
+    overlap into the face and the time taken; then, on the coarse mesh at 0.46 mm, how much
+    the force moves when the unsourced moduli (shear, tension, E₀) are scaled by 1/5 and 5.
     Run from fem-study/: uv run python -m fem_study.runs.check_slow_press
     """
     jax.config.update("jax_enable_x64", True)
     p, f0 = hammer.STULOV_EXPONENT, hammer.STULOV_STIFFNESS_N_PER_MM_P
     radius = hammer.HEAD_THICKNESS_M / 2 + hammer.FELT_THICKNESS_M
-    law = stulov_mapped_law()
-    n, e_d = law.exponent, law.instant_modulus_pa
-    print(f"mapped law: n = {n:.2f}, E_d = {e_d:.3e} Pa, gamma = {law.hereditary_amplitude}")
+    law = stulov_instant_law()
+    n, e_d = law.exponent, law.relaxed_modulus_pa
+    print(f"mapped law at its instant modulus: n = {n:.2f}, E_d = {e_d:.3e} Pa")
     stulov = f0 * (TRAVELS_M * 1e3) ** p
     for counts in MESHES:
         model = middle_c_drop_model(law, hammer.STULOV_MASS_KG, *counts, 1.0, PENALTY_PA_PER_M, 0.0)
