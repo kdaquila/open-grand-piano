@@ -26,7 +26,7 @@ The felt matters to the sound only through what it does to the string. This page
 
 ## 2. Targets
 
-Stulov's key 40 law (Acta Acust. 91, 1086–1097, 2005; p = 4.30, ε = 0.9929, τ₀ = 2.06 µs, F₀ = 1.64e5 N/mm^p), dropped on a rigid face with the moving mass of the 2026-12-13 decision. Tolerances: his measurement accuracy, ±6% on force and ±3% on compression; contact time is held to ±3% here, the same as compression (a design choice: it carries the same information as the force's peak and the momentum).
+Stulov's key 40 law (Acta Acust. 91, 1086–1097, 2005, eqs. 11–16; primary, read in full; p = 4.30, ε = 0.9929, τ₀ = 2.06 µs, F₀ = 1.64e5 N/mm^p), dropped on a rigid face with the moving mass of the 2026-12-13 decision. Tolerances: his measurement accuracy, ±6% on force and ±3% on compression; contact time is held to ±3% here, the same as compression (a design choice: it carries the same information as the force's peak and the momentum).
 
 | # | Velocity | Mass | Contact | Peak force | Peak compression | Role |
 |---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ Stulov's key 40 law (Acta Acust. 91, 1086–1097, 2005; p = 4.30, ε = 0.9929, �
 
 All computed by us from his law (`stulov_hammer_drop`, 20 ns steps), with contact counted from first to last nonzero force. The 36 g is read from his Fig. 9, not stated (plan, 2026-12-13). **Status:** T-c is run on the medium mesh (1317 unknowns, 2026-12-13): every gate line in band (the gate, below); not yet on the gate's mesh. The gate uses T-c only, with wide bands ([The gate](#the-gate-one-recorded-drop)); T-a, T-b and T-d are scorecard and reference lines.
 
-**To check against the paper:** our F₀ = 15,500·e^(0.059·N) N/mm^p. The only readable secondary quote of Stulov 2005 (Stulov & Kartofelev 2009, eq. 9) gives Q₀ = 183·e^(0.045·N), with matching formulas for m, p, ε and τ₀ (secondary, agent; units and hammer set unconfirmed). Fig. 9's peaks reproduce with 36 g, which partly vouches for our scale, but every target rests on this formula.
+**Checked against the paper** (2026-12-13; primary, read in full from the owner's copy, which stays outside the repository): our F₀ = 15,500·e^(0.059·N) N/mm^p is Stulov 2005's own eq. (16) for the unvoiced Abel set (section 9), in the same unit, and his eqs. (11)–(15) for Vₕ, m₀, p, ε and τ₀ give at N = 40 exactly the values in `materials/middle_c_hammer.py` (0.689 m/s, 8.27 g, 4.30, 0.99292, 2.064 µs). The secondary quote of Stulov & Kartofelev 2009 (eq. 9, Q₀ = 183·e^(0.045·N)) doesn't describe this set and is set aside. His accuracies are as used above: force calibration ±6% (section 3.1), compression ±3% (section 3.2), contact time within about 21 µs (section 3.1); and section 2 finds the hammer's parameters essentially independent of velocity, which supports using the law at 1.3 m/s. The paper doesn't state his device's moving mass (his eq. (7) is written with m₀), but his law run with 36 g reproduces Fig. 9 in both peak force and compression: key 32, 57.4 N at 0.47 mm (figure: about 57 N at about 0.48 mm; 18.2 N with m₀); key 45, 56.7 N at 0.41 mm (figure: about 0.43 mm; 16.5 N with m₀); key 40, 57.1 N at 0.43 mm. With p fixed, force and compression together pin F₀ and the mass separately, so the targets rest on his measured key 40 behaviour (interpolated between keys 32 and 45), not only on the formula. The Fig. 4 Renner hammer's 18 g stays unexplained.
 
 ## 3. Trends
 
