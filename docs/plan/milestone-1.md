@@ -75,6 +75,7 @@ The case round middle C's slice, at concert size (the owner's choice): a Steinwa
 
 ### 1.4b The lid and its prop
 - The lid, its front flap and hinge, and its prop (long and short sticks), from what can be found (stock props, Steinway-style hinges); the lid's thickness and its opening angle, designed.
+- The lid's overhang: it is the ported lid's 19.4 mm all round, which makes the closed piano about 2,765 by 1,599 mm against Steinway's 274 by 156 cm; settle whether the published size is the rim's or the lid's and fit the overhang to it.
 
 **Acceptance checks (each part)**
 - Renders show the shell's parts resting on what carries them: the soundboard on the belly rail and the inner rim, the beams between the belly rail and the inner rim, the plate's tail on its dowel in the inner rim.

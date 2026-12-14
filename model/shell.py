@@ -12,6 +12,7 @@ Sources: docs/research/shell.md.
 """
 
 import math
+from functools import cache
 from itertools import pairwise
 
 from model.shapes import Point
@@ -101,6 +102,12 @@ def outline() -> list[Point]:
     """The rim's outside in plan, (x, z), from the bass front corner round the tail to the treble
     front corner: straight down the spine, through the stations round the tail and along the bent
     side, then straight up the treble side."""
+    return list(_outline())
+
+
+@cache
+def _outline() -> tuple[Point, ...]:
+    """outline(), worked out once."""
     pts = [station(x, z) for x, z in STATIONS]
     # Steer the ends along the straight sides: the spine heads back, the treble side forward.
     start = (pts[0][0] - 100.0, pts[0][1])
@@ -108,7 +115,7 @@ def outline() -> list[Point]:
     curve = catmull_rom([start, *pts, end], SPLINE_STEPS)
     # A point on each straight side just short of the curve, so the rim's faces (offset) run straight
     # along them up to the curve.
-    return [(KEY_SLIP_X, BASS_SIDE), start, *curve, end, (KEY_SLIP_X, TREBLE_SIDE)]
+    return (KEY_SLIP_X, BASS_SIDE), start, *curve, end, (KEY_SLIP_X, TREBLE_SIDE)
 
 
 def tail_at(z: float, pts: list[Point] | None = None) -> float:

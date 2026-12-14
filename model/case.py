@@ -156,7 +156,8 @@ def parts() -> dict[str, Part]:
             (rail(*BIRCH_RAIL, "birch"),),
             f"{STEINWAY_M}; {IGREC}",
             "Birch behind spruce (Steinway M's section); the soundboard is glued on it (Igrec, p. 20), so its top "
-            "follows the board's underside. Its thickness is the prototype's estimate.",
+            "is drawn to the board's underside (the Plate slider moves the board, not the rail). Its thickness is "
+            "the prototype's estimate.",
             across=placement.CASE_INSIDE,
         ),
         "84": Part(

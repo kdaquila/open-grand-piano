@@ -217,7 +217,7 @@ PARTS: list[Part] = [
         system="lid",
         anchor="lid",
         desc="Bumper under the lid where it rests on the rim.",
-        shapes=(Rect(1678.6, 971.2, 14.3, 3.6, "felt"),),
+        shapes=(Rect(2678.1, 971.2, 14.3, 3.6, "felt"),),  # on the outer rim's top at the tail (shell.py)
     ),
     Part(
         "102B",

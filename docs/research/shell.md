@@ -26,7 +26,7 @@ Makers publish their pianos' size, rim thickness and braces, but no sections. Th
 | R1 | Thickness | found | ✔ Steinway D 3¼ in (82.6 mm), 17 layers of hard rock maple, inner and outer bent together in one piece; ✔ M 2¼ in, 10 layers; B 2¾ in. Boston GP-163: inner rim 38 mm (17 laminations), outer 23 mm (11). 80–90 mm is typical for modern grands (Conklin) | A: [Steinway D], [Steinway M], [Boston]; B: [Conklin case] |
 | R2 | Inner and outer split | design | no source gives the D's split. **Design:** outer 1¼ in (31.75 mm), inner 2 in (50.8 mm), near the Boston's proportions | A: [Boston] |
 | R3 | Height, and how it meets the key bed | gap | the key bed is glued under the rim at the front; braces are mortised into the sides well below the soundboard and the plate. No height published. **Estimate:** the prototype's (its foot 692 mm above the floor, the outer rim's top 971 mm) | B: [PIO] p. 20; B: [Lutterworth] |
-| R4 | Outline in plan | measured | no maker publishes one. **Measured** on a top-down photo of a D (below); the outline is a designed curve through eleven stations | D: [Yost] |
+| R4 | Outline in plan | measured | no maker publishes one. **Measured** on a top-down photo of a D (below); the outline is a designed curve through twelve stations | D: [Yost] |
 
 ### The outline, measured
 [Yost]'s full-resolution poster is 2700 × 4699 px. It shows a Steinway D from above, keys at the bottom and the spine on the left, against a plain grey background. Its edges were measured in the browser, without saving the image, by finding where the case leaves the grey on each row and column of pixels:
@@ -50,7 +50,7 @@ Makers publish their pianos' size, rim thickness and braces, but no sections. Th
 | | 841 | 1562 |
 | The treble side's straight run starts | 765 | 1573 |
 
-Readings are good to about ±10 mm. The case's sides start about 140 mm behind the key slip, with the cheeks in front of them; the model runs the rim to the key slip, as the placeholder did. The spine bulges about 15–25 mm outwards near the tail, probably perspective; the model draws it straight. A centripetal Catmull-Rom spline through the stations comes within 10.6 mm of all 64 rows and columns read. Where the rim bends tighter than it is thick (the treble corner's outside bends at about 90 mm), the inner face's offset is cut where it crosses itself.
+Readings are good to about ±10 mm. The case's sides start about 140 mm behind the key slip, with the cheeks in front of them; the model runs the rim to the key slip, as the placeholder did. The spine bulges about 15–25 mm outwards near the tail, probably perspective; the model draws it straight. A centripetal Catmull-Rom spline through the stations comes within 10.6 mm of the 50 rows and columns it was checked against (every 76 mm along the bent side and every 100 mm round the tail). Where the rim bends tighter than it is thick (the treble corner's outside bends at about 90 mm), the inner face's offset is cut where it crosses itself.
 
 ## The beams
 
