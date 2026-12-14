@@ -41,7 +41,7 @@ PARTS: list[Part] = [
         system="case",
         anchor="keyBed",
         desc="Bottom board at the tail of the case.",
-        shapes=(Poly(((1697.7, 692.0), (1354.3, 692.0), (1353.1, 668.3), (1697.7, 668.3)), "lacquer"),),
+        shapes=(Poly(((1697.7, 669.7), (1354.3, 669.7), (1353.1, 646.0), (1697.7, 646.0)), "lacquer"),),
     ),
     Part(
         "100",
@@ -55,8 +55,10 @@ PARTS: list[Part] = [
         "D. Yost's Steinway master poster (2010)",
         note="The rim, outer and inner together, is 3¼ in (82.6 mm) on the D, bent as one piece; this outer 1¼ in "
         "is a design (the Boston GP-163's proportions). Its outline in plan is a design through stations measured "
-        "on a photo of a D (model/shell.py). Its height is the prototype's estimate.",
-        shapes=(Poly(((1701.8, 971.2), (1673.9, 971.2), (1673.9, 692.0), (1701.8, 692.0)), "lacquer"),),
+        "on a photo of a D (model/shell.py). Its top is the prototype's estimate; its foot came down 22.3 mm with the "
+        "strings in step 1.5a, so the case keeps its depth under the soundboard (a design: the key bed is glued "
+        "under a grand's rim at the front, Igrec p. 20, so the prototype's foot, 40 mm above it, was high).",
+        shapes=(Poly(((1701.8, 971.2), (1673.9, 971.2), (1673.9, 669.7), (1701.8, 669.7)), "lacquer"),),
     ),
     Part(
         "100A",
@@ -68,8 +70,8 @@ PARTS: list[Part] = [
         src="Steinway & Sons, Model D, specifications (the rim 3¼ in thick, 17 layers of hard rock maple). "
         "https://www.steinway.com/pianos/steinway/grand/model-d (read 2026-12-13)",
         note="The inner 2 in of the D's 3¼ in rim (the split is a design); its top is under the soundboard's "
-        "edge, its foot the prototype's estimate.",
-        shapes=(Poly(((1673.9, 815.6), (1641.2, 812.0), (1641.2, 692.0), (1673.9, 692.0)), "maple"),),
+        "edge, its foot the outer rim's (lowered in step 1.5a).",
+        shapes=(Poly(((1673.9, 815.6), (1641.2, 812.0), (1641.2, 669.7), (1673.9, 669.7)), "maple"),),
     ),
     Part(
         "69B",
@@ -85,7 +87,7 @@ PARTS: list[Part] = [
         "Front belly rail",
         aka="",
         system="case",
-        anchor="keyBed",
+        anchor="plate",
         desc="Front piece of the belly rail, the cross-beam the soundboard's front edge is glued to.",
         shapes=(Rect(525.7, 785.9, 26.7, 32.1, "maple"),),
     ),

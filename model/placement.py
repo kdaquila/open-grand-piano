@@ -93,9 +93,11 @@ LEG_PLACES: list[tuple[float, float]] = [  # (x, z) of each leg's middle (design
     (420.0, shell.TREBLE_SIDE - 120.0),
     (2350.0, shell.BASS_SIDE + 260.0),
 ]
-# The ported leg hangs under the back bottom; the front legs hang under the key bed, lower, so they're
-# that much shorter: everything above the leg's column moves down, and the column's top with it.
-LEG_TOP = 668.3  # the top of the leg's support block ("98"), under the back bottom
+# The ported leg hangs under the back bottom; the front legs hang under the key bed, and the tail leg
+# under the back bottom as step 1.5a lowered it, both lower, so they're that much shorter: everything
+# above the leg's column moves down, and the column's top with it.
+LEG_TOP = 668.3  # the top of the ported leg's support block ("98"), under the back bottom as the prototype drew it
+BACK_BOTTOM = 646.0  # the back bottom's underside since step 1.5a lowered the rim's foot: the tail leg's top
 KEY_BED_UNDERSIDE = 613.6  # the key bed's underside ("1")
 COLUMN_TOP = 518.6  # the top of the leg's column ("95")
 FLOOR_PARTS = {"94", "94A", "95"}  # the caster, its socket and the column, which stand on the floor
@@ -182,9 +184,10 @@ def column_shortened(shape: Shape, dy: float) -> Shape:
 
 
 def leg_shapes(part: Part, x: float, z: float) -> list[Shape]:
-    """One leg's copy of a leg part, at (x, z): a front leg hangs under the key bed."""
+    """One leg's copy of a leg part, at (x, z): a front leg hangs under the key bed, the tail leg under the
+    back bottom."""
     half = LEGS[part.id]
-    dy = KEY_BED_UNDERSIDE - LEG_TOP if x < LEG_X else 0.0
+    dy = (KEY_BED_UNDERSIDE if x < LEG_X else BACK_BOTTOM) - LEG_TOP
     out: list[Shape] = []
     for s in part.shapes:
         moved = translated(s, x - LEG_X)

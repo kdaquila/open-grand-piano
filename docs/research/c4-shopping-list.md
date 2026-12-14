@@ -57,7 +57,7 @@ piano are starting points, not claims about that piano.
 ## Heights
 | # | Value | Status | What was found | Source |
 |---|---|---|---|---|
-| 21 | The string plane's height above the key bed | found | 194 mm (7-5/8 in) on a Steinway D, near note 62, quoted as the maker's figure; some Ds were measured at 197 mm in the middle. The prototype has 211.5 mm | C: [PTG stack height] |
+| 21 | The string plane's height above the key bed | found | 194 mm (7-5/8 in) on a Steinway D, near note 62, quoted as the maker's figure; some Ds were measured at 197 mm in the middle. The prototype had 211.5 mm (to the plate's top); since step 1.5a the strings' underside at the strike point is 193.7 mm (7⅝ in) | C: [PTG stack height] |
 | 22 | The string's height above the soundboard at the bridge | found, as derived | follows from the bridge's height (16) once the pins are known Follows from item 16: the string rests on the bridge's cap, so its height above the soundboard is the bridge's height plus half the wire, computed by the model rather than chosen. | |
 
 ## Photo measurements
@@ -92,7 +92,7 @@ Measured by us on 2026-12-10, from top-down photos of three concert and semi-con
 - **Agraffe holes and hitch pins:** no catalogue gives an agraffe hole's diameter or length, or a grand hitch pin's size and height. Piano World's threads on cleaning agraffe holes are behind a paywall for automated readers.
 - **Conklin, "Design and tone in the mechanoacoustic piano", parts I–III,** JASA 1996. Paywalled; probably the best published source on scale design.
 - **Askenfelt and Jansson's JASA papers** on the action and hammers (1990–93), and **Reblitz, *Piano Servicing, Tuning, and Rebuilding*** (lending only).
-- **Steinway's regulation guide**, said to give a blow distance of 1-7/8 in (47.6 mm) for models C and D. The page refused to load, so it's unconfirmed.
+- **Steinway's regulation guide**, said to give a blow distance of 1-7/8 in (47.6 mm) for models C and D. The page refused to load, so it's unconfirmed. Used since step 1.5a, marked as from an excerpt.
 - **The Smithsonian's Steinway Diary,** said to cover where capo bars replaced agraffes on 1878–84 Ds. The site was down.
 - **Igrec, *Pianos Inside Out*** (owner's copy): likely to cover the agraffe, the counter-bearing, the bridge and the dampers.
 

@@ -116,7 +116,7 @@ def overlaps(
 ) -> list[tuple[Part, Part]]:
     """Every pair of parts whose solids overlap (only pairs with a part in involving, if it's given),
     with the anchors where values put them (as drawn, if they don't)."""
-    moved = anchor_offsets({a.key: (values or {}).get(a.key, a.drawn) for a in ANCHORS})
+    moved = anchor_offsets({a.key: (values or {}).get(a.key, a.value) for a in ANCHORS})
     solids = {p.id: part_solids(p, moved[p.anchor]) for p in parts}
     return [
         (a, b)
