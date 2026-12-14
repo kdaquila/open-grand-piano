@@ -93,7 +93,7 @@ async function refresh() {
   try {
     state.names = await getJson("/records");
     if (state.firstLoad) {
-      const newestRun = state.names.find(n => n.name.startsWith("results/"));
+      const newestRun = state.names.filter(n => n.name.startsWith("results/felt_gate_drop_")).reduce((a, b) => (!a || b.changed_s > a.changed_s ? b : a), null);  // the most recently written run
       if (newestRun) state.selected.add(newestRun.name);
       if (state.names.some(n => n.name === "records/felt_gate_drop.jsonl")) state.selected.add("records/felt_gate_drop.jsonl");
       state.firstLoad = false;
@@ -188,8 +188,8 @@ async function draw() {
     wall.push({ x: t, y: column(s, "wall_s", 1), name: label + " s per step", mode: "markers", marker: { color: colour, size: 5 }, customdata: steps,
       hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y:.1f} s for this step<extra></extra>` });
     // The run's cost so far: wall minutes summed over the steps, on the right-hand axis.
-    let total = 0;
-    const cumulative = s.map(step => (total += step.wall_s) / 60);
+    let wallSoFar = 0;
+    const cumulative = s.map(step => (wallSoFar += step.wall_s) / 60);
     wall.push({ x: t, y: cumulative, name: label + " total minutes", yaxis: "y2", mode: "lines", line: { color: colour, width: 2 }, customdata: steps,
       hovertemplate: `${label}<br>step %{customdata}, %{x:.3f} ms, %{y:.1f} min so far<extra></extra>` });
   }
@@ -237,7 +237,9 @@ function drawStatus(list, reference) {
     const perStep = recent.length ? recent.reduce((sum, step) => sum + step.wall_s, 0) / recent.length : 0;
     const peak = s.reduce((m, step) => Math.max(m, step.force_n), 0);
     const rows = [
-      h.law.relaxed_modulus_pa !== undefined
+      h.law.power_modulus_pa !== undefined
+        ? ["law", "k " + h.law.power_modulus_pa.toExponential(3) + " Pa, m " + h.law.power_exponent.toFixed(3) + ", τ_d " + (h.law.damper_time_s * 1e6).toFixed(1) + " µs, κ " + h.law.tension_share + ", E₀ " + h.law.base_modulus_pa.toExponential(2) + " Pa, b " + h.law.poisson_lever]
+        : h.law.relaxed_modulus_pa !== undefined
         ? ["law", "E_r " + h.law.relaxed_modulus_pa.toExponential(3) + " Pa, η " + h.law.viscosity_pa_s.toExponential(3) + " Pa·s, n " + h.law.exponent]
         : ["law", "Stulov form, E_d " + h.law.instant_modulus_pa.toExponential(3) + " Pa, n " + h.law.exponent],
       ["mesh", h.mesh.elements.join(",") + ", " + h.mesh.unknowns + " unknowns, wire r " + h.mesh.wire_radius_m * 1e3 + " mm"],
