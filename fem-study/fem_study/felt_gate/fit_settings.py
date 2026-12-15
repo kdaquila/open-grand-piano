@@ -1,5 +1,5 @@
 # The fit of the felt law's k, m and τ_d to Stulov's key 40 drop on the 1 mm wire (session 2
-# of the rebuild; docs/fem-study-plan.md, 2026-12-14): its target, mesh, tolerances and
+# of the rebuild; .claude/rules/fem-felt-gate.md, 2026-12-14): its target, mesh, tolerances and
 # stop rule. All design choices, approved by the owner with the session's plan.
 
 import math

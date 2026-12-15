@@ -20,7 +20,7 @@ def squeeze_size(
     b·(tr ε)² instead, charging a gain of volume at full squeeze stiffness, not convex in
     the Green strain where the felt swells (28 of 400 sampled states; the plan, 2026-12-14).
     Clipped at 0, so roundoff in f near rest never makes Q negative (its power would be NaN).
-    Source: our own design (docs/fem-study-plan.md, 2026-12-14).
+    Source: our own design (.claude/rules/fem-felt-law.md, 2026-12-14).
     """
     value, first, second = squeeze_measure(log_strains, law)
     b = law.poisson_lever

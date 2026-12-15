@@ -5,7 +5,7 @@ How the owner and the agents work together, in every part of the repository: the
 ## Where things live
 - **Work is tracked in [the issues](https://github.com/kdaquila/open-grand-piano/issues)** alone: each issue is a step with a spec (Goal, Approach, Acceptance checks, Open questions, Out of scope). Status, Priority, Component and Start and Target dates live on the issue itself (native statuses and issue fields), and milestones group them; set them with the `/issue` helper. Closed issues, PRs and git are the history; nobody writes it by hand.
 - **Knowledge lives where Claude loads it, once.** Decisions and constraints are topic rules in each part's `.claude/rules/`, loaded when their `paths:` are touched; how to use each part is a guide skill (`/model-guide`, `/fem-guide`, `/engine-guide`, `/cabinet-guide`), loaded when a question matches it. No guide or design doc is kept beside them. How to write both: [instructions.md](instructions.md).
-- Until a part's plan file has moved to issues and rules (#36, #37, #38), its plan still holds its decisions: read it, but track new work in issues.
+- Until a part's plan file has moved to issues and rules (#36, #38), its plan still holds its decisions: read it, but track new work in issues.
 
 ## An issue's life
 - **Draft:** the spec is incomplete, waiting on information; not to be built.
