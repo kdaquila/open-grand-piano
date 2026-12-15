@@ -28,6 +28,7 @@ import bpy
 import kit
 from model import action, lid, mechanism, pedals, section, shift, sostenuto, string_path
 from model.section import PARTS, SYSTEMS, anchor_offsets
+from model.shapes import rod_rings
 
 
 class Results:
@@ -92,6 +93,24 @@ def first_shape_key(drawing: kit.Drawing) -> str:
     return str(next(e[1] for e in drawing.SCHEMA if e[1] not in drawing.POSE_KEYS))
 
 
+def rods_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
+    """Checks every rod (a string fanning in 3D) is drawn: each corner round its ends is a vertex of its
+    part's mesh, where the model puts it."""
+    moved = anchor_offsets({a.key: a.value for a in section.ANCHORS})
+    for part in PARTS:
+        rods = [s for s in section.part_solids(part, moved[part.anchor]) if s.plane == "rod"]
+        o = objects.get(part.id)
+        if not rods or o is None or not isinstance(o.data, bpy.types.Mesh):
+            continue
+        # matrix_basis, not matrix_world: the scene hasn't been updated in a headless build (no parents here).
+        world = [o.matrix_basis @ v.co for v in o.data.vertices]
+        drawn = [(w.x, w.y, w.z) for w in world]
+        corners = [kit.at3(*p) for sol in rods for ring in rod_rings(sol) for p in ring]
+        # Within 0.01 mm: Blender keeps a mesh's vertices in 32-bit floats.
+        missing = [p for p in corners if min(math.dist(p, q) for q in drawn) > 1e-5]
+        r.check(not missing, f"part {part.id}: {len(missing)} of its rods' {len(corners)} corners aren't drawn")
+
+
 def placed(r: "Results", values: dict[str, float], what: str) -> None:
     """Checks every part is drawn where the model puts it, for the values."""
     after, model = positions(), expected(values)
@@ -114,6 +133,8 @@ def expected(values: dict[str, float]) -> dict[str, tuple[float, float, float]]:
                 pts += [(x, y, z) for x, y in sol.loop for z in (sol.lo, sol.hi)]
             elif sol.plane == "zy":  # drawn from the side, swept from lo back to hi
                 pts += [(x, y, z) for z, y in sol.loop for x in (sol.lo, sol.hi)]
+            elif sol.plane == "rod":  # a rod in 3D: its corners round both ends
+                pts += [p for ring in rod_rings(sol) for p in ring]
             else:  # drawn in plan, swept from lo up to hi
                 pts += [(x, y, z) for x, z in sol.loop for y in (sol.lo, sol.hi)]
         body = mechanism.BODY.get(p.id, "")
@@ -370,6 +391,7 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
         slots = {m.name for m in me.materials if m is not None} if isinstance(me, bpy.types.Mesh) else set()
         r.check(slots == used, f"part {part.id}: materials {sorted(slots)}, not {sorted(used)}")
     r.check(not mesh_errors(), f"broken meshes: {mesh_errors()[:5]}")
+    rods_drawn(r, objects)
     for name in drawing.CAMERAS:
         cam = bpy.data.objects.get(name)
         r.check(cam is not None and cam.type == "CAMERA", f"no camera {name!r}")

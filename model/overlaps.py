@@ -38,7 +38,7 @@ from model import action, mechanism, pedals, section, shift, sostenuto, string_p
 from model.joins import CONTACT_DEPTH, JOINS, Join, joined
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
-from model.shapes import Loop, Solid
+from model.shapes import CUT_AXES, Loop, Solid, rod_box, rod_cut
 
 EPS = 1e-6  # mm: bands closer than this touch
 STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths the check presses to
@@ -105,7 +105,54 @@ def crossed(a: Solid, b: Solid) -> bool:
     )
 
 
+ROD_STEP = 0.2  # mm between the slices a rod's overlaps are found in
+
+
+def rod_overlap(r: Solid, s: Solid) -> bool:
+    """Whether a rod overlaps another solid: sliced square to the other's sweep (a rod's, to the axis both
+    run furthest along), every ROD_STEP or so, their cuts sharing more than AREA_EPS in some slice."""
+    if s.plane == "rod":
+        return rods_overlap(r, s)
+    lo, hi = rod_box(r)
+    axis = {"xy": 2, "xz": 1, "zy": 0}[s.plane]
+    u, w = CUT_AXES[axis]
+    region = polygon(s.loop)
+    bx0, by0, bx1, by1 = region.bounds
+    span = (max(lo[axis], s.lo), min(hi[axis], s.hi))
+    if min(hi[u], bx1) <= max(lo[u], bx0) or min(hi[w], by1) <= max(lo[w], by0) or span[1] - span[0] <= EPS:
+        return False
+    for v in slices(*span):
+        cut = rod_cut(r, axis, v)
+        if cut and float(polygon(cut).intersection(region).area) > AREA_EPS:
+            return True
+    return False
+
+
+def rods_overlap(r: Solid, s: Solid) -> bool:
+    """Whether two rods overlap: sliced square to the axis both run furthest along."""
+    lo, hi = rod_box(r)
+    lo2, hi2 = rod_box(s)
+    if any(min(hi[k], hi2[k]) - max(lo[k], lo2[k]) <= EPS for k in range(3)):
+        return False
+    axis = max(range(3), key=lambda k: min(hi[k] - lo[k], hi2[k] - lo2[k]))
+    for v in slices(max(lo[axis], lo2[axis]), min(hi[axis], hi2[axis])):
+        ca, cb = rod_cut(r, axis, v), rod_cut(s, axis, v)
+        if ca and cb and common_area(ca, cb) > AREA_EPS:
+            return True
+    return False
+
+
+def slices(lo: float, hi: float) -> list[float]:
+    """Levels inside (lo, hi), about ROD_STEP apart, the first and last half a step in."""
+    n = max(1, math.ceil((hi - lo) / ROD_STEP))
+    return [lo + (hi - lo) * (i + 0.5) / n for i in range(n)]
+
+
 def solids_overlap(a: Solid, b: Solid) -> bool:
+    if a.plane == "rod":
+        return rod_overlap(a, b)
+    if b.plane == "rod":
+        return rod_overlap(b, a)
     if a.plane == b.plane:
         return spans_overlap(a.lo, a.hi, b.lo, b.hi) and common_area(a.loop, b.loop) > AREA_EPS
     if "zy" in (a.plane, b.plane):
@@ -130,14 +177,14 @@ def depth(a: Solid, b: Solid) -> float:
 def swallows(a: Solid, b: Solid) -> bool:
     """Whether b lies wholly inside a (both drawn in the same plane): its band within a's, and its outline
     within a's but for the drawing's rounding."""
-    if a.plane != b.plane or b.lo < a.lo - EPS or b.hi > a.hi + EPS:
+    if a.plane != b.plane or a.plane == "rod" or b.lo < a.lo - EPS or b.hi > a.hi + EPS:
         return False
     return common_area(a.loop, b.loop) >= float(polygon(b.loop).area) - AREA_EPS
 
 
 def join_problems(join: Join, a: list[Solid], b: list[Solid], at: str) -> list[str]:
     """How a join's two parts (their solids, a's first) overlap more than its kind allows (joins.py)."""
-    pairs = [(x, y) for x in a for y in b if x.plane == y.plane]
+    pairs = [(x, y) for x in a for y in b if x.plane == y.plane != "rod"]
     where = f"{at}: join {join.a}-{join.b} ({join.kind}, {join.how})"
     if join.kind == "contact":
         deepest = max((depth(x, y) for x, y in pairs), default=0.0)
@@ -288,7 +335,15 @@ def same(a: Solid, b: Solid) -> bool:
         and abs(a.lo - b.lo) <= 1e-6
         and abs(a.hi - b.hi) <= 1e-6
         and all(math.dist(p, q) <= 1e-6 for p, q in zip(a.loop, b.loop, strict=True))
+        and same_ends(a, b)
     )
+
+
+def same_ends(a: Solid, b: Solid) -> bool:
+    """Whether two solids' rod ends are the same (both none, for prisms), to the solver's rounding."""
+    if a.ends is None or b.ends is None:
+        return a.ends is b.ends
+    return all(math.dist(p, q) <= 1e-6 for p, q in zip(a.ends, b.ends, strict=True))
 
 
 def anchored_poses() -> list[tuple[dict[str, float], list[dict[str, float]]]]:

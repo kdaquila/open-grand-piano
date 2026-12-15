@@ -27,7 +27,7 @@ from bpy.app.handlers import persistent
 from mathutils import Vector
 
 from model.materials import MATERIALS
-from model.shapes import Solid, plan_cut, side_cut
+from model.shapes import Solid, plan_cut, rod_cut, rod_rings, side_cut
 
 Vec3 = tuple[float, float, float]
 Colour = tuple[float, float, float, float]
@@ -226,6 +226,10 @@ def solid_object(
         elif sol.plane == "zy":  # an outline drawn from the side, swept front to back
             verts.extend(at3(sol.lo, y, z) for z, y in sol.loop)
             verts.extend(at3(sol.hi, y, z) for z, y in sol.loop)
+        elif sol.plane == "rod":  # a rod in 3D, its cross-section round each end
+            ring_a, ring_b = rod_rings(sol)
+            verts.extend(at3(x, y, z) for x, y, z in ring_a)
+            verts.extend(at3(x, y, z) for x, y, z in ring_b)
         else:  # an outline in plan, swept up
             verts.extend(at3(x, sol.lo, z) for x, z in sol.loop)
             verts.extend(at3(x, sol.hi, z) for x, z in sol.loop)
@@ -269,6 +273,11 @@ def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
         if sol.lo < z < sol.hi:
             out.append(list(range(len(verts), len(verts) + len(sol.loop))))
             verts.extend(at3(x, y, z) for x, y in sol.loop)
+    elif sol.plane == "rod":
+        cut = rod_cut(sol, 2, z)
+        if cut:
+            out.append(list(range(len(verts), len(verts) + len(cut))))
+            verts.extend(at3(x, y, z) for x, y in cut)
     elif sol.plane == "zy":
         for y0, y1 in side_cut(sol.loop, z):
             out.append(list(range(len(verts), len(verts) + 4)))

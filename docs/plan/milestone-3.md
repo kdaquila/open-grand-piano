@@ -41,5 +41,47 @@ The piano in 3D. Its first two steps come early, before milestone 2, because the
 - The section views match the flat drawing's renders, but for the parts beside middle C's note.
 - `uv run piano check` and `uv run piano section --selftest` pass.
 
+## 3.4 Middle C's string supports in 3D, for the FEM
+What the FEM study's string model needs from the reference piano ([fem-study-plan.md](../fem-study-plan.md),
+Support geometry; its plan's session A), in two steps. The research and every dimension call are in
+[string-supports.md](../research/string-supports.md).
+
+### 3.4a The fan and the agraffe's holes
+- **A rod solid** (`model/shapes.py`): a wire or pin straight between two points in 3D, for parts that run
+  neither along a section shape's sweep nor in one plane. Blender draws it (its cross-section an octagon), the
+  section views cut it at middle C's plane, and the overlap check slices it every 0.2 mm square to the other
+  solid's sweep (joins between solids drawn in different planes are only checked to overlap, as 4.1a left
+  them). The self-test checks every rod's corners are drawn.
+- **The agraffe's holes 3.0 mm apart** (the Steinway D poster and the owner's photo), so the unison widens from
+  3.0 mm at the agraffe to 4.6 mm at the bridge; each hole's axis in plan halves its wire's sideways turn.
+- **The pin field:** four rows over the D's 65 mm, a lattice that repeats every four notes, the strings in
+  lanes that keep each 0.5 mm or more clear of every other string's coil (each string leaves its pin's treble
+  side) and the pins at least 18.5 mm apart (`string_path.lane`, `pin_field`). Middle C's pins stand 155, 90
+  and 112 mm in front of the agraffe (bass, middle, treble), so its strings fan −2.7°, +1.6° and +0.7°, and
+  turn 2.8°, 1.6° and 0.9° sideways at the agraffe (41, 28 and 22 N on the holes). The frontLength slider is now
+  the field's middle (122.5 mm, from 115). Each string coils three turns round its pin.
+- **What follows:** the soft pedal's shift reads the unison where the hammer strikes (3.19 mm apart), so it
+  grows from 2.35 to 3.76 mm, and the pedal's travel from 8.3 to 13.1 mm, the clearances still 0.45 mm each side;
+  the damper's wedge felts narrow to fit the strings where they're closest; the plate's strut stands 1 mm beyond
+  the shifted hammer (10.8 mm across, from 9.2).
+- **Seen:** two 3D views, **3D: pin field and agraffe** and **3D: agraffe**. The section views show the front
+  segments only where they cross middle C's plane (the true cut): the middle string's first 20 mm or so.
+- **The report** gives each string's pin, fan, turns and force at the agraffe, the unison's spacing at the
+  agraffe, the strike and the bridge, and the pin field's tightest clearances. `string_path.strings_3d` gives
+  each string's path from its coil to the front bridge pin, for the FEM's file (its session B).
+
+**Acceptance checks**
+- Every string clears every other string's coil and the pins stand 18 mm or more apart, at the wire slider's
+  ends too (`uv run piano check`'s model data).
+- `uv run piano check` and `uv run piano section --selftest` pass.
+
+### 3.4b The bridge pins' lean, the cap and friction (next)
+- The bridge pins leaning sideways, their tops over the string, as rods: 20° (Igrec's 20-30° and the
+  technicians' 15-20° meet there), bisecting the wrap; the 7.5° lean along the string kept.
+- The cap graphited (Steinway's specification); the notch's edge at the pins almost vertical, eased to a 0.5 mm
+  radius (a design: no source gives one).
+- Friction for each pair, a central value and a range with their sources, as model data the FEM's file carries.
+- The FEM plan's Support geometry brought up to date.
+
 ## Later
 - Real solids, note by note, and the whole keyboard, after milestone 2 and steps 1.3 to 1.5.

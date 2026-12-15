@@ -49,7 +49,7 @@ MIN_CLEAR = 6.4  # mm: the plate no closer to the soundboard than 1/4 in (WNG, p
 # Designs. All in mm.
 CLEAR = 10.0  # the plate's underside above the drawn (flat) soundboard: MIN_CLEAR, and room for the crown
 # that isn't drawn yet (about 4 mm under the strings, docs/research/frame-soundboard.md S7)
-STRUT_GAP = 1.0  # the strut's bass side, clear of middle C's treble tuning pin
+STRUT_GAP = 1.0  # the strut's bass side, clear of middle C's note (its share's edge, or its tuning pins if further)
 STRUT_WIDTH = 26.0  # across the keyboard: wide enough for the margin sideways (measured)
 STRUT_DEPTH = 35.0  # up and down: its top over the bridge where the prototype drew it, about 895 mm
 STRUT_FRONT_UP = 4.0  # its top above the plate's where it leaves the web, so it clears the damper guide rail
@@ -85,7 +85,7 @@ class FrameAt:
     rail: tuple[float, float]  # the hitch-pin rail's front and rear faces
     hitch_x: float  # the hitch pin
     rail_top: float  # the rail's top: the plate under the hitch pin
-    pin_side: float  # middle C's treble tuning pin's side, across the keyboard (z)
+    note_side: float  # middle C's treble side across the keyboard (z): its share's edge, or its pins' if further
 
 
 @dataclass(frozen=True)
@@ -121,8 +121,8 @@ def tail_under() -> float:
 
 
 def strut_band(at: FrameAt) -> tuple[float, float]:
-    """The strut's band across the keyboard, STRUT_GAP clear of middle C's treble tuning pin."""
-    z0 = at.pin_side + STRUT_GAP
+    """The strut's band across the keyboard, STRUT_GAP clear of middle C's note."""
+    z0 = at.note_side + STRUT_GAP
     return z0, z0 + STRUT_WIDTH
 
 
