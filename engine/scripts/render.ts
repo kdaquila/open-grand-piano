@@ -1,5 +1,5 @@
 // render <input> [options]: builds the C++ (dev) and the TypeScript, then runs `piano-lab render`,
-// which reads the settings and renders a music file to WAV (see docs/rendering.md). Paths are
+// which reads the settings and renders a music file to WAV (see the engine-guide skill's rendering.md). Paths are
 // relative to the folder npm was run from.
 
 import { join } from 'node:path';

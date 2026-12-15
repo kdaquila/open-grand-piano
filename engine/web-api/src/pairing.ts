@@ -1,5 +1,5 @@
 // Pairing in the web API: how a device on the network gets a token, and how this computer shows
-// pairing codes and lists and unpairs devices. See docs/web-api.md and docs/security.md.
+// pairing codes and lists and unpairs devices. See the engine-guide skill's web-api.md and docs/security.md.
 
 import { Type } from 'typebox';
 

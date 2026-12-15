@@ -1,5 +1,5 @@
 // Settings in the web API: generic, by name, described by the schemas of the parts that own them
-// (the web server's `[server]`, the audio service's sections; see docs/web-api.md). The web
+// (the web server's `[server]`, the audio service's sections; see the engine-guide skill's web-api.md). The web
 // server's settings layer checks names, kinds and ranges against them.
 
 import { Type } from 'typebox';
@@ -33,7 +33,7 @@ export const SettingName = Type.String({
 /**
  * A curve: a setting that varies along the keyboard, as [key, value] points in order of key, keys
  * as MIDI note numbers. Between points the value follows a smooth curve through them (see
- * docs/web-api.md). Its setting checks the order and the values' range.
+ * the engine-guide skill's web-api.md). Its setting checks the order and the values' range.
  */
 export const CurveValue = Type.Array(
     Type.Tuple([Type.Integer({ minimum: lowestKey, maximum: highestKey }), Type.Number()]),

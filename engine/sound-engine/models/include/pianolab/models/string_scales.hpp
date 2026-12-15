@@ -15,7 +15,7 @@
 ///
 /// Each scale lists every key from A0 to C8. Where a source leaves keys out, the scale continues
 /// its trend, as its `source` says. The numbers were read from the sources by a script and are
-/// written here as data; docs/plan/milestone-4.md (step 4.3) says how each was read and checked.
+/// written here as data; .claude/rules/strings.md says how they were checked.
 namespace pianolab::models {
 
 /// One key's string, as designed.

@@ -2,7 +2,7 @@
     "name": "@piano-lab/web-api",
     "version": "0.1.0",
     "private": true,
-    "description": "piano-lab's public web API: its TypeBox schemas, shared by the web server and the web UI. See docs/web-api.md.",
+    "description": "piano-lab's public web API: its TypeBox schemas, shared by the web server and the web UI. See the engine-guide skill's web-api.md.",
     "license": "MIT",
     "type": "module",
     "exports": {
