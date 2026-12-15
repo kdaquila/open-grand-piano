@@ -15,7 +15,7 @@ class FeltLaw:
     with f ≈ ε² in squeeze and softer, κ·ε² plus a small linear tail, in tension
     (squeeze_measure.py). Q^((m-1)/2) scales the stiffness in every direction with the
     squeeze, so the felt beside a squeezed direction stiffens with it, which keeps it
-    strongly elliptic (docs/fem-study-plan.md, decision of 2026-12-14). The damper is
+    strongly elliptic (.claude/rules/fem-felt-law.md, decision of 2026-12-14). The damper is
     Kelvin–Voigt on the whole energy: S + τ_d·dS/dt, S the stress W gives, so damping
     stays proportional to stiffness. Isotropic: the felt has no axes.
     The form is a design (no felt law of this form was found). k, m and τ_d are pinned by

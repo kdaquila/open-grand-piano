@@ -1,7 +1,7 @@
 from pathlib import Path
 
 # The longest a function may be, in lines, not counting its docstring.
-# Style rule 2 in docs/fem-study-style.md.
+# Style rule 2 in .claude/rules/fem-code-style.md.
 MAX_FUNCTION_LINES: int = 100
 
 # The fem-study folder, which holds the package and its tests.

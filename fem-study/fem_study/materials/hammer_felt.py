@@ -1,5 +1,5 @@
 # Wool hammer felt, as a material: the felt law's design values and the box of settings
-# the law is admitted over (felt/types/felt_law.py; docs/fem-study-plan.md, decision of
+# the law is admitted over (felt/types/felt_law.py; .claude/rules/fem-felt-law.md, decision of
 # 2026-12-14). The owner's rule for every felt setting: the form is fixed by physics; k, m
 # and τ_d are pinned by data (felt_gate/gate_drop_settings.py); what nobody has measured
 # for hammer felt (its tension, base stiffness, Poisson behaviour) is free for listening

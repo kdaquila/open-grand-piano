@@ -20,7 +20,7 @@ def squeeze_measure(
     f ≥ 0 with f(0) = f'(0) = 0: convex by construction, smooth everywhere. f'' lies
     between 2κ and about 2.4 whatever s is; s only sets where the turn happens. A sigmoid
     weight on ε² instead isn't convex, and lost strong ellipticity at 10% biaxial squeeze
-    (docs/fem-study-plan.md, 2026-12-14).
+    (.claude/rules/fem-felt-law.md, 2026-12-14).
     h' = sigmoid(-ε/s), h'' = -h'·(1 - h')/s.
     Source: our own design.
     """
