@@ -1,7 +1,7 @@
 {
     "name": "piano-lab",
     "private": true,
-    "description": "A physically modelled piano. These scripts build, test and run it: see the README.",
+    "description": "A physically modelled piano. These scripts build, test and run it: see the engine-guide skill's building.md.",
     "license": "MIT",
     "type": "module",
     "engines": {

@@ -4,7 +4,7 @@
 // try as `npm run compare` does. Writes fitted.toml (the settings found), fitted.json and
 // trials.jsonl; with --sensitivity, instead maps what each setting moves (sensitivity.md); with
 // --grid, scores a grid of two settings (grid.md). See
-// docs/rendering.md. Paths are relative to the folder npm was run from.
+// the engine-guide skill's rendering.md. Paths are relative to the folder npm was run from.
 
 import { join } from 'node:path';
 import { uvRun } from './analysis/tools.ts';

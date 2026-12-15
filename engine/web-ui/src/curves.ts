@@ -1,4 +1,5 @@
-// Curves: settings that vary along the keyboard, as [key, value] points (see docs/web-api.md).
+// Curves: settings that vary along the keyboard, as [key, value] points (see
+// the engine-guide skill's web-api.md).
 // The value between points follows the same curve the audio service plays: a monotone cubic
 // through the logarithms of the values (Fritsch and Carlson, as SciPy's PchipInterpolator), level
 // beyond the first and last points. Drawn here; the audio service's is the one heard.

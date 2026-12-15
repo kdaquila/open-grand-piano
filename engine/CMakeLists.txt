@@ -14,7 +14,8 @@ option(PIANOLAB_ASAN "Build everything with AddressSanitizer" OFF)
 option(PIANOLAB_FUZZ "Build the fuzz targets (needs PIANOLAB_ASAN)" OFF)
 # ASIO (Windows): selectable, never the default device. JUCE bundles Steinberg's ASIO SDK headers,
 # licensed under the Steinberg ASIO licence or GPLv3; a distributed binary with ASIO must follow
-# one of them (checked before release; see docs/vision.md#openness). Turn off for an ASIO-free build.
+# one of them (checked before release; see .claude/rules/distribution.md). Turn off for an
+# ASIO-free build.
 if(WIN32)
     option(PIANOLAB_ASIO "Support ASIO audio devices (Windows)" ON)
 else()

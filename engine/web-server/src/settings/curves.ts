@@ -1,4 +1,5 @@
-// Curves: settings that vary along the keyboard, as [key, value] points (see docs/web-api.md).
+// Curves: settings that vary along the keyboard, as [key, value] points (see
+// the engine-guide skill's web-api.md).
 // Checked here as the audio service checks them (`engine_core::curveProblem`), so a curve that
 // reaches it is one it accepts.
 

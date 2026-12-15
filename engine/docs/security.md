@@ -1,6 +1,6 @@
 # Security: piano-lab's threat model
 
-This is the threat model every security decision in piano-lab is checked against ([vision.md](vision.md#security-first)). Each threat names its defence, or says why a gap is accepted. When a change opens a new way in, or closes one, this file changes in the same PR.
+This is the threat model every security decision in piano-lab is checked against ([the security rule](../.claude/rules/security.md)). Each threat names its defence, or says why a gap is accepted. When a change opens a new way in, or closes one, this file changes in the same PR.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
@@ -85,10 +85,10 @@ Nothing on the network can reach piano-lab today: it listens on `localhost` only
 
 | | Threat | Defence |
 |---|---|---|
-| T20 | A compromised npm package runs code at install | **npm never runs install scripts** (`ignore-scripts=true` in `.npmrc`); dependencies are exact versions with a lockfile; `engine-strict` refuses old Node versions. Few dependencies, from established projects ([vision.md](vision.md#dependency-rules)). |
+| T20 | A compromised npm package runs code at install | **npm never runs install scripts** (`ignore-scripts=true` in `.npmrc`); dependencies are exact versions with a lockfile; `engine-strict` refuses old Node versions. Few dependencies, from established projects ([the dependency rules](../.claude/rules/dependencies.md)). |
 | T21 | A compromised C++ download | Every C++ dependency is pinned to a release and **checked by SHA-256** before use (`cmake/Dependencies.cmake`); CPM itself is vendored. |
 | T22 | A known vulnerability in a dependency goes unnoticed | **npm:** GitHub's Dependabot alerts and security updates are on, and `npm run audit` checks on demand. **C++:** GitHub can't read CMake dependencies, so `npm run audit` also checks the pinned C++ releases against the [OSV](https://osv.dev) database. See [Dependencies and fixes](#dependencies-and-fixes). |
-| T23 | A vulnerability in Node itself | piano-lab requires a current Node (`engines` in `package.json`); keeping Node updated is the user's, and the README says so. |
+| T23 | A vulnerability in Node itself | piano-lab requires a current Node (`engines` in `package.json`); keeping Node updated is the user's, and the [building guide](../../.claude/skills/engine-guide/building.md) says so. |
 
 ## Accepted gaps
 
@@ -97,7 +97,7 @@ Nothing on the network can reach piano-lab today: it listens on `localhost` only
 | G1 | **Other Windows accounts** on the same computer can use piano-lab while it runs (T8). | They can't get into the user's files through it: the API has no paths, and the audio service writes only inside its folder. Pairing on `localhost` would make every script and the user's own browser pair, for a computer few people share. Revisit if piano-lab is ever run as a shared service. |
 | G2 | **Port squatting** (T9): software that takes port 4440 first can pose as piano-lab. | Software that runs on this computer is already trusted (T7); a page served by an impostor still has only `localhost`'s powers in the browser. |
 | G3 | **Clients without an `Origin`** are allowed on `localhost`. | Only software sends requests without one; browsers always send it on cross-site writes and WebSockets. Software on this computer is trusted (T7). |
-| G4 | **No encryption** in network mode. A token or the music can be read, and requests changed, by anyone on the same network who can see its traffic (on WPA2-Personal, anyone with the Wi-Fi password). | Nothing piano-lab sends is private, and a stolen token can only drive the piano, not the computer. The manual says this plainly and suggests a private network (e.g. the laptop's Mobile Hotspot). A self-signed certificate is the option for later ([milestone-0.md](plan/milestone-0.md#09-network-mode-and-pairing)). |
+| G4 | **No encryption** in network mode. A token or the music can be read, and requests changed, by anyone on the same network who can see its traffic (on WPA2-Personal, anyone with the Wi-Fi password). | Nothing piano-lab sends is private, and a stolen token can only drive the piano, not the computer. The manual says this plainly and suggests a private network (e.g. the laptop's Mobile Hotspot). A self-signed certificate is the option for later ([the security rule](../.claude/rules/security.md#why-and-sources)). |
 | G5 | **Denial of service**, deliberate or accidental, from devices on the network (e.g. flooding notes, or huge requests). | piano-lab is for a local network the user controls, and assumes the devices on it don't abuse it. It can stop or disturb the music, not get into the computer. Limits exist only so piano-lab's own parts can't run out of memory on each other's bugs, and are set far above anything valid, so they needn't grow as piano-lab does. (Websites can't reach it at all: T1, T2.) |
 | G6 | **Inline styles** are allowed by the Content-Security-Policy. | MUI (Emotion) writes them. Styles can't run code, and the web UI never inserts outside HTML. |
 | G7 | **MIDI devices** are trusted. | Plugging in a device is physical access to the computer. Its messages still go through JUCE's and piano-lab's MIDI handling, which ignores what it doesn't use. |
@@ -109,7 +109,7 @@ Steps 0.6 and 0.7 were reviewed against this file: the browser protections, inpu
 - **Every reply** carries `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy: same-origin`, not just the web UI's files (T4).
 - **Fuzz tests** for the C++ parsers, the web server's schemas and the settings file (T16–T18). They found:
   - **A zip bomb in `.mxl` files** (T17): a compressed MusicXML file could claim any unpacked size, and JUCE reserved all of it up front, so a 700-byte file asked for 2.8 GB. Scores are now unpacked in pieces, never trusting the sizes the zip states, up to 256 MB.
-  - **A settings file that couldn't be read back** (T18): numbers are saved in their shortest exact form, and for a whole number past 2⁶³ (e.g. a hand-edited `gain = 5.6e20`) that has no decimal point, so TOML read it back as an integer too large for it, and the next start couldn't read the file. Such numbers are now written as floats. (Found in the audio service's reader; the rule carried over when the [0.9 prelude](plan/milestone-0.md#09-prelude-the-settings-layer) moved the file to the web server, where the new fuzz test then found -0.0 reading back as 0.)
+  - **A settings file that couldn't be read back** (T18): numbers are saved in their shortest exact form, and for a whole number past 2⁶³ (e.g. a hand-edited `gain = 5.6e20`) that has no decimal point, so TOML read it back as an integer too large for it, and the next start couldn't read the file. Such numbers are now written as floats. (Found in the audio service's reader; the rule carried over when the 0.9 prelude moved the file to the web server, where the new fuzz test then found -0.0 reading back as 0.)
   - **Two replies outside the error shape**: an undecodable URL (e.g. `/%`) and a plain `GET` of the WebSocket path. Harmless, but every refusal now looks the same, with the same headers.
 - **`npm run audit`** for npm and C++ advisories (T22).
 - **`SECURITY.md`**, and GitHub's Dependabot alerts, security updates and private vulnerability reporting, turned on.
@@ -118,7 +118,7 @@ Already in place and confirmed: the `Host` and `Origin` checks and JSON-only bod
 
 ## Network mode and pairing (step 0.9)
 
-The [0.9 plan](plan/milestone-0.md#09-network-mode-and-pairing), checked against the threats above. These are the rules 0.9 is built to:
+Step 0.9's design (now in the [security](../.claude/rules/security.md) and [web server](../.claude/rules/web-server.md) rules), checked against the threats above. These are the rules 0.9 is built to:
 
 - **Off by default** (`[server] listen = "local"`). Switched live from the settings panel on this computer: `"network"` adds a listener on all addresses, and turning it off closes that listener and every connection that came through it. With it off, nothing is reachable from another machine (acceptance check).
 - **What answers before pairing:** the web UI's static files and the pairing endpoint, nothing else (T10). The API's `GET`s too are paired-only: device names and settings aren't secret, but answering them would widen what an unpaired attacker can probe.
@@ -129,8 +129,8 @@ The [0.9 plan](plan/milestone-0.md#09-network-mode-and-pairing), checked against
 - **`Host` in network mode** (T13): `localhost` names as today, or one of this computer's own IP addresses. Never a name, so DNS rebinding still fails.
 - **`Origin` in network mode** (T1, T2): the same check, allowing piano-lab's own pages at any address `Host` allows.
 - **Limits** (T14): none on connections, since devices on the network are assumed not to abuse piano-lab (G5); wrong pairing guesses count towards the lock (T11).
-- **Windows Firewall** (T15): the first listen on all addresses brings up Windows' own prompt. The [manual](manual/network-mode.md#turning-it-on) says to tick private networks only.
-- **The [manual](manual/network-mode.md#what-this-means-for-security)** says what's encrypted (by the Wi-Fi, not piano-lab), whom you trust, and how to harden it.
+- **Windows Firewall** (T15): the first listen on all addresses brings up Windows' own prompt. The [manual](../../.claude/skills/engine-guide/manual/network-mode.md#turning-it-on) says to tick private networks only.
+- **The [manual](../../.claude/skills/engine-guide/manual/network-mode.md#what-this-means-for-security)** says what's encrypted (by the Wi-Fi, not piano-lab), whom you trust, and how to harden it.
 
 ## Fuzz tests
 
@@ -154,6 +154,6 @@ Coverage-guided fuzzing finds inputs that crash a parser, with AddressSanitizer 
 - GitHub security advisories on the repository, for anything that affects them
 - releases, which users can watch on GitHub (*Watch → Custom → Releases*)
 
-piano-lab doesn't check for updates itself (decided in 0.8). That's revisited when prebuilt npm packages arrive ([vision.md](vision.md#distribution)), since then there are versions to compare.
+piano-lab doesn't check for updates itself (decided in 0.8). That's revisited when prebuilt npm packages arrive ([the distribution rule](../.claude/rules/distribution.md)), since then there are versions to compare.
 
 **Reporting a vulnerability:** GitHub's private vulnerability reporting is on; [SECURITY.md](../SECURITY.md) explains how.

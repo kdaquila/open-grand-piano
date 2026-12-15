@@ -1,0 +1,54 @@
+---
+paths:
+  - "sound-engine/fem/**"
+  - "sound-engine/models/src/soundboard.cpp"
+  - "sound-engine/models/include/pianolab/models/soundboard.hpp"
+  - "sound-engine/models/src/soundboard_modes.cpp"
+  - "sound-engine/models/include/pianolab/models/soundboard_modes.hpp"
+  - "sound-engine/models/src/board_geometry.hpp"
+  - "sound-engine/models/src/bridge_mobility.cpp"
+  - "sound-engine/models/include/pianolab/models/bridge_mobility.hpp"
+  - "sound-engine/models/tests/soundboard_tests.cpp"
+  - "sound-engine/models/tests/soundboard_modes_tests.cpp"
+  - "sound-engine/models/tests/bridge_mobility_tests.cpp"
+  - "sound-engine/test-support/pianolab/testing/board.hpp"
+  - "audio-service/live/src/board_solver.cpp"
+  - "audio-service/live/include/pianolab/live/board_solver.hpp"
+  - "web-api/src/soundboard.ts"
+  - "web-ui/src/Soundboard.tsx"
+---
+
+# The soundboard
+
+- **A hybrid board, split where the physics splits:** below the rib cutoff the board is its modes; above it, waves are trapped between the ribs and the board is described statistically (modes per hertz), from the same description.
+- **The board is described as its maker builds it** (`[soundboard]`, mm and degrees, in the board's own plane: x across from the spine, y along the strings from the front edge), and its modes come from our own finite-element solver. Changing a board setting solves it again; seconds is fine.
+  - Outline: `width`, `length`, `cheekLength`, `tailWidth`, the bent side a cubic Bézier towards (`bendX`, `bendY`) meeting the tail from `tailCurve`; an upright is a rectangle. A cheek longer than the spine or a tail wider than the front is clamped. Not a free-drawn outline.
+  - Ribs: `ribs` parallel lines `ribSpacing` apart at `ribAngle`, `ribWidth` wide, centred on the board's centre of area; `ribHeight`, scalloped to `ribEndHeight` (5 mm) over their last `ribTaper` (150 mm) at each end.
+  - Strings: a start line crossing the spine at `stringStart` with slope `stringStartAngle`; bass section (lowest `bassBridgeKeys`) and treble section each give their first and last key's start and angle, keys between spaced and angled evenly.
+  - Wood: `thickness` (middle), `edgeThickness` (thinning over the outer half), `bridgeHeight`, `bassBridgeHeight`, `bridgeWidth`, `spruceDensity`, `spruceAlongGrain`, `spruceAcrossGrain`, `spruceShear`, `sprucePoisson`. Not settings: spruce's shear through its thickness, and the bridges' beech.
+- **Each key's bridge point is derived from its strings:** its start plus its speaking length (`string.length`) along its angle. Strings are anchored at their start (agraffes, capo bar), not the strike line, so voicing never moves a bridge.
+- **The layout is the engine's; the drawing shows it:** `layOutSoundboard` works out outline, ribs and strings; the audio service sends a `soundboard` event (first settings, then after any change to the board or string lengths), which the web UI draws, bridge points off the board and a self-crossing outline in red. Board settings use sliders that send while dragging.
+- **Three boards, one Piano picker:** a preset sets strings and board together (concert grand, smaller grand, upright), since every bridge point depends on both; editing either makes it your own design. Every bridge point sits at least 2.7 cm inside its board (3 cm on the upright).
+- **The solver, `sound-engine/fem`, is its own library:** standard C++, no dependencies, knowing nothing of pianos. Banded Cholesky; shift-invert Lanczos with full reorthogonalisation and a fixed start (same board, same modes, bit for bit); Reissner–Mindlin plates on four-node MITC4 elements, never Kirchhoff. Checks: a simply supported orthotropic plate within 2% of Kirchhoff's exact modes; a clamped square within 1% of Leissa's.
+- **The board as layers, point by point:** board spruce with its grain across the ribs, ribs underneath with grain along them, beech bridges on top; each point's section bends about its neutral surface.
+- **Clamped at the rim** (a giving rim was tried and set aside: [body.md](body.md), #41).
+- **Solved up to the rib cutoff** (a bending wave along the grain half a wavelength between neighbouring ribs: about 1.5 kHz on the grands, 1.2 kHz on the upright), **and never above 2 kHz;** a board whose cutoff lies higher is solved to 2 kHz and the panel says so. Every setting keeps its range.
+- **The mesh follows the ribs:** grid lines on every rib's edges, elements about an eighth of the shortest bending wave solved, kept where their centres lie on the board.
+- **Solved off the main thread, latest only:** the audio service's worker thread solves when the board or a string length changes; a newer change (or stopping) abandons the solve in hand. `soundboardModes` says "solving", then what was found. The service reports starting until the first board is solved; each render solves its board first; meanwhile the piano plays on the old board, bridge points moved to the new strings' ends.
+- **The board's give at each bridge point:** below what's solved, the sum of its modes; above the rib cutoff, the strips between the ribs as waveguides (the bridge point's strip and one each side); between the two (only where solving stops at 2 kHz), the plain orthotropic plate's mean; above what's solved, a beech bridge beam's impedance added to the board's. The give never takes energy back, at any key or frequency.
+- **`soundboard.lossFactor`, 0.023 on every board, applies without re-solving:** it's the spruce's, not the design's, so presets share it.
+- **The board rings:** modes below the rib cutoff are stepped every sample, driven by every key's force on the bridge as its shape at that bridge point allows; above the cutoff each partial reaches the ears directly through the give at its bridge point. While the hammer is on, every partial pushes on the modes; ringing freely, partials above the modes are heard only directly (direct sound high-passed half an octave under the highest solved mode, 4th-order Butterworth). Longitudinal modes push all the time. The board doesn't step back into the strings ([unisons.md](unisons.md)). How it's heard: [hearing.md](hearing.md), [body.md](body.md).
+- **Invariants (tests):** the upright's three lowest modes within Ege, Boutillon and Rébillat's clamped model (ribs one height all along, as theirs); modes per hertz from 200 Hz to 1 kHz between 0.03 and 0.07, and on the scalloped grand at least 0.05 from 300 Hz to 1.3 kHz; the scalloped grand's lowest mode under 0.8 of the full-height ribs'; a scalloped rib weighs what its shape does; 100 Hz to 1 kHz, every key E2 to E5 averages within a factor of three of 1 ms/kg; the board alone at 2.5 kHz between 220 and 350 kg/s.
+
+## Why and sources
+- **Hybrid** (milestone 6, 2026-12-05, the owner's choice): Ege and Boutillon, ISMA 2010, arXiv:1210.5688; Boutillon and Ege, J. Sound Vib. 2013, arXiv:1305.3057 (the give: eq. 21 below the cutoff, eqs. 16–20, 27, 28 above, eq. 9 between); Chabassier, Chaigne and Joly, ESAIM: M2AN 48(5), 2014. Every mode coupled both ways would likely cost more than the strings; full finite-element pianos run far from real time.
+- **Our own solver** (6.3, the owner's choice, made again at 6.2): measured modes exist only for measured pianos and aren't derived; plate formulas lose the shape and average the ribs away; Eigen with Spectra was the alternative (mature, but the first real dependency, MPL). MITC4: Bathe and Dvorkin, 1985. Reissner–Mindlin because spruce's rolling shear (0.039 GPa) is a three-hundredth of its stiffness along the grain, lowering a thin plate's modes by several percent. Layers rather than Chabassier and Duruflé's thicker zones: as cheap, and each wood keeps its grain.
+- **Derived bridge points** (6.2, the owner's choice): board, strings and stereo image always agree.
+- **The boards** (6.2, 6.3): concert grand from Chabassier and Duruflé (INRIA RT-0425, 2012): outline from their figure 2 (1.355 m by 1.941 m), 17 ribs (Boutillon and Ege's count for a Steinway D, arXiv:1210.3948) at 35.5° and 122 mm, strings fitted to their bridge points C1 to B7 to 2.9 cm rms; their spruce and thicknesses, 9 thinning to 6 mm, ribs 26 mm (their 9 to 35). Smaller grand: no source; the concert grand's shortened as the case is (2.11 vs 2.74 m) to 1.495 m, 14 ribs. Upright: the one Ege, Boutillon and Rébillat measured (J. Sound Vib. 2013, arXiv:1212.2323): 1.39 by 0.91 m, 11 ribs about 130 mm apart at 57°, grain at 33°, uniform 8 mm, ribs 20 mm; strings' layout typical (no source). Bridges 30 mm high (treble) and 55 mm (bass), 30 mm wide (Ege; within Chabassier and Duruflé's 29 to 69 mm).
+- **Clamped** (6.3, the owner's call): as the FE models are; Ege's measured upright sits higher than their clamped model (lowest mode 114 vs about 80 Hz), so checks are against their model and the measured spread.
+- **Rib cutoff:** Boutillon and Ege, J. Sound Vib. 2013, arXiv:1212.3068 (higher than the 1 kHz first planned). **2 kHz cap** (the owner's call): cost rises far faster than the cutoff (3 s to 1.5 kHz, 10 s at 100 mm ribs, 54 s at 80 mm; the slider's 20 mm would take hours). The mesh: doubling it moves the upright's lowest mode by 2%. Solve times at 6.3: concert grand 3.0 s (77 modes below 1.5 kHz), upright 0.9 s.
+- **The give's bridge beam** (6.4): Cremer, Heckl and Petersson; without it the treble died several times too fast. Checks after Wogram's grand (about 1000 kg/s), Ege's upright (about 800 kg/s; 230 at 2.5 kHz) and Giordano, JASA 1998.
+- **Loss factor 0.023** (9.3, the owner's choice): Ege and Boutillon's mean below 1.2 kHz, within the 1 to 3% measured, putting our modes' overlap where theirs is (30% at 150 Hz to 70% at 550 Hz). Replaced 0.02 (6.4) and the fitted 0.0119 (7.5), whose decay measure 9.2 replaced. Their lowest few modes lose more at the rim: no numbers, left out.
+- **Scalloped ribs** (9.3, 2026-12-08, the owner's choices): our board had too few modes (0.03 to 0.045 per hertz below 700 Hz against 0.06 measured on an upright), full-height ribs stiffened the rim and strings between modes rang too long. Ege, Boutillon and David, arXiv:1212.2323, appendix C (scallops 10 to 25 cm, down to about 5 mm); Steinway patent EP0012558. The scallop is in mm, not a share of the rib: measured scallops run 6 to 26 cm whatever the rib's length. The upright's measured shape is every board's default (no grand's is published). Result: 77 modes below 1.5 kHz to 87, the lowest 82.4 Hz to 54.5. Denser modes needed the measured loss in the same step (light new low modes made A1 boom).
+- **Ringing modes and direct partials** (6.5, the owner's choice): a gain per partial was cheapest, but silent between partials, with a separate knock. Partials pushing the modes only while the hammer is on (Claude's call, unattended): otherwise counted twice, and costing about 10% of the budget; at first C7 and C8 had no knock.
+- Moved from the plan on 2026-12-15 (#38).
