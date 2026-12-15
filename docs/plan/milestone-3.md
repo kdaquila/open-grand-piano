@@ -50,8 +50,8 @@ Support geometry; its plan's session A), in two steps. The research and every di
 - **A rod solid** (`model/shapes.py`): a wire or pin straight between two points in 3D, for parts that run
   neither along a section shape's sweep nor in one plane. Blender draws it (its cross-section an octagon), the
   section views cut it at middle C's plane, and the overlap check slices it every 0.2 mm square to the other
-  solid's sweep (joins between solids drawn in different planes are only checked to overlap, as 4.1a left
-  them). The self-test checks every rod's corners are drawn.
+  solid's sweep. A rod's joins, like those between solids drawn in different planes, aren't measured yet (how
+  deep the wire sits on the agraffe's hole or the felt): step 4.1b. The self-test checks every rod's corners are drawn.
 - **The agraffe's holes 3.0 mm apart** (the Steinway D poster and the owner's photo), so the unison widens from
   3.0 mm at the agraffe to 4.6 mm at the bridge; each hole's axis in plan halves its wire's sideways turn.
 - **The pin field:** four rows over the D's 65 mm, a lattice that repeats every four notes, the strings in

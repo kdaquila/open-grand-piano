@@ -205,7 +205,7 @@ HOLES = (-AGRAFFE_SPACING, 0.0, AGRAFFE_SPACING)  # the three holes' places acro
 # nearest pin stands there. Pins stay 18.5 mm apart at least (Conklin, US 4,920,847: as close as about 19 mm),
 # and every string at least 0.5 mm clear of every other pin's coil (pin_field). The four rows span the Steinway
 # D's 65 mm (the poster: middle C's pins 90-155 mm in front of the agraffe), round frontLength. All a design
-# (see the step's research, docs/research/c4-shopping-list.md, item 8).
+# (see the step's research, docs/research/string-supports.md).
 PIN_ROWS = 4
 PIN_APART = 18.0  # mm: the closest two tuning pins' centres may be, a little under Conklin's "about 19 mm"
 ROW_SPAN = 65.0  # from the nearest row to the farthest, along the string (Steinway D poster)
@@ -690,11 +690,18 @@ def frame_at(v: dict[str, float]) -> frame.FrameAt:
     )
 
 
+def soft_shift() -> float:
+    """The soft pedal's shift (a regulation, set once, at the defaults): half a note's share less the unison's
+    spacing where the hammer strikes, which centres the head between middle C's left string and C sharp's."""
+    d = defaults()
+    return NOTE_SHARE / 2 - unison_at(d, d["strikePoint"])
+
+
 def note_side(v: dict[str, float]) -> float:
     """Middle C's treble side across the keyboard (z), which the plate's strut stands beyond: the soft pedal's
     hammer, shifted to centre it between middle C's left string and C sharp's where it strikes (shift.py), its
     note's share, or its tuning pins, whichever reaches furthest."""
-    shifted = NOTE_SHARE / 2 - unison_at(v, v["strikePoint"]) + HEAD_WIDTH / 2
+    shifted = soft_shift() + HEAD_WIDTH / 2
     pins = max(pin_z(k, v["frontLength"], v["wireDiameter"]) for k in range(3)) + TUNING_PIN / 2
     return max(shifted, NOTE_SHARE / 2, pins)
 
@@ -716,8 +723,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     xF, xR, xH = g.F[0], g.R[0], g.H[0]
     r = g.r
 
-    # The unison's three tuning pins, staggered along the string; the string leaves the middle one.
-    # Each string has its own pin: the front pin's string is the bass-side one.
     # Each string has its own pin, in the pin field's lattice (lane): the bass string's farthest from the agraffe.
     front, wire = v["frontLength"], v["wireDiameter"]
     pins = tuple(
@@ -1006,7 +1011,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "64",
                 pins,
                 f"{PIO}, pp. 421, 427, 452, 525",
-                "The pins' stagger and how far they stand up are estimates.",
+                "Where they stand is the pin field's lattice (a design, docs/research/string-supports.md); how far"
+                " they stand up is an estimate.",
             ),
             "79": like(
                 "79",
