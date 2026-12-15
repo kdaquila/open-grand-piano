@@ -1,12 +1,18 @@
 """Reads and sets an issue's status and issue fields, and creates issues, through `gh api graphql`.
 
-    uv run python .claude/skills/issue/issue.py list [--status Todo]
+    uv run python .claude/skills/issue/issue.py list [--status Todo] [--milestone M]
     uv run python .claude/skills/issue/issue.py show <n>
     uv run python .claude/skills/issue/issue.py status <n> "<Status>" [--of <m>]
     uv run python .claude/skills/issue/issue.py set <n> [--priority P] [--component A,B] [--start D] [--target D]
     uv run python .claude/skills/issue/issue.py start <n>
     uv run python .claude/skills/issue/issue.py create --title T --body-file F [--type Task] [--milestone M]
         [--status Backlog] [--priority P] [--component A,B] [--start D] [--target D]
+    uv run python .claude/skills/issue/issue.py block <n> --by <m>[,<k>]     (and `unblock`, the same way)
+    uv run python .claude/skills/issue/issue.py report <milestone> --body-file F
+
+`block` records that issue n can't be built until m is (a native blocked-by link); `unblock` removes
+the link. `report` puts the file's text into the milestone's description as its "Batch run" block,
+between markers, replacing the block an earlier run left there and keeping the rest.
 
 Statuses: Draft, Backlog, Todo, In progress, In review, Done, Not planned, Duplicate (with --of, the
 issue it duplicates). Dates are YYYY-MM-DD or `today`; `none` clears a field. `start` sets the issue
@@ -18,6 +24,7 @@ work, so it needs no project scope and touches no project. The repository is the
 
 import argparse
 import datetime
+import io
 import json
 import subprocess
 import sys
@@ -27,6 +34,8 @@ from typing import Any
 
 # Runs one GraphQL query with its variables and returns the response's `data`.
 Runner = Callable[[str, dict[str, Any]], dict[str, Any]]
+# Sends one REST request (method, path, JSON fields); for what GraphQL can't do, a milestone's description.
+RestRunner = Callable[[str, str, dict[str, Any]], None]
 
 DATE_FIELDS = {"start": "Start date", "target": "Target date"}
 
@@ -52,6 +61,7 @@ class Repo:
     fields: dict[str, Field]  # field name (lower case) -> field
     types: dict[str, str]  # issue type name (lower case) -> id
     milestones: dict[str, str]  # milestone title (lower case) and number -> id
+    milestone_titles: dict[str, str]  # milestone title (lower case) and number -> its title
 
 
 def gh_runner(query: str, variables: dict[str, Any]) -> dict[str, Any]:
@@ -72,6 +82,20 @@ def gh_runner(query: str, variables: dict[str, Any]) -> dict[str, Any]:
         raise Failed("GitHub said: " + "; ".join(e.get("message", str(e)) for e in response["errors"]))
     data: dict[str, Any] = response["data"]
     return data
+
+
+def gh_rest(method: str, path: str, fields: dict[str, Any]) -> None:
+    """Sends a REST request through `gh api`, its fields passed as JSON on stdin."""
+    done = subprocess.run(
+        ["gh", "api", "-X", method, path, "--input", "-"],
+        input=json.dumps(fields),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if done.returncode != 0:
+        raise Failed(f"gh api {method} {path} failed: {done.stderr.strip() or done.stdout.strip()}")
 
 
 def current_repo() -> tuple[str, str]:
@@ -114,9 +138,11 @@ def load_repo(run: Runner, owner: str, name: str) -> Repo:
         options = {o["name"].lower(): o["id"] for o in node.get("options", [])}
         fields[node["name"].lower()] = Field(node["id"], node["name"], kind, options)
     milestones: dict[str, str] = {}
+    titles: dict[str, str] = {}
     for m in data["milestones"]["nodes"]:
-        milestones[m["title"].lower()] = m["id"]
-        milestones[str(m["number"])] = m["id"]
+        for key in (m["title"].lower(), str(m["number"])):
+            milestones[key] = m["id"]
+            titles[key] = m["title"]
     return Repo(
         id=data["id"],
         owner=owner,
@@ -125,6 +151,7 @@ def load_repo(run: Runner, owner: str, name: str) -> Repo:
         fields=fields,
         types={t["name"].lower(): t["id"] for t in data["issueTypes"]["nodes"]},
         milestones=milestones,
+        milestone_titles=titles,
     )
 
 
@@ -183,6 +210,8 @@ def field_inputs(
 ISSUE_SELECTION = """
       id number title state stateReason url
       status { name }
+      milestone { number title }
+      blockedBy(first: 50) { nodes { number state } }
       issueFieldValues(first: 20) { nodes { __typename
         ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name } } }
         ... on IssueFieldMultiSelectValue { options { name } field { ... on IssueFieldMultiSelect { name } } }
@@ -210,6 +239,8 @@ class Issue:
     url: str
     status: str | None
     fields: dict[str, str]  # field name -> value as text
+    milestone: str | None = None  # its title
+    blocked_by: tuple[tuple[int, bool], ...] = ()  # (number, still open) of each issue blocking it
 
 
 def load_issue(run: Runner, repo: Repo, number: int) -> Issue:
@@ -235,16 +266,19 @@ def to_issue(data: dict[str, Any]) -> Issue:
             fields[field] = node["value"]
     state = data["state"] + (f" ({data['stateReason']})" if data.get("stateReason") else "")
     status = (data.get("status") or {}).get("name")
-    return Issue(data["id"], data["number"], data["title"], state, data["url"], status, fields)
+    milestone = (data.get("milestone") or {}).get("title")
+    blocked_by = tuple((b["number"], b["state"] == "OPEN") for b in (data.get("blockedBy") or {}).get("nodes", []))
+    return Issue(data["id"], data["number"], data["title"], state, data["url"], status, fields, milestone, blocked_by)
 
 
 PRIORITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
-def open_issues(run: Runner, repo: Repo, status: str | None) -> list[Issue]:
-    """The open issues, with the given status if one is given, in the order to take them: by
-    Priority (High first, none last), then the earliest Target date (none last), then number."""
+def open_issues(run: Runner, repo: Repo, status: str | None, milestone: str | None = None) -> list[Issue]:
+    """The open issues, with the given status and in the given milestone if given, in the order to
+    take them: by Priority (High first, none last), then the earliest Target date (none last), then number."""
     wanted = pick(repo.statuses, status, "status")[1] if status else None
+    in_milestone = milestone_title(repo, milestone) if milestone else None
     issues: list[Issue] = []
     after: str | None = None
     while True:
@@ -256,6 +290,8 @@ def open_issues(run: Runner, repo: Repo, status: str | None) -> list[Issue]:
         after = found["pageInfo"]["endCursor"]
     if wanted is not None:
         issues = [i for i in issues if i.status == wanted]
+    if in_milestone is not None:
+        issues = [i for i in issues if i.milestone == in_milestone]
 
     def order(issue: Issue) -> tuple[int, str, int]:
         priority = PRIORITY_ORDER.get(issue.fields.get("Priority", "").lower(), len(PRIORITY_ORDER))
@@ -270,6 +306,9 @@ def one_line(issue: Issue) -> str:
     extras = [f.get("Priority", "no priority"), f.get("Component", "no component")]
     if "Target date" in f:
         extras.append(f"target {f['Target date']}")
+    blockers = [n for n, still_open in issue.blocked_by if still_open]
+    if blockers:
+        extras.append("blocked by " + ", ".join(f"#{n}" for n in blockers))
     return f"#{issue.number} [{issue.status or 'no status'}] {issue.title} ({'; '.join(extras)})"
 
 
@@ -280,6 +319,9 @@ def describe(issue: Issue) -> str:
     known = ("Priority", "Component", "Start date", "Target date")
     lines += [f"  {name}: {issue.fields.get(name, '(none)')}" for name in known]
     lines += [f"  {name}: {value}" for name, value in sorted(issue.fields.items()) if name not in known]
+    lines.append(f"  Milestone: {issue.milestone or '(none)'}")
+    blockers = [f"#{n}" + ("" if still_open else " (closed)") for n, still_open in issue.blocked_by]
+    lines.append(f"  Blocked by: {', '.join(blockers) or '(none)'}")
     return "\n".join(lines)
 
 
@@ -291,6 +333,16 @@ mutation($issue: ID!, $status: ID!, $duplicate: ID) {
 SET_FIELDS = """
 mutation($issue: ID!, $fields: [IssueFieldCreateOrUpdateInput!]!) {
   setIssueFieldValue(input: {issueId: $issue, issueFields: $fields}) { issue { number } }
+}
+"""
+BLOCK = """
+mutation($issue: ID!, $blocking: ID!) {
+  addBlockedBy(input: {issueId: $issue, blockingIssueId: $blocking}) { issue { number } }
+}
+"""
+UNBLOCK = """
+mutation($issue: ID!, $blocking: ID!) {
+  removeBlockedBy(input: {issueId: $issue, blockingIssueId: $blocking}) { issue { number } }
 }
 """
 CREATE = """
@@ -319,6 +371,72 @@ def start(run: Runner, repo: Repo, issue: Issue, today: datetime.date) -> None:
     set_status(run, repo, issue, "In progress")
     if "Start date" not in issue.fields:
         set_fields(run, issue, field_inputs(repo, dates={"start": "today"}, today=today))
+
+
+def blockers(text: str, number: int) -> list[int]:
+    """The issue numbers in `--by`, comma-separated, with or without `#`; an issue can't block itself."""
+    try:
+        found = [int(part.strip().lstrip("#")) for part in text.split(",") if part.strip()]
+    except ValueError:
+        raise Failed(f"Not a list of issue numbers: {text!r}.") from None
+    if not found:
+        raise Failed("Give --by the issue or issues that block it.")
+    if number in found:
+        raise Failed(f"#{number} can't block itself.")
+    return list(dict.fromkeys(found))
+
+
+def set_blocked_by(run: Runner, repo: Repo, issue: Issue, by: str, add: bool) -> None:
+    """Adds (or removes) a native blocked-by link from the issue to each issue in `by`; links already
+    there (or already gone) are left alone."""
+    linked = {n for n, _ in issue.blocked_by}
+    for number in blockers(by, issue.number):
+        if (number in linked) == add:
+            continue
+        blocking = load_issue(run, repo, number)
+        run(BLOCK if add else UNBLOCK, {"issue": issue.id, "blocking": blocking.id})
+
+
+BLOCK_START = "<!-- batch-run -->"
+BLOCK_END = "<!-- /batch-run -->"
+
+
+def with_report(description: str, report: str) -> str:
+    """The milestone's description with its batch-run block set to `report`: the old block (between
+    the markers) is replaced, or, if there is none, the block is added at the end."""
+    if BLOCK_START in report or BLOCK_END in report:
+        raise Failed("The report can't contain the batch-run markers.")
+    block = f"{BLOCK_START}\n{report.strip()}\n{BLOCK_END}"
+    start = description.find(BLOCK_START)
+    end = description.find(BLOCK_END, start) if start != -1 else description.find(BLOCK_END)
+    if start != -1 and end > start:
+        return description[:start] + block + description[end + len(BLOCK_END) :]
+    if (start == -1) != (end == -1) or start > end:
+        raise Failed("The milestone's description has a broken batch-run block: fix its markers by hand.")
+    return (description.rstrip() + "\n\n" + block) if description.strip() else block
+
+
+def milestone_title(repo: Repo, milestone: str) -> str:
+    """An open milestone's exact title, from its title (any case) or number."""
+    pick(repo.milestones, milestone, "open milestone")
+    return repo.milestone_titles[milestone.strip().lower()]
+
+
+MILESTONE_QUERY = """
+query($id: ID!) { node(id: $id) { ... on Milestone { number title description } } }
+"""
+
+
+def milestone_report(run: Runner, rest: RestRunner, repo: Repo, milestone: str, body_file: str) -> str:
+    """Puts the report into the milestone's description as its batch-run block; returns the new description."""
+    with open(body_file, encoding="utf-8") as f:
+        report = f.read()
+    if not report.strip():
+        raise Failed("The report is empty.")
+    node = run(MILESTONE_QUERY, {"id": pick(repo.milestones, milestone, "open milestone")})["node"]
+    description = with_report(node.get("description") or "", report)
+    rest("PATCH", f"repos/{repo.owner}/{repo.name}/milestones/{node['number']}", {"description": description})
+    return f"Milestone {node['title']!r}, its description now:\n\n{description}"
 
 
 def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.date) -> str:
@@ -354,13 +472,22 @@ def chosen_dates(args: argparse.Namespace) -> dict[str, str]:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="issue.py", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("list", help="open issues, in the order to take them").add_argument("--status")
+    ls = sub.add_parser("list", help="open issues, in the order to take them")
+    ls.add_argument("--status")
+    ls.add_argument("--milestone", help="an open milestone's title or number")
     sub.add_parser("show", help="an issue's status and fields").add_argument("number", type=int)
     s = sub.add_parser("status", help="set an issue's status")
     s.add_argument("number", type=int)
     s.add_argument("status")
     s.add_argument("--of", type=int, help="the issue a Duplicate duplicates")
     sub.add_parser("start", help="In progress, and Start date today if empty").add_argument("number", type=int)
+    for name, what in (("block", "add blocked-by links"), ("unblock", "remove blocked-by links")):
+        b = sub.add_parser(name, help=what)
+        b.add_argument("number", type=int)
+        b.add_argument("--by", required=True, help="the blocking issues, comma-separated")
+    r = sub.add_parser("report", help="set a milestone's batch-run block")
+    r.add_argument("milestone", help="an open milestone's title or number")
+    r.add_argument("--body-file", required=True, help="the report")
 
     def add_fields(q: argparse.ArgumentParser) -> None:
         q.add_argument("--priority", help="High, Medium or Low (none clears)")
@@ -381,13 +508,16 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.date) -> str:
+def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.date, rest: RestRunner = gh_rest) -> str:
     """Runs one command and returns what to print: the issue as it is afterwards."""
     args = parser().parse_args(argv)
     if args.command == "create":
         return create(run, repo, args, today)
+    if args.command == "report":
+        return milestone_report(run, rest, repo, args.milestone, args.body_file)
     if args.command == "list":
-        return "\n".join(one_line(i) for i in open_issues(run, repo, args.status)) or "No open issues match."
+        found = open_issues(run, repo, args.status, args.milestone)
+        return "\n".join(one_line(i) for i in found) or "No open issues match."
     issue = load_issue(run, repo, args.number)
     if args.command == "status":
         set_status(run, repo, issue, args.status, args.of)
@@ -398,12 +528,17 @@ def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.da
         set_fields(run, issue, inputs)
     elif args.command == "start":
         start(run, repo, issue, today)
+    elif args.command in ("block", "unblock"):
+        set_blocked_by(run, repo, issue, args.by, add=args.command == "block")
     if args.command != "show":
         issue = load_issue(run, repo, args.number)
     return describe(issue)
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # titles like "¾" break Windows' default code page
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     try:
         owner, name = current_repo()
         repo = load_repo(gh_runner, owner, name)
