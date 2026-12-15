@@ -56,14 +56,14 @@ def issue_node(
     start: str | None = None,
     milestone: str | None = None,
     blocked_by: tuple[tuple[int, str], ...] = (),
-    **extra: Any,
+    dates: dict[str, str] | None = None,
 ) -> Any:
     values: list[dict[str, Any]] = []
     if priority:
         values.append({"__typename": "IssueFieldSingleSelectValue", "name": priority, "field": {"name": "Priority"}})
     if start:
         values.append({"__typename": "IssueFieldDateValue", "value": start, "field": {"name": "Start date"}})
-    for name, value in extra.items():
+    for name, value in (dates or {}).items():
         values.append({"__typename": "IssueFieldDateValue", "value": value, "field": {"name": name}})
     return {
         "id": f"I-{number}",
@@ -104,7 +104,6 @@ class FakeGitHub:
         if name == "createIssue":
             return {"createIssue": {"issue": {"id": "I-99", "number": 99, "url": "https://github.com/o/r/issues/99"}}}
         return {name: {"issue": {"number": 0}}}
-
 
     def send(self, method: str, path: str, fields: dict[str, Any]) -> None:
         self.rest.append((method, path, fields))
@@ -193,8 +192,8 @@ def test_list_orders_by_priority_then_target_then_number() -> None:
         [
             issue_node(5, "Todo"),
             issue_node(4, "Todo", "Low"),
-            issue_node(3, "Todo", "High", **{"Target date": "2026-12-20"}),
-            issue_node(2, "Todo", "High", **{"Target date": "2026-12-16"}),
+            issue_node(3, "Todo", "High", dates={"Target date": "2026-12-20"}),
+            issue_node(2, "Todo", "High", dates={"Target date": "2026-12-16"}),
             issue_node(1, "Backlog", "High"),
         ]
     )
@@ -298,7 +297,9 @@ def test_with_report_adds_then_replaces_the_block() -> None:
     first = with_report("Goal: the 3D model.", "Batch run, 2026-12-15\n- PR #1")
     assert first == "Goal: the 3D model.\n\n<!-- batch-run -->\nBatch run, 2026-12-15\n- PR #1\n<!-- /batch-run -->"
     second = with_report(first + "\nMore after.", "Batch run, 2026-12-16")
-    assert second == "Goal: the 3D model.\n\n<!-- batch-run -->\nBatch run, 2026-12-16\n<!-- /batch-run -->\nMore after."
+    assert (
+        second == "Goal: the 3D model.\n\n<!-- batch-run -->\nBatch run, 2026-12-16\n<!-- /batch-run -->\nMore after."
+    )
     assert with_report("", "R") == "<!-- batch-run -->\nR\n<!-- /batch-run -->"
     with pytest.raises(Failed, match="broken batch-run block"):
         with_report("x <!-- /batch-run --> y <!-- batch-run -->", "R")

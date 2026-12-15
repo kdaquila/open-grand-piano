@@ -52,14 +52,14 @@ The repository deletes a branch when its PR merges, so GitHub retargets a stacke
 
 ## 6. Report
 When no child is working and none can start, report **in the chat** and in the milestone's description, as its batch-run block (`issue.py report "<milestone>" --body-file report.md`, which replaces the last run's block and keeps the rest):
+```markdown
+**Batch run, <YYYY-MM-DD>**
+- PRs, in merge order: 1. #<pr> for #<n>, <title> (base main | stacked on #<pr>); 2. ...
+- Overlaps: `<file>`: #<pr>, #<pr> (merge in the order above; the second resolves).
+- Punted: #<n> (back to Draft): <link to the comment>.
+- Waiting: #<n>, blocked by #<m> (punted | skipped).
+- Skipped: #<n>: Draft | no recommendation for "<question>" | In progress elsewhere.
+- Nothing merged. Stacks merge parent first, with merge commits.
 ```
-Batch run, <YYYY-MM-DD>
-PRs, in merge order:
-1. #<pr> for #<n>: <title> (base main | stacked on #<pr>)
-Overlaps: <file>: #<pr>, #<pr> (merge in the order above; the second resolves).
-Punted: #<n> (back to Draft): <link to the comment>.
-Waiting: #<n>, blocked by #<m> (punted | skipped).
-Skipped: #<n>: Draft | no recommendation for "<question>" | In progress elsewhere.
-Nothing merged. Stacks merge parent first, with merge commits.
-```
+The description renders as Markdown, so keep each item a list line.
 In the chat, add each PR's *Decisions made during the build* in one line each, nudges given, and things the owner didn't ask about but should know.

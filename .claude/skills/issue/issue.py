@@ -505,9 +505,7 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-def run_command(
-    argv: Sequence[str], run: Runner, repo: Repo, today: datetime.date, rest: RestRunner = gh_rest
-) -> str:
+def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.date, rest: RestRunner = gh_rest) -> str:
     """Runs one command and returns what to print: the issue as it is afterwards."""
     args = parser().parse_args(argv)
     if args.command == "create":
