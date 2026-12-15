@@ -10,6 +10,7 @@ strings at STRING_PLANE; and the glossary's parts tables list exactly the
 parts, with their names. Exits 1 and lists the problems if there are any.
 """
 
+import math
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from model import action, frame, lid, prop, string_path
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
 from model.section_types import Part
-from model.shapes import Line, Plan, Side, loop_area, outlines
+from model.shapes import Line, Plan, Rod, Side, loop_area, outlines
 
 # The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
@@ -60,6 +61,12 @@ def frame_problems() -> list[str]:
         found.append(f"the plate strut's margin against buckling is {m:.2f}, under {frame.BUCKLING_MARGIN:g}")
     if (e := string_path.tuning_pin_end(v)) <= 0:
         found.append(f"the tuning pin comes {-e:.1f} mm out of the pinblock's bottom")
+    wire = next(p for p in string_path.PARAMS if p.key == "wireDiameter")
+    for d in (wire.lo, wire.value, wire.hi):
+        clear, apart = string_path.pin_field(v | {"wireDiameter": d})
+        if clear <= 0 or apart < string_path.PIN_APART:
+            found.append(f"the pin field with a {d:g} mm wire: a string {clear:.2f} mm from another's coil, pins "
+                         f"{apart:.1f} mm apart (at least {string_path.PIN_APART:g})")  # fmt: skip
     lo, hi = frame.dowel_range()
     if lo > hi:
         found.append(f"the plate support dowel doesn't fit on the inner rim ({lo - hi:.1f} mm short)")
@@ -95,6 +102,10 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             if s.m not in MATERIALS:
                 found.append(f"{where}, shape {i + 1}: no material {s.m!r}")
             # A side or plan shape needn't cross the cut (the string between the bass string's bridge pins).
+            if isinstance(s, Rod):
+                if s.w <= 0 or math.dist(s.a, s.b) <= 0:
+                    found.append(f"{where}, shape {i + 1}: a rod with no width or length")
+                continue
             loops = [list(s.pts)] if isinstance(s, Side | Plan) else outlines(s)
             if isinstance(s, Side) and s.x1 <= s.x0:
                 found.append(f"{where}, shape {i + 1}: a side shape with no depth")

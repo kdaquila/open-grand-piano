@@ -9,7 +9,8 @@ A shape drawn in the section is a prism in 3D: its outline swept across the keyb
 in x and z, and swept up between two heights: the case's rim and lid. A Side shape is drawn from the
 side, looking along x from the front, in z and y, and swept from front to back: the parts that turn
 across the keyboard (the soft pedal's shift lever). The outline of either in the section is where
-middle C's plane cuts it.
+middle C's plane cuts it. A Rod runs straight between two points in 3D, a string that fans sideways
+as it falls, say; its outline in the section is where middle C's plane cuts it too.
 """
 
 import math
@@ -97,20 +98,38 @@ class Side:
     m: str
 
 
-Shape = Rect | Circle | Poly | Path | Line | Plan | Side
+Vec3 = tuple[float, float, float]  # (x, y, z) in the section's axes, mm
+
+ROD_SIDES = 8  # a rod's cross-section: a regular polygon of this many sides, its corners on its circle
+
+
+@dataclass(frozen=True)
+class Rod:
+    """A straight wire or pin in 3D, w across, from a to b (x, y, z): one that runs neither along a
+    section shape's sweep nor in one plan or side plane, like a string fanning sideways as it falls."""
+
+    a: Vec3
+    b: Vec3
+    w: float
+    m: str
+
+
+Shape = Rect | Circle | Poly | Path | Line | Plan | Side | Rod
 
 
 @dataclass(frozen=True)
 class Solid:
     """A prism: an outline in one plane, swept between two levels along the third axis. plane "xy":
     an outline in the section, swept across the keyboard from lo to hi (z); "xz": an outline in plan,
-    swept up from lo to hi (y)."""
+    swept up from lo to hi (y). plane "rod": a rod's cross-section (rod_loop), swept along its axis
+    from ends[0] to ends[1], with lo 0 and hi its length."""
 
     plane: str  # "zy" too: an outline drawn from the side, (z, y), swept from lo back to hi (x)
     loop: Loop
     lo: float
     hi: float
     m: str
+    ends: tuple[Vec3, Vec3] | None = None
 
 
 def solids(shape: Shape, band: Band) -> list[Solid]:
@@ -119,14 +138,107 @@ def solids(shape: Shape, band: Band) -> list[Solid]:
         return [Solid("xz", distinct(list(shape.pts)), shape.y0, shape.y1, shape.m)]
     if isinstance(shape, Side):
         return [Solid("zy", distinct(list(shape.pts)), shape.x0, shape.x1, shape.m)]
+    if isinstance(shape, Rod):
+        return [rod_solid(shape)]
     z0, z1 = shape.z or band
     return [Solid("xy", loop, z0, z1, shape.m) for loop in outlines(shape)]
 
 
+def rod_solid(rod: Rod) -> Solid:
+    """A rod's solid."""
+    return Solid("rod", rod_loop(rod.w), 0.0, math.dist(rod.a, rod.b), rod.m, (rod.a, rod.b))
+
+
+def rod_loop(w: float) -> Loop:
+    """A rod's cross-section, w across: a regular polygon of ROD_SIDES sides in its own axes (rod_axes)."""
+    r, n = w / 2, ROD_SIDES
+    return [(r * math.cos(math.pi * (2 * i + 1) / n), r * math.sin(math.pi * (2 * i + 1) / n)) for i in range(n)]
+
+
+def rod_axes(a: Vec3, b: Vec3) -> tuple[Vec3, Vec3]:
+    """Two unit vectors square to the rod from a to b and to each other: its cross-section's axes, the
+    first level (square to y too) unless the rod stands nearly upright."""
+    length = math.dist(a, b)
+    t = tuple((q - p) / length for p, q in zip(a, b, strict=True))
+    up = (0.0, 1.0, 0.0) if abs(t[1]) < 0.9 else (1.0, 0.0, 0.0)
+    e1 = cross(t, up)
+    n1 = math.hypot(*e1)
+    e1 = (e1[0] / n1, e1[1] / n1, e1[2] / n1)
+    return e1, cross(t, e1)
+
+
+def cross(p: Sequence[float], q: Sequence[float]) -> Vec3:
+    return (p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
+
+
+def rod_rings(sol: Solid) -> tuple[list[Vec3], list[Vec3]]:
+    """A rod solid's corners round its two ends, in 3D."""
+    assert sol.ends is not None
+    a, b = sol.ends
+    e1, e2 = rod_axes(a, b)
+
+    def ring(c: Vec3) -> list[Vec3]:
+        return [(c[0] + u * e1[0] + v * e2[0], c[1] + u * e1[1] + v * e2[1], c[2] + u * e1[2] + v * e2[2])
+                for u, v in sol.loop]  # fmt: skip
+
+    return ring(a), ring(b)
+
+
+CUT_AXES = {0: (2, 1), 1: (0, 2), 2: (0, 1)}  # the plane square to each axis, as its outline's (u, v): zy, xz, xy
+
+
+def rod_cut(sol: Solid, axis: int, value: float) -> Loop:
+    """Where the plane at value along axis (0 x, 1 y, 2 z) cuts a rod solid: a convex outline in that
+    plane's axes (CUT_AXES: (z, y) across x, (x, z) across y, (x, y) across z), or none."""
+    ra, rb = rod_rings(sol)
+    n = len(ra)
+    edges = [(ra[i], ra[(i + 1) % n]) for i in range(n)] + [(rb[i], rb[(i + 1) % n]) for i in range(n)]
+    edges += list(zip(ra, rb, strict=True))
+    u, v = CUT_AXES[axis]
+    pts: list[Point] = []
+    for p, q in edges:
+        if (p[axis] - value) * (q[axis] - value) <= 0 and p[axis] != q[axis]:
+            s = (value - p[axis]) / (q[axis] - p[axis])
+            pts.append((p[u] + s * (q[u] - p[u]), p[v] + s * (q[v] - p[v])))
+    hull = convex_hull(pts)
+    return hull if len(hull) >= 3 and abs(loop_area(hull)) > 1e-9 else []
+
+
+def convex_hull(pts: list[Point]) -> Loop:
+    """The convex hull of points, anticlockwise (Andrew's monotone chain)."""
+    ps = sorted(set(pts))
+    if len(ps) < 3:
+        return ps
+
+    def half(seq: list[Point]) -> list[Point]:
+        out: list[Point] = []
+        for p in seq:
+            while (
+                len(out) >= 2
+                and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]))
+                <= 0
+            ):
+                out.pop()
+            out.append(p)
+        return out
+
+    return half(ps)[:-1] + half(ps[::-1])[:-1]
+
+
+def rod_box(sol: Solid) -> tuple[Vec3, Vec3]:
+    """A rod solid's box: its lowest and highest x, y and z."""
+    ra, rb = rod_rings(sol)
+    pts = ra + rb
+    return (
+        (min(p[0] for p in pts), min(p[1] for p in pts), min(p[2] for p in pts)),
+        (max(p[0] for p in pts), max(p[1] for p in pts), max(p[2] for p in pts)),
+    )
+
+
 def across(shape: Shape, z0: float, z1: float) -> Shape:
     """The shape, given its own band across the keyboard."""
-    if isinstance(shape, Plan | Side):
-        raise ValueError("a plan or side shape has no band: it's drawn across the keyboard already")
+    if isinstance(shape, Plan | Side | Rod):
+        raise ValueError("a plan, side or rod shape has no band: it's drawn across the keyboard already")
     return replace(shape, z=(z0, z1))
 
 
@@ -138,6 +250,8 @@ def slid(shape: Shape, dz: float) -> Shape:
             return replace(shape, pts=tuple((x, z + dz) for x, z in shape.pts))
         case Side():
             return replace(shape, pts=tuple((z + dz, y) for z, y in shape.pts))
+        case Rod(a, b):
+            return replace(shape, a=(a[0], a[1], a[2] + dz), b=(b[0], b[1], b[2] + dz))
         case _ if shape.z is not None:
             return replace(shape, z=(shape.z[0] + dz, shape.z[1] + dz))
     return shape
@@ -178,10 +292,19 @@ def translated(shape: Shape, dx: float, dy: float = 0.0) -> Shape:
                 else:
                     out.append(t)
             return replace(shape, d=" ".join(out))
+        case Plan() | Side() | Rod():
+            return translated_3d(shape, dx, dy)
+
+
+def translated_3d(shape: Plan | Side | Rod, dx: float, dy: float) -> Shape:
+    """A plan, side or rod shape, moved in the section by (dx, dy)."""
+    match shape:
         case Plan():
             return replace(shape, pts=tuple((x + dx, z) for x, z in shape.pts), y0=shape.y0 + dy, y1=shape.y1 + dy)
         case Side():
             return replace(shape, pts=tuple((z, y + dy) for z, y in shape.pts), x0=shape.x0 + dx, x1=shape.x1 + dx)
+        case Rod(a, b):
+            return replace(shape, a=(a[0] + dx, a[1] + dy, a[2]), b=(b[0] + dx, b[1] + dy, b[2]))
 
 
 def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
@@ -204,6 +327,9 @@ def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
             return replace(shape, cx=x, cy=y)
         case Poly() | Line():
             return replace(shape, pts=tuple(turn(p) for p in shape.pts))
+        case Rod(a, b):
+            (ax, ay), (bx, by) = turn((a[0], a[1])), turn((b[0], b[1]))
+            return replace(shape, a=(ax, ay, a[2]), b=(bx, by, b[2]))
         case Path(d):
             out = []
             for t in TOKEN.findall(d):
@@ -248,12 +374,15 @@ def outlines(shape: Shape) -> list[Loop]:
             return [distinct(loop) for loop in path_loops(d)]
         case Line(pts, w):
             return [segment_loop(a, b, w) for a, b in pairwise(pts) if a != b]
-        case Plan() | Side():
+        case Plan() | Side() | Rod():
             return cut_outlines(shape)
 
 
-def cut_outlines(shape: Plan | Side) -> list[Loop]:
-    """A plan or side shape's outlines in the section: where middle C's plane cuts it."""
+def cut_outlines(shape: Plan | Side | Rod) -> list[Loop]:
+    """A plan, side or rod shape's outlines in the section: where middle C's plane cuts it."""
+    if isinstance(shape, Rod):
+        cut = rod_cut(rod_solid(shape), 2, 0.0)
+        return [cut] if cut else []
     if isinstance(shape, Plan):
         return [[(a, shape.y0), (b, shape.y0), (b, shape.y1), (a, shape.y1)] for a, b in plan_cut(shape.pts)]
     return [[(shape.x0, a), (shape.x1, a), (shape.x1, b), (shape.x0, b)] for a, b in side_cut(shape.pts)]

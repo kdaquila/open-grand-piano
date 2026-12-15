@@ -74,6 +74,8 @@ CAMERAS: kit.Cameras = {
     "3D: rim and beams": kit.Look((-900.0, 3700.0, -1900.0), (1350.0, 700.0, 0.0), 38.0),
     "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
     "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
+    "3D: agraffe": kit.Look((392.0, 885.0, -38.0), (410.0, 848.0, 0.0), 70.0),
+    "3D: pin field and agraffe": kit.Look((335.0, 1080.0, -40.0), (335.0, 868.0, -3.0), 40.0),
     "3D: keys": kit.Look((-260.0, 900.0, 260.0), (170.0, 705.0, 0.0), 40.0),
     "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
     "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0),
@@ -107,6 +109,9 @@ VIEW_PARTS: kit.ViewParts = {
     "3D: pedals": {p.id for p in section.PARTS if p.system in ("pedals", "dampers")} | {"15", "24", "62"},
     # From below the key bed: the soft pedal's chain, and the key frame and keys it shifts.
     "3D: soft pedal": {p.id for p in section.PARTS if p.system in ("pedals", "keys")},
+    # From above the pinblock: middle C's strings fanning from their tuning pins to the agraffe's three holes.
+    "3D: pin field and agraffe": {"62", "62A", "63", "64", "71", "73"},
+    "3D: agraffe": {"62", "62A", "63", "73"},
     # From above middle C's bridge: its strings turning round their staggered pins (the side bearing).
     "3D: bridge pins": {"62", "62B", "79", "80", "80A", "81"},
     # From above, without the soundboard: the rim, the belly rails and the five beams, on the key bed.

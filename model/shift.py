@@ -38,8 +38,10 @@ from model.shapes import Band, Circle, Line, Loop, Point, Rect, Shape, Side, acr
 # The regulation.
 FREE_PLAY = 0.5  # mm at the pedal's front before the key frame shifts: "almost no free play" (p. 180)
 # The shift: the head's bass edge past middle C's left string, and its treble edge short of the next
-# note's left string, by as much each side (the strings evenly spaced, string_path.UNISON apart).
-SHIFT = placement.NOTE_SHARE / 2 - string_path.UNISON
+# note's left string, by as much each side, where the hammer strikes (the unison narrows towards the agraffe).
+# Regulated once, at the defaults: move the speaking length or the strike point and the report's two
+# clearances part (about 0.26 and 0.64 mm at their sliders' far ends).
+SHIFT = string_path.soft_shift()
 
 # The key frame, between the end blocks: END_GAP clear of them at rest on the left, and shifted on the
 # right.
@@ -251,7 +253,8 @@ def measured(rig_: Rig, frame_up: float = 0.0) -> dict[str, float]:
     shifted = chain(r.nut_gap, r.travel, frame_up).slide
     half = string_path.HEAD_WIDTH / 2
     wire = rig_.g.r
-    u, share = string_path.UNISON, placement.NOTE_SHARE
+    v = dict(rig_.v)
+    u, share = string_path.unison_at(v, v["strikePoint"]), placement.NOTE_SHARE
     return {
         "freePlay": start,
         "travel": r.travel,

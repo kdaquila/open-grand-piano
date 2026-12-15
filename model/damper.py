@@ -391,8 +391,9 @@ def parts(rig: Rig, p: Pose, tray: float = 0.0, floor: float = 0.0) -> dict[str,
     stop_top = FRONT_BELLY_FOOT + rig.rel - STOP_UNDER  # under the front belly rail, which follows the plate
     spring = Line(action.zigzag((SPRING_X, top_of_tray), (SPRING_X, BELLY_UNDERSIDE - 3.0)), 1.6, "steel")
     half = FELT_WIDTH / 2
-    # Two wedges between middle C's three strings, clear of each by 0.4 mm.
-    inner, outer = rig.g.r, string_path.UNISON - rig.g.r
+    # Two wedges between middle C's three strings, clear of each by 0.4 mm where they're closest: at the felt's
+    # front, as the unison narrows towards the agraffe.
+    inner, outer = rig.g.r, string_path.unison_at(v, xd - rig.g.A[0]) - rig.g.r
     felts = (
         Rect(xd, yd, length, felt_up, "felt", z=(-half, half)),
         Rect(xd, tip, length, yd - tip, "felt", z=(inner + 0.4, outer - 0.4)),
