@@ -4,7 +4,7 @@
 # (strings/middle_c.py).
 #
 # No source gives these for one piano's middle C. They are plausible placeholders, to be
-# sensitivity-tested (docs/fem-study-plan.md, "Support geometry"); only those the sound turns
+# sensitivity-tested (.claude/rules/fem-supports.md); only those the sound turns
 # out to depend on get a closer search.
 
 # From the tuning pin to the agraffe's bearing point: the front back length. Placeholder.
@@ -20,12 +20,12 @@ BRIDGE_PIN_SPACING_M: float = 0.012
 AGRAFFE_THICKNESS_M: float = 0.005
 
 # How far the agraffe reaches past its bearing point toward the bridge: the speaking length
-# starts about 1.5 mm inside it. Source: technician guidance (docs/fem-study-plan.md).
+# starts about 1.5 mm inside it. Source: technician guidance (.claude/rules/fem-supports.md).
 AGRAFFE_OVERHANG_M: float = 1.5e-3
 
 # The bends the supports put in the strung wire, in degrees. Downbearing: about 1° at the
 # bridge (0.5–1.5° across the scale); side bearing: about 7–10° at each bridge pin; both
-# from construction texts and technicians (docs/fem-study-plan.md, "Support geometry").
+# from construction texts and technicians (.claude/rules/fem-supports.md).
 # The agraffe's bend toward the tuning pin is a placeholder.
 DOWNBEARING_DEG: float = 1.0
 SIDE_BEARING_DEG: float = 8.0
