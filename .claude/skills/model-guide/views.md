@@ -12,7 +12,7 @@ They look at the solids from the bass side, the keyboard on the right, cut at mi
 | Action | a close-up of the action |
 | String path | the string from its tuning pin to its hitch pin |
 | String's front | the front end: the tuning pin, the counter-bearing and its felt, the agraffe |
-| Agraffe | the agraffe's hole close up, the wire bearing on it |
+| Agraffe | the agraffe's hole close up, the wire bearing on it (renders blank on main: #112) |
 | Bridge and hitch pin | the rear end: the bridge, its pins, the rear felt and the hitch pin |
 | Pinblock | the pinblock and the plate's front web |
 | Plate's tail | the plate's tail flange on its dowel at the rim |
