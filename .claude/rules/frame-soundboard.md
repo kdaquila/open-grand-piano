@@ -7,7 +7,7 @@ paths:
 
 # The frame and the soundboard
 
-The plate, its strut and bolts, the pinblock, the bridge, the soundboard and its ribs, along middle C's slice. The pinblock, the plate's front web and the side bearing are drawn in `model/string_path.py`. Research: [frame-soundboard.md](../../docs/research/frame-soundboard.md). Their full outlines (the plate's shape and mass, the soundboard's edge and crown) wait for the plan view (Model M6).
+The plate, its strut and bolts, the pinblock, the bridge, the soundboard and its ribs, along middle C's slice. The pinblock, the plate's front web and the side bearing are drawn in `model/string_path.py`. Research: [frame-soundboard.md](../../docs/research/frame-soundboard.md). Their full outlines (the plate's shape and mass, the soundboard's edge and crown) wait for the plan view (#67, #69).
 
 - **The soundboard is drawn flat,** 9 mm thick where the bridge stands, thinning to 6 mm at the rim, Sitka spruce with its grain along the long bridge. Its crown (about 8 mm unloaded, half that under the strings) is recorded, not drawn.
 - **The ribs are drawn in plan, diagonal under the strings,** at 50° to middle C's string (square to a grain about 40° off the spine), 25 mm wide, about 20 mm high (lower towards the treble), 127 mm apart, one under the bridge where middle C crosses it; they stop at the inner rim's face and against the belly rail.
