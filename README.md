@@ -18,7 +18,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 
 - **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, built as solids in Blender and seen in section where middle C's plane cuts them. Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
 - **Drawn from parameters, each sourced or designed:** middle C's string path and its hammer, the soundboard, ribs and bridge, the plate and pinblock, the shell and lid at concert size with the lid's prop, and middle C's key and action, with its damper and three pedals working as one mechanism, pressed slowly. The research behind the values is in [docs/research/](docs/research/).
-- **Next:** the owner's choice, among [the issues](https://github.com/kdaquila/open-grand-piano/issues). The plan the model was built from until 2026-12-15 is in git: [docs/plan/ at LAST_PLAN](https://github.com/kdaquila/open-grand-piano/tree/LAST_PLAN/docs/plan).
+- **Next:** the owner's choice, among [the issues](https://github.com/kdaquila/open-grand-piano/issues). The plan the model was built from until 2026-12-15 is in git: [docs/plan/ at 345757d](https://github.com/kdaquila/open-grand-piano/tree/345757d15352002f42357f5eabd1bc3309902bfa/docs/plan).
 
 ## What's in the repository
 
