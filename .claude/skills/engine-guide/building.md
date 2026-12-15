@@ -7,7 +7,7 @@ Every command runs from `engine/`.
 ### One-time setup
 You need:
 - **Visual Studio 2022** (Community is fine) with the **Desktop development with C++** workload, plus the **C++ AddressSanitizer** component for the sanitizer build
-- **Node.js** 24.15 or newer (the LTS release), which runs the developer commands. **CMake** 3.28 or newer, **Ninja**, and **LLVM** 23 (for clang-format and clang-tidy). With winget:
+- **Node.js** 24.15 or newer (the LTS release), which runs the developer commands; piano-lab needs a current one, and Node's security fixes come with its updates, so keep it up to date. **CMake** 3.28 or newer, **Ninja**, and **LLVM** 23 (for clang-format and clang-tidy). With winget:
 
   ```powershell
   winget install --id OpenJS.NodeJS.LTS --exact

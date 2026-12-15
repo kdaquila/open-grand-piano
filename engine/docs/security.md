@@ -88,7 +88,7 @@ Nothing on the network can reach piano-lab today: it listens on `localhost` only
 | T20 | A compromised npm package runs code at install | **npm never runs install scripts** (`ignore-scripts=true` in `.npmrc`); dependencies are exact versions with a lockfile; `engine-strict` refuses old Node versions. Few dependencies, from established projects ([the dependency rules](../.claude/rules/dependencies.md)). |
 | T21 | A compromised C++ download | Every C++ dependency is pinned to a release and **checked by SHA-256** before use (`cmake/Dependencies.cmake`); CPM itself is vendored. |
 | T22 | A known vulnerability in a dependency goes unnoticed | **npm:** GitHub's Dependabot alerts and security updates are on, and `npm run audit` checks on demand. **C++:** GitHub can't read CMake dependencies, so `npm run audit` also checks the pinned C++ releases against the [OSV](https://osv.dev) database. See [Dependencies and fixes](#dependencies-and-fixes). |
-| T23 | A vulnerability in Node itself | piano-lab requires a current Node (`engines` in `package.json`); keeping Node updated is the user's, and the README says so. |
+| T23 | A vulnerability in Node itself | piano-lab requires a current Node (`engines` in `package.json`); keeping Node updated is the user's, and the [building guide](../../.claude/skills/engine-guide/building.md) says so. |
 
 ## Accepted gaps
 

@@ -1,6 +1,6 @@
 // Settings in the web API: generic, by name, described by the schemas of the parts that own them
-// (the web server's `[server]`, the audio service's sections; see the engine-guide skill's web-api.md). The web
-// server's settings layer checks names, kinds and ranges against them.
+// (the web server's `[server]`, the audio service's sections; see the engine-guide skill's
+// web-api.md). The web server's settings layer checks names, kinds and ranges against them.
 
 import { Type } from 'typebox';
 

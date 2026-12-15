@@ -1,7 +1,7 @@
 // directivity [-o <folder>]: builds piano-lab, works out where its sound goes with the lid off and
 // on its full stick (step 8.3), and writes directivity.json and directivity.png, drawn band by
-// band, into `directivity/` or the folder -o names. See the engine-guide skill's rendering.md. Paths are relative to
-// the folder npm was run from.
+// band, into `directivity/` or the folder -o names. See the engine-guide skill's rendering.md.
+// Paths are relative to the folder npm was run from.
 
 import { join } from 'node:path';
 import { uvRun } from './analysis/tools.ts';

@@ -1,5 +1,6 @@
 // analyze <file.wav> [options]: measures a WAV file (e.g. from `npm run render`) note by note,
-// prints the measurements as JSON and draws its spectrogram next to it (see the engine-guide skill's rendering.md).
+// prints the measurements as JSON and draws its spectrogram next to it (see
+// the engine-guide skill's rendering.md).
 // Paths are relative to the folder npm was run from.
 
 import { uvRun } from './analysis/tools.ts';

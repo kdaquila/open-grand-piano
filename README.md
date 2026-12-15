@@ -94,7 +94,7 @@ The options are listed in [blender/main.py](blender/main.py). Blender is found u
 - `uv run piano section --selftest`: tests the drawing and its Piano tab in Blender, headless (no window opens). Every slider at its minimum and maximum must build valid parts, change the drawing, and put every part where the model puts it, posed by its pivot; the Pose sliders must pose the drawing live.
 - `uv run piano format`: formats the Python.
 - The FEM study has its own checks, run from `fem-study/`: `uv run pytest` (the fast bin, about two minutes; `-m dormant` for the slow checks), `uv run pyrefly check`, and ruff, which `piano check` also runs over it.
-- The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [engine/README.md](engine/README.md)).
+- The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [the engine's building guide](.claude/skills/engine-guide/building.md)).
 - The cabinet has its own gate, `uv run cabinet check`, and self-test, `uv run cabinet grand --selftest`, run from `cabinet/` (see [cabinet/README.md](cabinet/README.md)).
 
 ## Used and not used in Blender

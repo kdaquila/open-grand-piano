@@ -18,7 +18,7 @@ Each part is named for what it does.
 - **service pipe**: the private link between the web server and the audio service (the audio service's stdin and stdout).
 
 ## The quality gate
-`npm run check` type-checks the task scripts, checks formatting, builds, tests, lints and runs AddressSanitizer. It must pass before work is handed over. The other commands (`npm run build`, `npm test`, `npm run format`, ...) are listed in the README; they live in `scripts/`.
+`npm run check` type-checks the task scripts, checks formatting, builds, tests, lints and runs AddressSanitizer. It must pass before work is handed over. The other commands (`npm run build`, `npm test`, `npm run format`, ...) are listed in the `/engine-guide` skill ([building.md](../.claude/skills/engine-guide/building.md)); they live in `scripts/`.
 
 ## Hearing the piano
 Agents can't listen, so render instead: `npm run render -- <file>` (`piano-lab render`) turns a MIDI or MusicXML file into a WAV, deterministically. Then `npm run analyze -- <file.wav>` measures it note by note (pitches, partials, level, decay) and draws a spectrogram you can look at. See the `/engine-guide` skill ([rendering.md](../.claude/skills/engine-guide/rendering.md)).
