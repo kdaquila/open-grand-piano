@@ -6,7 +6,7 @@ argument-hint: list [--status S] | show <n> | status <n> "<Status>" | set <n> --
 
 # The issue helper
 
-Statuses and fields live on the issue itself (native issue statuses and issue fields); the board ([project 5](https://github.com/users/kdaquila/projects/5)) follows them by sync. Never edit the board directly, and never reach for labels or project fields instead. Run from anywhere in the repository:
+Statuses and fields live on the issue itself (native issue statuses and issue fields); [the issues](https://github.com/kdaquila/open-grand-piano/issues) alone track the work. Never reach for labels or a GitHub project's fields instead. Run from anywhere in the repository:
 
 ```
 uv run python .claude/skills/issue/issue.py list --status Todo             # open issues, in the order to take them

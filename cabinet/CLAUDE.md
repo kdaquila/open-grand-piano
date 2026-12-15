@@ -4,7 +4,7 @@ The cabinet of open-grand-piano, the last link of its chain: a home for the inst
 
 ## Read first
 - [README.md](README.md): the concepts, the decisions so far, and how the models are built, opened and checked
-- [docs/plan/](docs/plan/README.md): the cabinet's roadmap until it moves to issues and topic rules (#37); new work goes on [the board](https://github.com/users/kdaquila/projects/5)
+- [docs/plan/](docs/plan/README.md): the cabinet's roadmap until it moves to issues and topic rules (#37); new work goes in [the issues](https://github.com/kdaquila/open-grand-piano/issues)
 
 ## The quality gate
 `uv run cabinet check` checks formatting, lints with ruff and type-checks with mypy (strict, against stubs of Blender's API). It must pass before work is handed over. It doesn't need Blender.

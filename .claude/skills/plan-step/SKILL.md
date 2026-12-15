@@ -1,6 +1,6 @@
 ---
 name: plan-step
-description: Start work on an issue from the board, the first steps of the constitution's session life. Picks the issue (the one named, or the highest-priority Todo), sets it In progress, puts the work on its `<n>-slug` branch, and settles its open questions before anything is built: with the owner (interactive, the default), or by its own judgement in batch mode (a coordinator started the session). Use at the start of a session that builds a step.
+description: Start work on an issue, the first steps of the constitution's session life. Picks the issue (the one named, or the highest-priority Todo issue), sets it In progress, puts the work on its `<n>-slug` branch, and settles its open questions before anything is built: with the owner (interactive, the default), or by its own judgement in batch mode (a coordinator started the session). Use at the start of a session that builds a step.
 argument-hint: "[issue number]"
 ---
 

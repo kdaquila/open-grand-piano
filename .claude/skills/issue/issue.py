@@ -12,8 +12,8 @@ Statuses: Draft, Backlog, Todo, In progress, In review, Done, Not planned, Dupli
 issue it duplicates). Dates are YYYY-MM-DD or `today`; `none` clears a field. `start` sets the issue
 In progress and its Start date to today if it has none. Names match case-insensitively.
 
-Everything works on the issue itself (native statuses and issue fields), so it needs no project
-scope: the board (project 5) follows by sync. The repository is the one `gh` sees from here.
+Everything works on the issue itself (native statuses and issue fields); issues alone track the
+work, so it needs no project scope and touches no project. The repository is the one `gh` sees from here.
 """
 
 import argparse

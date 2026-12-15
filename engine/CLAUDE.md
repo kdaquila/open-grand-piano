@@ -1,10 +1,10 @@
 # The real-time engine (piano-lab): notes for AI agents
 
-The real-time engine of open-grand-piano, still called piano-lab in its programs and docs: a physically modelled piano. It was its own repository until 2026-12-12 and lives in `engine/` now; run every command below from `engine/`. It's on hold until the model and the FEM study give it targets (see [the board](https://github.com/users/kdaquila/projects/5)). The code is written by AI agents; the owner makes the decisions, reviews PRs and tests the UI.
+The real-time engine of open-grand-piano, still called piano-lab in its programs and docs: a physically modelled piano. It was its own repository until 2026-12-12 and lives in `engine/` now; run every command below from `engine/`. It's on hold until the model and the FEM study give it targets (see [the issues](https://github.com/kdaquila/open-grand-piano/issues)). The code is written by AI agents; the owner makes the decisions, reviews PRs and tests the UI.
 
 ## Read first
 - [docs/vision.md](docs/vision.md): goals, architecture, technology and dependency rules
-- [docs/plan/](docs/plan/README.md): the engine's decisions and history until they move into topic rules (#38); new work goes on [the board](https://github.com/users/kdaquila/projects/5)
+- [docs/plan/](docs/plan/README.md): the engine's decisions and history until they move into topic rules (#38); new work goes in [the issues](https://github.com/kdaquila/open-grand-piano/issues)
 
 ## Terms
 Each part is named for what it does.
