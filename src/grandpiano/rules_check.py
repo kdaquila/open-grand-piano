@@ -1,0 +1,199 @@
+"""Checks the rules and skills, the repository's documentation for Claude (see .claude/rules/instructions.md):
+
+- every link in a rule or a skill resolves to a file or folder (web links and bare #anchors aren't checked);
+- every glob in a rule's `paths:` matches at least one file, each glob on its own;
+- every rule has `paths:`, except the always-loaded ones at the root (constitution, workflow, sources).
+
+Rules are every `.claude/rules/*.md` in the repository (the root's, `engine/`'s and `cabinet/`'s), their
+`paths:` relative to the folder holding that `.claude/`; skills are every `.md` under a `.claude/skills/`.
+Files are the ones git sees (tracked, or new and not ignored), so build output and other worktrees
+don't count. Run by `uv run piano check`; on its own, `uv run python -m grandpiano.rules_check`.
+"""
+
+import re
+import subprocess
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
+
+ROOT = Path(__file__).resolve().parents[2]
+ALWAYS_LOADED = {"constitution.md", "workflow.md", "sources.md"}
+RULE = re.compile(r"^(?:(.+)/)?\.claude/rules/[^/]+\.md$")
+SKILL = re.compile(r"^(?:.+/)?\.claude/skills/.+\.md$")
+LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+FENCE = re.compile(r"^\s*(```|~~~)")
+INLINE_CODE = re.compile(r"`[^`]*`")
+SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+
+@dataclass(frozen=True)
+class Problem:
+    file: str
+    line: int
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.file}:{self.line}: {self.message}"
+
+
+def git_files(root: Path) -> list[str]:
+    """The files git sees under root: tracked, or untracked and not ignored, as POSIX paths."""
+    done = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=root,
+        capture_output=True,
+        check=True,
+    )
+    names = done.stdout.decode("utf-8").split("\0")
+    return sorted({n for n in names if n and (root / n).exists()})
+
+
+def frontmatter_paths(text: str) -> tuple[list[tuple[str, int]] | None, int]:
+    """The globs a rule's frontmatter gives in `paths:`, each with its line number, or None if it
+    has no `paths:`; and the line the body starts on. Reads the simple YAML the rules use: a list of
+    `- "glob"` items, a flow list `["a", "b"]`, or one glob."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None, 1
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        return None, 1
+    globs: list[tuple[str, int]] | None = None
+    in_paths = False
+    for i in range(1, end):
+        line = lines[i]
+        key = re.match(r"^([A-Za-z_-]+):\s*(.*)$", line)
+        if key:
+            in_paths = key[1] == "paths"
+            if in_paths:
+                globs = []
+                value = key[2].strip()
+                if value.startswith("["):
+                    globs += [(unquote_yaml(v), i + 1) for v in value.strip("[]").split(",") if v.strip()]
+                elif value:
+                    globs.append((unquote_yaml(value), i + 1))
+            continue
+        item = re.match(r"^\s+-\s+(.+)$", line)
+        if in_paths and item and globs is not None:
+            globs.append((unquote_yaml(item[1]), i + 1))
+    return globs, end + 2
+
+
+def unquote_yaml(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def expand_braces(glob: str) -> list[str]:
+    """`a/*.{h,cpp}` as `a/*.h` and `a/*.cpp`, nested braces included."""
+    match = re.search(r"\{([^{}]*)\}", glob)
+    if not match:
+        return [glob]
+    head, tail = glob[: match.start()], glob[match.end() :]
+    return [g for option in match[1].split(",") for g in expand_braces(head + option + tail)]
+
+
+def glob_regex(glob: str) -> re.Pattern[str]:
+    """A glob as a regex over POSIX paths: `**` any number of folders (none included), `*` and `?`
+    within one name."""
+    out = ""
+    i = 0
+    while i < len(glob):
+        if glob.startswith("**/", i):
+            out += "(?:.*/)?"
+            i += 3
+        elif glob.startswith("**", i):
+            out += ".*"
+            i += 2
+        elif glob[i] == "*":
+            out += "[^/]*"
+            i += 1
+        elif glob[i] == "?":
+            out += "[^/]"
+            i += 1
+        else:
+            out += re.escape(glob[i])
+            i += 1
+    return re.compile(out + "$")
+
+
+def glob_matches(glob: str, files: Iterable[str]) -> bool:
+    """Whether a glob, braces expanded, matches any of the files (POSIX paths relative to its base)."""
+    patterns = [glob_regex(g) for g in expand_braces(glob.removeprefix("./"))]
+    return any(p.match(f) for f in files for p in patterns)
+
+
+def links(text: str, first_line: int = 1) -> list[tuple[str, int]]:
+    """The link targets in markdown, with their line numbers, outside code blocks and inline code."""
+    found: list[tuple[str, int]] = []
+    fenced = False
+    for number, line in enumerate(text.splitlines()[first_line - 1 :], start=first_line):
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        found += [(m[1], number) for m in LINK.finditer(INLINE_CODE.sub("", line))]
+    return found
+
+
+def check_links(root: Path, file: str, text: str, body_line: int) -> list[Problem]:
+    """A problem for each relative link in the file that doesn't resolve."""
+    problems: list[Problem] = []
+    base = (root / file).parent
+    for target, line in links(text, body_line):
+        if SCHEME.match(target) or target.startswith("#"):
+            continue
+        path = unquote(target.split("#", 1)[0].split("?", 1)[0])
+        resolved = (root / path.lstrip("/")) if path.startswith("/") else (base / path)
+        if not resolved.exists():
+            problems.append(Problem(file, line, f"dead link: {target}"))
+    return problems
+
+
+def check(root: Path, files: list[str]) -> list[Problem]:
+    """Every problem with the rules and skills among the files (POSIX paths relative to root)."""
+    problems: list[Problem] = []
+    for file in files:
+        rule = RULE.match(file)
+        if not rule and not SKILL.match(file):
+            continue
+        text = (root / file).read_text(encoding="utf-8")
+        globs, body_line = frontmatter_paths(text)
+        problems += check_links(root, file, text, body_line)
+        if not rule:
+            continue
+        part = rule[1] or ""
+        name = PurePosixPath(file).name
+        if globs is None:
+            if not (part == "" and name in ALWAYS_LOADED):
+                problems.append(Problem(file, 1, "no paths: (only constitution, workflow and sources load always)"))
+            continue
+        if not globs:
+            problems.append(Problem(file, 1, "paths: is empty"))
+        prefix = f"{part}/" if part else ""
+        under_part = [f.removeprefix(prefix) for f in files if f.startswith(prefix)]
+        for glob, line in globs:
+            if not glob_matches(glob, under_part):
+                where = f" (relative to {part}/)" if part else ""
+                problems.append(Problem(file, line, f"paths: glob matches no file{where}: {glob}"))
+    return problems
+
+
+def main() -> None:
+    problems = check(ROOT, git_files(ROOT))
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"{len(problems)} problem(s) in the rules and skills.", file=sys.stderr)
+        sys.exit(1)
+    print("Rules and skills: links resolve, every paths: glob matches, every rule is scoped.")
+
+
+if __name__ == "__main__":
+    main()

@@ -23,6 +23,8 @@ dev = [
     # runs remain the final word on what 5.3 accepts.
     "fake-bpy-module==20261031",
     "mypy==2.4.1",
+    # The tests of the rules-and-skills check and of the issue helper (tests/), run by `piano check`.
+    "pytest==9.2.0",
     "ruff==0.17.6",
     "types-shapely==2.2.0.20261204",
 ]
@@ -50,12 +52,28 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 
 [tool.ruff.lint.isort]
 # blender/ modules import each other by bare name, as Blender runs them from their folder.
-known-first-party = ["kit", "section", "main", "selftest", "grandpiano", "model"]
+# The issue helper (.claude/skills/issue/issue.py) is imported by its tests as `issue`.
+known-first-party = ["kit", "section", "main", "selftest", "grandpiano", "model", "issue"]
 
 [tool.mypy]
 strict = true
 python_version = "3.13"
 # blender/ modules import each other by bare name (Blender runs main.py with blender/ on sys.path),
 # and import the model as the package `model` (the repository's root is on sys.path too).
-mypy_path = "blender"
-files = ["model", "blender/kit.py", "blender/section.py", "blender/selftest.py", "blender/main.py", "src/grandpiano"]
+# The issue helper lives in its skill's folder and is imported by its tests as `issue`.
+mypy_path = ["blender", ".claude/skills/issue"]
+files = [
+    "model",
+    "blender/kit.py",
+    "blender/section.py",
+    "blender/selftest.py",
+    "blender/main.py",
+    "src/grandpiano",
+    ".claude/skills/issue/issue.py",
+    "tests",
+]
+
+[tool.pytest.ini_options]
+# Only the root's tests: fem-study/ has its own environment and its own pytest run.
+testpaths = ["tests"]
+pythonpath = [".claude/skills/issue"]
