@@ -1,22 +1,22 @@
 ---
 paths:
   - "blender/**"
-  - "model/**"
-  - "src/**"
-  - "pyproject.toml"
 ---
 
-# The model and its Blender drawing
+# The Blender drawing and the Piano tab
 
-Full guide: [README.md](../../README.md).
+The model's ground rules are in [model.md](model.md); how to open, view and render it is `/model-guide`.
 
-- **The script is the source of truth.** `model/` defines the piano (plain Python, no `bpy`, so the FEM studies and later the 3D model can import it); `blender/` only draws it. Never commit a `.blend`.
-- **Units and axes:** the model is in millimetres, in the section's axes (x from the key slip's front face towards the tail, y up from the floor), and z across the keyboard from middle C's plane towards the treble. `kit.at` turns a section point into Blender's metres (x across the keyboard, y towards the tail, z up), `kit.at3` a point in 3D.
-- **One model, seen two ways:** every part is one solid; the 3D views show the solids whole, and the section views cut them at middle C's plane (each solid carries a sealed face there, its cut, and the section cameras clip to a hair-thin slab round it). There's no flat drawing. A part's band across the keyboard is set in `model/placement.py` or on its shapes. No two solids may overlap unless `model/joins.py` declares them a join; `uv run piano check` fails otherwise.
 - **Only Blender features whose result is known from the text:** meshes with their vertices and faces written out, collections, plain materials, named cameras, custom properties. No modifiers, Geometry Nodes, constraints or drivers.
-- **A part made parametric** gets its shapes from functions of named parameters (each with its kind, sourced or designed, its `src` and its `note`), keeps its number and name, and is placed relative to an anchor (the string path, relative to the plate's). Keep connected parts fitting: if a measured anchor moves, the parts that touch it follow. A part the design no longer has is removed, and its number isn't reused.
-- **Names are stable:** a part's object is `<number> <name>`, and its number never changes. New names come from [docs/glossary.md](../../docs/glossary.md); `uv run piano check` compares the glossary's parts tables with the data.
-- **Self-test before handing over:** `uv run piano section --selftest` must pass after any change to the model or the Piano tab. When a change adds a slider, an operator or a kind of part, extend `blender/selftest.py` to cover it.
+- **Each part is one object,** in its material's colour, in its system's collection (case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs), with its facts (number, names, system, anchor, source, what it does) as custom properties.
+- **The section views cut the solids:** each solid that crosses middle C's plane carries a sealed face there (its cut, never shown in 3D), and the section cameras clip to a hair-thin slab round it. Each part's cut lies a thousandth of a millimetre nearer than the one drawn before it, so where joined parts meet the drawing order decides which shows. A part wholly out of the cut is allowed by name.
+- **Posing rebuilds nothing:** every moving part rides rigidly on one body (`model/mechanism.py`), each body on a pivot at its pin (an empty, nested as the bodies ride on each other), and the Pose sliders turn, lift, slide or turn in 3D those pivots live as they drag. The shape sliders rebuild by themselves a moment after they stop.
+- **Self-test before handing over:** `uv run piano section --selftest` must pass after any change to the model or the Piano tab. When a change adds a slider, an operator, a view or a kind of part, extend `blender/selftest.py` to cover it. It checks every slider at its minimum and maximum builds valid parts, changes the drawing and puts every part where the model puts it, posed by its pivot.
 - **No test in a window:** the self-test is headless only, because a Blender window takes a place on the owner's screen. To see a problem only the window shows (a slider's feel, undo, a timer), write a throwaway script for that one problem (`--enable-event-simulate` and `Window.event_simulate`), run it once, and delete it; never commit one.
-- **Check by rendering, not by reading:** `--render out.png --view <view>` (with `--set`) to look, before handing over.
-- **Typed:** every function is annotated (mypy strict, against the fake-bpy-module stubs). Don't silence a stub error without a comment saying why the stubs are wrong there.
+- **Check by rendering, not by reading:** `--render out.png --view <view>` (with `--set`) to look, before handing over. A new view goes in `blender/section.py`'s views and in `/model-guide`'s list.
+
+## Why and sources
+- Known features only (2026-12-09): the script is the only source of truth, so it must say exactly what each object is.
+- The cut faces and the slab (step 3.3, 2026-12-12): one set of objects for both kinds of view ([model.md](model.md)).
+- Pivots (steps 2.1 to 2.5, 1.4c): Blender turns a pivot as fast as a slider drags, where a rebuild can't; the general 3D turn came with the lid's opening (1.4c), the slide with the soft pedal (2.5).
+- No window: a test window takes a place on the owner's screen (the cabinet's self-test went headless for the same reason, PR #19).
