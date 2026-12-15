@@ -9,7 +9,9 @@ paths:
   - "fem-study/fem_study/runs/score_felt_gate.py"
   - "fem-study/fem_study/runs/view_felt_gate.py"
   - "fem-study/fem_study/runs/fit_felt_drop.py"
-  - "fem-study/fem_study/runs/check_*.py"
+  - "fem-study/fem_study/runs/check_press_convergence.py"
+  - "fem-study/fem_study/runs/check_slow_press.py"
+  - "fem-study/fem_study/runs/check_string_dummies.py"
   - "fem-study/tests/felt_gate/**"
   - "docs/fem-felt-requirements.md"
 ---

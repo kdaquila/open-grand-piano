@@ -8,7 +8,7 @@ description: How to run and check the FEM study (fem-study/): its tests and thei
 Everything runs from `fem-study/`, its own uv project (Python 3.15, JAX). The decisions behind it are the `fem-*.md` rules in the root `.claude/rules/`; start at `fem-study.md`.
 
 ## Check it
-- `uv run pytest`: the fast bin, after every change, about 1.5–2 minutes; a timer check reports if it runs over 2 minutes or under 1.
+- `uv run pytest`: the fast bin, after every change, within a 2-minute budget (it ran 1.5–2.7 minutes in recent sessions; slower when the machine is busy); a timer check reports if it runs over 2 minutes or under 1.
 - `uv run pytest -m dormant`: the slow bin (deep fuzzing, the felt's box corners, mesh and time-step convergence, drops against Stulov), at milestones and when debugging.
 - `uv run pytest -m felt`: scores the felt gate's recorded drop (`records/felt_gate_drop.jsonl`); it skips, saying why, when there's no record or it is stale (made under another law or a dirty tree).
 - `uv run pyrefly check`: the type check. Ruff runs from the root's `uv run piano check`, under the study's own settings.
