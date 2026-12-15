@@ -13,8 +13,9 @@
 | [9.1](#91-uneven-unisons) | Uneven unisons: each of a key's strings tuned and struck a little differently, as a real piano's are | Done |
 | [9.2](#92-decays-measured-through-the-beats) | Decays measured through the beats: each partial's decay fitted over three seconds, smoothed, so where a unison's beats fall no longer sets it | Done |
 | [9.3](#93-scalloped-ribs) | Scalloped ribs: each rib slopes down to about 5 mm over its last 15 cm, as real ribs do, leaving the board's rim supple and its modes as dense as a real board's; and the board damped as measured (2.3%) | Done |
+| [9.4](#94-the-rim-bending-with-the-board-abandoned-for-now) | The rim bending with the board: the board's edge on a maple rim that gives between the legs under the iron plate, so its lowest modes lose energy there | Abandoned for now (experiment) |
 
-**The gaps after 9.3, largest first:** the bass, where A1's fundamental sits on the board's new lowest mode (54.5 Hz against its 55 Hz): it booms, its partials 6 to 35 dB too weak beside it, and dies too fast (17 dB/s against 1 to 4), and the analysis hears A0 and E2 as several pitches, their partials split with the lowest modes (the real board's lowest few lose more at the rim, as Ege and Boutillon measured but without numbers to model; and its rim and case aren't rigid); a partial on a mode still falls a little too fast and one between them a little too slowly (middle C's fundamental 12 dB/s against 4 to 10, A3's 2nd 7 against 0.4 to 4); the treble too quiet and thin, now more so (A6 30 dB under middle C, against 2 to 14), as the supple board radiates the middle more; A4's notch, which waits for the slow reference model (8.1). By ear (the owner, after 9.1), something above C6 rings on too long: to be found by listening.
+**The gaps after 9.3, largest first:** the bass, where A1's fundamental sits on the board's new lowest mode (54.5 Hz against its 55 Hz): it booms, its partials 6 to 35 dB too weak beside it, and dies too fast (17 dB/s against 1 to 4), and the analysis hears A0 and E2 as several pitches, their partials split with the lowest modes (the real board's lowest few lose more at the rim, as Ege and Boutillon measured but without numbers to model; and its rim and case aren't rigid: 9.4 tried that, and set it aside); a partial on a mode still falls a little too fast and one between them a little too slowly (middle C's fundamental 12 dB/s against 4 to 10, A3's 2nd 7 against 0.4 to 4); the treble too quiet and thin, now more so (A6 30 dB under middle C, against 2 to 14), as the supple board radiates the middle more; A4's notch, which waits for the slow reference model (8.1). By ear (the owner, after 9.1), something above C6 rings on too long: to be found by listening.
 
 *The gaps after 9.2 were:* the tenor's and the middle's low partials ring too long (middle C's fundamental falls 1.3 dB/s where both Steinways fall 5 to 8, A4's 2nd 0.9 against 5 to 7, A2's 3rd to 8th 1 to 3 against 6 to 15); a few partials fall too fast on the board's modes (A3's fundamental, A1's 2nd). 9.3 took on the first.
 
@@ -104,3 +105,35 @@ Scalloped, the board had a real board's modes but not its damping: its loss, 0.0
 - **The loss measured, not fitted** (the owner's choice to include it): 2.3% is Ege and Boutillon's mean, within the 1 to 3% they and others measure, and it puts our modes' overlap where theirs is. Their lowest few modes lose more, at the rim; they give no numbers, so it's left out, and with it the bass's boom.
 - **Each change's share:** the ribs alone took the comparison from 126 outside to 111, the measured loss on top to 107. The ribs moved the board from 77 modes below 1.5 kHz to 87, its lowest from 82.4 Hz to 54.5, and 0.055 to 0.07 modes per hertz from 300 Hz up. Middle C's fundamental falls 12 dB/s (1.3 before; the Steinways 4 to 10), A4's 2nd 6.5 (0.9; 3.9 to 9.2).
 - **Not refitted:** the fit (7.5) tuned the hammers and the board's loss together, under the old decay measure; with the loss measured now, refitting the hammers alone is a step of its own, once the bass's lowest modes are settled.
+
+## 9.4 The rim, bending with the board (abandoned for now)
+
+*An experiment, set aside on 2026-12-14 (the owner's call). Its code was reverted before merging, and is kept in history at commit `d52b024`: `git show d52b024` brings it back. This section says what it tried, why it stopped and how to pick it up.*
+
+**Why:** after 9.3, the largest gap was the bass. A1's fundamental sits on the board's lowest mode (54.5 Hz) and booms, then dies too fast, and the analysis hears A0 and E2 as several pitches. Milestone 7's review (7.6) and 9.3 both pointed at the board's edge, which the engine holds clamped since 6.3: a real board's edge is glued to a rim that gives, so its lowest modes move the rim and case too, ring lower and lose more there. Measured on a Fazioli F278's board at successive stages of building, its damping was 0.4 to 1.0% of critical while free and 0.8 to 4.0% once glued into the rim, before stringing and without the iron plate (Corradi, Miccoli, Squicciarini and Fazioli, "Modal analysis of a grand piano soundboard at successive manufacturing stages", Applied Acoustics 125, 2017, pp. 113 to 127: the numbers read in the authors' preprint, section 3; the volume and pages from a search summary only).
+
+**What it tried** (in the board's finite elements, `sound-engine/fem` and `soundboard_modes.cpp`):
+- **The rim as beams** along the mesh's edge: a laminated maple wall as deep as `soundboard.rimDepth`, bending up and down (Euler-Bernoulli) and twisting with the board's edge, and carrying its own mass and the iron plate's, spread along it.
+- **The wall's give** as a spring at each edge node against the board's edge tilting across the rim: the wall as a cantilever from its foot.
+- **Three legs,** held still: at the front edge's two corners and the tail.
+- **Each mode's loss** shared between the board's loss factor and the rim's, by how much of the mode's motion is in the rim.
+- **Three new settings:** `rimThickness` (82.6 mm; 0 kept the old clamped edge, the upright's), `plateMass` (160 kg) and `rimLoss` (0.08).
+- **Tests:** the solver's beams against beam theory, a support's spring and mass against its exact frequency, and the grand on its rim ringing lower than clamped, with more modes below 190 Hz, at least two of them mostly the rim, losing faster.
+
+**Its values, and where they came from:**
+- `rimThickness` 82.6 mm: Steinway's Model D rim, 3 1/4 inches in 17 layers of hard rock maple (Steinway & Sons UK, "Model D", steinway.co.uk, read 2026-12-14). Whether that's the inner and outer rim together isn't said; reading it as the whole wall is ours.
+- `plateMass` 160 kg: the low end of "160 to 180 kg" for a concert grand's plate (Conklin, "Piano design factors", in *Five Lectures on the Acoustics of the Piano*, ed. Askenfelt, Royal Swedish Academy of Music, 1990, online edition, "The cast iron plate"). Steinway publishes no plate weight for the D.
+- `rimLoss` 0.08: a loss factor of twice the damping ratio, so the top of Corradi et al.'s 0.8 to 4.0% in the rim, measured without the plate or strings.
+- The maple: sugar maple from the USDA's *Wood Handbook* (FPL-GTR-282, 2021): 705 kg/m³, 12.6 GPa along the grain, 0.82 GPa across it.
+- The experiment's test cited the same paper for a board in its rim ringing at 43 Hz against 59 Hz clamped; that figure wasn't checked.
+
+**Why it stopped:**
+- **It didn't beat the references.** It was never reviewed; no comparison numbers were kept with it, nor whether it passed the engine's gate.
+- **Its numbers are guesses where the model will give them.** How stiff the rim is, how heavy the plate, where the legs stand and how much the rim and case lose are what the reference piano (the Blender model) and the FEM study pin down, and the engine is on hold for exactly that ([Current state](README.md#current-state)). Tuning them against the recordings now would be fitting, not physics.
+
+**To pick it up:**
+- Start from `d52b024` on a new branch, merged up to the day's `main`.
+- Take the rim's section, the plate's mass and the legs' places from the reference piano, and check the modes it gives against the FEM study's, before measuring against the recordings.
+- `rimLoss` stands for the rim, the case, the plate and the floor together; Corradi et al.'s 4% is the rim alone, so the finished piano's may differ.
+- With the rim, `soundboard.rimDepth` changes the board's modes (the wall's stiffness and mass), so changing it solves the board again; before, it changed only how the underside is heard.
+- The experiment also renamed `rimDepth` to `rimLoss` in the settings applied without a re-solve, and gave each mode its own loss in the key bridges, sympathy and the board's sound: those follow the rim, if it comes back.
