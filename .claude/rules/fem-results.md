@@ -25,4 +25,4 @@ How to run and view today's runs: the `/fem-guide` skill.
 - A robust automatic peak tracker would be a project of its own, so judgement stays with a reader of the raw spectra.
 - Pictures from files: runs take days ([fem-string-solid.md](fem-string-solid.md)), so a figure must never need one again.
 - A tour of these views with dummy data (a cartoon string, not predictions) was published for the owner as an artifact on 2026-12-09.
-- Decided 2026-12-09 in the FEM plan; moved here by #37 (2026-12-15). Sharing one measuring tool between the FEM study and the engine is an open issue.
+- Decided 2026-12-09 in the FEM plan; moved here by #37 (2026-12-15). Sharing one measuring tool between the FEM study and the engine is open (#96).

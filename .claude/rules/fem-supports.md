@@ -9,7 +9,7 @@ paths:
 
 # FEM study: the string's supports and stringing
 
-- **Geometry comes from the reference model, by file.** The model writes middle C's 3D path and supports to a file `fem-study` reads, replacing `strings/middle_c_layout.py`'s 2026-12-09 placeholders. Never fill a gap with FEM-side angles or copied numbers.
+- **Geometry comes from the reference model, by file.** The model writes middle C's 3D path and supports to a file `fem-study` reads, replacing `strings/middle_c_layout.py`'s 2026-12-09 placeholders (#85). Never fill a gap with FEM-side angles or copied numbers.
 - **Realistic supports, each an elastic FEM body.** The wire continues past the agraffe and the bridge to the tuning and hitch pins. Every part the string touches is meshed, with a block of what holds it (a bridge pin with bridge maple round it; the agraffe's head in the plate), fixed at the block's far faces. Where two meshes touch, a Hertz spring from the two materials fills in the contact patch the meshes can't resolve (about 60 µm across). A part far above the audio band may be reduced in advance to its contact stiffness, once a test shows that matches its full mesh. Until the soundboard is modelled, the bridge's fixed base stands in for its motion.
 - **Idealised supports** (pinned or clamped ends, sharp edges, no back lengths) only as a check against the stiff-string formula, in the same code.
 - **The agraffe is elastic brass:** only its head (the block with the holes), held where it meets the collar; the collar and shank are left out. Brass: E about 97–125 GPa, ν about 0.31–0.37, ρ about 8,500 kg/m³ (handbook ranges; the alloy isn't known).
@@ -18,7 +18,7 @@ paths:
 - **Nothing frictionless:** every contact gets a material pair and a Coulomb coefficient, by a regularised stick–slip law that remembers each contact node's stick point. Friction at the agraffe is needed before the modes.
 - **The wire's ends are clamped, not wrapped:** each passes through a hole in its meshed pin (the tuning pin in a pinblock block, the hitch pin in a plate block), its end's nodes tied to the hole's surface, as if by a set screw. Stringing draws the tuning pin's clamp back along the wire, like a turnbuckle, instead of turning the pin.
 - **Stringing is a loading history:** the tuning pin's clamp draws the wire in, in small steps, each a static Newton solve ([fem-string-solid.md](fem-string-solid.md)), pulling the slack wire up to 741 N against its supports. The bends at the agraffe and the bridge come out of contact, not out of the mesh. The dynamic-relaxation code stays as an independent check: settled and solved answers should agree.
-- **Contact today** is a frictionless penalty energy, ½·k·A·d² for a surface node of area share A sunk d into a support, with k = E/r, on exact rigid shapes: the agraffe hole with rounded edges, the bridge top as a bar with rounded front and back edges, two upright bridge pins. Friction and elastic bodies replace it (the issues).
+- **Contact today** is a frictionless penalty energy, ½·k·A·d² for a surface node of area share A sunk d into a support, with k = E/r, on exact rigid shapes: the agraffe hole with rounded edges, the bridge top as a bar with rounded front and back edges, two upright bridge pins. Friction (#87) and elastic bodies (#88) replace it.
 - **Each placeholder gets a sensitivity test;** only values the polarisations or the sound turn out to depend on get a closer search (Conklin's papers, scale-design texts).
 
 ## The reference piano's geometry, as read so far

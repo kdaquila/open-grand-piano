@@ -7,7 +7,7 @@ paths:
 
 # The upright (paused)
 
-A piece of living-room furniture that looks like an upright piano. Inside are a PC running piano-lab, an amplifier, an audio interface and speakers, and a shelf holds a MIDI keyboard. Nothing in it should look like a studio. **It is paused, not dropped:** its three.js model (`cabinet-model.html`) stays as it is until the upright is revived (an issue), moved to Blender onto the short grand's kit. Don't extend the three.js page meanwhile.
+A piece of living-room furniture that looks like an upright piano. Inside are a PC running piano-lab, an amplifier, an audio interface and speakers, and a shelf holds a MIDI keyboard. Nothing in it should look like a studio. **It is paused, not dropped:** its three.js model (`cabinet-model.html`) stays as it is until the upright is revived (#108), moved to Blender onto the short grand's kit. Don't extend the three.js page meanwhile.
 
 - **Shape:** an upright piano, always against a wall, with an open back.
 - **Built from plywood:** one sheet thickness (18 mm) for every panel, shelf and frame part, with flush, square edges and no overhangs, so it can be cut from sheets and butt-jointed.
