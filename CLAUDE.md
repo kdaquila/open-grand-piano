@@ -5,7 +5,7 @@ An open, cited, parametric model of a grand piano: a 2D section now, a 3D model 
 ## Read first
 - [The issues](https://github.com/kdaquila/open-grand-piano/issues): the work, each a step with a spec; `/plan-step` picks one up, `/wrap-up` finishes it, `/issue` sets its status and fields
 - [README.md](README.md): the purpose, how the repository is laid out, and how the model is built, opened and checked
-- [docs/plan/](docs/plan/README.md): the model's decisions until they move into topic rules (#36); new work goes in issues
+- [.claude/rules/model.md](.claude/rules/model.md): the model's ground rules, linking each system's topic rule; how to use the model is the `/model-guide` skill
 - [docs/glossary.md](docs/glossary.md): the one name for each part and term
 - [.claude/rules/fem-study.md](.claude/rules/fem-study.md): the FEM study (`fem-study/`), the owner's hands-on simulation lane, with its own environment and gate; its decisions are the `fem-*.md` rules, how to run it the `/fem-guide` skill
 - [engine/CLAUDE.md](engine/CLAUDE.md): the real-time engine (`engine/`, on hold), with its own build, gate (`npm run check`, from `engine/`) and rules in `engine/.claude/rules/`
