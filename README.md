@@ -33,7 +33,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 | `model/` | The piano's definition: its parts, their shapes in millimetres, the anchors they hang from, and where each value comes from. Plain Python with no Blender, so anything can read it. | CC BY 4.0 |
 | `blender/` | Draws the model in Blender, with a Piano tab of sliders, and tests it. | MIT |
 | `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
-| `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); its plan is [docs/fem-study-plan.md](docs/fem-study-plan.md). | MIT |
+| `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); how to run it is the `/fem-guide` skill. | MIT |
 | `engine/` | The real-time engine (piano-lab): a physically modelled piano in C++, with its audio service, web server and touch-first web UI. On hold until the model and the FEM study give it targets. Its own build and gate (`npm run check`, from `engine/`); see [its README](engine/README.md). | MIT |
 | `cabinet/` | The cabinet: furniture that holds a MIDI keyboard, a PC, an amplifier, an audio interface and speakers, modelled in Blender by script. Its own uv project and gate (`uv run cabinet check`, from `cabinet/`); see [its README](cabinet/README.md). | MIT; its textures are CC0 |
 | `docs/` | The [glossary](docs/glossary.md), the [plan](docs/plan/README.md) (moving to issues and topic rules), and [research notes](docs/research/). | CC BY 4.0 |

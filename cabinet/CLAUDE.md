@@ -3,8 +3,10 @@
 The cabinet of open-grand-piano, the last link of its chain: a home for the instrument. It was its own repository, piano-lab-cabinet, until 2026-12-13 and lives in `cabinet/` now; run every command below from `cabinet/`. Cabinet designs for a digital piano, built as 3D models by Python scripts that Blender runs. The scripts are written by AI agents; the owner makes the decisions, reviews PRs and looks at the models in Blender.
 
 ## Read first
-- [README.md](README.md): the concepts, the decisions so far, and how the models are built, opened and checked
-- [docs/plan/](docs/plan/README.md): the cabinet's roadmap until it moves to issues and topic rules (#37); new work goes in [the issues](https://github.com/kdaquila/open-grand-piano/issues)
+- [README.md](README.md): what the cabinet is, its two concepts, and its textures' sources
+- The topic rules in `.claude/rules/`: [short-grand.md](.claude/rules/short-grand.md) (the design the work goes into), [upright.md](.claude/rules/upright.md) (paused), [materials.md](.claude/rules/materials.md) (materials, rendering, reference photos), [blender-models.md](.claude/rules/blender-models.md) (how the scripts are written)
+- The `/cabinet-guide` skill: how to open, view, change, render and check the models
+- [The issues](https://github.com/kdaquila/open-grand-piano/issues) with Component Cabinet: the work, in milestones "Cabinet M1" onward
 
 ## The quality gate
 `uv run cabinet check` checks formatting, lints with ruff and type-checks with mypy (strict, against stubs of Blender's API). It must pass before work is handed over. It doesn't need Blender.
