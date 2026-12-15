@@ -294,7 +294,7 @@ mutation($issue: ID!, $fields: [IssueFieldCreateOrUpdateInput!]!) {
 }
 """
 CREATE = """
-mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { number url } } }
+mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { id number url } } }
 """
 
 
@@ -322,25 +322,28 @@ def start(run: Runner, repo: Repo, issue: Issue, today: datetime.date) -> None:
 
 
 def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.date) -> str:
-    """Creates an issue with its type, milestone, status and fields in one call; returns its URL."""
+    """Creates an issue with its type and milestone, then sets its status and fields with the same
+    mutations `status` and `set` use; returns the issue as it stands. Every name is checked before
+    anything is created."""
     with open(args.body_file, encoding="utf-8") as f:
         body = f.read()
-    fields_input: dict[str, Any] = {
+    issue_input: dict[str, Any] = {
         "repositoryId": repo.id,
         "title": args.title,
         "body": body,
         "issueTypeId": pick(repo.types, args.type, "issue type"),
-        "statusId": pick(repo.statuses, args.status, "status")[0],
     }
     if args.milestone:
-        fields_input["milestoneId"] = pick(repo.milestones, args.milestone, "open milestone")
+        issue_input["milestoneId"] = pick(repo.milestones, args.milestone, "open milestone")
+    status_id = pick(repo.statuses, args.status, "status")[0]
     inputs = field_inputs(repo, priority=args.priority, component=args.component, dates=chosen_dates(args), today=today)
     if any(i.get("delete") for i in inputs):
         raise Failed("A new issue has nothing to clear: leave `none` out.")
+    created = run(CREATE, {"input": issue_input})["createIssue"]["issue"]
+    run(SET_STATUS, {"issue": created["id"], "status": status_id, "duplicate": None})
     if inputs:
-        fields_input["issueFields"] = inputs
-    created = run(CREATE, {"input": fields_input})["createIssue"]["issue"]
-    return f"#{created['number']} {created['url']}"
+        run(SET_FIELDS, {"issue": created["id"], "fields": inputs})
+    return describe(load_issue(run, repo, created["number"]))
 
 
 def chosen_dates(args: argparse.Namespace) -> dict[str, str]:

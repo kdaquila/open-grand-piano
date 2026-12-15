@@ -1,13 +1,15 @@
 """Checks the rules and skills, the repository's documentation for Claude (see .claude/rules/instructions.md):
 
-- every link in a rule or a skill resolves to a file or folder (web links and bare #anchors aren't checked);
+- every link in a rule, a skill or a `CLAUDE.md` resolves to a file or folder (inline and reference-style
+  links; web links and #anchors aren't checked);
 - every glob in a rule's `paths:` matches at least one file, each glob on its own;
 - every rule has `paths:`, except the always-loaded ones at the root (constitution, workflow, sources).
 
-Rules are every `.claude/rules/*.md` in the repository (the root's, `engine/`'s and `cabinet/`'s), their
-`paths:` relative to the folder holding that `.claude/`; skills are every `.md` under a `.claude/skills/`.
-Files are the ones git sees (tracked, or new and not ignored), so build output and other worktrees
-don't count. Run by `uv run piano check`; on its own, `uv run python -m grandpiano.rules_check`.
+Rules are every `.md` under a `.claude/rules/` in the repository (the root's, `engine/`'s and `cabinet/`'s,
+subfolders included), their `paths:` relative to the folder holding that `.claude/`; skills are every
+`.md` under a `.claude/skills/`. Files are the ones git sees (tracked, or new and not ignored), so build
+output and other worktrees don't count. Run by `uv run piano check`; on its own,
+`uv run python -m grandpiano.rules_check`.
 """
 
 import re
@@ -15,14 +17,16 @@ import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
 ALWAYS_LOADED = {"constitution.md", "workflow.md", "sources.md"}
-RULE = re.compile(r"^(?:(.+)/)?\.claude/rules/[^/]+\.md$")
+RULE = re.compile(r"^(?:(.+)/)?\.claude/rules/(.+\.md)$")
 SKILL = re.compile(r"^(?:.+/)?\.claude/skills/.+\.md$")
+INDEX = re.compile(r"^(?:.+/)?CLAUDE\.md$")
 LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+REFERENCE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?")
 FENCE = re.compile(r"^\s*(```|~~~)")
 INLINE_CODE = re.compile(r"`[^`]*`")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
@@ -72,18 +76,44 @@ def frontmatter_paths(text: str) -> tuple[list[tuple[str, int]] | None, int]:
                 globs = []
                 value = key[2].strip()
                 if value.startswith("["):
-                    globs += [(unquote_yaml(v), i + 1) for v in value.strip("[]").split(",") if v.strip()]
+                    globs += [(unquote_yaml(v), i + 1) for v in split_flow(value.strip()[1:-1]) if v.strip()]
                 elif value:
                     globs.append((unquote_yaml(value), i + 1))
             continue
-        item = re.match(r"^\s+-\s+(.+)$", line)
+        item = re.match(r"^\s*-\s+(.+)$", line)
         if in_paths and item and globs is not None:
             globs.append((unquote_yaml(item[1]), i + 1))
     return globs, end + 2
 
 
+def split_flow(value: str) -> list[str]:
+    """A YAML flow list's items, split on commas outside quotes and braces (`{ts,tsx}` stays whole)."""
+    items: list[str] = []
+    current = ""
+    quote = ""
+    depth = 0
+    for c in value:
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "\"'":
+            quote = c
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        elif c == "," and depth == 0:
+            items.append(current)
+            current = ""
+            continue
+        current += c
+    return [*items, current]
+
+
 def unquote_yaml(value: str) -> str:
+    """A YAML scalar without its quotes, or without a trailing comment if it's unquoted."""
     value = value.strip()
+    if value[:1] not in "\"'":
+        value = re.sub(r"\s+#.*$", "", value)
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
         return value[1:-1]
     return value
@@ -131,12 +161,17 @@ def glob_matches(glob: str, files: Iterable[str]) -> bool:
 def links(text: str, first_line: int = 1) -> list[tuple[str, int]]:
     """The link targets in markdown, with their line numbers, outside code blocks and inline code."""
     found: list[tuple[str, int]] = []
-    fenced = False
+    fence = ""  # the marker of the open code block, if any
     for number, line in enumerate(text.splitlines()[first_line - 1 :], start=first_line):
-        if FENCE.match(line):
-            fenced = not fenced
+        marker = FENCE.match(line)
+        if marker and (not fence or marker[1] == fence):
+            fence = "" if fence else marker[1]
             continue
-        if fenced:
+        if fence:
+            continue
+        reference = REFERENCE.match(line)
+        if reference:
+            found.append((reference[1], number))
             continue
         found += [(m[1], number) for m in LINK.finditer(INLINE_CODE.sub("", line))]
     return found
@@ -161,7 +196,7 @@ def check(root: Path, files: list[str]) -> list[Problem]:
     problems: list[Problem] = []
     for file in files:
         rule = RULE.match(file)
-        if not rule and not SKILL.match(file):
+        if not rule and not SKILL.match(file) and not INDEX.match(file):
             continue
         text = (root / file).read_text(encoding="utf-8")
         globs, body_line = frontmatter_paths(text)
@@ -169,9 +204,8 @@ def check(root: Path, files: list[str]) -> list[Problem]:
         if not rule:
             continue
         part = rule[1] or ""
-        name = PurePosixPath(file).name
         if globs is None:
-            if not (part == "" and name in ALWAYS_LOADED):
+            if not (part == "" and rule[2] in ALWAYS_LOADED):
                 problems.append(Problem(file, 1, "no paths: (only constitution, workflow and sources load always)"))
             continue
         if not globs:

@@ -82,7 +82,7 @@ class FakeGitHub:
         name = next(m for m in ("setIssueStatus", "setIssueFieldValue", "createIssue") if m in query)
         self.mutations.append((name, variables))
         if name == "createIssue":
-            return {"createIssue": {"issue": {"number": 99, "url": "https://github.com/o/r/issues/99"}}}
+            return {"createIssue": {"issue": {"id": "I-99", "number": 99, "url": "https://github.com/o/r/issues/99"}}}
         return {name: {"issue": {"number": 0}}}
 
 
@@ -179,15 +179,15 @@ def test_list_orders_by_priority_then_target_then_number() -> None:
     assert len(run(gh, "list").splitlines()) == 5
 
 
-def test_create_sends_one_mutation_with_everything(tmp_path: Path) -> None:
+def test_create_makes_the_issue_then_sets_status_and_fields(tmp_path: Path) -> None:
     body = tmp_path / "spec.md"
     body.write_text("## Goal\nX\n", encoding="utf-8")
-    gh = FakeGitHub([])
+    gh = FakeGitHub([issue_node(99, "Backlog", "Medium")])
     out = run(
         gh, "create", "--title", "T", "--body-file", str(body), "--milestone", "1", "--priority", "Medium",
         "--component", "FEM",
     )  # fmt: skip
-    assert out == "#99 https://github.com/o/r/issues/99"
+    assert out.startswith("#99 Issue 99")
     assert gh.mutations == [
         (
             "createIssue",
@@ -197,13 +197,30 @@ def test_create_sends_one_mutation_with_everything(tmp_path: Path) -> None:
                     "title": "T",
                     "body": "## Goal\nX\n",
                     "issueTypeId": "T-Task",
-                    "statusId": "S-Backlog",
                     "milestoneId": "M1",
-                    "issueFields": [
-                        {"fieldId": "F-pri", "singleSelectOptionId": "P-Medium"},
-                        {"fieldId": "F-comp", "multiSelectOptionIds": ["C-FEM"]},
-                    ],
                 }
             },
-        )
+        ),
+        ("setIssueStatus", {"issue": "I-99", "status": "S-Backlog", "duplicate": None}),
+        (
+            "setIssueFieldValue",
+            {
+                "issue": "I-99",
+                "fields": [
+                    {"fieldId": "F-pri", "singleSelectOptionId": "P-Medium"},
+                    {"fieldId": "F-comp", "multiSelectOptionIds": ["C-FEM"]},
+                ],
+            },
+        ),
     ]
+
+
+def test_create_checks_every_name_before_creating(tmp_path: Path) -> None:
+    body = tmp_path / "spec.md"
+    body.write_text("x", encoding="utf-8")
+    gh = FakeGitHub([])
+    with pytest.raises(Failed, match="No Component"):
+        run(gh, "create", "--title", "T", "--body-file", str(body), "--component", "Strings")
+    with pytest.raises(Failed, match="No status"):
+        run(gh, "create", "--title", "T", "--body-file", str(body), "--status", "Doing")
+    assert gh.mutations == []

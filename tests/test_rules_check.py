@@ -115,3 +115,36 @@ def test_globs() -> None:
     assert not glob_matches("web-ui/*", ["web-ui/src/app.tsx"])
     assert glob_matches("sound-engine/**/*.{hpp,cpp,h}", ["sound-engine/x.h"])
     assert not glob_matches("model/*.py", ["model.py"])
+
+
+# Found by code review: the shapes a rule may take, and the links an index holds.
+
+
+def test_a_rule_in_a_subfolder_is_checked(tmp_path: Path) -> None:
+    files = make(tmp_path, {**GOOD, ".claude/rules/model/strings.md": rule(["model/gone.py"], "[x](nowhere.md)\n")})
+    problems = check(tmp_path, files)
+    assert sorted(p.message.split(":")[0] for p in problems) == ["dead link", "paths"]
+    # The always-loaded names are exempt only at the root of the root's rules.
+    files = make(tmp_path, {**GOOD, ".claude/rules/model/workflow.md": "# Not the workflow\n"})
+    assert [p.file for p in check(tmp_path, files)] == [".claude/rules/model/workflow.md"]
+
+
+def test_a_dead_link_in_a_claude_md_fails(tmp_path: Path) -> None:
+    files = make(tmp_path, {**GOOD, "engine/CLAUDE.md": "# Engine\n\n- [plan](docs/plan/README.md)\n"})
+    assert [(p.file, p.line) for p in check(tmp_path, files)] == [("engine/CLAUDE.md", 3)]
+
+
+def test_reference_links_and_mixed_fences() -> None:
+    text = "[Igrec][1]\n\n[1]: ../gone.md\n~~~\n```\n[in code](x.md)\n~~~\n[after](y.md)\n"
+    assert links(text) == [("../gone.md", 3), ("y.md", 8)]
+
+
+def test_more_frontmatter_forms() -> None:
+    assert frontmatter_paths("---\npaths: [\"web-ui/**/*.{ts,tsx}\", 'b, c.md']\n---\n")[0] == [
+        ("web-ui/**/*.{ts,tsx}", 2),
+        ("b, c.md", 2),
+    ]
+    assert frontmatter_paths('---\npaths:\n- "model/**"\n- model/x.py  # the x\n---\n')[0] == [
+        ("model/**", 3),
+        ("model/x.py", 4),
+    ]

@@ -18,7 +18,7 @@ Rules and skills are the repository's documentation: people work with it through
 ## Where they go
 - Rules live in the `.claude/rules/` of their part: the root's for the model, Blender, the FEM study and every session; `engine/.claude/rules/` and `cabinet/.claude/rules/` for those parts, with `paths:` relative to that part's folder.
 - Skills live in the root `.claude/skills/<name>/SKILL.md`, all parts' together, with any reference files beside it.
-- `uv run piano check` fails if a link in a rule or skill doesn't resolve, if a `paths:` glob matches no file (each glob on its own), or if a rule other than `constitution.md`, `workflow.md` and `sources.md` has no `paths:`.
+- `uv run piano check` fails if a link in a rule, a skill or a `CLAUDE.md` doesn't resolve, if a `paths:` glob matches no file (each glob on its own), or if a rule other than `constitution.md`, `workflow.md` and `sources.md` has no `paths:`.
 
 ## A topic rule
 
