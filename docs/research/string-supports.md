@@ -1,11 +1,11 @@
 # Middle C's string supports in 3D: research for step 3.4
 
 What the FEM study's string model needs from the reference piano that steps 1.2 to 3.3 left open
-([fem-study-plan.md](../fem-study-plan.md), Support geometry): the front segment's fan, the agraffe's hole
+([fem-supports.md](../../.claude/rules/fem-supports.md), the reference piano's geometry): the front segment's fan, the agraffe's hole
 spacing, the bridge pins' sideways lean, the bridge cap's edges and graphite, and friction for each pair the
 string touches. Two research passes, 2026-12-14, both by subagents and spot-checked (the Igrec quotes against
 his free sample pages). **Read** means the source itself was opened; **excerpt** means only a search snippet
-or a secondary reproduction was seen. Step 3.4a used the first three sections; step 3.4b uses the rest.
+or a secondary reproduction was seen. Step 3.4a (PR #34) used the first three sections; step 3.4b ([#116](https://github.com/kdaquila/open-grand-piano/issues/116)) uses the rest.
 
 ## The tuning pins and the fan (step 3.4a)
 - **Which side the string leaves:** on a grand the string comes round the tuning pin's right (treble) side,

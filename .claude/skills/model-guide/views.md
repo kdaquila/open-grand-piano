@@ -11,7 +11,7 @@ They look at the solids from the bass side, the keyboard on the right, cut at mi
 | Keys and action | the key and the action stack |
 | Action | a close-up of the action |
 | String path | the string from its tuning pin to its hitch pin |
-| String's front | the front end: the tuning pin, the counter-bearing and its felt, the agraffe |
+| String's front | the front end: the tuning pin, the counter-bearing and its felt, the agraffe; the front segments run at an angle to the cut, so only the middle string's first 20 mm or so shows |
 | Agraffe | the agraffe's hole close up, the wire bearing on it (renders blank on main: #112) |
 | Bridge and hitch pin | the rear end: the bridge, its pins, the rear felt and the hitch pin |
 | Pinblock | the pinblock and the plate's front web |
@@ -28,6 +28,8 @@ They look at the solids from the bass side, the keyboard on the right, cut at mi
 | 3D: whole piano | the case with middle C's slice inside it |
 | 3D: middle C's slice | the slice, without the lid |
 | 3D: hammer and strings | the hammer and middle C's three strings, without the lid |
+| 3D: pin field and agraffe | middle C's strings fanning from their tuning pins into the agraffe's three holes, from above |
+| 3D: agraffe | the agraffe close up, middle C's three wires running through its head |
 | 3D: rim and beams | the rim, belly rails and beams from above |
 | 3D: keys | the key with its white key top, and C sharp's top beside it (only 3D shows the sharp) |
 | 3D: damper | the damper with the key, hammer and strings it works with (its wire and wedge felts lie off middle C's plane) |
@@ -43,7 +45,7 @@ They look at the solids from the bass side, the keyboard on the right, cut at mi
 ## Measured
 What `--report` prints and the Measured panel shows:
 - **The anchors:** their heights above the floor; the overall length and height.
-- **The string path:** what its parameters work out to: its angles, the string's height over the soundboard and above the key bed at the strike, the plate's drop to the hitch pin, the wire's turn and force at the agraffe, the side bearing and the bridge pins' stagger, the hammer's swing and centre pin, its head's mass, the tuning pin's end in the pinblock, the plate's clearance over the soundboard and the strut's margin against buckling.
+- **The string path:** what its parameters work out to: its angles, the string's height over the soundboard and above the key bed at the strike, the plate's drop to the hitch pin, the wire's turn and force at the agraffe, each string's tuning pin, fan, turns and force on its agraffe hole, the unison's spacing at the agraffe, the strike and the bridge, the pin field's tightest clearances (a string to another's coil, pin to pin), the side bearing and the bridge pins' stagger, the hammer's swing and centre pin, its head's mass, the tuning pin's end in the pinblock, the plate's clearance over the soundboard and the strut's margin against buckling.
 - **The action:** its regulation (let-off, drop, aftertouch, its leverage, the capstan's place) and its stack against Steinway's and Igrec's figures: the hammer's and wippen's centre pins, the spread, the knuckle distance, the key ratio and the capstan's distance straight along the magic line, the magic line's miss and slope, the key tops' heights and C sharp's clearance held down.
 - **The damper:** where it starts lifting, its lift, its free play to the stop rail.
 - **The sustain pedal:** its free play and travel, the tray's free play, the damper's lift with the pedal held down, the wedges' clearance over the strings.
