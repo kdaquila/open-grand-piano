@@ -1,4 +1,4 @@
-"""The short grand: the front of a baby grand, cut off short at the back (see ../README.md).
+"""The short grand: the front of a baby grand, cut off short at the back (see .claude/rules/short-grand.md).
 
 Ported from the three.js model (grand-model.html, retired; see git history), in its coordinates: x = width (bass on the
 left), y = up, z = towards the player, in metres. The front of the arms and the keyslip is at
