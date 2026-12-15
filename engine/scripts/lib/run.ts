@@ -62,7 +62,8 @@ export function requirePrograms(names: readonly string[], env: Env): void {
     const missing = names.filter((name) => findProgram(name, env) === undefined);
     if (missing.length > 0) {
         throw new TaskError(
-            `Not on PATH: ${missing.join(', ')}. See the README's setup section. ` +
+            `Not on PATH: ${missing.join(', ')}. See the one-time setup in ` +
+                '../.claude/skills/engine-guide/building.md. ' +
                 'If you installed it after opening this terminal, open a new one.',
         );
     }
@@ -71,7 +72,9 @@ export function requirePrograms(names: readonly string[], env: Env): void {
 function resolveProgram(name: string, env: Env): string {
     const path = findProgram(name, env);
     if (path === undefined) {
-        throw new TaskError(`${name} is not on PATH. See the README's setup section.`);
+        throw new TaskError(
+            `${name} is not on PATH. See the one-time setup in ../.claude/skills/engine-guide/building.md.`,
+        );
     }
     return path;
 }

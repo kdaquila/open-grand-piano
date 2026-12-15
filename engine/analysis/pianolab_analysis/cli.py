@@ -1,5 +1,5 @@
 """`piano-lab-analyze <file.wav>`: measures a render, prints the measurements as JSON and draws its
-spectrogram next to it. Run through `npm run analyze`; see docs/rendering.md."""
+spectrogram next to it. Run through `npm run analyze`; see the engine-guide skill's rendering.md."""
 
 import argparse
 import json

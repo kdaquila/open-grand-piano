@@ -25,9 +25,9 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 ```
 
 - Every command prints the issue as it stands afterwards; check it says what you meant.
-- `create` takes the issue's type (Task, Feature or Bug; Task by default), milestone (an open one, by title or number), status (Backlog by default; Draft if the spec is incomplete) and fields. It checks every name first, then makes the issue and sets its status and fields, and prints the issue as made. Write the body in the template's sections (Goal, Approach, Acceptance checks, Open questions, Out of scope; `.github/ISSUE_TEMPLATE/step.yml`), and follow [sources.md](../../rules/sources.md): issues are public.
+- `create` takes the issue's type (Task, Feature or Bug; Task by default), milestone (an open one, by title or number), status (Backlog by default; Draft if it's wanted but still hazy, its spec's open questions saying what's unknown) and fields. It checks every name first, then makes the issue and sets its status and fields, and prints the issue as made. Write the body in the template's sections (Goal, Approach, Acceptance checks, Open questions, Out of scope; `.github/ISSUE_TEMPLATE/step.yml`), and follow [sources.md](../../rules/sources.md): issues are public.
 - Component is multi-select: give every part the issue touches. Priority is High, Medium or Low.
-- Closing as Done is the PR's job (`Closes #n`); set **Not planned** with a comment saying why (`gh issue comment <n> --body ...`).
+- Closing as Done is the PR's job (`Closes #n`); set **Not planned** only for won't-do, with a comment saying why (work that's wanted but hazy or parked stays open as Draft) (`gh issue comment <n> --body ...`).
 - `show` and `list` give each issue's milestone and blockers (`list` shows only the open ones). `block` and `unblock` set native blocked-by links, leaving links already there alone; a link means the issue needs the other's code or result.
 - `report` puts a file into a milestone's description as its batch-run block (between `<!-- batch-run -->` markers), replacing the last run's and keeping the rest: `/coordinate-milestone`'s report.
 - A milestone, assignee or title change is plain `gh issue edit`.

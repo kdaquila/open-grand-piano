@@ -41,7 +41,7 @@ With network mode on, you're trusting:
 - **everyone who knows your Wi-Fi password** (on WPA2), and
 - **every device on your network**: a smart TV, a guest's laptop. Any of them can reach piano-lab's pairing screen, though none can get in without a code shown on your computer.
 
-piano-lab doesn't defend against a device on your network that floods it with connections. That's an accepted limit for a home instrument ([security.md](../security.md), G5).
+piano-lab doesn't defend against a device on your network that floods it with connections. That's an accepted limit for a home instrument ([security.md](../../../../engine/docs/security.md), G5).
 
 ### Making it safer
 In order of effort:
@@ -51,7 +51,7 @@ In order of effort:
 4. **Or a separate network on your router** for the computer and phone. Note that **guest networks usually stop their devices reaching each other**, so piano-lab and a phone on the guest network often can't talk at all.
 5. **Unpair devices you no longer use**, and check the list now and then: a device with an old *last seen* is one to remove.
 
-Encrypting piano-lab's own traffic (HTTPS with a certificate of its own) is a possible later addition: [milestone-0.md](../plan/milestone-0.md#09-network-mode-and-pairing).
+Encrypting piano-lab's own traffic (HTTPS with a certificate of its own) is a possible later addition: see gap G4 in the [threat model](../../../../engine/docs/security.md).
 
 ## For scripts and other programs
 A script on another machine pairs through the web API and then sends its token as `Authorization: Bearer <token>`. See [web-api.md](../web-api.md#pairing).

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A step is built by one session on one branch (`<n>-slug`) and closed by one PR (`Closes #n`). Leave the status **Draft** while the spec waits on information, **Backlog** once it's complete. Set Priority and Component on the issue. Issues are public: cite sources and never attach images that aren't ours (see `.claude/rules/sources.md`).
+        A step is built by one session on one branch (`<n>-slug`) and closed by one PR (`Closes #n`). Leave the status **Draft** while it's wanted but still hazy (the open questions say what's unknown), **Backlog** once it's complete. Set Priority and Component on the issue. Issues are public: cite sources and never attach images that aren't ours (see `.claude/rules/sources.md`).
   - type: textarea
     id: goal
     attributes:

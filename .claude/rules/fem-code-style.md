@@ -43,7 +43,7 @@ The FEM study's code is written so the owner can read it, understand it and navi
 - **Checked with Pyrefly.** Formatting and linting use ruff, as in the rest of the repo.
 
 ## 5. Plain data and pure functions
-Carried over from the engine's C++ coding style (`engine/docs/coding-style.md`):
+Carried over from the engine's C++ coding style (`engine/.claude/rules/cpp.md`):
 - **Data is frozen dataclasses** (`@dataclass(frozen=True)`), with public fields and no methods beyond what the dataclass generates.
 - **Functions are pure** wherever possible: values in, a new value out, no hidden state.
 - **Mutation only on purpose:** when a function fills an existing array for speed, its docstring says so.

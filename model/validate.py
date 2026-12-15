@@ -50,7 +50,7 @@ def problems() -> list[str]:
 
 def frame_problems() -> list[str]:
     """The frame's design checks, at the parameters' defaults (at their extremes the string path can
-    put the hitch pin's plate down on the soundboard: docs/plan/milestone-1.md, 1.2)."""
+    put the hitch pin's plate down on the soundboard: .claude/rules/model.md)."""
     v = string_path.defaults()
     at = string_path.frame_at(v)
     found: list[str] = []

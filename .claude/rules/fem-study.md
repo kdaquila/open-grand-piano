@@ -13,7 +13,7 @@ The FEM study (`fem-study/`) is the owner's hands-on lane of the offline finite-
 - **Estimate before modelling.** Don't model physics that a simple estimate shows won't meaningfully affect the sound; lead with the estimate, and record it when something is left out. "Meaningful" includes indirect effects: compare an effect against the scale of what it feeds (mode splittings of hundredths of a hertz), not only against pitch thresholds.
 - **Include rather than simplify.** The first version includes as much real physics as run time and complexity allow. Pieces can still be switched off in comparison runs, as experiments, not as simplifications.
 - **Geometry comes from the reference model** (`model/`), never from FEM-side guesses ([fem-supports.md](fem-supports.md)).
-- **Listening is in scope here,** unlike the engine's reference model (in the engine's plan, moving to rules and issues in #38), which is never listened to.
+- **Listening is in scope here,** unlike the engine's slow reference model ([#47](https://github.com/kdaquila/open-grand-piano/issues/47)), which is never listened to.
 
 ## Admission checks
 Turning the owner's model ideas into something that can't blow up is the agent's job. Every new model or model change passes an admission check before any simulation:

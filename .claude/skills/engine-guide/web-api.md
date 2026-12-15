@@ -1,6 +1,6 @@
 # The piano-lab web API, v0
 
-piano-lab's web API is how every client talks to the piano, piano-lab's own web UI included. It's public and versioned, and written for other people's frontends, scripts and AI tools. Its schemas live in [`web-api/`](../web-api/src) as TypeBox definitions; this page describes them in prose.
+piano-lab's web API is how every client talks to the piano, piano-lab's own web UI included. It's public and versioned, and written for other people's frontends, scripts and AI tools. Its schemas live in [`web-api/`](../../../engine/web-api/src) as TypeBox definitions; this page describes them in prose.
 
 - **Where:** `http://localhost:4440`, while piano-lab runs (`npm start`, or `piano-lab start`). It answers on this computer only, unless network mode is on (`[server] listen = "network"`): then devices on the network reach it at this computer's address too, e.g. `http://192.168.1.23:4440`, once paired. piano-lab's own web UI is served from the same address, at `/`.
 - **Two halves:** JSON over HTTP for everything that waits for its own answer, and one WebSocket for live traffic (notes, live setting changes, and events sent to every client).

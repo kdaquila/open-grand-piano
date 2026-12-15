@@ -99,7 +99,7 @@ struct PianoConfig {
                                                 const BoardModes* modes);
 
 /// How many of each key's partials `lossesTable` takes apart: as many as the comparison with the
-/// reference pianos measures (docs/rendering.md).
+/// reference pianos measures (the engine-guide skill's rendering.md).
 inline constexpr int partialsTakenApart = 8;
 
 /// One partial's losses on the built piano, in nepers per second (step 7.3).

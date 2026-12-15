@@ -1,6 +1,7 @@
 // The WebSocket side of the web API (`/api/v0/live`): live traffic, with no request and reply.
 // Clients send commands; piano-lab sends events to every client, so a change made in one place
-// shows up everywhere. Every message is one JSON object with a `type`. See docs/web-api.md.
+// shows up everywhere. Every message is one JSON object with a `type`. See the engine-guide
+// skill's web-api.md.
 
 import { Type } from 'typebox';
 import { Devices, Key, LogLevel, Problem } from './audio.ts';

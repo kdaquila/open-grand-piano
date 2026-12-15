@@ -1,7 +1,7 @@
 """Our piano measured beside real ones (step 7.1): the same notes, at the same loudnesses, measured
 the same way. `piano-lab-compare` renders the compared notes with piano-lab's built-in settings,
 measures them and the references, and reports where ours falls outside the references' spread.
-See docs/rendering.md.
+See the engine-guide skill's rendering.md.
 
 Each note is measured from its onset: each partial's level against the fundamental's (its
 balance), how bright it is (its spectral centroid against its fundamental) just after the strike
