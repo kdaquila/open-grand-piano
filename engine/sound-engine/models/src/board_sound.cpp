@@ -198,17 +198,8 @@ BoardSound makeBoardSound(const BoardModes* modes, const KeyBridges& bridges,
     }
 
     const double step = 1.0 / sampleRate;
-    // Each mode's loss, from a key whose bridge point feels them all (every one on the board).
-    const KeyBridge* lossesFrom = nullptr;
-    for (const KeyBridge& bridge : bridges) {
-        if (bridge.modes.size() >= count) {
-            lossesFrom = &bridge;
-            break;
-        }
-    }
-    const double boardLoss = bridges.empty() ? 0.0 : bridges.front().lossFactor;
+    const double eta = bridges.empty() ? 0.0 : bridges.front().lossFactor;
     for (std::size_t m = 0; m < count; ++m) {
-        const double eta = lossesFrom != nullptr ? lossesFrom->modes[m].lossFactor : boardLoss;
         const double frequency = modes->frequencies.at(m);
         const double omega = 2.0 * pi * frequency;
         const double fade = eta * omega / 2.0;
