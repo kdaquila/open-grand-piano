@@ -1,10 +1,10 @@
 # The real-time engine (piano-lab): notes for AI agents
 
-The real-time engine of open-grand-piano, still called piano-lab in its programs and docs: a physically modelled piano. It was its own repository until 2026-12-12 and lives in `engine/` now; run every command below from `engine/`. It's on hold until the model and the FEM study give it targets (see the [root plan](../docs/plan/README.md)). The code is written by AI agents; the owner makes the decisions, reviews PRs and tests the UI.
+The real-time engine of open-grand-piano, still called piano-lab in its programs and docs: a physically modelled piano. It was its own repository until 2026-12-12 and lives in `engine/` now; run every command below from `engine/`. It's on hold until the model and the FEM study give it targets (see [the issues](https://github.com/kdaquila/open-grand-piano/issues)). The code is written by AI agents; the owner makes the decisions, reviews PRs and tests the UI.
 
 ## Read first
 - [docs/vision.md](docs/vision.md): goals, architecture, technology and dependency rules
-- [docs/plan/](docs/plan/README.md): the roadmap and the current step's plan and decisions
+- [docs/plan/](docs/plan/README.md): the engine's decisions and history until they move into topic rules (#38); new work goes in [the issues](https://github.com/kdaquila/open-grand-piano/issues)
 
 ## Terms
 Each part is named for what it does.
@@ -25,5 +25,5 @@ Agents can't listen, so render instead: `npm run render -- <file>` (`piano-lab r
 ## Where agent instructions live
 - This file stays a short index. The engine's topic rules live in `engine/.claude/rules/`, one topic per file; Claude Code loads them when files under `engine/` are touched, and their `paths:` are relative to `engine/`.
 - **Give every rule a `paths:` frontmatter.** Rules for every session (`constitution.md`, `workflow.md`, `sources.md`) live in the repository's root `.claude/rules/`, as does `.mcp.json` (the Playwright server for the web UI).
-- Detailed human-readable guides stay in `docs/`; a rule points to them instead of copying them.
+- **Rules and skills are the documentation**, once: decisions in topic rules here, how to use the engine in the `/engine-guide` skill (in the root `.claude/skills/`). No guide repeats them. How to write both: [the root's instructions rule](../.claude/rules/instructions.md).
 - Personal, uncommitted notes go in `CLAUDE.local.md` (git-ignored).

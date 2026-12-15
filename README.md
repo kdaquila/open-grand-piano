@@ -24,7 +24,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 - **The closed lid (step 1.4b):** Steinway's 274 by 156 cm is the closed lid's outline (Yamaha measures a grand to the lid's end), so the rim sits ¾ in inside it all round, 2,721 by 1,522 mm, and middle C's section meets it 2,677 mm behind the key slip. The lid and its front flap at that size, the flap on a 60⅝ in sectional hinge sold for Steinway's, and three brass butt hinges on the spine.
 - **The lid opening (step 1.4c):** a Lid slider opens the lid on its spine hinges to the short stick (10°) or the long (38°), the flap folded back. A Steinway-style two-stage prop stands near the front of the bent side, placed so each stick meets the lid square in its cup, and folds along the rim.
 - **The keys (step 1.5):** the strings lowered to Steinway's 7⅝ in above the key bed and the action stack refitted under them, its wippen 112 mm from the hammer's centre pin in a straight line (1.5a, corrected in 1.5b); middle C's key redrawn under it, its top 62 mm above the key bed, its wippen's heel on Igrec's magic line, a key ratio of 0.47 measured as Igrec measures it, straight along the magic line, the knuckle 18.5 mm from the hammer's centre pin (1.5c), the white key top and C sharp from parts suppliers' sizes, C sharp standing 2.2 mm above the naturals when held down. The research is in [docs/research/keys.md](docs/research/keys.md).
-- **Next:** the owner's choice of the next milestone. See [the plan](docs/plan/README.md).
+- **Next:** the owner's choice, among [the issues](https://github.com/kdaquila/open-grand-piano/issues).
 
 ## What's in the repository
 
@@ -36,17 +36,19 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 | `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); its plan is [docs/fem-study-plan.md](docs/fem-study-plan.md). | MIT |
 | `engine/` | The real-time engine (piano-lab): a physically modelled piano in C++, with its audio service, web server and touch-first web UI. On hold until the model and the FEM study give it targets. Its own build and gate (`npm run check`, from `engine/`); see [its README](engine/README.md). | MIT |
 | `cabinet/` | The cabinet: furniture that holds a MIDI keyboard, a PC, an amplifier, an audio interface and speakers, modelled in Blender by script. Its own uv project and gate (`uv run cabinet check`, from `cabinet/`); see [its README](cabinet/README.md). | MIT; its textures are CC0 |
-| `docs/` | The [glossary](docs/glossary.md), the [plan](docs/plan/README.md), and [research notes](docs/research/). | CC BY 4.0 |
+| `docs/` | The [glossary](docs/glossary.md), the [plan](docs/plan/README.md) (moving to issues and topic rules), and [research notes](docs/research/). | CC BY 4.0 |
+| `.claude/` | The project's knowledge for Claude Code: topic rules (`rules/`, the decisions and their sources) and skills (`skills/`, how to use each part and the workflow). | CC BY 4.0 |
 | `references/` | The owner's own reference photos (see its README). | CC BY 4.0 |
 
 **Licensing:** the code is MIT ([LICENSE](LICENSE)). The model itself (its dimensions, drawings, renders and docs) is [CC BY 4.0](LICENSE-MODEL.txt): use it for anything, commercial work included, as long as you credit this project. Bare measurements are facts and belong to no one; the license covers the drawings and the way the model is put together.
 
-## Sources and honesty
+## Working on it
 
-- **Every part has a source:** a citation (title, publisher, page or URL), the word *design* (chosen for this piano within what the sources allow, the reason in its note), or the word *estimate*. A note gives the caveats, such as "Model M only" or "a typical range". Estimates are fine; unmarked guesses are not.
-- **Its own design.** The reference piano isn't any maker's piano. Makers' published measurements are starting points; where none is published, the value is designed, and the FEM studies test the ones that matter.
-- **Original drawings only.** The parts are drawn from dimensions, never traced from a book's or a maker's illustration. Books and online pictures are references: they're cited or linked, never copied into the repository. Only the owner's own photos are committed (see [references/README.md](references/README.md)).
-- **One name per part.** The [glossary](docs/glossary.md) sets the names, with the other names each part goes by.
+The repository is made to be worked with through [Claude Code](https://claude.com/claude-code): open it and ask. What it knows lives where Claude loads it, once:
+- **The work** is [the issues](https://github.com/kdaquila/open-grand-piano/issues), each a step with a spec; their status, priority and dates live on the issue.
+- **The decisions**, each with its reasoning and sources, are topic rules in each part's `.claude/rules/`.
+- **How to use each part** is a guide skill in [`.claude/skills/`](.claude/skills/).
+- **Sources and honesty:** every value says where it comes from (a citation, *design* or *estimate*), the piano is its own design, and drawings are original; the full rule is [.claude/rules/sources.md](.claude/rules/sources.md).
 
 ## The section
 
