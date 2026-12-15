@@ -15,13 +15,14 @@ Blender opens with the section built and the **Piano tab** in the sidebar (press
 
 ## The Piano tab
 - **Rebuild** and **Reset parameters**, and how many parts have a cited source and how many are designed. The drawing rebuilds itself a moment after a shape slider stops; Rebuild puts back parts edited by hand.
-- **Pose:** four bars, posed live as they drag (nothing rebuilds; each moving body turns on its own pivot):
+- **Pose:** the mechanisms are in `model/action.py`, `damper.py`, `pedals.py`, `sostenuto.py` and `shift.py`; their bars pose live as they drag (nothing rebuilds; each moving body turns on its own pivot):
   - **Key depth** at the touch point, 0 to 10 mm: the action follows, the hammer tripping 1.5 mm from the string; from half the hammer's blow the key's tail lifts the damper.
   - **Sustain pedal** depth at its front: the pedal, rod, trapwork lever and pitman dowel turn the underlever tray up, lifting the damper.
   - **Sostenuto pedal** depth: the middle pedal, rod, rocker and sostenuto dowel turn the rod, whose blade comes round under the dampers' tabs. Under the bars, **Held by sostenuto: yes / no**, set only by the order things move in: hold the key down, press the sostenuto, let the key up, and the damper stays up on the blade until the sostenuto comes up; press the sostenuto first and the damper follows the key as usual.
-  - **Soft pedal** depth: the key frame, keys and action shift towards the treble, so the hammer misses middle C's left string.
+  - **Soft pedal** depth: the key frame, keys and action shift towards the treble, so the hammer misses middle C's left string; a spring at the treble end pushes them back.
   - **Lid:** 0 closed, 1 on the short stick, 2 on the long.
-- **Anchors:** the key bed above the floor, the white keys and the plate above the key bed, in millimetres.
+- **Anchors:** the key bed above the floor, the white keys and the plate above the key bed, in millimetres. Moving an anchor before its neighbours are parametric opens gaps; that's expected, and shows what still has to be tied together.
+- **The Outliner:** each system is a collection, so it can be hidden on its own.
 - **String path (C4):** the string path's parameters (lengths in millimetres, the downbearing and side bearing in degrees).
 - **Selected part:** click a part to see its number, names, system, anchor, source and what it does.
 - **Views:** **Hide the case, lid, legs and floor** clears the view onto the action and strings in any view; then the views themselves, listed with what each shows in [views.md](views.md). Section views cut the solids at middle C's plane, so only what that plane cuts shows; the **3D** views show the solids whole.

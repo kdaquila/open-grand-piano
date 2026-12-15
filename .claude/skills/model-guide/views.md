@@ -1,6 +1,6 @@
 # The views and the Measured report
 
-The views are defined in `blender/section.py` (`VIEWS`); pass a name to `--view` exactly as written here.
+The views are defined in `blender/section.py` (`CAMERAS`); pass a name to `--view` exactly as written here.
 
 ## Section views
 They look at the solids from the bass side, the keyboard on the right, cut at middle C's plane. Only what that plane cuts shows: parts standing beside middle C's note (the action's bracket, the black key top, the plate's strut, a bridge pin, the props) are in the 3D views.

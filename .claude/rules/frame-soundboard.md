@@ -21,10 +21,11 @@ The plate, its strut and bolts, the pinblock, the bridge, the soundboard and its
 
 ## Why and sources
 - In middle C's slice, in two steps (2026-12-13, the owner's choice): the soundboard, ribs and bridge first (1.3a, mostly sourced, and what the FEM study waits on), then the plate and pinblock (1.3b, mostly designed).
-- The board's thickness: Steinway D values; the ribs' size and spacing: the Steinway D's mean; their angle, a technician's figure for the D's grain. All in the research note.
+- The board's thickness: Steinway D values; the ribs' size and spacing: the Steinway D's mean. All in the research note.
+- The ribs in plan, diagonal under the strings (2026-12-13, the owner's choice); their 50° to the string is a design, square to a grain about 40° off the spine (a technician's figure for the D).
 - Flat board (2026-12-13, the owner's choice): the crown, a few millimetres over the whole board, needs the board's real outline.
 - Side bearing (2026-12-13, the owner's choice): the middle of the 8-15° that technicians and a patent give; none is measured.
-- Designed to fit (2026-12-13, the owner's choice): rather than waiting for a scan. The owner left the strut's section, the dowel and the bolts to the agent.
+- Designed to fit (2026-12-13, the owner's choice): rather than waiting for a scan. The three pieces and the strut's 70 kN share are the owner's choices too (2026-12-13); the owner left the strut's section, the dowel and the bolts to the agent.
 - The strut: 210 kN from Conklin; the 1.25 margin from Strand7's study of a Stuart & Sons plate, whose three struts each take a third; as if this one took all of its third, which overstates the load since the plate's rim takes much of it. The hand check leaves out the bending from the strings' pull above the strut; that's for the FEM study.
 - 10 mm: the retrofit guide's 6.4 mm minimum, plus room for the crown not drawn. The dowel and bolt as the prototype drew them.
 - The pinblock: the prototype's 39.2 mm, within the 35-41 mm of sold blanks; 7 plies as Steinway's Hexagrip; the tuning pin's 64 mm from Igrec (p. 421).

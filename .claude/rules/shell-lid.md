@@ -25,6 +25,7 @@ The rim, the beams and belly rails, the closed lid and its hinges, the lid's ope
 - Concert size (2026-12-13, the owner's choice), rather than the Model M (170 by 147 cm, confirmed) the prototype was laid out from. Size and rim thickness: Steinway.
 - The closed lid's outline (2026-12-13, step 1.4b, the owner's choice): Yamaha measures a grand from the key slip to the lid's end, dealers to the tail with the lid closed; no maker says how width is measured, so it's taken the same way. The ¾ in overhang is a design within the ½-1 in a dealer and forum posts give.
 - The photo's outline (2026-12-13, the owner's choice of method): the rim's real shape isn't published.
+- The owner left step 1.4's detailed dimensions to the agent, to review in the model (2026-12-13): the beams', belly rails', hinges' and flap hinge's sizes are the agent's calls.
 - The beams (2026-12-13): as many and as much wood as the D's; their sections are designs. The inner and outer rim split is a design.
 - Following the soundboard (2026-12-13, and step 1.5a when the string plane came down to 7⅝ in): so the case's heights needn't be redrawn when the strings move.
 - The lid's thickness: a design (a typical lid is about 17 mm, Hancock; a concert lid is larger); the lid's mass, about 36 kg at a poplar core's 455 kg/m³, against a grand's ordinary 40-50 kg (Kawai's patent). The spine hinges' count is an estimate (Steve's lists one for the D; a generic source gives grands two).
