@@ -274,7 +274,7 @@ def test_show_prints_milestone_and_every_blocker() -> None:
 
 def test_block_adds_only_the_missing_links() -> None:
     gh = FakeGitHub([issue_node(7, "Todo", blocked_by=((6, "OPEN"),)), issue_node(6, "Todo"), issue_node(5, "Todo")])
-    run(gh, "block", "7", "--by", "#6, 5")
+    run(gh, "block", "7", "--by", "#6, 5, 5")
     assert gh.mutations == [("addBlockedBy", {"issue": "I-7", "blocking": "I-5"})]
 
 
@@ -303,6 +303,10 @@ def test_with_report_adds_then_replaces_the_block() -> None:
     assert with_report("", "R") == "<!-- batch-run -->\nR\n<!-- /batch-run -->"
     with pytest.raises(Failed, match="broken batch-run block"):
         with_report("x <!-- /batch-run --> y <!-- batch-run -->", "R")
+    stray = "a <!-- /batch-run --> b <!-- batch-run -->\nold\n<!-- /batch-run -->"
+    assert with_report(stray, "new") == "a <!-- /batch-run --> b <!-- batch-run -->\nnew\n<!-- /batch-run -->"
+    with pytest.raises(Failed, match="can't contain"):
+        with_report("", "quoting <!-- /batch-run -->")
 
 
 def test_report_patches_the_milestones_description(tmp_path: Path) -> None:

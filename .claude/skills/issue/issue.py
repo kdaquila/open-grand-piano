@@ -383,7 +383,7 @@ def blockers(text: str, number: int) -> list[int]:
         raise Failed("Give --by the issue or issues that block it.")
     if number in found:
         raise Failed(f"#{number} can't block itself.")
-    return found
+    return list(dict.fromkeys(found))
 
 
 def set_blocked_by(run: Runner, repo: Repo, issue: Issue, by: str, add: bool) -> None:
@@ -404,8 +404,11 @@ BLOCK_END = "<!-- /batch-run -->"
 def with_report(description: str, report: str) -> str:
     """The milestone's description with its batch-run block set to `report`: the old block (between
     the markers) is replaced, or, if there is none, the block is added at the end."""
+    if BLOCK_START in report or BLOCK_END in report:
+        raise Failed("The report can't contain the batch-run markers.")
     block = f"{BLOCK_START}\n{report.strip()}\n{BLOCK_END}"
-    start, end = description.find(BLOCK_START), description.find(BLOCK_END)
+    start = description.find(BLOCK_START)
+    end = description.find(BLOCK_END, start) if start != -1 else description.find(BLOCK_END)
     if start != -1 and end > start:
         return description[:start] + block + description[end + len(BLOCK_END) :]
     if (start == -1) != (end == -1) or start > end:
@@ -533,8 +536,9 @@ def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.da
 
 
 def main() -> None:
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")  # titles like "¾" break Windows' default code page
+    for stream in (sys.stdout, sys.stderr):  # titles like "¾" break Windows' default code page
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     try:
         owner, name = current_repo()
         repo = load_repo(gh_runner, owner, name)
