@@ -1,6 +1,6 @@
-# piano-lab: notes for AI agents
+# The real-time engine (piano-lab): notes for AI agents
 
-A physically modelled piano. The code is written by AI agents; the owner makes the decisions, reviews PRs and tests the UI.
+The real-time engine of open-grand-piano, still called piano-lab in its programs and docs: a physically modelled piano. It was its own repository until 2026-12-12 and lives in `engine/` now; run every command below from `engine/`. It's on hold until the model and the FEM study give it targets (see the [root plan](../docs/plan/README.md)). The code is written by AI agents; the owner makes the decisions, reviews PRs and tests the UI.
 
 ## Read first
 - [docs/vision.md](docs/vision.md): goals, architecture, technology and dependency rules
@@ -23,7 +23,7 @@ Each part is named for what it does.
 Agents can't listen, so render instead: `npm run render -- <file>` (`piano-lab render`) turns a MIDI or MusicXML file into a WAV, deterministically. Then `npm run analyze -- <file.wav>` measures it note by note (pitches, partials, level, decay) and draws a spectrogram you can look at. See [docs/rendering.md](docs/rendering.md).
 
 ## Where agent instructions live
-- This file stays a short index. Topic rules live in `.claude/rules/`, one topic per file.
-- **Give every rule a `paths:` frontmatter** so it loads only when matching files are touched. Leave it off only for rules that truly apply to every session (currently just `workflow.md`).
+- This file stays a short index. The engine's topic rules live in `engine/.claude/rules/`, one topic per file; Claude Code loads them when files under `engine/` are touched, and their `paths:` are relative to `engine/`.
+- **Give every rule a `paths:` frontmatter.** Rules for every session (`constitution.md`, `workflow.md`, `sources.md`) live in the repository's root `.claude/rules/`, as does `.mcp.json` (the Playwright server for the web UI).
 - Detailed human-readable guides stay in `docs/`; a rule points to them instead of copying them.
 - Personal, uncommitted notes go in `CLAUDE.local.md` (git-ignored).

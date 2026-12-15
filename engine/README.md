@@ -1,4 +1,6 @@
-# piano-lab
+# piano-lab, the real-time engine
+
+> This is the real-time engine of [open-grand-piano](../README.md), in `engine/` since 2026-12-12 (it was the [piano-lab](https://github.com/kdaquila/piano-lab) repository, whose links to its pull requests still work). It's on hold while the model and the FEM study pin down the geometry and the frequency structure it will be tuned to. Every command below runs from `engine/`.
 
 A physically modelled grand piano. Strings, hammers, bridge and soundboard are simulated in real time rather than played back from samples, and its physical settings are fitted to real pianos' recordings, which are measured, never played, then voiced by ear through A/B and ABX listening tests.
 
@@ -7,7 +9,7 @@ The goal is a high-quality piano that's **free, for a large audience, with low f
 It's a hobby project, in early days. Today each key is a string with one mode: a pure tone that dies away like a struck note (long in the bass, short in the treble), played from a MIDI keyboard or a touch screen. The real engine at its simplest.
 
 ## Status
-Working on Milestone 1, decay: notes that die away like a piano's, and the tools to measure them. See [docs/plan](docs/plan/README.md) for the roadmap and current step.
+On hold during milestone 9 (closing the gaps), with step 9.4's rim work in progress on the branch `engine-parked-rim`. It resumes once the model and the FEM study give it targets. See [docs/plan](docs/plan/README.md) for the roadmap.
 
 ## Layout
 
@@ -61,7 +63,7 @@ You need:
   ```
 - Optional: an editor with **clangd**. The repo ships editor-neutral settings: `.clangd` (where the build flags are) and `.editorconfig` (line endings, whitespace). In **VS Code**, open the folder and accept the recommended extensions (clangd, CMake Tools, EditorConfig). Format-on-save is up to you: turn it on in your own settings if you like it, since `npm run check` is what enforces formatting. Visual Studio stays available as a debugger.
 
-Then, in the repository folder, install the web server's and the web UI's packages and the developer tools that come from npm (TypeScript, Vite, Vitest, Playwright, oxlint, oxfmt, and npm-run-all2 for running every part's tasks). Packages' install scripts never run (`.npmrc`):
+Then, in the `engine/` folder, install the web server's and the web UI's packages and the developer tools that come from npm (TypeScript, Vite, Vitest, Playwright, oxlint, oxfmt, and npm-run-all2 for running every part's tasks). Packages' install scripts never run (`.npmrc`):
 ```powershell
 npm install
 ```

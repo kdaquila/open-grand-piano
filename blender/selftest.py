@@ -1,0 +1,510 @@
+"""The drawing's self-test, run by `uv run piano <drawing> --selftest` (see src/grandpiano/cli.py),
+headless (`headless`): the scene's settings, every part of the model drawn once, in its system's
+collection, with its facts and materials; every parameter at its minimum and maximum (each build
+must finish, leave valid meshes, change the drawing, and put every part where the model puts it:
+moved with its anchor, posed by its pivot, and the string path drawn from its parameters); the
+Pose sliders posing live; the case, lid, legs and floor hidden; the Piano tab's operators; and every
+panel drawn against a stand-in layout that checks each property, operator, icon and argument it's
+given.
+
+There's no test in a window: it would take a place on the owner's screen. To see a problem only the
+window shows, write a throwaway script for that problem (Blender's --enable-event-simulate and
+Window.event_simulate drive it), and delete it once the problem is understood.
+
+Blender prints errors in callbacks and drawing without stopping, so the launcher also fails the run
+on any traceback or error in Blender's output.
+"""
+
+import json
+import math
+import time
+import traceback
+from collections.abc import Callable, Iterable
+from types import SimpleNamespace
+from typing import Any, cast
+
+import bpy
+
+import kit
+from model import action, lid, mechanism, pedals, section, shift, sostenuto, string_path
+from model.section import PARTS, SYSTEMS, anchor_offsets
+
+
+class Results:
+    """Counts the checks; prints each failure as it happens."""
+
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failures: list[str] = []
+
+    def check(self, ok: bool, what: str) -> bool:
+        if ok:
+            self.passed += 1
+        else:
+            self.failures.append(what)
+            print(f"FAIL {what}", flush=True)
+        return ok
+
+    def crashed(self, what: str) -> None:
+        traceback.print_exc()
+        self.check(False, f"{what}: raised an exception (traceback above)")
+
+    def summary(self, part: str) -> int:
+        """Prints the totals; returns the exit code."""
+        total = self.passed + len(self.failures)
+        if self.failures:
+            print(f"\nSelftest ({part}): {len(self.failures)} of {total} checks failed:", flush=True)
+            for f in self.failures:
+                print(f"  {f}", flush=True)
+            return 1
+        print(f"\nSelftest ({part}): all {total} checks pass", flush=True)
+        return 0
+
+
+# ---------- What every build must leave true ----------
+
+
+def part_objects() -> dict[str, bpy.types.Object]:
+    """The built parts' solids, by part number."""
+    root = bpy.data.collections.get(kit.ROOT)
+    objects: list[bpy.types.Object] = list(root.all_objects) if root else []
+    return {str(o["part_id"]): o for o in objects if o.get("part_id") is not None}
+
+
+def positions() -> dict[str, tuple[float, float, float]]:
+    """The middle of each part's bounding box in the section's axes and across the keyboard (mm: x, y,
+    z), as drawn (posed by its pivot, if it has one), by part number."""
+    view_layer = bpy.context.view_layer
+    assert view_layer is not None
+    view_layer.update()  # matrix_world is stale until the scene is evaluated
+    out: dict[str, tuple[float, float, float]] = {}
+    for pid, o in part_objects().items():
+        me = o.data
+        assert isinstance(me, bpy.types.Mesh)
+        pts = [o.matrix_world @ v.co for v in me.vertices]
+        xs, ys, zs = [p.x / kit.MM for p in pts], [p.y / kit.MM for p in pts], [p.z / kit.MM for p in pts]
+        out[pid] = ((min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2, (min(xs) + max(xs)) / 2)
+    return out
+
+
+def first_shape_key(drawing: kit.Drawing) -> str:
+    """The first slider that changes the drawing's shapes (not a Pose one)."""
+    return str(next(e[1] for e in drawing.SCHEMA if e[1] not in drawing.POSE_KEYS))
+
+
+def placed(r: "Results", values: dict[str, float], what: str) -> None:
+    """Checks every part is drawn where the model puts it, for the values."""
+    after, model = positions(), expected(values)
+    wrong = [p for p in model if math.dist(after[p], model[p]) > 1e-3]
+    r.check(not wrong, f"{what}: parts not where the model puts them: {wrong[:5]}")
+
+
+def expected(values: dict[str, float]) -> dict[str, tuple[float, float, float]]:
+    """Where the model puts each part: the middle of its solids' bounding box in the section's axes and
+    across the keyboard, by part number. The model draws the lid and the prop closed: those that turn
+    in 3D are carried by their bodies' turns (mechanism.turns), as Blender's pivots carry them."""
+    moved = anchor_offsets(values)
+    pose = section.posed_rig(values)[1]
+    turning = mechanism.turns(pose)
+    out: dict[str, tuple[float, float, float]] = {}
+    for p in section.parts(values):
+        pts: list[tuple[float, float, float]] = []
+        for sol in section.part_solids(p, moved[p.anchor]):
+            if sol.plane == "xy":  # swept across the keyboard from lo to hi
+                pts += [(x, y, z) for x, y in sol.loop for z in (sol.lo, sol.hi)]
+            elif sol.plane == "zy":  # drawn from the side, swept from lo back to hi
+                pts += [(x, y, z) for z, y in sol.loop for x in (sol.lo, sol.hi)]
+            else:  # drawn in plan, swept from lo up to hi
+                pts += [(x, y, z) for x, z in sol.loop for y in (sol.lo, sol.hi)]
+        body = mechanism.BODY.get(p.id, "")
+        if body in turning:
+            pts = [mechanism.turned_point(body, pose, pt, moved) for pt in pts]
+        mid = [(min(c) + max(c)) / 2 for c in zip(*pts, strict=True)]
+        out[p.id] = (mid[0], mid[1], mid[2])
+    return out
+
+
+def turns_of(values: dict[str, float]) -> dict[str, lid.Turn]:
+    """The 3D turns the values pose the lid and the prop to."""
+    return mechanism.turns(section.posed_rig(values)[1])
+
+
+def played(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Plays the sostenuto in the orders that matter, slider by slider as the owner would, and checks
+    the drawing remembers whether it holds the damper, and poses it so."""
+    group = getattr(scene, kit.prop_name(drawing))
+    key, sustain, sost = section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH
+    down = {key: action.DIP, sustain: pedals.travel(), sost: sostenuto.travel()}
+    orders: list[tuple[str, list[tuple[str, float]], bool]] = [
+        ("the key, then the sostenuto, then the key up", [(key, 1), (sost, 1), (key, 0)], True),
+        ("the sostenuto, then the key, then the key up", [(sost, 1), (key, 1), (key, 0)], False),
+        ("the sustain pedal, then the sostenuto, then the sustain up", [(sustain, 1), (sost, 1), (sustain, 0)], True),
+    ]
+    for what, steps, held in orders:
+        for k in (key, sustain, sost):
+            setattr(group, k, 0.0)
+        for k, on in steps:
+            setattr(group, k, kit.to_stored("mm", on * down[k]))  # its update poses the drawing
+        r.check(kit.posed_values(scene).get(section.SOSTENUTO_HELD) == float(held), f"{what}: held isn't {held}")
+        placed(r, kit.posed_values(scene), what)
+        setattr(group, sost, 0.0)
+        r.check(kit.posed_values(scene).get(section.SOSTENUTO_HELD) == 0.0, f"{what}, the sostenuto up: still held")
+        placed(r, kit.posed_values(scene), f"{what}, the sostenuto up")
+
+
+def soft(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Holds the soft pedal down and plays the key: the hammer, the key and the key frame shift towards
+    the treble by the shift, and the strings, the key bed and the case stay put."""
+    group = getattr(scene, kit.prop_name(drawing))
+    rest = positions()
+    try:
+        setattr(group, section.SOFT_DEPTH, shift.travel())
+        for depth in (0.0, action.DIP):
+            setattr(group, section.KEY_DEPTH, depth)
+            what = f"the soft pedal down, the key at {depth:g} mm"
+            placed(r, kit.posed_values(scene), what)
+            if depth == 0.0:
+                now = positions()
+                for pid in ("46", "15", "2"):  # the hammer head, the key and the key frame
+                    dz = now[pid][2] - rest[pid][2]
+                    r.check(abs(dz - shift.SHIFT) < 1e-3, f"{what}: {pid} slid {dz:.4f} mm, not {shift.SHIFT:.4f}")
+                for pid in ("62", "1", "68"):  # the string, the key bed and an end block
+                    r.check(now[pid] == rest[pid], f"{what}: {pid} moved")
+    finally:  # up again, so a crash here doesn't leave the rest of the test posed
+        setattr(group, section.KEY_DEPTH, 0.0)
+        setattr(group, section.SOFT_DEPTH, 0.0)
+    placed(r, kit.posed_values(scene), "the soft pedal up")
+
+
+def side_bearing(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Sets the side bearing to its ends: the hitch pins and the rear felt move across the keyboard as
+    far as the string behind the bridge does (string_path.side_bearing), and the speaking length stays put."""
+    group = getattr(scene, kit.prop_name(drawing))
+    key = "sideBearing"
+    start = getattr(group, key)
+    base = string_path.defaults()
+    rest = positions()
+    try:
+        for angle in (0.0, 20.0):
+            setattr(group, key, kit.to_stored("deg", angle))
+            kit.build(drawing, scene)
+            now = positions()
+            shift_z = string_path.side_bearing(base | {key: angle}).after - string_path.side_bearing(base).after
+            for pid in ("77", "62B"):  # the hitch pins and the rear felt
+                dz = now[pid][2] - rest[pid][2]
+                r.check(abs(dz - shift_z) < 1e-3, f"{key}={angle:g}: {pid} moved {dz:.4f} mm across, not {shift_z:.4f}")
+            r.check(now["63"] == rest["63"], f"{key}={angle:g}: the agraffe moved")
+    finally:
+        setattr(group, key, start)
+        kit.build(drawing, scene)
+
+
+def mesh_errors() -> list[str]:
+    """The parts whose meshes are broken: repaired by Blender as they were built (kit.REPAIRED),
+    with coordinates that aren't finite, or with faces of no area (collapsed)."""
+    root = bpy.data.collections.get(kit.ROOT)
+    bad = [f"{name} (repaired)" for name in kit.REPAIRED]
+    objects: list[bpy.types.Object] = list(root.all_objects) if root else []
+    for o in objects:
+        me = o.data
+        if not isinstance(me, bpy.types.Mesh):
+            continue
+        if not all(math.isfinite(c) for v in me.vertices for c in v.co.to_tuple()):
+            bad.append(f"{o.name} (not finite)")
+        else:
+            flat = sum(1 for p in me.polygons if p.area < 1e-12)
+            if flat:
+                bad.append(f"{o.name} ({flat} faces of no area)")
+    return bad
+
+
+def piano_ops() -> Any:
+    """The Piano tab's operators (bpy.ops.piano), registered at runtime, so unknown to the stubs."""
+    return cast(Any, bpy.ops).piano
+
+
+# ---------- A stand-in for a panel's layout ----------
+
+# The stubs leave out bl_rna.functions.
+LAYOUT_FUNCTIONS = cast(Any, bpy.types.UILayout.bl_rna).functions
+LAYOUT_PROPERTIES = bpy.types.UILayout.bl_rna.properties
+
+
+def operator_type(idname: str) -> Any:
+    """The RNA type of an operator ("piano.rebuild"), or None if there's no such operator."""
+    module, _, name = idname.partition(".")
+    try:
+        return getattr(getattr(bpy.ops, module), name).get_rna_type()
+    except (AttributeError, KeyError):
+        return None
+
+
+class OperatorProps:
+    """Stands in for the properties an operator button sets: only the operator's own."""
+
+    _results: Results
+    _where: str
+    _rna: Any
+
+    def __init__(self, results: Results, where: str, rna: Any) -> None:
+        object.__setattr__(self, "_results", results)
+        object.__setattr__(self, "_where", where)
+        object.__setattr__(self, "_rna", rna)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        rna = self._rna
+        self._results.check(
+            rna is None or name in rna.properties, f"{self._where}: operator {rna.identifier} has no property {name!r}"
+        )
+
+
+class Layout:
+    """Stands in for a panel's UILayout while its draw() runs headless. Checks each call against
+    what UILayout declares: the function, its arguments' names and enum values (icons too), the
+    properties given to prop() and the operators given to operator(). (Blender itself only prints
+    a warning for most of these and draws the panel without the button.)"""
+
+    _results: Results
+    _where: str
+
+    def __init__(self, results: Results, where: str) -> None:
+        object.__setattr__(self, "_results", results)
+        object.__setattr__(self, "_where", where)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        self._results.check(name in LAYOUT_PROPERTIES, f"{self._where}: UILayout has no attribute {name!r}")
+
+    def __getattr__(self, name: str) -> Callable[..., Any]:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return lambda *args, **kwargs: self._call(name, args, kwargs)
+
+    def _call(self, name: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+        r, where = self._results, self._where
+        f = LAYOUT_FUNCTIONS.get(name)
+        if not r.check(f is not None, f"{where}: UILayout has no function {name!r}"):
+            return Layout(r, where)
+        assert f is not None
+        inputs = {p.identifier: p for p in f.parameters if not p.is_output}
+        given = dict(zip(inputs, args, strict=False)) | kwargs
+        r.check(len(args) <= len(inputs), f"{where}: {name}() given too many arguments")
+        for key, v in given.items():
+            p = inputs.get(key)
+            if not r.check(p is not None, f"{where}: {name}() has no argument {key!r}"):
+                continue
+            assert p is not None
+            if p.type == "ENUM" and isinstance(v, str) and not p.is_enum_flag:
+                items = {i.identifier for i in cast(Any, p).enum_items}
+                r.check(v in items, f"{where}: {name}({key}={v!r}) isn't one of its choices")
+        missing = [k for k, p in inputs.items() if p.is_required and k not in given]
+        r.check(not missing, f"{where}: {name}() missing {missing}")
+        if name == "prop" and "data" in given and "property" in given:
+            data, prop = given["data"], given["property"]
+            r.check(
+                prop in data.bl_rna.properties, f"{where}: prop(): {data.bl_rna.identifier} has no property {prop!r}"
+            )
+        if name == "operator" and "operator" in given:
+            rna = operator_type(given["operator"])
+            r.check(rna is not None, f"{where}: operator(): no operator {given['operator']!r}")
+            return OperatorProps(r, where, rna)
+        outputs = [p for p in f.parameters if p.is_output]
+        if outputs and outputs[0].type == "POINTER":
+            return Layout(r, where)
+        return None
+
+
+def draw_panels(results: Results, classes: Iterable[type]) -> None:
+    """Draws each of the tab's panels (header and body) against the stand-in layout."""
+    for cls in classes:
+        if not issubclass(cls, bpy.types.Panel):
+            continue
+        for method in ("draw_header", "draw"):
+            fn = cls.__dict__.get(method)
+            if fn is None:
+                continue
+            where = f"{cls.__name__}.{method}"
+            panel = SimpleNamespace(layout=Layout(results, where))
+            try:
+                fn(panel, bpy.context)
+                results.check(True, where)
+            except Exception:
+                results.crashed(where)
+
+
+# ---------- Headless ----------
+
+
+def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) -> int:
+    """The headless self-test, on a freshly built scene. Returns the exit code."""
+    r = Results()
+    group = getattr(scene, kit.prop_name(drawing))
+    defaults = kit.defaults(drawing.SCHEMA)
+
+    print("Selftest: the scene", flush=True)
+    engine: str = scene.render.engine  # the stubs only know EEVEE; Workbench registers at runtime
+    r.check(engine == "BLENDER_WORKBENCH", f"the scene renders with {engine}, not Workbench")
+    shading = kit.display_shading_of(scene)
+    r.check(shading.light == "FLAT" and shading.color_type == "MATERIAL", "renders aren't flat, in material colours")
+    transform: str = cast(Any, kit.view_settings_of(scene)).view_transform
+    r.check(transform == "Standard", f"colours are tone-mapped ({transform})")
+    r.check(cast(Any, scene.unit_settings).length_unit == "MILLIMETERS", "lengths aren't shown in millimetres")
+
+    print("Selftest: the parts", flush=True)
+    objects = part_objects()
+    r.check(len(objects) == len(PARTS), f"{len(objects)} part objects for {len(PARTS)} parts")
+    labels = dict(SYSTEMS)
+    for part in PARTS:
+        o = objects.get(part.id)
+        if not r.check(o is not None, f"part {part.id}: no object"):
+            continue
+        assert o is not None
+        r.check(o.name == f"{part.id} {part.name}", f"part {part.id}: named {o.name!r}")
+        r.check(
+            [c.name for c in o.users_collection] == [labels[part.system]],
+            f"part {part.id}: in {[c.name for c in o.users_collection]}, not {labels[part.system]}",
+        )
+        r.check(all(o.get(key) is not None for key, _ in kit.PART_FACTS), f"part {part.id}: facts missing")
+        r.check(o["part_src"] == part.src, f"part {part.id}: the source isn't the model's")
+        me = o.data
+        used = {s.m for s in part.shapes}
+        slots = {m.name for m in me.materials if m is not None} if isinstance(me, bpy.types.Mesh) else set()
+        r.check(slots == used, f"part {part.id}: materials {sorted(slots)}, not {sorted(used)}")
+    r.check(not mesh_errors(), f"broken meshes: {mesh_errors()[:5]}")
+    for name in drawing.CAMERAS:
+        cam = bpy.data.objects.get(name)
+        r.check(cam is not None and cam.type == "CAMERA", f"no camera {name!r}")
+    report = kit.stored_report(scene)
+    r.check(report is not None and report["parts"] == len(PARTS), "the build's report is missing")
+
+    print("Selftest: the panels", flush=True)
+    by_label = {getattr(c, "bl_label", ""): c for c in classes}
+    r.check("Anchors" in by_label, "no Anchors panel")
+    r.check(any(label.startswith("String path") for label in by_label), "no String path panel")
+    measured = by_label.get("Measured (no sliders)")
+    r.check(
+        measured is not None and "DEFAULT_CLOSED" in getattr(measured, "bl_options", set()), "Measured isn't folded"
+    )
+    view_layer = bpy.context.view_layer
+    assert view_layer is not None
+    for active in (None, next(iter(objects.values()), None)):
+        view_layer.objects.active = active
+        draw_panels(r, classes)
+    raw = scene.pop("piano_report", None)  # as in a file saved before any build
+    draw_panels(r, [c for c in classes if "main" in c.__name__ or "measured" in c.__name__])
+    if raw is not None:
+        scene["piano_report"] = raw
+
+    print("Selftest: each parameter at its minimum and maximum", flush=True)
+    start = time.perf_counter()
+    kit.build(drawing, scene)
+    before = positions()
+    default_values = kit.read_params(drawing, scene).as_dict()
+    default_parts = section.parts(default_values)
+    for e in drawing.SCHEMA:
+        key, lo, hi, unit = e[1], e[4], e[5], e[7]
+        for v in (lo, hi):
+            what = f"{key}={v:g} {unit}"
+            try:
+                setattr(group, key, kit.to_stored(unit, v))
+                built = kit.build(drawing, scene)
+                bad = mesh_errors() + [str(row[0]) for row in built["derived"] if not math.isfinite(row[1])]
+                r.check(not bad, f"{what}: {bad[:5]}")
+                values = kit.read_params(drawing, scene).as_dict()
+                placed(r, values, what)
+                moved = anchor_offsets(values)
+                changed = (
+                    any(abs(m) > 1 for m in moved.values())
+                    or section.parts(values) != default_parts
+                    or turns_of(values) != turns_of(default_values)
+                )
+                # (A slider whose end is its default, as the key's depth at rest, needn't change anything there.)
+                r.check(changed or kit.to_stored(unit, v) == defaults[key], f"{what}: changed nothing")
+            except Exception:
+                r.crashed(what)
+        setattr(group, key, defaults[key])
+    kit.build(drawing, scene)
+    r.check(positions() == before, "the defaults don't build the same drawing again")
+    print(f"  ({2 * len(drawing.SCHEMA)} builds in {time.perf_counter() - start:.1f} s)", flush=True)
+
+    print("Selftest: the Pose sliders, live", flush=True)
+    try:
+        kit.build(drawing, scene)
+        made = {pid: o.as_pointer() for pid, o in part_objects().items()}
+        for key in drawing.POSE_KEYS:
+            unit = next(e[7] for e in drawing.SCHEMA if e[1] == key)
+            for v in (0.37 * next(e[5] for e in drawing.SCHEMA if e[1] == key), 9.3, 0.0):
+                setattr(group, key, kit.to_stored(unit, v))  # its update poses the drawing
+                placed(r, kit.posed_values(scene), f"{key}={v:g} {unit}, posed live")
+        r.check(made == {pid: o.as_pointer() for pid, o in part_objects().items()}, "posing rebuilt the parts")
+    except Exception:
+        r.crashed("the Pose sliders")
+
+    print("Selftest: the sostenuto, played", flush=True)
+    try:
+        played(r, drawing, scene)
+    except Exception:
+        r.crashed("the sostenuto, played")
+
+    print("Selftest: the soft pedal, played", flush=True)
+    try:
+        soft(r, drawing, scene)
+    except Exception:
+        r.crashed("the soft pedal, played")
+
+    print("Selftest: the side bearing", flush=True)
+    try:
+        side_bearing(r, drawing, scene)
+    except Exception:
+        r.crashed("the side bearing")
+
+    print("Selftest: Hide the case, lid, legs and floor", flush=True)
+    try:
+        piano_ops().camera(name=next(iter(drawing.CAMERAS)))
+        for hide in (True, False):
+            setattr(scene, kit.SHELL_PROP, hide)  # its update shows and hides the parts
+            for o in part_objects().values():
+                shell = o.get("part_system") in drawing.SHELL
+                r.check(
+                    o.hide_get() == (hide and shell),
+                    f"hide the case, lid, legs and floor={hide}: {o.name} hidden={o.hide_get()}",
+                )
+            floors = [o for o in bpy.data.objects if o.get("floor")]
+            r.check(len(floors) == 1, f"{len(floors)} floors, not 1")
+            r.check(all(o.hide_get() == hide for o in floors), f"hide the case, lid, legs and floor={hide}: the floor")
+        pivots = [o for o in bpy.data.objects if o.get("pivot") is not None]
+        r.check(len(pivots) > 0 and all(o.hide_get() for o in pivots), "the pivots aren't there, or show")
+    except Exception:
+        r.crashed("Hide the case, lid, legs and floor")
+
+    print("Selftest: the operators", flush=True)
+    try:
+        key = first_shape_key(drawing)
+        setattr(group, key, defaults[key] * 1.01)
+        r.check(piano_ops().rebuild() == {"FINISHED"}, "Rebuild: didn't finish")
+        built_params = json.loads(scene["piano_built_params"])
+        r.check(abs(built_params[key] - getattr(group, key)) < 1e-6, "Rebuild: didn't build from the parameters")
+        r.check(piano_ops().reset_params() == {"FINISHED"}, "Reset: didn't finish")
+        r.check(all(abs(getattr(group, k) - d) < 1e-6 for k, d in defaults.items()), "Reset: not all defaults")
+        piano_ops().rebuild()
+        for name in drawing.CAMERAS:
+            r.check(piano_ops().camera(name=name) == {"FINISHED"}, f"View {name}: didn't finish")
+            cam = scene.camera
+            r.check(cam is not None and cam.name == name, f"View {name}: not the scene's camera")
+            want = drawing.VIEW_PARTS.get(name, {p.id for p in PARTS})
+            if not kit.is_3d(drawing, name):
+                assert cam is not None and isinstance(cam.data, bpy.types.Camera)
+                cut = (cam.data.clip_start - kit.SECTION_DISTANCE, cam.data.clip_end - kit.SECTION_DISTANCE)
+                r.check(abs(cut[0]) < 1e-9 and 0 < cut[1] < 0.001, f"View {name}: not cut at middle C's plane ({cut})")
+            shown = {pid for pid, o in part_objects().items() if not o.hide_get()}
+            r.check(shown == want, f"View {name}: shows {sorted(shown ^ want)[:5]} wrongly")
+        view_3d = next(n for n in drawing.CAMERAS if kit.is_3d(drawing, n))
+        piano_ops().camera(name=view_3d)
+        kit.build(drawing, scene)
+        cam = scene.camera
+        r.check(cam is not None and cam.name == view_3d, f"a rebuild in {view_3d!r} left the view")
+        r.check(not any(o.hide_get() for o in part_objects().values()), f"a rebuild in {view_3d!r} hid parts")
+        scene.camera = bpy.data.objects.get(next(iter(drawing.CAMERAS)))
+        piano_ops().camera(name=next(iter(drawing.CAMERAS)))  # every part shown again
+    except Exception:
+        r.crashed("the operators")
+    return r.summary("headless")
