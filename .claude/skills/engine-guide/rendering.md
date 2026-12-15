@@ -9,7 +9,7 @@ npm run render -- <input> [-o <output.wav>] [--sample-rate <hz>] [--settings <fi
 ```
 Paths are relative to the folder npm was run from. Once built, `node web-server\bin\piano-lab.js render` takes the same arguments. It reads the settings with the web server's settings layer, like the live piano, then runs `piano-lab-audio.exe render` and passes them on: the audio service never reads the file itself.
 - **Input:** a MIDI file (`.mid`, `.midi`) or a MusicXML score (`.musicxml`, `.xml`, or compressed `.mxl`).
-- **Output:** a 32-bit float, stereo WAV: what the player's left and right ears hear from the bench (see [the plan's step 6.5](plan/milestone-6.md#65-hearing-the-board)). By default it's the input's path with `.wav`, at 48 kHz.
+- **Output:** a 32-bit float, stereo WAV: what the player's left and right ears hear from the bench (see [hearing.md](../../../engine/.claude/rules/hearing.md)). By default it's the input's path with `.wav`, at 48 kHz.
 - **Settings:** the piano sounds as it does live. It uses the piano sections (`[tuning]`, `[string]`, `[render]`) of `settings.toml` next to `piano-lab-audio.exe`, if there is one, or of the file given with `--settings` instead; the summary line says which. To try a variation without touching the owner's settings, write a small file holding only what changes (e.g. `[string]` `releaseT60 = 1.0`) and pass it with `--settings`. A `--settings` file that's missing or isn't valid TOML is an error; problems inside it are warnings, except in the device sections (`[audio]`, `[midi]`), which a render doesn't use. The sample rate is always `--sample-rate` (48 kHz by default), never the settings file.
 - **Length:** the render runs until the piano falls silent after the last note, so release tails are included. It stops 30 s after the last event at most, with a warning (usually a note that's never released).
 - **Reports:** everything skipped or fixed goes to stderr, one `warning:` line each, and a summary goes to stdout. The exit code is **0 when a WAV was written** (even with warnings) and **1 when nothing could be written** (bad arguments, an unreadable input or `--settings` file, an unwritable output, an output that names the input, or a render too long for one WAV file: about 6 hours at 48 kHz). A failed write never leaves a half-written file behind.
@@ -61,7 +61,7 @@ Write short MusicXML: it's plain text, and the owner can open it in MuseScore to
 ```powershell
 npm run analyze -- <file.wav> [--spectrogram <file.png> | --no-spectrogram]
 ```
-Paths are relative to the folder npm was run from. It's Python (`analysis/`), run by uv in its own locked environment; the first run installs it. See [vision.md](vision.md#technology) for why Python.
+Paths are relative to the folder npm was run from. It's Python (`analysis/`), run by uv in its own locked environment; the first run installs it. See [architecture.md](../../../engine/.claude/rules/architecture.md) for why Python.
 - **Stereo:** the measurements below are of the two ears' sum, halved (their mean), so a sound alike in both ears measures as it does in either; each note also gives each ear's own level (`leftDb`, `rightDb`, over its first second), for where it sits between them. A mono file is heard alike in both.
 - **Notes:** each onset (a single note or a chord) and what sounds until the next. Onsets are found within 5 ms, late rather than early; notes quieter than about -55 dB may be missed, and a re-strike that changes neither pitch nor level isn't heard as one. For sample-exact timing, write a C++ test instead.
 - **Pitches:** the notes each onset started, with the nearest equal-tempered name (A4 = 440 Hz) and cents from it: for a single note, how far the stretch tuning puts it from equal temperament (at a tuning pitch other than 440 Hz, the cents include that difference too). Partials still ringing from before don't count, so a chord over a held bass note is named for itself. A note an octave or a twelfth above another one struck with it is heard as its overtone. A note's overtones are found where a stiff string's partials would be, so a piano's sharp upper partials still count as one note.
@@ -75,7 +75,7 @@ Paths are relative to the folder npm was run from. It's Python (`analysis/`), ru
 - **Spectrogram:** a PNG (1600 by 1000 pixels) of the spectrum over time, above the level curve, with each onset, its pitches and its decay stages marked. It's constant-Q: each quarter octave has its own window, 34 periods of its lowest frequency long (between 1 ms and 0.4 s), so every partial is a line of the same width in semitones and notes a semitone apart stay apart. Onsets are sharp in the treble (about 6 ms at 6 kHz) and blur more lower down (about 50 ms at 700 Hz, 0.4 s below 85 Hz), where telling A0's partials apart needs it. By default it's the WAV's path with `.spectrogram.png`. Spectrograms are git-ignored.
 
 ## Against real pianos
-Real pianos' recordings are the reference the piano is measured against ([milestone 7](plan/milestone-7.md)). They're measured, never played, and never committed: they live in a cache beside the repository, `piano-lab-references` (so every worktree beside it shares one).
+Real pianos' recordings are the reference the piano is measured against ([references.md](../../../engine/.claude/rules/references.md)). They're measured, never played, and never committed: they live in a cache beside the repository, `piano-lab-references` (so every worktree beside it shares one).
 ```powershell
 npm run references
 npm run compare -- [-o <folder>]
@@ -100,4 +100,4 @@ npm run directivity -- [-o <folder>]
 - `web-server/src/settings`: reading `settings.toml` (the settings layer); `web-server/src/commands.ts`: the `piano-lab render`, `piano-lab losses` and `piano-lab directivity` commands, which pass the settings on
 - `audio-service/render`: the rendering pipeline, run as `piano-lab-audio render`, the losses table, run as `piano-lab-audio losses` (from `lossesTable`, sound-engine/models/piano_key.hpp), and the directivity, run as `piano-lab-audio directivity` (from `directivityOf`, sound-engine/models/directivity.hpp)
 
-The decisions behind it are in [the plan, step 0.3](plan/milestone-0.md#03-offline-render-to-wav).
+The decisions behind it are in [engine-core.md](../../../engine/.claude/rules/engine-core.md).
