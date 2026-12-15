@@ -15,7 +15,8 @@ import {
 } from '../lib/run.ts';
 
 // clang-format and clang-tidy output can change between LLVM major versions, so everyone (people,
-// agents, CI) uses the same one. Bump together with the README when upgrading.
+// agents, CI) uses the same one. Bump together with building.md (the
+// engine-guide skill) when upgrading.
 const requiredLlvmMajor = 23;
 
 // Keeps each clang-format command line well under Windows' 32,767-character limit.

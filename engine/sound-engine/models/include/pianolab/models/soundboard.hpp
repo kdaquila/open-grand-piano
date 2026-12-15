@@ -462,8 +462,8 @@ struct SoundboardLayout {
 [[nodiscard]] SoundboardLayout layOutSoundboard(const SoundboardConfig& board,
                                                 const StringConfig& strings);
 
-/// The concert grand's board: a Steinway D, from Chabassier and Duruflé (see docs/plan/
-/// milestone-6.md, step 6.2).
+/// The concert grand's board: a Steinway D, from Chabassier and Duruflé (see
+/// .claude/rules/soundboard.md).
 inline constexpr SoundboardConfig concertGrandBoard{};
 
 /// The smaller grand's board: a Steinway B. No source at hand describes it, so it's the concert

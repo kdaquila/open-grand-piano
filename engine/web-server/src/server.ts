@@ -342,7 +342,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     // Bodies are JSON or nothing: other types (forms, plain text) are refused with 415.
     app.removeContentTypeParser('text/plain');
 
-    // The browser protections, before anything else runs. (vision.md: security first.)
+    // The browser protections, before anything else runs. (.claude/rules/security.md.)
     app.addHook('onRequest', async (request, reply) => {
         // Every reply, refusals included: browsers mustn't guess a reply is a script or a style,
         // and other sites mustn't pull one in at all (docs/security.md, T4).

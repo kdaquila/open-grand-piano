@@ -1,5 +1,5 @@
 // The HTTP side of the web API: its paths, what `GET /api/v0/status` returns, and the one error
-// shape every request may answer with. See docs/web-api.md.
+// shape every request may answer with. See the engine-guide skill's web-api.md.
 
 import { Type } from 'typebox';
 import { AudioStatus } from './audio.ts';

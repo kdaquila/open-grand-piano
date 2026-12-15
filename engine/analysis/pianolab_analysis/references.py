@@ -1,6 +1,6 @@
 """Real pianos' recordings, the reference the piano is measured against (step 7.1): which ones,
 where they come from, and fetching them into a local cache. They're measured, never played, and
-never committed (see docs/plan/milestone-7.md).
+never committed (see .claude/rules/references.md).
 
 - **University of Iowa MIS piano:** a Steinway B, each key at pp, mf and ff, two microphones
   8 inches above the strings. Free to use "without restrictions".
@@ -155,7 +155,10 @@ def fetch(cache: Path, say: Callable[[str], None] = print) -> tuple[int, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`piano-lab-references`: fetches the references into the cache (see docs/rendering.md)."""
+    """`piano-lab-references`: fetches the references into the cache.
+
+    See the engine-guide skill's rendering.md.
+    """
     parser = argparse.ArgumentParser(
         prog="npm run references --",
         description="Fetches real pianos' recordings into a local cache, for `npm run compare`.",

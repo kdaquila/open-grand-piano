@@ -2,7 +2,8 @@
 
     uv run piano <model> [file.blend] [options]   open a model in Blender (see blender/main.py)
     uv run piano <model> --selftest               test it and its Piano tab in Blender, headless
-    uv run piano check                            the quality gate: formatting, lint, types, the model's data
+    uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
+                                                  tests, the model's data
     uv run piano format                           reformat the Python with ruff
 
 A model opens in the Blender window, built by its script. With a .blend file, that file opens as it
@@ -152,11 +153,14 @@ def stage(name: str, args: Sequence[str]) -> None:
 
 def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
-    the stubs of Blender's API, then the model's own data (model/validate.py) and that no two of its
-    parts overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py)."""
+    the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
+    tests (tests/), then the model's own data (model/validate.py) and that no two of its parts
+    overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
+    stage("Rules and skills", ["grandpiano.rules_check"])
+    stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("Overlaps", ["model.overlaps"])
 

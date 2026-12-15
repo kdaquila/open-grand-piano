@@ -19,7 +19,7 @@ endif()
 include(CPM) # cmake/CPM.cmake, v0.43.2, vendored
 
 # The lock-free queue behind rt::SpscQueue (MIT). A single header with only standard includes, so
-# the engine's rt library uses it directly (see docs/vision.md#dependency-rules).
+# the engine's rt library uses it directly (see .claude/rules/dependencies.md).
 CPMAddPackage(
     NAME SPSCQueue
     VERSION 2.0.1
@@ -41,7 +41,7 @@ if(PIANOLAB_BUILD_TESTS)
 endif()
 
 if(PIANOLAB_BUILD_AUDIO_SERVICE)
-    # JUCE is dual-licensed (AGPLv3 or the JUCE licence); see docs/vision.md#openness.
+    # JUCE is dual-licensed (AGPLv3 or the JUCE licence); see .claude/rules/distribution.md.
     CPMAddPackage(
         NAME JUCE
         VERSION 9.0.6

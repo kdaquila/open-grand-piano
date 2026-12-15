@@ -1,7 +1,7 @@
 """Fitting the built-in piano to the references (step 7.5). `piano-lab-fit` searches the physical
 settings that shape the tone, each within physical bounds around its built-in value, for the ones
 that put our compared notes closest to the references' spread, measured as `piano-lab-compare`
-measures them. See docs/rendering.md.
+measures them. See the engine-guide skill's rendering.md.
 
 Each hammer curve is fitted as its built-in curve times a smooth ratio along the keyboard (the
 exponent, plus a smooth difference): in logarithms, a level, a tilt and a bend, a parabola over the
