@@ -20,6 +20,6 @@ The constitution's *Wrap up* and *Hand off*, for the issue on this branch (`<n>-
 
 The last resort, for a spec so far off that building on it would mean guessing at what the owner wants, not choosing between reasonable options. (In interactive mode, ask the owner instead.) In place of steps 3–7:
 1. **Open no PR.** Commit and push what's worth keeping on the `<n>-slug` branch, if anything, and say so.
-2. **Comment on the issue:** what blocked it, what was tried, and the questions that need answering, each with a recommendation.
+2. **Comment on the issue:** what blocked it, what was tried, the questions that need answering (each with a recommendation), and the pushed branch's name, if any, so the session that rebuilds it reuses or deletes it.
 3. **Move it back to Draft:** `uv run python .claude/skills/issue/issue.py status <n> Draft`.
 4. **Tell the coordinator**, with the comment's link.
