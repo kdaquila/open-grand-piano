@@ -1,6 +1,6 @@
 # The views and the Measured report
 
-The views are defined in `blender/section.py` (`CAMERAS`); pass a name to `--view` exactly as written here.
+The views are defined in `blender/section.py` (`CAMERAS`); pass a name to `--view` exactly as written here. Each view hangs from the anchor its subject hangs from (the string and plate close-ups from the Plate, the keys, action and damper views from the Keyboard, the case and lid views from the Key bed, the whole piano and the pedals from the floor), so it follows the Key bed and Plate sliders. A new view names its anchor and is written in the drawing's coordinates, as drawn before any anchor moves; the self-test fails on any view that renders blank.
 
 ## Section views
 They look at the solids from the bass side, the keyboard on the right, cut at middle C's plane. Only what that plane cuts shows: parts standing beside middle C's note (the action's bracket, the black key top, the plate's strut, a bridge pin, the props) are in the 3D views.
@@ -12,7 +12,7 @@ They look at the solids from the bass side, the keyboard on the right, cut at mi
 | Action | a close-up of the action |
 | String path | the string from its tuning pin to its hitch pin |
 | String's front | the front end: the tuning pin, the counter-bearing and its felt, the agraffe; the front segments run at an angle to the cut, so only the middle string's first 20 mm or so shows |
-| Agraffe | the agraffe's hole close up, the wire bearing on it (renders blank on main: #112) |
+| Agraffe | the agraffe's hole close up, the wire bearing on it |
 | Bridge and hitch pin | the rear end: the bridge, its pins, the rear felt and the hitch pin |
 | Pinblock | the pinblock and the plate's front web |
 | Plate's tail | the plate's tail flange on its dowel at the rim |

@@ -41,18 +41,32 @@ SchemaEntry = list[Any]
 
 
 @dataclass(frozen=True)
+class Section:
+    """A section view: an orthographic camera framing a width (mm) of middle C's slice about a centre
+    (x, y mm, the section's axes), looking from the bass side in flat colours. Its numbers are in the
+    drawing's coordinates, and it hangs from an anchor (a key of model.section's anchor_offsets, or
+    "floor"): make_cameras moves it up by that anchor's offset, as the parts hanging from it move."""
+
+    x: float
+    y: float
+    width: float
+    anchor: str
+
+
+@dataclass(frozen=True)
 class Look:
     """A 3D view: a perspective camera at eye looking at target, both (x, y, z) in mm (the section's
-    axes, and z across the keyboard towards the treble), through a lens of this focal length (mm)."""
+    axes, and z across the keyboard towards the treble), through a lens of this focal length (mm). Like
+    a Section, it's in the drawing's coordinates and hangs from an anchor, eye and target moving together."""
 
     eye: tuple[float, float, float]
     target: tuple[float, float, float]
-    lens: float = 35.0
+    lens: float
+    anchor: str
 
 
-# A camera: name -> a section view, (centre x mm, centre y mm, width mm) in the section's axes,
-# looking from the bass side at middle C's slice in flat colours; or a Look, at the solids in 3D.
-Cameras = dict[str, tuple[float, float, float] | Look]
+# The cameras: name -> a section view or a 3D one, in the Piano tab's order.
+Cameras = dict[str, Section | Look]
 # A view that shows only some parts: camera name -> the part numbers it shows (the other views show all).
 ViewParts = dict[str, set[str]]
 
@@ -319,13 +333,22 @@ def setup_scene(scene: bpy.types.Scene) -> None:
     use_workbench(scene)
 
 
-def use_workbench(scene: bpy.types.Scene) -> None:
-    """Renders with Workbench: flat, in the materials' own colours."""
+def use_workbench(scene: bpy.types.Scene, three_d: bool = False) -> None:
+    """Renders with Workbench, in the materials' own colours: flat, or lit by the studio light for a
+    3D view (three_d)."""
     # The engine enum lists what's registered at runtime; the stubs only know EEVEE.
     cast(Any, scene.render).engine = "BLENDER_WORKBENCH"
     shading = display_shading_of(scene)
-    shading.light = "FLAT"
+    shading.light = "STUDIO" if three_d else "FLAT"
     shading.color_type = "MATERIAL"
+
+
+def aim_render(drawing: "Drawing", scene: bpy.types.Scene, camera: bpy.types.Object) -> None:
+    """Renders through a view's camera, showing only what that view shows (view_hides)."""
+    scene.camera = camera
+    hide_shell = bool(getattr(scene, SHELL_PROP))
+    for obj in scene.objects:
+        obj.hide_render = view_hides(drawing, camera.name, obj, hide_shell)
 
 
 def view_settings_of(scene: bpy.types.Scene) -> bpy.types.ColorManagedViewSettings:
@@ -351,12 +374,16 @@ def look_from_bass_side(obj: bpy.types.Object, centre: Vec3, distance: float) ->
 SECTION_DISTANCE = 3.0  # m: a section camera's distance on the bass side of middle C's plane
 
 
-def make_cameras(cameras: Cameras, collection: bpy.types.Collection, cut: tuple[float, float]) -> None:
+def make_cameras(
+    cameras: Cameras, collection: bpy.types.Collection, cut: tuple[float, float], moved: dict[str, float]
+) -> None:
     """The named cameras: perspective ones at the solids, and orthographic ones for the section, each
     framing a width of it about a centre, looking from the bass side at the thin slab the cut gives
     (z from, z to, mm), everything either side clipped away: what's left is the parts' cuts at middle
-    C's plane (solid_object's caps)."""
+    C's plane (solid_object's caps). Each moves up by its anchor's offset (moved, mm), so it frames
+    its subject wherever the anchors put it."""
     for name, view in cameras.items():
+        dy = moved[view.anchor]
         data = bpy.data.cameras.new(name)
         data.clip_start = 0.01
         data.clip_end = 20.0
@@ -366,16 +393,16 @@ def make_cameras(cameras: Cameras, collection: bpy.types.Collection, cut: tuple[
         if isinstance(view, Look):
             data.type = "PERSP"
             data.lens = view.lens
-            cam.location = Vector(at3(*view.eye))
-            direction = Vector(at3(*view.target)) - cam.location
+            (ex, ey, ez), (tx, ty, tz) = view.eye, view.target
+            cam.location = Vector(at3(ex, ey + dy, ez))
+            direction = Vector(at3(tx, ty + dy, tz)) - cam.location
             cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()  # its view along -Z, its up Y
         else:
-            x, y, width = view
             data.type = "ORTHO"
-            data.ortho_scale = width * MM
+            data.ortho_scale = view.width * MM
             data.clip_start = SECTION_DISTANCE + cut[0] * MM
             data.clip_end = SECTION_DISTANCE + cut[1] * MM
-            look_from_bass_side(cam, at(x, y), SECTION_DISTANCE)
+            look_from_bass_side(cam, at(view.x, view.y + dy), SECTION_DISTANCE)
 
 
 def is_3d(drawing: Drawing, view: str) -> bool:
