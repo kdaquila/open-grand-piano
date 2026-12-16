@@ -104,6 +104,7 @@ JOINS: list[Join] = [
     # The strings and the plate.
     Join("64", "71", "inserted", "the tuning pin driven into the pinblock"),
     Join("64", "73", "inserted", "the tuning pin through its hole in the plate"),
+    Join("63", "73", "inserted", "the agraffe's threaded shank screwed into its tapped hole in the plate's nose"),
     Join("62", "64", "drawn", "the string coiled round its tuning pin"),
     Join("62", "77", "drawn", "the string tied round its hitch pin"),
     Join("62", "62B", "inserted", "the rear felt woven through the strings"),

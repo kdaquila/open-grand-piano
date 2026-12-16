@@ -19,10 +19,10 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from model import agraffe, frame, soundboard
-from model.agraffe import AGRAFFE_HOLE, HOLE_UP
+from model.agraffe import AGRAFFE_HOLE
 from model.placement import NOTE_SHARE, ONE_NOTE
 from model.section_types import Part
-from model.shapes import Circle, Line, Plan, Point, Poly, Rect, Rod, Shape, Vec3, across
+from model.shapes import Circle, Line, Mesh, Plan, Point, Poly, Rect, Rod, Shape, Vec3, across
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -85,6 +85,29 @@ PARAMS: list[Param] = [
         "agraffeHeight", "String above the plate at the agraffe", 7, 5, 12, "mm", "designed",
         f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
         "the owner's choice: the agraffe seats on its collar, which puts the hole's top 6.5-7.5 mm up",
+    ),
+    Param(
+        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.1, 0.5, "mm", "designed",
+        "design", "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut "
+        "the wire; no source gives a radius. Up to 0.5 mm, inside the 90° countersink's 0.42 mm slant",
+    ),
+    Param(
+        "agraffeEdgeRound", "Agraffe: where its flats meet its top, rounded", 0.5, 0.4, 0.75, "mm", "designed",
+        "design; the owner's target (2026-12-14) for where it's rounded",
+        "a convex round along each flat's top, onto the arch. From 0.4 mm (a smaller round's fine facets "
+        "would make slivers against the holes' cells) to 0.75 (the flats keep room round the cells), for the "
+        "FEM's triangles",
+    ),
+    Param(
+        "agraffeSeatRound", "Agraffe: where its head meets its collar, rounded", 0.5, 0.25, 0.7, "mm", "designed",
+        "design", "a concave round along each flat's foot, where the notch's floor (the collar's top) meets "
+        "it, so the head has no sharp inside corner, as a milling cutter's corner leaves it",
+    ),
+    Param(
+        "agraffeArchRise", "Agraffe: its arched top's rise", 1.1, 0.6, 1.5, "mm", "designed",
+        "the owner's target (2026-12-14): its crown 1.1 mm above its ends",
+        "the crown above where the top meets the sides, across the head; a cylinder's arc along the string. Up "
+        "to 1.5 mm the top's round stays clear of the holes' cells",
     ),
     Param(
         "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 20, 70, "mm", "designed",
@@ -952,17 +975,15 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "63": like(
                 "63",
-                (
-                    agraffe.collar(xA, PLATE_Y, g.hole_y - HOLE_UP),
-                    agraffe.head(xA, g.hole_y, g.hole_slope, tuple(hole_in_plan(path) for path in paths), g.turn >= 0),
-                ),
+                (agraffe_body(v, xA),),
                 f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo); the owner's "
                 "target (2026-12-14)",
-                "Two meshes: its round collar, seated on the plate (the owner's choice), and its head, 4 mm along "
-                "the string, 12 across and 7.3 high, as the owner's target has it. Three holes 3.0 mm apart (the "
-                "Steinway D poster and the owner's photo); each string bears on its hole's top; the hole's size and "
-                "countersinks are designs, its axis halves the wire's turn in the section and in plan. Straight "
-                "edges for now: the fillets and the arched top are #121's.",
+                "One turned brass body, 12 mm across (the owner's form): its collar seated on the plate, its 1/4 in "
+                "shank screwed into it, and its head milled from it, two flats 4 mm apart with the cylinder for "
+                "sides and an arched top, 7.3 mm high, after the owner's target. Three holes 3.0 mm apart (the "
+                "Steinway D poster and the owner's photo); each string bears on its hole's top; the hole's size, "
+                "its countersinks and every round are designs (the agraffe... sliders), its axis halves the "
+                "wire's turn in the section and in plan.",
             ),
             "64": like(
                 "64",
@@ -1035,8 +1056,19 @@ def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
 def agraffe_measured(v: dict[str, float]) -> agraffe.Measured:
     """What part 63's head measures from its landmarks (agraffe.measure), its wires the strings' paths."""
     g, paths = geometry(v), strings_3d(v)
-    head = agraffe.head(AGRAFFE_X, g.hole_y, g.hole_slope, tuple(hole_in_plan(path) for path in paths), g.turn >= 0)
-    return agraffe.measure(head, [path[1:] for path in paths], g.r)
+    return agraffe.measure(agraffe_body(v, AGRAFFE_X), [path[1:] for path in paths], g.r)
+
+
+def agraffe_form(v: dict[str, float]) -> agraffe.Form:
+    """The agraffe's rounds and arch, from their sliders."""
+    return agraffe.Form(v["agraffeBearingRound"], v["agraffeEdgeRound"], v["agraffeSeatRound"], v["agraffeArchRise"])
+
+
+def agraffe_body(v: dict[str, float], x: float) -> Mesh:
+    """Part 63, at x along the section, on the plate: its holes on the strings' paths, its rounds and arch."""
+    g, paths = geometry(v), strings_3d(v)
+    holes = tuple(hole_in_plan(path) for path in paths)
+    return agraffe.body(x, PLATE_Y, g.hole_y, g.hole_slope, holes, g.turn >= 0, agraffe_form(v))
 
 
 def agraffe_mesh_rows(v: dict[str, float]) -> list[list[object]]:
@@ -1047,6 +1079,7 @@ def agraffe_mesh_rows(v: dict[str, float]) -> list[list[object]]:
         ["Agraffe: its holes' axes in the section, measured (up towards the tail; middle hole)", m.slope[1], "°"],
         ["Agraffe: the wires' gap to their holes' bearing lines (smallest; negative: overlap)", min(m.bearing), "mm"],
         ["Agraffe: its outer holes' walls (thinnest)", min(m.walls), "mm"],
+        ["Agraffe: its holes' bearing edges' radius, measured (smallest)", min(m.edges), "mm"],
     ]
 
 

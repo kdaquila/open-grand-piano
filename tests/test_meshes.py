@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from model import agraffe, mesh_check, string_path
-from model.mesh import flat_triangles, revolved, swept
+from model.mesh import flat_triangles, revolved, rounded_box, rounded_rect, rounded_sweep, swept
 from model.shapes import Mesh, loop_area, mesh_cut
 
 CUBE = swept([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], -5.0, 5.0, "brass")
@@ -91,31 +91,57 @@ def test_the_cut_of_a_mesh_is_its_outline() -> None:
     assert len(loop) == 4
 
 
-def test_the_agraffe_head_comes_from_the_model() -> None:
-    """Part 63's head and its landmarks, read from `model/` alone (the FEM study's way in, #85)."""
+def test_the_agraffe_comes_from_the_model() -> None:
+    """Part 63 and its landmarks, read from `model/` alone (the FEM study's way in, #85)."""
     part = next(p for p in string_path.parts(string_path.defaults()).values() if p.id == "63")
     head = next(s for s in part.shapes if isinstance(s, Mesh) and s.fem)
     assert mesh_check.problems(head) == ()
     for k in range(3):
-        for name in ("bore front", "bore rear", "mouth front", "mouth rear", "bearing"):
+        for name in ("bore front", "bore rear", "mouth front", "mouth rear", "bearing", "edge front", "edge rear"):
             assert head.landmark(f"{k} {name}")
-    seat = head.landmark("seat")
-    assert math.isclose(max(p[2] for p in seat) - min(p[2] for p in seat), agraffe.HEAD_ACROSS)
+    sides = head.landmark("sides")  # the flats' edges: a chord of the turned body
+    flats = 2 * math.sqrt((agraffe.DIAMETER / 2) ** 2 - (agraffe.THICKNESS / 2) ** 2)
+    assert math.isclose(max(p[2] for p in sides) - min(p[2] for p in sides), flats)
+    seat = head.landmark("seat")  # the collar's rim on the plate
+    assert all(math.isclose(p[1], string_path.PLATE_Y) for p in seat)
+    assert all(p[1] < string_path.PLATE_Y for p in head.landmark("shank end"))
     v = string_path.defaults()
     m = string_path.agraffe_measured(v)
     assert all(math.isclose(d, string_path.AGRAFFE_SPACING) for d in m.spacing)
     assert all(abs(b) < 0.01 for b in m.bearing)
+    assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=1e-9) for e in m.edges)
 
 
-@pytest.mark.parametrize("key", ["counterBearingHeight", "agraffeHeight", "wireDiameter"])
-def test_the_agraffe_head_passes_at_the_ends(key: str) -> None:
+@pytest.mark.parametrize(
+    "key",
+    ["counterBearingHeight", "agraffeHeight", "wireDiameter", "agraffeBearingRound", "agraffeEdgeRound",
+     "agraffeSeatRound", "agraffeArchRise"],
+)  # fmt: skip
+def test_the_agraffe_passes_at_the_ends(key: str) -> None:
     prm = next(p for p in string_path.PARAMS if p.key == key)
     for value in (prm.lo, prm.hi):
         v = string_path.defaults() | {key: value}
-        g, paths = string_path.geometry(v), string_path.strings_3d(v)
-        head = agraffe.head(string_path.AGRAFFE_X, g.hole_y, g.hole_slope,
-                            tuple(string_path.hole_in_plan(p) for p in paths), g.turn >= 0)  # fmt: skip
-        assert mesh_check.problems(head) == ()
+        assert mesh_check.problems(string_path.agraffe_body(v, string_path.AGRAFFE_X)) == ()
+
+
+def test_a_rounded_box_passes() -> None:
+    """Every edge rounded, the corners eighths of a sphere; and a box as round as it can be, a sphere."""
+    box = rounded_box((0.0, 0.0, 0.0), (13.0, 3.3, 12.0), 0.3, "brass")
+    assert mesh_check.problems(box) == ()
+    assert math.isclose(mesh_check.volume(box), 13 * 3.3 * 12, rel_tol=0.01)
+    ball = rounded_box((0.0, 0.0, 0.0), (4.0, 4.0, 4.0), 2.0, "brass")
+    assert mesh_check.problems(ball) == ()
+    assert math.isclose(mesh_check.volume(ball), 4 / 3 * math.pi * 8, rel_tol=0.08)  # facets cut inside
+
+
+def test_a_rounded_sweep_passes() -> None:
+    """A rounded rectangle with straight sides cut into points (so its ends are triangulated), swept on a
+    tilted axis with its ends rounded."""
+    outline = rounded_rect(-3.0, -1.0, 3.0, 2.0, 1.0, step=0.5)
+    s = math.sqrt(0.5)
+    mesh = rounded_sweep(outline, (1.0, 2.0, 3.0), (s, s, 0.0), (0.0, 0.0, 1.0), 0.0, 5.0, 0.5, "brass")
+    assert mesh_check.problems(mesh) == ()
+    assert mesh_check.volume(mesh) > 0
 
 
 def test_overlapping_flat_triangles_fail() -> None:
