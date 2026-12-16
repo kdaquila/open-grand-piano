@@ -12,7 +12,7 @@ countersunk at 90° on both flats; its bearing edges (where the bore meets each 
 countersinks' rims (where they meet the flats) are rounded, the edges the owner's target marks, as real
 geometry. Every other edge is sharp, as the target's are.
 
-Laid out as the target is, in quads: each hole's rings; on each flat a square cell round each hole and a
+Laid out as the target is, in quads: each hole's rings; on each flat a cell round each hole and a
 frame of quads out to the flat's edges; the top in strips along the arch; the cylinder's sides in a grid;
 each floor in rings from the flat's foot out to the collar's rim; the collar, the shank and its end as
 rings. The FEM study meshes the whole piece (#85), so no face is longer than FACET_RATIO times its width
@@ -130,9 +130,14 @@ def body(
     the floors and form.rise above the flats' tops. Each hole is given as its place across at x and its
     axis's angle in plan (radians), all sloping by slope in the section; top: whether the wires bear on
     their holes' tops (they turn down there), or their bottoms. Each hole's bearing edges are rounded to
-    form.bearing and its countersinks' rims to form.rim; steps: facets round each hole (a multiple of 4)."""
-    if steps % 4:
-        raise ValueError("the agraffe's holes need a multiple of 4 facets: each hole's cell has 4 sides")
+    form.bearing and its countersinks' rims to form.rim; steps: facets round each hole (a multiple of 8)."""
+    if steps % 8:
+        raise ValueError(
+            "the agraffe's holes need a multiple of 8 facets: each hole's cell has 4 sides, and its "
+            "rim starts at the middle of the cell's top"
+        )
+    if form.rise <= 0:
+        raise ValueError("the agraffe's top needs an arch: its rise must be over 0")
     zs = [z for z, _ in holes]
     if len(zs) < 2 or any(abs((q - p) - (zs[1] - zs[0])) > 1e-9 for p, q in pairwise(zs)):
         raise ValueError("the agraffe's holes must be evenly spaced: each flat's cells are one width")
@@ -199,8 +204,9 @@ def body(
             xm = sum(b.verts[i][0] for i in t) / 3 - x
             b.face_out(t, (xm, 0.0, side * on_cyl(xm)))
 
-    # ---- The flats: each its outline (from its top-left corner, anticlockwise in (z, y)), a square cell round
-    # each hole joined to its mouth, and a frame of quads in layers from the cells out to the outline.
+    # ---- The flats: each its outline (from its top-left corner, anticlockwise in (z, y)), a cell round each
+    # hole (CELL_TALL times taller than wide) joined to its mouth, and a frame of quads in layers from the
+    # cells out to the outline.
     hh = (zs[1] - zs[0]) / 2  # each cell's half width
     hv = CELL_TALL * hh  # and half height
     sides: list[int] = []
@@ -319,9 +325,10 @@ def hole(
 ) -> tuple[list[int], list[int]]:
     """Hole k, its axis through c along t: its bore, its bearing edges rounded to form.bearing at both ends,
     its countersinks out to the flats at x0 and x1, their rims rounded to form.rim. Returns its mouths on the
-    flats, front and rear; marks its landmarks. Every ring but the mouths is a circle about the axis, so the
-    quads between them are flat; each mouth is the ring inside it carried out onto its flat along lines from
-    one point on the axis, so its quads are flat too."""
+    flats, front and rear; marks its landmarks. The bore's, the bearing rounds' and the
+    countersinks' rings are circles about the axis, so the quads between them are flat; each rim round's
+    rings are copies of one cut, scaled, in planes parallel to its flat (see rim), so its quads are flat too
+    and its mouth lies on the flat."""
     e_up, e_side = frame(t)
     rho, sink, q, r = AGRAFFE_HOLE / 2, COUNTERSINK / 2, form.bearing, form.rim
     depth = sink - rho  # a 90° countersink is as deep along its axis as it widens
@@ -354,7 +361,10 @@ def hole(
         the round turns away from it; there the round starts. Each of the round's rings lies in a plane
         parallel to the flat, a copy of that cut scaled about the axis, so the last lies on the flat and the
         quads between them are flat (each pair of rings a scaling of the other). Scaled to the round's
-        profile at the cut's mean radius: there the round is r's arc, tangent to the cone and the flat."""
+        profile at the cut's mean radius: there the round is r's arc, tangent to the cone and the flat.
+        Where a sloped hole's cut is longer or shorter than its mean, the round is wider or narrower than r
+        (on the bearing side, within 4% at the defaults and about 30% at counterBearingHeight's ends), as a
+        deburred edge may be; only the bearing edges' radius is validated."""
         apex = along(c, t, s_apex)
 
         def on_axis(xp: float) -> Vec3:

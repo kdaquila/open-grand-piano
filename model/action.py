@@ -951,8 +951,10 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "22": part("22", on(key, block), "design",
                    f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368)."),
         "23": part("23", on(key, wire), "design", OWNER),
-        "43": part("43", (Rect(px - string_path.FLANGE_FRONT - 14.0, py - 17.0, 14.0, 12.0, "maple"),), "design",
-                   f"{OWNER}: in front of the flanges, which are screwed to its back, under the pinblock."),
+        "43": part("43", (Rect(px - string_path.FLANGE_FRONT - 14.0, py - 17.0, 14.0, 10.5, "maple"),), "design",
+                   f"{OWNER}: in front of the flanges, which are screwed to its back, under the pinblock; 10.5 mm "
+                   "tall (12 until #121 raised the strings, and the action with them, 1 mm above the plate), "
+                   "its top 0.45 mm under the pinblock at the defaults."),
         "41": part("41", (Rect(rail_x, rail_y, lw, lh, "maple"),), "design", OWNER),
         "42": part("42", (Rect(button_x + 3.4, rig.button_y + 3.0, 3.2, rail_y + 2.0 - rig.button_y - 3.0,
                                "steel"),), "design", OWNER),
