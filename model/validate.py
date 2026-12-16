@@ -19,7 +19,7 @@ from model.joins import CONTACT_DEPTH
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
 from model.section_types import Part
-from model.shapes import Line, Mesh, Plan, Rod, Side, loop_area, outlines
+from model.shapes import Line, Loop, Mesh, Plan, Rod, Shape, Side, loop_area, outlines
 
 # The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
@@ -98,7 +98,7 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             found.append(f"{where}: no source (write 'estimate' if it has none)")
         if not p.shapes:
             found.append(f"{where}: no shapes")
-        elif p.id not in OFF_CUT and not any(isinstance(s, Side) or outlines(s) for s in p.shapes):
+        elif p.id not in OFF_CUT and not any(isinstance(s, Side) or cut_of(s) for s in p.shapes):
             found.append(f"{where}: nothing of it in middle C's cut (a plan shape must cross it, unless another does)")
         for i, s in enumerate(p.shapes):
             if s.m not in MATERIALS:
@@ -106,6 +106,10 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             # A side or plan shape needn't cross the cut (the string between the bass string's bridge pins).
             if isinstance(s, Mesh):
                 found.extend(f"{where}, shape {i + 1} (a mesh): {e}" for e in mesh_check.problems(s))
+                try:
+                    outlines(s)
+                except ValueError as e:
+                    found.append(f"{where}, shape {i + 1} (a mesh): {e}")
                 continue
             if isinstance(s, Rod):
                 if s.w <= 0 or math.dist(s.a, s.b) <= 0:
@@ -152,6 +156,14 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
     return found
+
+
+def cut_of(s: Shape) -> list[Loop]:
+    """A shape's outlines in the cut, none for a mesh too broken to cut (its problems say why)."""
+    try:
+        return outlines(s)
+    except ValueError:
+        return []
 
 
 def string_plane_problems() -> list[str]:

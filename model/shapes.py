@@ -193,9 +193,9 @@ def mesh_cut(mesh: Mesh, z: float = 0.0) -> list[Loop]:
         prev, cur = start, links[start][0]
         while cur != start:
             keys.append(cur)
-            nxt = [k for k in links[cur] if k != prev]
-            if not nxt:
-                raise ValueError(f"a mesh's cut at z = {z} doesn't close (is the mesh closed?)")
+            nxt = [k for k in links.get(cur, []) if k != prev]
+            if not nxt or len(keys) > len(links):
+                raise ValueError(f"a mesh's cut at z = {z} doesn't close in loops (is the mesh closed and manifold?)")
             prev, cur = cur, nxt[0]
         for k in keys:
             links.pop(k, None)

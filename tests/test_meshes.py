@@ -116,3 +116,11 @@ def test_the_agraffe_head_passes_at_the_ends(key: str) -> None:
         head = agraffe.head(string_path.AGRAFFE_X, g.hole_y, g.hole_slope,
                             tuple(string_path.hole_in_plan(p) for p in paths), g.turn >= 0)  # fmt: skip
         assert mesh_check.problems(head) == ()
+
+
+def test_overlapping_flat_triangles_fail() -> None:
+    """A closed sliver of two triangles (back to back) lying on the cube's top face, in its plane: no edge
+    passes through a triangle, so the edge test alone misses it."""
+    verts = (*CUBE.verts, (2.0, 2.0, 5.0), (6.0, 2.0, 5.0), (2.0, 6.0, 5.0))
+    found = mesh_check.problems(replace(CUBE, verts=verts, faces=(*CUBE.faces, (8, 9, 10), (8, 10, 9))))
+    assert any("cross each other" in p for p in found)

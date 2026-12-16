@@ -8,7 +8,8 @@ imports this, so it may use the gate's libraries (numpy).
 - Each face flat (every corner within shapes.PLANAR of its plane) and convex (turning the same way at
   every corner, about the face's normal).
 - No self-intersections: no edge of one triangle passes through another triangle that shares no vertex
-  with it (a box round each triangle sorts out the pairs worth testing).
+  with it, and no two such triangles lying in one plane overlap (a box round each triangle sorts out the
+  pairs worth testing).
 - A mesh marked fem: every triangle's smallest angle at least FEM_MIN_ANGLE, for a tetrahedral mesher.
 """
 
@@ -124,8 +125,41 @@ def intersections(mesh: Mesh) -> int:
     i, j = np.nonzero(np.triu(meet, k=1))
     apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
     i, j = i[apart], j[apart]
-    hit = crossing(t[i], t[j]) | crossing(t[j], t[i])
+    hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
     return int(hit.sum())
+
+
+def flat_overlap(p: np.ndarray, q: np.ndarray) -> np.ndarray:
+    """For each pair, whether triangles p and q lie in one plane and overlap there (by more than touching):
+    no edge of either separates them, tested in the plane's own two axes."""
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    unit = n / np.where(size > 0, size, 1.0)[:, None]
+    off = np.abs(np.einsum("ijk,ik->ij", q - p[:, :1], unit)).max(axis=1)
+    same = (size > 0) & (off < 1e-9)
+    if not same.any():
+        return np.asarray(same)
+    p, q, unit = p[same], q[same], unit[same]
+    # The plane's axes: drop the normal's largest component.
+    drop = np.abs(unit).argmax(axis=1)
+    keep = np.array([[1, 2], [0, 2], [0, 1]])[drop]
+    pick = np.repeat(keep[:, None, :], 3, axis=1)
+    p2, q2 = np.take_along_axis(p, pick, axis=2), np.take_along_axis(q, pick, axis=2)  # (pairs, 3, 2)
+
+    def cross2(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+        return np.asarray(u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0])
+
+    apart = np.zeros(len(p), dtype=bool)
+    for a, b in ((p2, q2), (q2, p2)):
+        sign = np.sign(cross2(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]))
+        for k in range(3):
+            e0, e1 = a[:, k], a[:, (k + 1) % 3]
+            d = e1 - e0
+            side = d[:, None, 0] * (b[:, :, 1] - e0[:, None, 1]) - d[:, None, 1] * (b[:, :, 0] - e0[:, None, 0])
+            apart |= np.all(side * sign[:, None] <= 1e-12, axis=1)
+    out = np.zeros(len(same), dtype=bool)
+    out[same] = ~apart
+    return out
 
 
 def crossing(p: np.ndarray, q: np.ndarray) -> np.ndarray:

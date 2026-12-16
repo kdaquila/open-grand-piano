@@ -166,6 +166,8 @@ def zipped(uv: UV, inner: list[int], outer: list[int], closed: bool = True) -> l
         tb = (a[i], b[j + 1], b[j]) if j < len(b) - 1 else None
         qa = quality(uv, ta) if ta else -2.0
         qb = quality(uv, tb) if tb else -2.0
+        if qa < 0 and qb < 0:
+            raise ValueError("the strip between two loops folds over: are they wound alike, one inside the other?")
         if ta is None or tb is None or (qa < 0) != (qb < 0):
             take_a = qa > qb
         else:

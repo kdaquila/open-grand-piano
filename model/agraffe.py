@@ -119,6 +119,8 @@ def head(x: float, hole_y: float, slope: float, holes: Sequence[tuple[float, flo
 
     zs = [z for z, _ in holes]
     h = (zs[1] - zs[0]) / 2 if len(zs) > 1 else sink + 0.5
+    if any(abs(b - a - 2 * h) > 1e-9 for a, b in pairwise(zs)):
+        raise ValueError("the agraffe's holes must be evenly spaced: each face's cells are one width")
     # The cells centre on where the holes' axes meet each face (they slope together), so a steep hole's
     # rim stays in the middle of its cell.
     rise = HEAD_ALONG / 2 * math.tan(slope)
