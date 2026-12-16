@@ -18,7 +18,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from model import frame, soundboard
+from model import agraffe, frame, soundboard
+from model.agraffe import AGRAFFE_HOLE, HOLE_UP
 from model.placement import NOTE_SHARE, ONE_NOTE
 from model.section_types import Part
 from model.shapes import Circle, Line, Plan, Point, Poly, Rect, Rod, Shape, Vec3, across
@@ -221,12 +222,6 @@ BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 FELT = 3.0  # the understring felt's thickness (estimate)
 REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
-COLLAR = 12.0  # the agraffe's round collar, across (estimate from the Bolduc photo)
-HEAD = 10.5  # the agraffe's square head, across and high (measured on the Bolduc photo)
-HOLE_UP = 3.5  # the agraffe's hole's centre above the head's bottom (Bolduc photo)
-AGRAFFE_HOLE = 1.4  # the hole's diameter (design): wide enough for the 1.40 mm cord sold to clean agraffe holes
-# (Steve's Piano Service, SH561); the photo's about 1 mm is too coarse to read, and can't pass the wire
-COUNTERSINK = 2.0  # the countersinks' diameter on both faces (Bolduc photo), cut at 90° (design)
 RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
 WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
 WEB_AFTER = 40.0  # and ends this far behind it (design)
@@ -575,40 +570,6 @@ def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: f
          (top[0] - nx, top[1] - ny)),
         "steel",
     )  # fmt: skip
-
-
-def agraffe_head(x: float, y: float, slope: float, holes: tuple[tuple[float, float], ...]) -> tuple[Shape, ...]:
-    """The agraffe's square head, cut through its string holes: the parts above and below them, whose
-    centres are at height y where x is, their axes sloping by slope radians in the section; and the walls
-    between and beside them, drawn in plan, each hole given as its place across at x and its axis's angle in
-    plan (radians). The holes are countersunk on both faces (drawn in the section only)."""
-    h, sink = AGRAFFE_HOLE / 2, COUNTERSINK / 2
-    depth = sink - h  # a 90° countersink is as deep as it widens
-    x0, x1, bottom = x - HEAD / 2, x + HEAD / 2, y - HOLE_UP
-    side = (-HEAD / 2, HEAD / 2)
-
-    def axis(xx: float) -> float:
-        return y + (xx - x) * math.tan(slope)
-
-    def edge(sign: int) -> list[Point]:
-        """The holes' edge, front face to rear face, with the countersinks: sign 1 their top, -1 their bottom."""
-        return [(x0, axis(x0) + sign * sink), (x0 + depth, axis(x0 + depth) + sign * h),
-                (x1 - depth, axis(x1 - depth) + sign * h), (x1, axis(x1) + sign * sink)]  # fmt: skip
-
-    above = Poly((*edge(1), (x1, bottom + HEAD), (x0, bottom + HEAD)), "brass", side)
-    below = Poly(((x0, bottom), (x1, bottom), *reversed(edge(-1))), "brass", side)
-    # The walls, from one hole's side to the next's (or the head's), straight through in plan.
-    lines = [(side[0], 0.0), *((z + d, a) for z, a in holes for d in (-h, h)), (side[1], 0.0)]
-
-    def at(line: tuple[float, float], xx: float) -> Point:
-        return (xx, line[0] + (xx - x) * math.tan(line[1]))
-
-    y0, y1 = min(axis(x0), axis(x1)) - h, max(axis(x0), axis(x1)) + h
-    walls = tuple(
-        Plan((at(lo, x0), at(lo, x1), at(hi, x1), at(hi, x0)), y0, y1, "brass")
-        for lo, hi in zip(lines[::2], lines[1::2], strict=True)
-    )
-    return (above, below, *walls)
 
 
 def hump(x: float, centre: float, w: float, h: float) -> float:
@@ -992,20 +953,16 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             "63": like(
                 "63",
                 (
-                    Rect(
-                        xA - COLLAR / 2,
-                        PLATE_Y,
-                        COLLAR,
-                        g.hole_y - HOLE_UP - PLATE_Y,
-                        "brass",
-                        z=(-COLLAR / 2, COLLAR / 2),
-                    ),
-                    *agraffe_head(xA, g.hole_y, g.hole_slope, tuple(hole_in_plan(path) for path in paths)),
+                    agraffe.collar(xA, PLATE_Y, g.hole_y - HOLE_UP),
+                    agraffe.head(xA, g.hole_y, g.hole_slope, tuple(hole_in_plan(path) for path in paths), g.turn >= 0),
                 ),
-                f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
-                "Seated on its collar (the owner's choice). Three holes 3.0 mm apart (the Steinway D poster and "
-                "the owner's photo); each string bears on its hole's top; the hole's size and countersinks are "
-                "designs, its axis halves the wire's turn in the section and in plan.",
+                f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo); the owner's "
+                "target (2026-12-14)",
+                "Two meshes: its round collar, seated on the plate (the owner's choice), and its head, 4 mm along "
+                "the string, 12 across and 7.3 high, as the owner's target has it. Three holes 3.0 mm apart (the "
+                "Steinway D poster and the owner's photo); each string bears on its hole's top; the hole's size and "
+                "countersinks are designs, its axis halves the wire's turn in the section and in plan. Straight "
+                "edges for now: the fillets and the arched top are #121's.",
             ),
             "64": like(
                 "64",
@@ -1031,7 +988,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 ACROSS = {
     "44": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2), "46": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
-    "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "63": (-HEAD / 2, HEAD / 2), "62A": ONE_NOTE,
+    "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "62A": ONE_NOTE,
 }  # fmt: skip
 
 
@@ -1075,6 +1032,24 @@ def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
     return rows
 
 
+def agraffe_measured(v: dict[str, float]) -> agraffe.Measured:
+    """What part 63's head measures from its landmarks (agraffe.measure), its wires the strings' paths."""
+    g, paths = geometry(v), strings_3d(v)
+    head = agraffe.head(AGRAFFE_X, g.hole_y, g.hole_slope, tuple(hole_in_plan(path) for path in paths), g.turn >= 0)
+    return agraffe.measure(head, [path[1:] for path in paths], g.r)
+
+
+def agraffe_mesh_rows(v: dict[str, float]) -> list[list[object]]:
+    """The agraffe head's measurements, as report rows."""
+    m = agraffe_measured(v)
+    return [
+        ["Agraffe: its holes apart, at its line (smallest)", min(m.spacing), "mm"],
+        ["Agraffe: its holes' axes in the section, measured (up towards the tail; middle hole)", m.slope[1], "°"],
+        ["Agraffe: the wires' gap to their holes' bearing lines (smallest; negative: overlap)", min(m.bearing), "mm"],
+        ["Agraffe: its outer holes' walls (thinnest)", min(m.walls), "mm"],
+    ]
+
+
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
@@ -1091,6 +1066,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Wire's force on the agraffe hole, at RT-425's tension", TENSION * math.sin(abs(g.turn)), "N"],
         ["Agraffe hole's axis (up towards the tail)", math.degrees(g.hole_slope), "°"],
         *agraffe_rows(v),
+        *agraffe_mesh_rows(v),
         ["Unison's spacing at the agraffe", AGRAFFE_SPACING, "mm"],
         ["Unison's spacing at the strike point", unison_at(v, v["strikePoint"]), "mm"],
         ["Unison's spacing at the front bridge pin", UNISON, "mm"],

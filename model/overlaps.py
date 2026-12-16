@@ -14,7 +14,7 @@ the soft pedal held down; and the soft pedal again with the keyboard anchor at i
 joins, and be their rest shapes moved rigidly with their bodies, in 3D.
 
 Every solid is a closed triangle mesh at its pose (overlap_mesh.py): a solid drawn in the section,
-in plan or from the side is its outline extruded along its sweep, a rod its 8-sided tube. Two solids
+in plan or from the side is its outline extruded along its sweep, a rod its 8-sided tube, a mesh itself. Two solids
 overlap where their meshes share more than VOLUME_EPS: less is rounding, parts that touch. A join's
 depth is the thinnest side of the smallest box round what its parts share, whatever planes they're
 drawn in.
@@ -194,6 +194,16 @@ def same(a: Solid, b: Solid) -> bool:
         and abs(a.hi - b.hi) <= 1e-6
         and all(math.dist(p, q) <= 1e-6 for p, q in zip(a.loop, b.loop, strict=True))
         and same_ends(a, b)
+        and same_mesh(a, b)
+    )
+
+
+def same_mesh(a: Solid, b: Solid) -> bool:
+    """Whether two solids' meshes are the same (both none, for prisms and rods), to the solver's rounding."""
+    if a.mesh is None or b.mesh is None:
+        return a.mesh is b.mesh
+    return a.mesh.faces == b.mesh.faces and all(
+        math.dist(p, q) <= 1e-6 for p, q in zip(a.mesh.verts, b.mesh.verts, strict=True)
     )
 
 

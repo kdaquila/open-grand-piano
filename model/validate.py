@@ -14,18 +14,19 @@ import math
 import sys
 from pathlib import Path
 
-from model import action, frame, lid, prop, string_path
+from model import action, frame, lid, mesh_check, prop, string_path
+from model.joins import CONTACT_DEPTH
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
 from model.section_types import Part
-from model.shapes import Line, Plan, Rod, Side, loop_area, outlines
+from model.shapes import Line, Mesh, Plan, Rod, Side, loop_area, outlines
 
 # The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
 
 
 def problems() -> list[str]:
-    found = part_problems(PARTS, "")
+    found = part_problems(PARTS, "") + agraffe_problems(string_path.defaults(), "")
     for prm in string_path.PARAMS:
         if not prm.lo <= prm.value <= prm.hi:
             found.append(f"parameter {prm.key}: its default {prm.value} is outside {prm.lo}-{prm.hi}")
@@ -39,6 +40,7 @@ def problems() -> list[str]:
                 found.append(f"the string path{at}: {e}")
                 continue
             found.extend(part_problems(ps, at))
+            found.extend(agraffe_problems(string_path.defaults() | {prm.key: v}, at))
     keys = [prm.key for prm in string_path.PARAMS]
     if len(set(keys)) != len(keys) or set(keys) & {a.key for a in ANCHORS}:
         found.append("the string path's parameters repeat a key")
@@ -102,6 +104,9 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             if s.m not in MATERIALS:
                 found.append(f"{where}, shape {i + 1}: no material {s.m!r}")
             # A side or plan shape needn't cross the cut (the string between the bass string's bridge pins).
+            if isinstance(s, Mesh):
+                found.extend(f"{where}, shape {i + 1} (a mesh): {e}" for e in mesh_check.problems(s))
+                continue
             if isinstance(s, Rod):
                 if s.w <= 0 or math.dist(s.a, s.b) <= 0:
                     found.append(f"{where}, shape {i + 1}: a rod with no width or length")
@@ -118,6 +123,34 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
                     found.append(f"{where}, shape {i + 1}: an outline with no area")
             if isinstance(s, Line) and s.w <= 0:
                 found.append(f"{where}, shape {i + 1}: a line with no width")
+    return found
+
+
+AXIS_TOLERANCE = 0.05  # degrees: a hole's measured axis against its string's path
+MIN_WALL = 1.0  # mm: the outer holes' walls, at the least (design)
+TOUCH = 0.01  # mm: a wire this close to its hole's bearing line touches it
+
+
+def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
+    """The agraffe's head, measured from its landmarks: its holes AGRAFFE_SPACING apart, each on its
+    string's axis in the section and in plan, each wire touching its hole's bearing line (overlapping
+    no more than a contact's CONTACT_DEPTH), and its outer holes' walls at least MIN_WALL."""
+    where = f"part 63 (Agraffe){at}"
+    try:
+        m = string_path.agraffe_measured(v)
+    except ValueError:
+        return []  # the string path itself fails there, and says so
+    g, paths = string_path.geometry(v), string_path.strings_3d(v)
+    found = [f"{where}: holes {d:.4f} mm apart, not {string_path.AGRAFFE_SPACING:g}"
+             for d in m.spacing if abs(d - string_path.AGRAFFE_SPACING) > 1e-6]  # fmt: skip
+    for k, path in enumerate(paths):
+        want_plan = math.degrees(string_path.hole_in_plan(path)[1])
+        if abs(m.slope[k] - math.degrees(g.hole_slope)) > AXIS_TOLERANCE or abs(m.plan[k] - want_plan) > AXIS_TOLERANCE:
+            found.append(f"{where}: hole {k}'s axis is off its string's ({m.slope[k]:.3f}°, {m.plan[k]:.3f}° in plan)")
+        if not -CONTACT_DEPTH <= m.bearing[k] <= TOUCH:
+            found.append(f"{where}: wire {k} stands {m.bearing[k]:.3f} mm from its hole's bearing line")
+    if min(m.walls) < MIN_WALL:
+        found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
     return found
 
 
