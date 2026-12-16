@@ -9,10 +9,8 @@ description = "An open, cited, parametric model of a grand piano: a 2D section f
 license = "MIT AND CC-BY-4.0"
 license-files = ["LICENSE", "LICENSE-MODEL.txt"]
 requires-python = "==3.13.*"
-# The overlap check (model/overlaps.py) measures shared areas with shapely; nothing Blender runs imports it.
-dependencies = [
-    "shapely==2.2.0",
-]
+# The command line needs nothing beyond Python; the checks' libraries are in the dev group.
+dependencies = []
 
 [project.scripts]
 piano = "grandpiano.cli:main"
@@ -22,11 +20,16 @@ dev = [
     # Stubs from Blender's daily build (there is no 5.3-specific package yet); the headless
     # runs remain the final word on what 5.3 accepts.
     "fake-bpy-module==20261031",
+    # The overlap check in 3D (model/overlaps.py, model/overlap_mesh.py): every solid as a closed
+    # triangle mesh and their common volume (manifold3d), the smallest box round it at any angle
+    # (trimesh, which takes its convex hulls from scipy). Nothing Blender runs imports them.
+    "manifold3d==4.0.0",
     "mypy==2.4.1",
     # The tests of the rules-and-skills check and of the issue helper (tests/), run by `piano check`.
     "pytest==9.2.0",
     "ruff==0.17.6",
-    "types-shapely==2.2.0.20261204",
+    "scipy==1.18.1",
+    "trimesh==5.2.5",
 ]
 
 [build-system]
@@ -73,7 +76,16 @@ files = [
     "tests",
 ]
 
+# The overlap check's libraries (model/overlap_mesh.py), taken as untyped: manifold3d is one compiled
+# module whose stubs (manifold3d.pyi) sit loose in site-packages, where mypy won't read them (PEP 561
+# can't mark a single module typed); scipy ships no stubs, and only its QhullError is used. The
+# overlap check's tests (tests/test_overlaps.py) cover the calls instead.
+[[tool.mypy.overrides]]
+module = ["manifold3d", "scipy", "scipy.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 # Only the root's tests: fem-study/ has its own environment and its own pytest run.
 testpaths = ["tests"]
-pythonpath = [".claude/skills/issue"]
+# The repository's root, for the model (tests/test_overlaps.py), and the issue helper's folder.
+pythonpath = [".", ".claude/skills/issue"]
