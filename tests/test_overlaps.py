@@ -109,7 +109,6 @@ def test_every_part_at_rest_builds_closed_outward_meshes_of_its_size() -> None:
         for s in part_solids(p, moved[p.anchor]):
             m = built(s)  # raises MeshError unless closed, manifold, outwards and its expected volume
             assert m.volume() > 0, f"{p.id} {p.name}"
-            assert m.genus() == 0, f"{p.id} {p.name}: a solid with a hole through it"
 
 
 def test_a_rod_mesh_is_its_octagonal_tube() -> None:

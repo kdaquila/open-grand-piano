@@ -23,7 +23,7 @@ VOLUME_EPS = 0.01  # mm³: solids sharing less than this (a 0.1 mm square, 1 mm 
 EPS = 1e-6  # mm: boxes closer than this touch
 
 Box = tuple[float, float, float, float, float, float]  # x0, y0, z0, x1, y1, z1
-Key = tuple[str, tuple[tuple[float, float], ...], float, float, object]
+Key = tuple[str, tuple[tuple[float, float], ...], float, float, object, str]
 
 
 class MeshError(ValueError):
@@ -44,7 +44,7 @@ _MESHES: dict[Key, tuple[Manifold, Box]] = {}
 
 
 def key(s: Solid) -> Key:
-    return (s.plane, tuple(s.loop), s.lo, s.hi, s.ends)
+    return (s.plane, tuple(s.loop), s.lo, s.hi, s.ends, s.m)
 
 
 def expected_volume(s: Solid) -> float:
@@ -113,7 +113,11 @@ def thinnest(shared: Manifold) -> float:
     try:
         # trimesh's bounds functions aren't annotated, though the package is marked typed.
         _, extents = oriented_bounds(points)  # type: ignore[no-untyped-call]
-    except (QhullError, ValueError):  # flat to the hull's rounding: the square box stands
+    except QhullError:
+        return float(square)
+    except ValueError as e:  # flat to the hull's rounding ("Points must be coplanar"): the square box stands
+        if "coplanar" not in str(e):
+            raise
         return float(square)
     return float(min(square, *extents))
 
