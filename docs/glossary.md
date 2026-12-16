@@ -11,6 +11,8 @@ One name for each thing, used everywhere: in the model's data, the Blender panel
 - **Anchor:** a height that a group of parts hangs from, measured from its parent anchor (or the floor), such as the key bed above the floor. Every part moves with its anchor; a part drawn from parameters is placed relative to it (the string path, relative to the plate's flat top).
 - **Source:** where a value comes from: a citation (title, publisher, page or URL); *design* when it's chosen for this piano within what the sources allow, the reason in its note; or *estimate* when it has neither yet. A **note** gives the caveats, such as "Model M only" or "a typical range".
 - **Parameter:** a value a part is drawn from, with a slider in the Piano tab; each is *sourced* (cited) or *designed* (chosen, with its reason).
+- **Mesh:** a part's solid given vertex by vertex and face by face (`model/shapes.py`'s `Mesh`), where the older parts are an outline swept across the keyboard (a prism) or a rod; every part becomes one in Model M3.
+- **Landmark:** a named set of a mesh's vertices that something is measured from or held by (an agraffe hole's bore ring, its bearing line); the rest of the mesh is shape only.
 - **System:** the group a part belongs to: case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs.
 
 ## Along a string

@@ -10,12 +10,14 @@ in x and z, and swept up between two heights: the case's rim and lid. A Side sha
 side, looking along x from the front, in z and y, and swept from front to back: the parts that turn
 across the keyboard (the soft pedal's shift lever). The outline of either in the section is where
 middle C's plane cuts it. A Rod runs straight between two points in 3D, a string that fans sideways
-as it falls, say; its outline in the section is where middle C's plane cuts it too.
+as it falls, say; its outline in the section is where middle C's plane cuts it too. A Mesh is a closed
+surface in 3D given vertex by vertex and face by face (model/mesh.py builds them); the way forward for
+every part (.claude/rules/model.md's meshing standard), its outline in the section is again its cut.
 """
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
@@ -114,7 +116,110 @@ class Rod:
     m: str
 
 
-Shape = Rect | Circle | Poly | Path | Line | Plan | Side | Rod
+PLANAR = 1e-4  # mm: how far a mesh face's corner may stand off its plane
+
+
+@dataclass(frozen=True)
+class Mesh:
+    """A closed mesh in 3D, in the section's axes (mm): its vertices, and its faces as vertex indices
+    wound anticlockwise seen from outside. A face may have three corners or more, but it's flat (within
+    PLANAR) and convex, and its triangles are a fan from its first corner (fan): the same in Blender, the
+    checks and the FEM's data. landmarks name the vertices that matter (a hole's bore ring, its bearing
+    line), each a tuple of indices in order; the rest is shape only. fem marks a mesh the FEM study
+    meshes, which is held to well-shaped triangles too (model/mesh_check.py)."""
+
+    verts: tuple[Vec3, ...]
+    faces: tuple[tuple[int, ...], ...]
+    m: str
+    landmarks: tuple[tuple[str, tuple[int, ...]], ...] = ()
+    fem: bool = False
+
+    def landmark(self, name: str) -> list[Vec3]:
+        """A landmark's vertices, in order."""
+        for key, idx in self.landmarks:
+            if key == name:
+                return [self.verts[i] for i in idx]
+        raise KeyError(f"no landmark {name!r}")
+
+    def moved(self, f: Callable[[Vec3], Vec3]) -> "Mesh":
+        """The mesh with every vertex moved by f (a rigid move keeps its faces flat and convex)."""
+        return replace(self, verts=tuple(f(v) for v in self.verts))
+
+
+def fan(face: Sequence[int]) -> list[tuple[int, int, int]]:
+    """A face's triangles: a fan from its first corner."""
+    return [(face[0], face[k], face[k + 1]) for k in range(1, len(face) - 1)]
+
+
+def triangles(mesh: Mesh) -> list[tuple[int, int, int]]:
+    """A mesh's triangles, face by face."""
+    return [t for f in mesh.faces for t in fan(f)]
+
+
+def mesh_cut(mesh: Mesh, z: float = 0.0) -> list[Loop]:
+    """Where the plane at z (middle C's if not given) cuts a mesh: closed outlines in the section, (x, y).
+    Each triangle crossing the plane gives a segment, and the segments join into loops end to end. A
+    vertex on the plane counts as above it, so the cut runs through it rather than beside it."""
+
+    def above(i: int) -> bool:
+        return mesh.verts[i][2] >= z
+
+    def point(i: int, j: int) -> tuple[tuple[int, int], Point]:
+        """Where edge i-j crosses the plane, and its key: the vertex, if one's on the plane."""
+        a, b = mesh.verts[i], mesh.verts[j]
+        if a[2] == z:
+            return (i, i), (a[0], a[1])
+        if b[2] == z:
+            return (j, j), (b[0], b[1])
+        s = (z - a[2]) / (b[2] - a[2])
+        return (min(i, j), max(i, j)), (a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1]))
+
+    links: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    where: dict[tuple[int, int], Point] = {}
+    for tri in triangles(mesh):
+        crossing = [(tri[k], tri[(k + 1) % 3]) for k in range(3) if above(tri[k]) != above(tri[(k + 1) % 3])]
+        if len(crossing) != 2:
+            continue
+        (ka, pa), (kb, pb) = point(*crossing[0]), point(*crossing[1])
+        if ka == kb:
+            continue  # the triangle only touches the plane at a vertex
+        where[ka], where[kb] = pa, pb
+        links.setdefault(ka, []).append(kb)
+        links.setdefault(kb, []).append(ka)
+    loops: list[Loop] = []
+    while links:
+        start = next(iter(links))
+        keys = [start]
+        prev, cur = start, links[start][0]
+        while cur != start:
+            keys.append(cur)
+            nxt = [k for k in links.get(cur, []) if k != prev]
+            if not nxt or len(keys) > len(links):
+                raise ValueError(f"a mesh's cut at z = {z} doesn't close in loops (is the mesh closed and manifold?)")
+            prev, cur = cur, nxt[0]
+        for k in keys:
+            links.pop(k, None)
+        loop = straightened(distinct([where[k] for k in keys]))
+        if len(loop) >= 3:
+            loops.append(loop)
+    return loops
+
+
+def straightened(loop: Loop) -> Loop:
+    """A loop without the points that stand in a straight line between their neighbours."""
+    out = list(loop)
+    k = 0
+    while len(out) > 3 and k < len(out):
+        a, b, c = out[k - 1], out[k], out[(k + 1) % len(out)]
+        span = math.dist(a, c)
+        if span > 0 and abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / span < 1e-9:
+            out.pop(k)
+        else:
+            k += 1
+    return out
+
+
+Shape = Rect | Circle | Poly | Path | Line | Plan | Side | Rod | Mesh
 
 
 @dataclass(frozen=True)
@@ -122,7 +227,8 @@ class Solid:
     """A prism: an outline in one plane, swept between two levels along the third axis. plane "xy":
     an outline in the section, swept across the keyboard from lo to hi (z); "xz": an outline in plan,
     swept up from lo to hi (y). plane "rod": a rod's cross-section (rod_loop), swept along its axis
-    from ends[0] to ends[1], with lo 0 and hi its length."""
+    from ends[0] to ends[1], with lo 0 and hi its length. plane "mesh": a mesh as it is (no loop, lo
+    and hi 0)."""
 
     plane: str  # "zy" too: an outline drawn from the side, (z, y), swept from lo back to hi (x)
     loop: Loop
@@ -130,6 +236,7 @@ class Solid:
     hi: float
     m: str
     ends: tuple[Vec3, Vec3] | None = None
+    mesh: Mesh | None = None
 
 
 def solids(shape: Shape, band: Band) -> list[Solid]:
@@ -140,6 +247,8 @@ def solids(shape: Shape, band: Band) -> list[Solid]:
         return [Solid("zy", distinct(list(shape.pts)), shape.x0, shape.x1, shape.m)]
     if isinstance(shape, Rod):
         return [rod_solid(shape)]
+    if isinstance(shape, Mesh):
+        return [Solid("mesh", [], 0.0, 0.0, shape.m, mesh=shape)]
     z0, z1 = shape.z or band
     return [Solid("xy", loop, z0, z1, shape.m) for loop in outlines(shape)]
 
@@ -227,8 +336,8 @@ def convex_hull(pts: list[Point]) -> Loop:
 
 def across(shape: Shape, z0: float, z1: float) -> Shape:
     """The shape, given its own band across the keyboard."""
-    if isinstance(shape, Plan | Side | Rod):
-        raise ValueError("a plan, side or rod shape has no band: it's drawn across the keyboard already")
+    if isinstance(shape, Plan | Side | Rod | Mesh):
+        raise ValueError("a plan, side, rod or mesh shape has no band: it's drawn across the keyboard already")
     return replace(shape, z=(z0, z1))
 
 
@@ -242,6 +351,8 @@ def slid(shape: Shape, dz: float) -> Shape:
             return replace(shape, pts=tuple((z + dz, y) for z, y in shape.pts))
         case Rod(a, b):
             return replace(shape, a=(a[0], a[1], a[2] + dz), b=(b[0], b[1], b[2] + dz))
+        case Mesh():
+            return shape.moved(lambda p: (p[0], p[1], p[2] + dz))
         case _ if shape.z is not None:
             return replace(shape, z=(shape.z[0] + dz, shape.z[1] + dz))
     return shape
@@ -282,12 +393,12 @@ def translated(shape: Shape, dx: float, dy: float = 0.0) -> Shape:
                 else:
                     out.append(t)
             return replace(shape, d=" ".join(out))
-        case Plan() | Side() | Rod():
+        case Plan() | Side() | Rod() | Mesh():
             return translated_3d(shape, dx, dy)
 
 
-def translated_3d(shape: Plan | Side | Rod, dx: float, dy: float) -> Shape:
-    """A plan, side or rod shape, moved in the section by (dx, dy)."""
+def translated_3d(shape: Plan | Side | Rod | Mesh, dx: float, dy: float) -> Shape:
+    """A plan, side, rod or mesh shape, moved in the section by (dx, dy)."""
     match shape:
         case Plan():
             return replace(shape, pts=tuple((x + dx, z) for x, z in shape.pts), y0=shape.y0 + dy, y1=shape.y1 + dy)
@@ -295,6 +406,8 @@ def translated_3d(shape: Plan | Side | Rod, dx: float, dy: float) -> Shape:
             return replace(shape, pts=tuple((z, y + dy) for z, y in shape.pts), x0=shape.x0 + dx, x1=shape.x1 + dx)
         case Rod(a, b):
             return replace(shape, a=(a[0] + dx, a[1] + dy, a[2]), b=(b[0] + dx, b[1] + dy, b[2]))
+        case Mesh():
+            return shape.moved(lambda p: (p[0] + dx, p[1] + dy, p[2]))
 
 
 def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
@@ -320,6 +433,8 @@ def rotated(shape: Shape, centre: Point, angle: float) -> Shape:
         case Rod(a, b):
             (ax, ay), (bx, by) = turn((a[0], a[1])), turn((b[0], b[1]))
             return replace(shape, a=(ax, ay, a[2]), b=(bx, by, b[2]))
+        case Mesh():
+            return shape.moved(lambda p: (*turn((p[0], p[1])), p[2]))
         case Path(d):
             out = []
             for t in TOKEN.findall(d):
@@ -364,12 +479,15 @@ def outlines(shape: Shape) -> list[Loop]:
             return [distinct(loop) for loop in path_loops(d)]
         case Line(pts, w):
             return [segment_loop(a, b, w) for a, b in pairwise(pts) if a != b]
-        case Plan() | Side() | Rod():
+        case Plan() | Side() | Rod() | Mesh():
             return cut_outlines(shape)
 
 
-def cut_outlines(shape: Plan | Side | Rod) -> list[Loop]:
-    """A plan, side or rod shape's outlines in the section: where middle C's plane cuts it."""
+def cut_outlines(shape: Plan | Side | Rod | Mesh) -> list[Loop]:
+    """A plan, side, rod or mesh shape's outlines in the section: where middle C's plane cuts it (a mesh's
+    hole through the cut is a loop of its own, inside its outline)."""
+    if isinstance(shape, Mesh):
+        return mesh_cut(shape)
     if isinstance(shape, Rod):
         cut = rod_cut(rod_solid(shape), 2, 0.0)
         return [cut] if cut else []

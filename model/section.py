@@ -268,6 +268,8 @@ def part_solids(part: Part, dy: float) -> list[Solid]:
                 out.append(Solid("xy", [(x, y + dy) for x, y in sol.loop], sol.lo, sol.hi, sol.m))
             elif sol.plane == "zy":
                 out.append(Solid("zy", [(z, y + dy) for z, y in sol.loop], sol.lo, sol.hi, sol.m))
+            elif sol.mesh is not None:
+                out.append(replace(sol, mesh=sol.mesh.moved(lambda v: (v[0], v[1] + dy, v[2]))))
             elif sol.ends is not None:  # a rod
                 (ax, ay, az), (bx, by, bz) = sol.ends
                 out.append(replace(sol, ends=((ax, ay + dy, az), (bx, by + dy, bz))))
