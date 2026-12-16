@@ -27,7 +27,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from model.shapes import Bevel, Mesh, Modifier, Subdivision
+from model.shapes import Bevel, Mesh, Modifier, SmoothByAngle, Subdivision
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".bake"  # git-ignored
@@ -66,6 +66,8 @@ MISSING: dict[str, Mesh] = {}
 def modifier_data(mod: Modifier) -> dict[str, Any]:
     if isinstance(mod, Bevel):
         return {"kind": "bevel", "width": mod.width, "segments": mod.segments, "profile": mod.profile}
+    if isinstance(mod, SmoothByAngle):
+        return {"kind": "smooth by angle", "angle": mod.angle}
     return {"kind": "subdivision", "levels": mod.levels}
 
 
@@ -74,19 +76,22 @@ def modifier_of(d: dict[str, Any]) -> Modifier:
         return Bevel(float(d["width"]), int(d["segments"]), float(d["profile"]))
     if d["kind"] == "subdivision":
         return Subdivision(int(d["levels"]))
+    if d["kind"] == "smooth by angle":
+        return SmoothByAngle(float(d["angle"]))
     raise ValueError(f"no modifier {d['kind']!r}")
 
 
 def cage_data(mesh: Mesh) -> dict[str, Any]:
     """What the bake needs of a cage, as JSON: what makes its applied mesh (not its material, fem or
-    shading, which the applied mesh takes from the cage)."""
+    shading, which the applied mesh takes from the cage; so a recipe's SmoothByAngle, shading alone, isn't
+    in it, and the bake doesn't apply it)."""
     return {
         "verts": [list(v) for v in mesh.verts],
         "faces": [list(f) for f in mesh.faces],
         "landmarks": [[name, list(idx)] for name, idx in mesh.landmarks],
         "bevels": [list(e) for e in mesh.bevels],
         "creases": [list(e) for e in mesh.creases],
-        "recipe": [modifier_data(m) for m in mesh.recipe],
+        "recipe": [modifier_data(m) for m in mesh.recipe if not isinstance(m, SmoothByAngle)],
     }
 
 

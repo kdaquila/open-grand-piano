@@ -5,7 +5,8 @@ owner's target's layout (2026-12-16, the object "Cylinder"): RING vertices round
 hole, the same loops on the flats, the top, the sides and the floors. Its recipe makes it final: a
 Subdivision at level 1, with every edge where two of its surfaces meet creased, so the round surfaces come
 out round and the flat ones flat; then a Bevel limited by weight, rounding each hole's bearing edges alone
-(where the bore meets the countersinks: the string bears there). The countersinks' rims, where they meet
+(where the bore meets the countersinks: the string bears there); then Smooth by Angle, shading only, so
+the round surfaces shade smooth and the flat ones' edges sharp. The countersinks' rims, where they meet
 the flats, stay creased and sharp, as the target's are.
 
 The head is the body with a notch milled out in front of it and behind it, leaving two flats square to the
@@ -33,7 +34,7 @@ from functools import lru_cache
 from itertools import pairwise
 
 from model.mesh import Builder, cross3, newell, unit
-from model.shapes import Bevel, Mesh, Point, Subdivision, Vec3
+from model.shapes import Bevel, Mesh, Point, SmoothByAngle, Subdivision, Vec3
 
 DIAMETER = 14.0  # mm: the turned body, head and collar (the owner's target, 2026-12-16)
 THICKNESS = 2.74  # mm: the head's flats apart, along the string (the owner's target)
@@ -50,6 +51,7 @@ COLLAR_STRIP = 5.0  # mm: the collar's strips at most this tall, so the FEM's 10
 SHANK_STRIPS = 4  # the shank's strips of quads down its length: fewer would make the FEM's triangles too thin
 LEVELS = 1  # the Subdivision's levels: 48 facets round the body, 16 round a hole
 SEGMENTS = 3  # the Bevel's segments in each round
+SMOOTH_ANGLE = 30.0  # degrees: Smooth by Angle's, Blender's default (shading only: the owner's review of #307)
 END_SQUARE = 0.5  # the shank's end: its grid a square this share of its radius each way from its middle
 TURN = math.pi / 4  # the turn each round makes: a 90° countersink meets the bore and its flat at 45°
 F8 = (
@@ -384,7 +386,8 @@ def body(
     b.mark("sides", [i for col in flat_sides for sd in (-1.0, 1.0) for i in col[sd]])
     b.mark("seat", seat_ring)
     b.mark("shank end", end_ring)
-    return b.mesh("brass", fem=True, recipe=(Subdivision(LEVELS), Bevel(offset(form.bearing), SEGMENTS)))
+    recipe = (Subdivision(LEVELS), Bevel(offset(form.bearing), SEGMENTS), SmoothByAngle(SMOOTH_ANGLE))
+    return b.mesh("brass", fem=True, recipe=recipe, smooth=True)
 
 
 @dataclass(frozen=True)

@@ -35,7 +35,7 @@ import kit
 from model import action, cages, lid, mechanism, pedals, section, shift, sostenuto, string_path
 from model import bake as model_bake
 from model.section import PARTS, SYSTEMS, anchor_offsets
-from model.shapes import Bevel, Solid, loop_area, mesh_cut, rod_rings
+from model.shapes import Bevel, Modifier, SmoothByAngle, Solid, loop_area, mesh_cut, rod_rings
 
 
 class Results:
@@ -121,6 +121,13 @@ def rods_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
         r.check(not missing, f"part {part.id}: {len(missing)} of its rods' {len(corners)} corners aren't drawn")
 
 
+def blender_kind(mod: Modifier) -> str:
+    """The Blender modifier type a recipe's modifier is drawn as (bake.add_modifiers)."""
+    if isinstance(mod, Bevel):
+        return "BEVEL"
+    return "NODES" if isinstance(mod, SmoothByAngle) else "SUBSURF"
+
+
 def meshes_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
     """Checks every mesh (shapes.Mesh) is drawn as the model gives it: its part's object holds its
     vertices in order (within 1e-6 mm, and Blender's 32-bit rounding where it's far from the object's
@@ -154,7 +161,7 @@ def meshes_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
                 found = [c for c, d in kids if isinstance(d, bpy.types.Mesh) and len(d.vertices) == len(cage.verts)
                          and len(d.polygons) == len(cage.faces)]  # fmt: skip
                 kinds = [m.type for m in found[0].modifiers] if found else []
-                want = ["BEVEL" if isinstance(m, Bevel) else "SUBSURF" for m in cage.recipe]
+                want = [blender_kind(m) for m in cage.recipe]
                 r.check(bool(found) and kinds == want, f"part {part.id}: its cage isn't drawn as a child with its "
                         f"recipe's modifiers ({kinds}, not {want})")  # fmt: skip
                 checked += 1
@@ -231,6 +238,7 @@ def samples_drawn(r: "Results") -> None:
             mods = [(m.type, getattr(m, "width", None), getattr(m, "segments", None), getattr(m, "levels", None))
                     for m in child.modifiers]  # fmt: skip
             want = [("BEVEL", m.width * kit.MM, m.segments, None) if isinstance(m, Bevel)
+                    else ("NODES", None, None, None) if isinstance(m, SmoothByAngle)
                     else ("SUBSURF", None, None, m.levels) for m in cage.recipe]  # fmt: skip
             same = len(mods) == len(want) and all(
                 a[0] == b[0]

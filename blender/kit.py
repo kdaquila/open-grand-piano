@@ -6,8 +6,8 @@ build and measurements (build, measure). This file turns those into a Blender sc
 runs it, either in the Blender window or headless.
 
 Deliberately plain Blender: every part is a mesh whose vertices are written out here. No Geometry
-Nodes, constraints or drivers, and modifiers only as a mesh's recipe says (bake.py), so the script
-alone says what each object is.
+Nodes of our own (Blender's Smooth by Angle only, where a recipe names it), constraints or drivers, and
+modifiers only as a mesh's recipe says (bake.py), so the script alone says what each object is.
 
 Axes: Blender's own, in metres: x across the keyboard (towards the treble), y away from the player
 (towards the tail), z up. A point of the model (x mm towards the tail, y mm up, z mm across the

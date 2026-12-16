@@ -11,7 +11,7 @@ import pytest
 from baking import baked
 
 from model import bake, cages, mesh_check
-from model.shapes import Bevel, Mesh, Subdivision, mesh_cut
+from model.shapes import Bevel, Mesh, SmoothByAngle, Subdivision, mesh_cut
 
 BOX, TUBE = cages.SAMPLES["box"], cages.SAMPLES["tube"]
 
@@ -29,6 +29,16 @@ def test_the_key_follows_what_makes_the_applied_mesh() -> None:
     assert bake.key(tube) != bake.key(replace(tube, creases=tube.creases[1:]))
     assert bake.key(box) != bake.key(replace(box, bevels=box.bevels[1:]))
     assert bake.key(box) != bake.key(box.moved(lambda p: (p[0] + 1.0, p[1], p[2])))
+
+
+def test_smooth_by_angle_is_shading_and_not_baked() -> None:
+    """It moves no vertex (checked in Blender 5.3): not in the cage's data, so not in its key."""
+    tube = bare(TUBE)
+    assert any(isinstance(m, SmoothByAngle) for m in tube.recipe)
+    assert all(m["kind"] != "smooth by angle" for m in bake.cage_data(tube)["recipe"])
+    plain = replace(tube, recipe=tuple(m for m in tube.recipe if not isinstance(m, SmoothByAngle)))
+    assert bake.key(plain) == bake.key(tube)
+    assert bake.modifier_of(bake.modifier_data(SmoothByAngle(45.0))) == SmoothByAngle(45.0)
 
 
 def test_a_cage_survives_its_data() -> None:

@@ -140,7 +140,16 @@ class Subdivision:
     levels: int
 
 
-Modifier = Bevel | Subdivision
+@dataclass(frozen=True)
+class SmoothByAngle:
+    """Blender's Smooth by Angle (the Geometry Nodes asset Shade Auto Smooth adds): shading only, each edge
+    drawn sharp where its faces meet at more than angle (degrees), smooth elsewhere. It moves no vertex, so
+    the bake leaves it out (model/bake.py's cage_data) and only the drawing has it."""
+
+    angle: float = 30.0
+
+
+Modifier = Bevel | Subdivision | SmoothByAngle
 Edge = tuple[int, int, float]  # an edge (its two vertices' indices, either order) and its weight, 0 to 1
 
 

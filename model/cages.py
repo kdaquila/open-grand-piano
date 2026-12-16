@@ -10,7 +10,7 @@ subdivision whatever parts have been converted.
 import math
 
 from model.mesh import Builder, cross3
-from model.shapes import Bevel, Mesh, Subdivision, Vec3
+from model.shapes import Bevel, Mesh, SmoothByAngle, Subdivision, Vec3
 
 
 def box_builder(lo: Vec3, hi: Vec3) -> tuple[Builder, list[int]]:
@@ -76,14 +76,14 @@ def sample_box() -> Mesh:
 
 def sample_tube() -> Mesh:
     """A tube 12 mm across with a 6 mm bore, 8 mm long, upright: an 8-quad ring made round by a
-    Subdivision at level 2, its four rims creased sharp; its bore's top rim a landmark, "bore top". The
-    FEM study's limits hold for it (fem)."""
+    Subdivision at level 2, its four rims creased sharp, then Smooth by Angle (shading only, drawn and not
+    baked); its bore's top rim a landmark, "bore top". The FEM study's limits hold for it (fem)."""
     b, rings = tube_builder((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 6.0, 3.0, 8.0, 8)
     for r in rings:
         for e in loop_edges(r):
             b.crease(*e)
     b.mark("bore top", rings[3])
-    return b.mesh("brass", fem=True, recipe=(Subdivision(2),), smooth=True)
+    return b.mesh("brass", fem=True, recipe=(Subdivision(2), SmoothByAngle()), smooth=True)
 
 
 SAMPLES: dict[str, Mesh] = {"box": sample_box(), "tube": sample_tube()}

@@ -32,8 +32,12 @@ if __name__ == "__main__":  # run by the gate's bake: the repository, for the mo
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from model import bake as model_bake
-from model.shapes import Bevel, Mesh, Subdivision, Vec3
+from model.shapes import Bevel, Mesh, SmoothByAngle, Subdivision, Vec3
 
+# Blender's Smooth by Angle: the node group Shade Auto Smooth adds, appended from the essentials asset file
+# that ships with Blender (checked in 5.3.0 headless, 2026-12-16), and its angle input's name.
+SMOOTH_BY_ANGLE = "Smooth by Angle"
+ESSENTIALS = ("assets", "nodes", "geometry_nodes_essentials.blend")
 PURE = 2e-6  # how near the circle a landmark's vertex stays (its 32-bit floats' rounding, well inside a mix's)
 Place = Callable[[Vec3], Vec3]
 
@@ -73,9 +77,43 @@ def mesh_data(mesh: Mesh, name: str, place: Place) -> bpy.types.Mesh:
     return me
 
 
-def add_modifiers(obj: bpy.types.Object, mesh: Mesh, scale: float) -> None:
-    """The cage's recipe as modifiers on obj, in order (scale: Blender's units in a millimetre)."""
+def smooth_by_angle_group() -> bpy.types.NodeTree:
+    """Blender's Smooth by Angle node group, appended once from its essentials asset file."""
+    group = bpy.data.node_groups.get(SMOOTH_BY_ANGLE)
+    if group is None:
+        utils: Any = bpy.utils  # the stubs lack utils.system_resource (bpy 5.3 has it)
+        path = os.path.join(utils.system_resource("DATAFILES"), *ESSENTIALS)
+        libraries: Any = bpy.data.libraries  # the stubs type load() as returning None: it's a context manager
+        with libraries.load(path, link=False) as (src, dst):
+            if SMOOTH_BY_ANGLE not in src.node_groups:
+                raise ValueError(f"no {SMOOTH_BY_ANGLE!r} node group in {path}")
+            dst.node_groups = [SMOOTH_BY_ANGLE]
+        group = bpy.data.node_groups[SMOOTH_BY_ANGLE]
+    return group
+
+
+def add_smooth_by_angle(obj: bpy.types.Object, name: str, angle: float) -> None:
+    """Smooth by Angle on obj, its angle (degrees) set through its input named Angle."""
+    mod = obj.modifiers.new(name, "NODES")
+    assert isinstance(mod, bpy.types.NodesModifier)
+    group = smooth_by_angle_group()
+    mod.node_group = group
+    interface: Any = group.interface  # its items are sockets (identifier, name, in_out); the stubs type the base
+    ids = [i.identifier for i in interface.items_tree if getattr(i, "in_out", "") == "INPUT" and i.name == "Angle"]
+    if len(ids) != 1:
+        raise ValueError(f"{SMOOTH_BY_ANGLE!r}: no one Angle input ({ids})")
+    props: Any = mod.properties  # 5.3's inputs, by socket identifier: the stubs don't type them
+    getattr(props.inputs, ids[0]).value = math.radians(angle)
+
+
+def add_modifiers(obj: bpy.types.Object, mesh: Mesh, scale: float, shading: bool = True) -> None:
+    """The cage's recipe as modifiers on obj, in order (scale: Blender's units in a millimetre); without
+    shading, its SmoothByAngle left out (it moves no vertex: the bake's way)."""
     for k, mod in enumerate(mesh.recipe):
+        if isinstance(mod, SmoothByAngle):
+            if shading:
+                add_smooth_by_angle(obj, f"{k + 1} Smooth by Angle", mod.angle)
+            continue
         if isinstance(mod, Bevel):
             bevel = obj.modifiers.new(f"{k + 1} Bevel", "BEVEL")
             assert isinstance(bevel, bpy.types.BevelModifier)
@@ -95,10 +133,10 @@ def add_modifiers(obj: bpy.types.Object, mesh: Mesh, scale: float) -> None:
             sub.use_limit_surface = True
 
 
-def cage_object(mesh: Mesh, name: str, place: Place, scale: float) -> bpy.types.Object:
-    """The cage as an object (not linked to a collection) with its modifiers."""
+def cage_object(mesh: Mesh, name: str, place: Place, scale: float, shading: bool = True) -> bpy.types.Object:
+    """The cage as an object (not linked to a collection) with its modifiers (shading: add_modifiers)."""
     obj = bpy.data.objects.new(name, mesh_data(mesh, name, place))
-    add_modifiers(obj, mesh, scale)
+    add_modifiers(obj, mesh, scale, shading)
     return obj
 
 
@@ -163,7 +201,7 @@ def apply(mesh: Mesh) -> Mesh:
     def unplace(v: Vec3) -> Vec3:
         return (v[0] + mid[0], v[1] + mid[1], v[2] + mid[2])
 
-    obj = cage_object(mesh, "bake", place, 1.0)
+    obj = cage_object(mesh, "bake", place, 1.0, shading=False)
     scene = bpy.context.scene
     assert scene is not None
     scene.collection.objects.link(obj)
