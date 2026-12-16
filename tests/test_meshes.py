@@ -163,3 +163,10 @@ def test_a_cut_groups_its_loops_into_outlines_and_holes() -> None:
     # The agraffe's cut through its middle hole: the head above the bore apart from the rest.
     agraffe = string_path.agraffe_body(string_path.defaults(), string_path.AGRAFFE_X)
     assert [len(g) for g in nested(mesh_cut(agraffe))] == [1, 1]
+
+
+def test_a_loop_counted_inside_no_outline_is_filled_on_its_own() -> None:
+    # Two loops each starting inside the other (as a bad cut could give): both odd, no outline to hold them.
+    a = [(0.5, 1.0), (-2.0, -2.0), (2.0, -2.0)]
+    b = [(0.0, -1.0), (2.0, 3.0), (-2.0, 3.0)]
+    assert sorted(len(g) for g in nested([a, b])) == [1, 1]

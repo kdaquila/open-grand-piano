@@ -610,5 +610,7 @@ def nested(loops: Sequence[Loop]) -> list[list[Loop]]:
     for i, d in enumerate(depth):
         if d % 2:
             outer = [j for j in groups if depth[j] == d - 1 and inside(loops[i][0], loops[j])]
-            groups[outer[0]].append(loops[i])
+            # A loop touching another (its first point on the other's edge) can count wrongly: fill it
+            # as an outline of its own rather than fail.
+            groups.setdefault(outer[0] if outer else i, []).append(loops[i])
     return list(groups.values())

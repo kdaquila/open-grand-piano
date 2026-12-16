@@ -99,7 +99,7 @@ PARAMS: list[Param] = [
         "FEM's triangles",
     ),
     Param(
-        "agraffeSeatRound", "Agraffe: where its head meets its collar, rounded", 0.5, 0.25, 0.7, "mm", "designed",
+        "agraffeSeatRound", "Agraffe: where its flats meet their floor, rounded", 0.5, 0.25, 0.7, "mm", "designed",
         "design", "a concave round along each flat's foot, where the notch's floor (the collar's top) meets "
         "it, so the head has no sharp inside corner, as a milling cutter's corner leaves it",
     ),

@@ -25,7 +25,7 @@ the collar's rim on the plate; and "shank end", the shank's end in the plate.
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import lru_cache
 from itertools import pairwise
 
 from model.mesh import FILLET_STEPS, Builder, arc_steps, cross3, filled, flat_triangles, improved, unit, zipped
@@ -93,7 +93,9 @@ class Form:
     rise: float = 1.1  # the arched top's crown above its ends, across the head (the owner's target)
 
 
-@cache  # validate and the overlap check build it at every parameter's ends; most leave it as it is
+# validate and the overlap check build it at every parameter's ends, most leaving it as it is; bounded, so
+# a session in Blender dragging a slider doesn't keep every body it drew.
+@lru_cache(maxsize=128)
 def body(
     x: float,
     plate_y: float,
