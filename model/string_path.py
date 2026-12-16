@@ -82,32 +82,30 @@ PARAMS: list[Param] = [
         "the restringing target, 4-6 mm: its middle",
     ),
     Param(
-        "agraffeHeight", "String above the plate at the agraffe", 7, 5, 12, "mm", "designed",
-        f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo)",
-        "the owner's choice: the agraffe seats on its collar, which puts the hole's top 6.5-7.5 mm up",
+        "agraffeHeight", "String above the plate at the agraffe", 8, 5, 12, "mm", "designed",
+        f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo); the owner (2026-12-16)",
+        "the owner's choice: the agraffe seats on its collar, which first put the hole's top 6.5-7.5 mm up; "
+        "raised 1 mm (the owner, 2026-12-16) for the target's holes, 3.9 mm above the notches' floors",
     ),
     Param(
-        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.1, 0.5, "mm", "designed",
-        "design", "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut "
-        "the wire; no source gives a radius. Up to 0.5 mm, inside the 90° countersink's 0.42 mm slant",
+        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.15, 0.5, "mm", "designed",
+        "design; the owner's target (2026-12-16) for where it's rounded",
+        "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut the wire; "
+        "no source gives a radius. From 0.15 mm (a smaller round's facets would be slivers against the bore's "
+        "16, for the FEM's triangles) to 0.5 (it and the rim's round stay inside the countersink's slant)",
     ),
     Param(
-        "agraffeEdgeRound", "Agraffe: where its flats meet its top, rounded", 0.5, 0.4, 0.75, "mm", "designed",
-        "design; the owner's target (2026-12-14) for where it's rounded",
-        "a convex round along each flat's top, onto the arch. From 0.4 mm (a smaller round's fine facets "
-        "would make slivers against the holes' cells) to 0.75 (the flats keep room round the cells), for the "
+        "agraffeRimRound", "Agraffe: its countersinks' rims, rounded", 0.3, 0.25, 0.4, "mm", "designed",
+        "design; the owner's target (2026-12-16) for where it's rounded",
+        "where each countersink meets its flat, eased as a deburred edge. From 0.25 mm (a smaller round's "
+        "facets would be slivers) to 0.4 (its rim keeps room inside the hole's cell on the flat), for the "
         "FEM's triangles",
     ),
     Param(
-        "agraffeSeatRound", "Agraffe: where its flats meet their floor, rounded", 0.5, 0.25, 0.7, "mm", "designed",
-        "design", "a concave round along each flat's foot, where the notch's floor (the collar's top) meets "
-        "it, so the head has no sharp inside corner, as a milling cutter's corner leaves it",
-    ),
-    Param(
-        "agraffeArchRise", "Agraffe: its arched top's rise", 1.1, 0.6, 1.5, "mm", "designed",
-        "the owner's target (2026-12-14): its crown 1.1 mm above its ends",
-        "the crown above where the top meets the sides, across the head; a cylinder's arc along the string. Up "
-        "to 1.5 mm the top's round stays clear of the holes' cells",
+        "agraffeArchRise", "Agraffe: its arched top's rise", 0.65, 0.4, 0.9, "mm", "designed",
+        "the owner's target (2026-12-16): its crown 0.65 mm above the flats' tops",
+        "the crown above where the top meets the flats, along the string; a cylinder's arc across the "
+        "keyboard. Up to 0.9 mm: a steeper arch's last facets make slivers on the sides, for the FEM's triangles",
     ),
     Param(
         "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 20, 70, "mm", "designed",
@@ -115,10 +113,11 @@ PARAMS: list[Param] = [
         "under the understring felt, between the agraffe and the tuning pin, where Igrec places it",
     ),
     Param(
-        "counterBearingHeight", "String above the plate at the counter-bearing", 7, 5, 15, "mm", "designed",
+        "counterBearingHeight", "String above the plate at the counter-bearing", 8, 5, 15, "mm", "designed",
         f"{PIO}, pp. 439, 452",
         "level with the agraffe's hole and above the coil: the wire climbs to it from the pin (as Igrec "
-        "describes), then bears on the hole's top; above about 8 mm it would bear on the bottom",
+        "describes), then bears on the hole's top; about 1 mm above the agraffe's height it would bear on the "
+        "bottom. Raised with the agraffe (2026-12-16), so the wire's turn there stays about 1.5°",
     ),
     Param("feltFrom", "Understring felt, from", 15, 5, 35, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
@@ -977,13 +976,14 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "63",
                 (agraffe_body(v, xA),),
                 f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo); the owner's "
-                "target (2026-12-14)",
-                "One turned brass body, 12 mm across (the owner's form): its collar seated on the plate, its 1/4 in "
-                "shank screwed into it, and its head milled from it, two flats 4 mm apart with the cylinder for "
-                "sides and an arched top, 7.3 mm high, after the owner's target. Three holes 3.0 mm apart (the "
-                "Steinway D poster and the owner's photo); each string bears on its hole's top; the hole's size, "
-                "its countersinks and every round are designs (the agraffe... sliders), its axis halves the "
-                "wire's turn in the section and in plan.",
+                "target (2026-12-16)",
+                "One turned brass body, 14 mm across (the owner's form and target): its collar seated on the "
+                "plate, its 1/4 in shank screwed 15 mm into it, and its head milled from it, two flats 2.74 mm "
+                "apart with the cylinder for sides and a top arched along the string, 8 mm high, after the "
+                "owner's target. Three holes 3.0 mm apart (the Steinway D poster and the owner's photo), 3.9 mm "
+                "above the collar; each string bears on its hole's top; the hole's size, its countersinks and "
+                "every round are designs (the agraffe... sliders), its axis halves the wire's turn in the "
+                "section and in plan.",
             ),
             "64": like(
                 "64",
@@ -1061,7 +1061,7 @@ def agraffe_measured(v: dict[str, float]) -> agraffe.Measured:
 
 def agraffe_form(v: dict[str, float]) -> agraffe.Form:
     """The agraffe's rounds and arch, from their sliders."""
-    return agraffe.Form(v["agraffeBearingRound"], v["agraffeEdgeRound"], v["agraffeSeatRound"], v["agraffeArchRise"])
+    return agraffe.Form(v["agraffeBearingRound"], v["agraffeRimRound"], v["agraffeArchRise"])
 
 
 def agraffe_body(v: dict[str, float], x: float) -> Mesh:

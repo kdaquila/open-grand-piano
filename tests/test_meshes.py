@@ -97,7 +97,17 @@ def test_the_agraffe_comes_from_the_model() -> None:
     head = next(s for s in part.shapes if isinstance(s, Mesh) and s.fem)
     assert mesh_check.problems(head) == ()
     for k in range(3):
-        for name in ("bore front", "bore rear", "mouth front", "mouth rear", "bearing", "edge front", "edge rear"):
+        for name in (
+            "bore front",
+            "bore rear",
+            "mouth front",
+            "mouth rear",
+            "bearing",
+            "edge front",
+            "edge rear",
+            "rim front",
+            "rim rear",
+        ):
             assert head.landmark(f"{k} {name}")
     sides = head.landmark("sides")  # the flats' edges: a chord of the turned body
     flats = 2 * math.sqrt((agraffe.DIAMETER / 2) ** 2 - (agraffe.THICKNESS / 2) ** 2)
@@ -114,8 +124,8 @@ def test_the_agraffe_comes_from_the_model() -> None:
 
 @pytest.mark.parametrize(
     "key",
-    ["counterBearingHeight", "agraffeHeight", "wireDiameter", "agraffeBearingRound", "agraffeEdgeRound",
-     "agraffeSeatRound", "agraffeArchRise"],
+    ["counterBearingHeight", "agraffeHeight", "wireDiameter", "agraffeBearingRound", "agraffeRimRound",
+     "agraffeArchRise"],
 )  # fmt: skip
 def test_the_agraffe_passes_at_the_ends(key: str) -> None:
     prm = next(p for p in string_path.PARAMS if p.key == key)
