@@ -166,6 +166,8 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
                                collections[part.system], cap)  # fmt: skip
         for key, value in facts.items():
             obj[key] = value
+        for child in obj.children:  # its meshes' cages, with their modifiers (kit.cage_child)
+            child["cage_of"], child["part_system"] = part.id, facts["part_system"]
         objects[part.id] = obj
         if part.parent:
             # Fixed to its parent (the hammer's head and felt to its shank), staying where it's drawn.

@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from model import agraffe, frame, soundboard
+from model import agraffe, bake, frame, soundboard
 from model.agraffe import AGRAFFE_HOLE, HOLE_UP
 from model.placement import NOTE_SHARE, ONE_NOTE
 from model.section_types import Part
@@ -1032,16 +1032,21 @@ def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
     return rows
 
 
-def agraffe_measured(v: dict[str, float]) -> agraffe.Measured:
-    """What part 63's head measures from its landmarks (agraffe.measure), its wires the strings' paths."""
+def agraffe_measured(v: dict[str, float]) -> agraffe.Measured | None:
+    """What part 63's head measures from its landmarks on its applied mesh (agraffe.measure, model/bake.py),
+    its wires the strings' paths; None if there's no applied mesh to measure (the bake was skipped)."""
     g, paths = geometry(v), strings_3d(v)
     head = agraffe.head(AGRAFFE_X, g.hole_y, g.hole_slope, tuple(hole_in_plan(path) for path in paths), g.turn >= 0)
-    return agraffe.measure(head, [path[1:] for path in paths], g.r)
+    applied = bake.surface(head)
+    return agraffe.measure(applied, [path[1:] for path in paths], g.r) if applied is not None else None
 
 
 def agraffe_mesh_rows(v: dict[str, float]) -> list[list[object]]:
-    """The agraffe head's measurements, as report rows."""
+    """The agraffe head's measurements, as report rows (not a number where it can't be measured)."""
     m = agraffe_measured(v)
+    if m is None:
+        nan = math.nan
+        m = agraffe.Measured((nan,), (nan, nan), (nan,), (nan,), (nan, nan))
     return [
         ["Agraffe: its holes apart, at its line (smallest)", min(m.spacing), "mm"],
         ["Agraffe: its holes' axes in the section, measured (up towards the tail; middle hole)", m.slope[1], "°"],

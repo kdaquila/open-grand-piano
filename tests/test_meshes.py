@@ -103,6 +103,7 @@ def test_the_agraffe_head_comes_from_the_model() -> None:
     assert math.isclose(max(p[2] for p in seat) - min(p[2] for p in seat), agraffe.HEAD_ACROSS)
     v = string_path.defaults()
     m = string_path.agraffe_measured(v)
+    assert m is not None
     assert all(math.isclose(d, string_path.AGRAFFE_SPACING) for d in m.spacing)
     assert all(abs(b) < 0.01 for b in m.bearing)
 

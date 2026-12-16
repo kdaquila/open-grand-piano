@@ -3,7 +3,7 @@
     uv run piano <model> [file.blend] [options]   open a model in Blender (see blender/main.py)
     uv run piano <model> --selftest               test it and its Piano tab in Blender, headless
     uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
-                                                  tests, the model's data
+                                                  the bake (Blender, headless), tests, the model's data
     uv run piano format                           reformat the Python with ruff
 
 A model opens in the Blender window, built by its script. With a .blend file, that file opens as it
@@ -12,8 +12,10 @@ instead. Paths are relative to the folder the command was run from.
 
 Blender is found through the BLENDER environment variable (the path to blender.exe), or as the
 newest "Blender x.y" folder under Program Files\\Blender Foundation; the drawing needs 5.3 or newer.
+BLENDER=off hides it: `piano check` then skips its baked checks, loudly (never a pass).
 """
 
+import json
 import os
 import re
 import subprocess
@@ -36,6 +38,8 @@ class Failed(Exception):
 
 def find_blender() -> Path:
     from_env = os.environ.get("BLENDER")
+    if from_env and from_env.lower() == "off":
+        raise Failed("BLENDER=off hides Blender.")
     if from_env:
         path = Path(from_env)
         if not path.exists():
@@ -151,18 +155,44 @@ def stage(name: str, args: Sequence[str]) -> None:
     timed(name, body)
 
 
+def bake_args() -> list[str]:
+    """The bake's stage (model/bake.py): with Blender, or skipped, saying why, if there's none."""
+    try:
+        return ["model.bake", "--blender", str(find_blender())]
+    except Failed as e:
+        return ["model.bake", "--skip", str(e)]
+
+
+def bake_summary() -> None:
+    """Says whether the baked checks ran: a skip is never a plain pass."""
+    try:
+        state = json.loads((ROOT / ".bake" / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {"blender": None, "why": "no bake ran"}
+    if state["blender"]:
+        print(f"\nbaked checks: ran (Blender {state['blender']})", flush=True)
+        return
+    bar = "!" * 100
+    print(f"\n{bar}\nbaked checks: SKIPPED ({state['why']})", flush=True)
+    print("The applied meshes weren't checked, measured or cut: the gate has NOT passed for the meshes.", flush=True)
+    print(f"Install Blender 5.3 or set BLENDER to its path.\n{bar}", flush=True)
+
+
 def check() -> None:
-    """The quality gate, without Blender: formatting (checked, never changed), lint, types against
-    the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
+    """The quality gate: formatting (checked, never changed), lint, types against the stubs of
+    Blender's API, the rules and skills (their links and paths:, rules_check.py), the bake (every
+    mesh's modifiers applied in headless Blender, model/bake.py; skipped loudly without Blender), the
     tests (tests/), then the model's own data (model/validate.py) and that no two of its parts
     overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
     stage("Rules and skills", ["grandpiano.rules_check"])
+    stage("Bake (Blender, headless)", bake_args())
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("Overlaps", ["model.overlaps"])
+    bake_summary()
 
 
 def usage() -> str:

@@ -6,7 +6,9 @@ for the meshes and their common volume, trimesh (with scipy's convex hull) for t
 A solid drawn in the section ("xy") is its outline extruded across the keyboard, one drawn in plan
 ("xz") its outline extruded up between its heights, one drawn from the side ("zy") its outline extruded
 back between its depths; a rod is the convex hull of its two end rings (rod_rings), its 8-sided tube; a
-mesh (shapes.Mesh) is its own triangles, the fans of its faces, as Blender and the FEM study take them.
+mesh (shapes.Mesh) is its applied mesh's triangles (model/bake.py), as Blender and the FEM study take them
+(its cage's, where it has no recipe and the bake was skipped; one with a recipe and no applied mesh is
+left out, noted in SKIPPED, and the gate says its baked checks were skipped).
 Each is built once per shape and place, and checked as it's built: closed and manifold (manifold3d
 won't make it otherwise), wound outwards, and as big as its outline times its length.
 """
@@ -18,8 +20,9 @@ from manifold3d import CrossSection, Error, Manifold, Mesh64, OpType
 from scipy.spatial import QhullError
 from trimesh.bounds import oriented_bounds
 
+from model import bake
 from model.mesh_check import volume
-from model.shapes import Solid, loop_area, rod_rings, triangles
+from model.shapes import Mesh, Solid, loop_area, rod_rings, triangles
 
 VOLUME_EPS = 0.01  # mm³: solids sharing less than this (a 0.1 mm square, 1 mm thick) touch
 EPS = 1e-6  # mm: boxes closer than this touch
@@ -30,6 +33,28 @@ Key = tuple[str, tuple[tuple[float, float], ...], float, float, object, str, obj
 
 class MeshError(ValueError):
     """A solid that doesn't make a closed, outward-wound mesh of its own size."""
+
+
+# The meshes left out of the overlap check: a recipe, and no applied mesh (the bake was skipped).
+SKIPPED: set[int] = set()
+
+
+def surface(s: Solid) -> Mesh | None:
+    """A mesh solid's surface: its applied mesh (model/bake.py)."""
+    if s.mesh is None:
+        return None
+    got = bake.surface(s.mesh)
+    if got is None and not bake.skipped():
+        raise MeshError(f"a mesh ({s.mesh.m}) at {s.mesh.verts[0]} has no applied mesh: the bake missed it")
+    return got
+
+
+def checked(s: Solid) -> bool:
+    """Whether a solid takes part in the overlap check: all do but a mesh with no applied mesh to check."""
+    if s.mesh is not None and surface(s) is None:
+        SKIPPED.add(id(s.mesh))
+        return False
+    return True
 
 
 def placed(plane: str, lo: float) -> list[list[float]]:
@@ -52,8 +77,8 @@ def key(s: Solid) -> Key:
 def expected_volume(s: Solid) -> float:
     """The solid's volume from its outline: its area times its length (a rod's too, its tube being straight);
     a mesh's from its own triangles."""
-    if s.mesh is not None:
-        return volume(s.mesh)
+    if (m := surface(s)) is not None:
+        return volume(m)
     return abs(loop_area(s.loop)) * (s.hi - s.lo)
 
 
@@ -62,9 +87,9 @@ def built(s: Solid) -> Manifold:
     if s.plane == "rod":
         ra, rb = rod_rings(s)
         m = Manifold.hull_points(np.array(ra + rb, dtype=float))
-    elif s.plane == "mesh" and s.mesh is not None:
-        m = Manifold(Mesh64(vert_properties=np.array(s.mesh.verts, dtype=float),
-                            tri_verts=np.array(triangles(s.mesh), dtype=np.uint64)))  # fmt: skip
+    elif s.plane == "mesh" and (mesh := surface(s)) is not None:
+        m = Manifold(Mesh64(vert_properties=np.array(mesh.verts, dtype=float),
+                            tri_verts=np.array(triangles(mesh), dtype=np.uint64)))  # fmt: skip
     elif s.plane in ("xy", "xz", "zy"):
         loop = s.loop if loop_area(s.loop) > 0 else s.loop[::-1]  # anticlockwise, or it extrudes to nothing
         m = CrossSection([loop]).extrude(s.hi - s.lo).transform(placed(s.plane, s.lo))

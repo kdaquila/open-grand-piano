@@ -27,3 +27,6 @@ CLAUDE.local.md
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# The bake's cache: applied meshes from Blender (model/bake.py)
+.bake/

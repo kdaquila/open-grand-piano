@@ -11,14 +11,16 @@ side, looking along x from the front, in z and y, and swept from front to back: 
 across the keyboard (the soft pedal's shift lever). The outline of either in the section is where
 middle C's plane cuts it. A Rod runs straight between two points in 3D, a string that fans sideways
 as it falls, say; its outline in the section is where middle C's plane cuts it too. A Mesh is a closed
-surface in 3D given vertex by vertex and face by face (model/mesh.py builds them); the way forward for
-every part (.claude/rules/model.md's meshing standard), its outline in the section is again its cut.
+cage in 3D given vertex by vertex and face by face, with the modifiers that make its final form, its
+applied mesh (model/mesh.py and model/cages.py build them, model/bake.py applies them); the way forward
+for every part (.claude/rules/model.md's meshing standard), its outline in the section is its applied
+mesh's cut.
 """
 
 import math
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
 Point = tuple[float, float]
@@ -120,19 +122,54 @@ PLANAR = 1e-4  # mm: how far a mesh face's corner may stand off its plane
 
 
 @dataclass(frozen=True)
+class Bevel:
+    """A Bevel modifier, limited to the edges with a bevel weight (Mesh.bevels): each such edge rounded
+    over its weight times width (mm) a side, in segments segments, its profile's shape profile (0.5 a
+    round, Blender's default)."""
+
+    width: float
+    segments: int
+    profile: float = 0.5
+
+
+@dataclass(frozen=True)
+class Subdivision:
+    """A Subdivision Surface modifier (Catmull-Clark) at levels, its edges' creases (Mesh.creases) kept
+    sharp in proportion to their weight."""
+
+    levels: int
+
+
+Modifier = Bevel | Subdivision
+Edge = tuple[int, int, float]  # an edge (its two vertices' indices, either order) and its weight, 0 to 1
+
+
+@dataclass(frozen=True)
 class Mesh:
-    """A closed mesh in 3D, in the section's axes (mm): its vertices, and its faces as vertex indices
-    wound anticlockwise seen from outside. A face may have three corners or more, but it's flat (within
-    PLANAR) and convex, and its triangles are a fan from its first corner (fan): the same in Blender, the
-    checks and the FEM's data. landmarks name the vertices that matter (a hole's bore ring, its bearing
-    line), each a tuple of indices in order; the rest is shape only. fem marks a mesh the FEM study
-    meshes, which is held to well-shaped triangles too (model/mesh_check.py)."""
+    """A mesh in 3D, in the section's axes (mm). It's a cage (.claude/rules/model.md's meshing standard):
+    its vertices, and its faces as vertex indices wound anticlockwise seen from outside, quads by
+    preference; closed, but its faces needn't be flat. Its recipe, the modifiers Blender applies to it in
+    order, makes its final form, the applied mesh, with its edges' bevel weights (bevels) and creases
+    (creases). The bake (model/bake.py) applies it in Blender; the applied mesh is what's checked,
+    measured, cut for the section and handed on, its faces triangles (model/mesh_check.py). With no
+    recipe the applied mesh is the cage itself, triangulated. smooth: shade it smooth in Blender.
+
+    landmarks name the vertices that matter (a hole's bore ring, its bearing line), each a tuple of
+    indices in order; the rest is shape only. They're carried through the bake (a landmark's vertex on an
+    edge a Bevel rounds is lost, and the bake says so). fem marks a mesh the FEM study meshes, held to
+    well-shaped triangles too. applied: the applied mesh, once the bake has it (bake.attach); moving the
+    cage moves it too."""
 
     verts: tuple[Vec3, ...]
     faces: tuple[tuple[int, ...], ...]
     m: str
     landmarks: tuple[tuple[str, tuple[int, ...]], ...] = ()
     fem: bool = False
+    recipe: tuple[Modifier, ...] = ()
+    bevels: tuple[Edge, ...] = ()
+    creases: tuple[Edge, ...] = ()
+    smooth: bool = False
+    applied: "Mesh | None" = field(default=None, compare=False, repr=False)
 
     def landmark(self, name: str) -> list[Vec3]:
         """A landmark's vertices, in order."""
@@ -142,8 +179,10 @@ class Mesh:
         raise KeyError(f"no landmark {name!r}")
 
     def moved(self, f: Callable[[Vec3], Vec3]) -> "Mesh":
-        """The mesh with every vertex moved by f (a rigid move keeps its faces flat and convex)."""
-        return replace(self, verts=tuple(f(v) for v in self.verts))
+        """The mesh with every vertex moved by f, its applied mesh too (a rigid move keeps them as they
+        were)."""
+        applied = self.applied.moved(f) if self.applied is not None else None
+        return replace(self, verts=tuple(f(v) for v in self.verts), applied=applied)
 
 
 def fan(face: Sequence[int]) -> list[tuple[int, int, int]]:
@@ -206,13 +245,14 @@ def mesh_cut(mesh: Mesh, z: float = 0.0) -> list[Loop]:
 
 
 def straightened(loop: Loop) -> Loop:
-    """A loop without the points that stand in a straight line between their neighbours."""
+    """A loop without the points that stand in a straight line between their neighbours (within PLANAR:
+    an applied mesh comes back from Blender in 32-bit floats, its straight lines no straighter)."""
     out = list(loop)
     k = 0
     while len(out) > 3 and k < len(out):
         a, b, c = out[k - 1], out[k], out[(k + 1) % len(out)]
         span = math.dist(a, c)
-        if span > 0 and abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / span < 1e-9:
+        if span > 0 and abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / span < PLANAR:
             out.pop(k)
         else:
             k += 1
@@ -483,11 +523,20 @@ def outlines(shape: Shape) -> list[Loop]:
             return cut_outlines(shape)
 
 
+class NotBaked(ValueError):
+    """A mesh with a recipe whose applied mesh can't be had: the bake was skipped (model/bake.py)."""
+
+
 def cut_outlines(shape: Plan | Side | Rod | Mesh) -> list[Loop]:
     """A plan, side, rod or mesh shape's outlines in the section: where middle C's plane cuts it (a mesh's
-    hole through the cut is a loop of its own, inside its outline)."""
+    applied mesh, model/bake.py; its hole through the cut is a loop of its own, inside its outline)."""
     if isinstance(shape, Mesh):
-        return mesh_cut(shape)
+        from model import bake  # bake builds on this module
+
+        applied = bake.surface(shape)
+        if applied is None:
+            raise NotBaked("a mesh with modifiers, not baked: its cut can't be had")
+        return mesh_cut(applied)
     if isinstance(shape, Rod):
         cut = rod_cut(rod_solid(shape), 2, 0.0)
         return [cut] if cut else []

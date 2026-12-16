@@ -5,8 +5,9 @@ A drawing (section.py) is a module with its parameters (SCHEMA), its cameras (CA
 build and measurements (build, measure). This file turns those into a Blender scene, and main.py
 runs it, either in the Blender window or headless.
 
-Deliberately plain Blender: every part is a mesh whose vertices are written out here. No
-modifiers, Geometry Nodes, constraints or drivers, so the script alone says what each object is.
+Deliberately plain Blender: every part is a mesh whose vertices are written out here. No Geometry
+Nodes, constraints or drivers, and modifiers only as a mesh's recipe says (bake.py), so the script
+alone says what each object is.
 
 Axes: Blender's own, in metres: x across the keyboard (towards the treble), y away from the player
 (towards the tail), z up. A point of the model (x mm towards the tail, y mm up, z mm across the
@@ -27,8 +28,12 @@ from bpy.app.handlers import persistent
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
+import bake
+from model.bake import surface
 from model.materials import MATERIALS
-from model.shapes import Solid, mesh_cut, plan_cut, rod_cut, rod_rings, side_cut
+from model.shapes import Mesh, Solid, mesh_cut, plan_cut, rod_cut, rod_rings, side_cut
+
+bake.install()  # the model's applied meshes, made here by Blender itself
 
 Vec3 = tuple[float, float, float]
 Colour = tuple[float, float, float, float]
@@ -227,7 +232,9 @@ def solid_object(
     """Writes out a part's solids (prisms, model/shapes.py) as one object, its origin in the middle of
     its bounding box, its faces facing out. With cap (z, mm), each solid that crosses that plane gets a
     face there too, inside it: the section views, clipped just beyond it, see it as the part's cut
-    (sealed inside the solid, it never shows in 3D)."""
+    (sealed inside the solid, it never shows in 3D). A mesh with a recipe is a child object of its own
+    (cage_child), its cage with its modifiers, as one object can't subdivide one solid alone; its cut,
+    from its applied mesh, is the part's object's."""
     verts: list[Vec3] = []
     faces: list[list[int]] = []
     slots: list[str] = []
@@ -241,8 +248,10 @@ def solid_object(
         if sol.m not in slots:
             slots.append(sol.m)
         indices.extend([slots.index(sol.m)] * len(new))
-    lo = Vector(tuple(min(v[k] for v in verts) for k in range(3)))
-    hi = Vector(tuple(max(v[k] for v in verts) for k in range(3)))
+    cages = [sol.mesh for sol in solids if sol.mesh is not None and sol.mesh.recipe]
+    pts = verts or [at3(*v) for c in cages for v in c.verts]
+    lo = Vector(tuple(min(v[k] for v in pts) for k in range(3)))
+    hi = Vector(tuple(max(v[k] for v in pts) for k in range(3)))
     centre = (lo + hi) / 2
     me = bpy.data.meshes.new(name)
     me.from_pydata([(v[0] - centre.x, v[1] - centre.y, v[2] - centre.z) for v in verts], [], faces)
@@ -262,17 +271,46 @@ def solid_object(
     obj = bpy.data.objects.new(name, me)
     collection.objects.link(obj)
     obj.location = centre
+    for k, cage in enumerate(cages):
+        cage_child(obj, cage, f"{name} · cage {k + 1}", mats[cage.m], collection, (centre.x, centre.y, centre.z))
+    return obj
+
+
+def cage_child(
+    parent: bpy.types.Object,
+    cage: Mesh,
+    name: str,
+    mat: bpy.types.Material,
+    collection: bpy.types.Collection,
+    origin: Vec3,
+) -> bpy.types.Object:
+    """A mesh's cage as an object with its recipe's modifiers (bake.py), live in the viewport, fixed to its
+    part's object (whose origin is at origin, Blender's metres)."""
+
+    def place(v: Vec3) -> Vec3:
+        p = at3(*v)
+        return (p[0] - origin[0], p[1] - origin[1], p[2] - origin[2])
+
+    obj = bake.cage_object(cage, name, place, MM)
+    me = obj.data
+    assert isinstance(me, bpy.types.Mesh)
+    me.materials.append(mat)
+    collection.objects.link(obj)
+    obj.parent = parent  # its vertices are about the parent's origin, so it sits where it's drawn
     return obj
 
 
 def solid_block(sol: Solid, cap: float | None = None) -> tuple[list[Vec3], list[list[int]]]:
     """A solid's vertices (Blender's metres) and faces, its own indices from 0: a prism's or rod's two
-    ends and sides; a mesh's vertices and faces as the model gives them, in order. With cap (z, mm), its
-    cut there too (cap_faces), after them."""
+    ends and sides; a mesh's vertices and faces as the model gives them, in order (none for a mesh with a
+    recipe, drawn as an object of its own: cage_child). With cap (z, mm), its cut there too (cap_faces),
+    after them."""
     verts: list[Vec3] = []
-    if sol.mesh is not None:  # a mesh, as given: no modifiers, nothing added but its cut
-        verts.extend(at3(*v) for v in sol.mesh.verts)
-        faces = [list(f) for f in sol.mesh.faces]
+    if sol.mesh is not None:  # a mesh, as given, nothing added but its cut
+        faces: list[list[int]] = []
+        if not sol.mesh.recipe:
+            verts.extend(at3(*v) for v in sol.mesh.verts)
+            faces = [list(f) for f in sol.mesh.faces]
         if cap is not None:
             faces += cap_faces(sol, cap, verts)
         return verts, faces
@@ -302,8 +340,9 @@ def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
     solid doesn't cross it."""
     out: list[list[int]] = []
     if sol.mesh is not None:
-        # The mesh's cut, an outline perhaps with holes, as triangles (Blender's own tessellation).
-        loops = mesh_cut(sol.mesh, z)
+        # The applied mesh's cut, an outline perhaps with holes, as triangles (Blender's own tessellation).
+        applied = surface(sol.mesh)
+        loops = mesh_cut(applied, z) if applied is not None else []
         if loops:
             base = len(verts)
             verts.extend(at3(x, y, z) for loop in loops for x, y in loop)
@@ -453,7 +492,7 @@ def view_hides(drawing: Drawing, view: str, obj: bpy.types.Object, hide_shell: b
         return True
     if hide_shell and (obj.get("part_system") in drawing.SHELL or obj.get("floor")):
         return True
-    pid = obj.get("part_id")
+    pid = obj.get("part_id", obj.get("cage_of"))  # a mesh's cage (cage_child) goes with its part
     if pid is None:
         return False
     shown = drawing.VIEW_PARTS.get(view)

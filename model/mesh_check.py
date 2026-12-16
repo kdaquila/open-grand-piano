@@ -1,6 +1,7 @@
-"""The mesh checks, the reference for every mesh (shapes.Mesh): part of `uv run piano check`, through
-model/validate.py, at the defaults and at every parameter's minimum and maximum. Nothing Blender runs
-imports this, so it may use the gate's libraries (numpy).
+"""The mesh checks, the reference for every applied mesh (shapes.Mesh, as the bake makes it from its cage:
+model/bake.py): part of `uv run piano check`, through model/validate.py, at the defaults and at every
+parameter's minimum and maximum. Nothing Blender runs imports this, so it may use the gate's libraries
+(numpy). A cage is checked by model/topology.py, and closed and wound outwards by the first checks here.
 
 - Closed and manifold: every edge shared by exactly two faces, once each way (so wound consistently).
 - Wound outwards: its volume is positive.
@@ -23,6 +24,7 @@ from model.shapes import PLANAR, Mesh, Vec3, triangles
 
 MIN_AREA = 1e-6  # mm²
 FEM_MIN_ANGLE = 10.0  # degrees (a design: a tetrahedral mesher's well-shaped boundary)
+BLOCK = 2000  # triangles tested against the rest at once, for the self-intersection check's memory
 
 
 def volume(mesh: Mesh) -> float:
@@ -121,12 +123,20 @@ def intersections(mesh: Mesh) -> int:
         return 0
     t = np.array(mesh.verts, dtype=float)[tris]  # (n, 3 corners, 3)
     lo, hi = t.min(axis=1) - 1e-9, t.max(axis=1) + 1e-9
-    meet = np.all((lo[:, None, :] <= hi[None, :, :]) & (lo[None, :, :] <= hi[:, None, :]), axis=2)
-    i, j = np.nonzero(np.triu(meet, k=1))
-    apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
-    i, j = i[apart], j[apart]
-    hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
-    return int(hit.sum())
+    total = 0
+    # In blocks of BLOCK triangles against all the rest, so an applied mesh's many triangles fit in memory.
+    for start in range(0, len(tris), BLOCK):
+        a, b = lo[start : start + BLOCK], hi[start : start + BLOCK]
+        meet = np.all((a[:, None, :] <= hi[None, :, :]) & (lo[None, :, :] <= b[:, None, :]), axis=2)
+        i, j = np.nonzero(meet)
+        i = i + start
+        later = j > i
+        i, j = i[later], j[later]
+        apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
+        i, j = i[apart], j[apart]
+        hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
+        total += int(hit.sum())
+    return total
 
 
 def flat_overlap(p: np.ndarray, q: np.ndarray) -> np.ndarray:

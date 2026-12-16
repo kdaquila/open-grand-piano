@@ -14,15 +14,24 @@ import math
 import sys
 from pathlib import Path
 
-from model import action, frame, lid, mesh_check, prop, string_path
+from model import action, bake, frame, lid, mesh_check, prop, string_path, topology
 from model.joins import CONTACT_DEPTH
 from model.materials import MATERIALS
 from model.section import ANCHORS, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
 from model.section_types import Part
-from model.shapes import Line, Loop, Mesh, Plan, Rod, Shape, Side, loop_area, outlines
+from model.shapes import Line, Mesh, NotBaked, Plan, Rod, Shape, Side, loop_area, mesh_cut, outlines
 
 # The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
+
+# The meshes allowed past the topology rules (model/topology.py), by part, each saying why: the only one is
+# the agraffe as #39 made it, dense with no recipe, which #121 rebuilds as a cage.
+TOPOLOGY_EXCEPTIONS = {"63": "#39's agraffe, dense with no recipe: #121 rebuilds it as a cage"}
+
+# The meshes whose baked checks were skipped (no applied mesh: the bake didn't run), by where they are,
+# and those checked on their cages instead (no recipe, so the same surface).
+SKIPPED: set[str] = set()
+ON_CAGE: set[str] = set()
 
 
 def problems() -> list[str]:
@@ -98,18 +107,16 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
             found.append(f"{where}: no source (write 'estimate' if it has none)")
         if not p.shapes:
             found.append(f"{where}: no shapes")
-        elif p.id not in OFF_CUT and not any(isinstance(s, Side) or cut_of(s) for s in p.shapes):
+        elif p.id not in OFF_CUT and not any(in_cut(s) for s in p.shapes):
             found.append(f"{where}: nothing of it in middle C's cut (a plan shape must cross it, unless another does)")
         for i, s in enumerate(p.shapes):
             if s.m not in MATERIALS:
                 found.append(f"{where}, shape {i + 1}: no material {s.m!r}")
             # A side or plan shape needn't cross the cut (the string between the bass string's bridge pins).
             if isinstance(s, Mesh):
-                found.extend(f"{where}, shape {i + 1} (a mesh): {e}" for e in mesh_check.problems(s))
-                try:
-                    outlines(s)
-                except ValueError as e:
-                    found.append(f"{where}, shape {i + 1} (a mesh): {e}")
+                found.extend(
+                    f"{where}, shape {i + 1} (a mesh): {e}" for e in mesh_problems(p.id, s, f"{where}, shape {i + 1}")
+                )
                 continue
             if isinstance(s, Rod):
                 if s.w <= 0 or math.dist(s.a, s.b) <= 0:
@@ -130,6 +137,48 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
     return found
 
 
+def mesh_problems(pid: str, cage: Mesh, where: str) -> list[str]:
+    """A mesh's problems: its cage's (closed, manifold and wound outwards, and the topology rules unless
+    its part is an exception), then its applied mesh's (mesh_check, and its cut). Without an applied mesh,
+    where the bake was skipped, the cage is checked in its place if it has no recipe (the same surface),
+    and the applied checks are skipped if it has (noted in SKIPPED)."""
+    found = mesh_check.edge_problems(cage)
+    if found:
+        return [f"its cage: {e}" for e in found]
+    if (vol := mesh_check.volume(cage)) <= 0:
+        return [f"its cage's volume is {vol:.4g} mm³: wound inwards"]
+    if pid not in TOPOLOGY_EXCEPTIONS:
+        found += [f"its cage: {e}" for e in topology.problems(cage)]
+    applied = bake.applied(cage)
+    if applied is None and not bake.skipped():
+        return [*found, "no applied mesh: the bake missed it (run `uv run piano check` again?)"]
+    if applied is None and cage.recipe:
+        SKIPPED.add(where)
+        return found
+    if applied is None:
+        ON_CAGE.add(where)
+        applied = cage
+    found += mesh_check.problems(applied)
+    try:
+        mesh_cut(applied)
+    except ValueError as e:
+        found.append(str(e))
+    return found
+
+
+def in_cut(s: Shape) -> bool:
+    """Whether a shape shows in middle C's cut (a side shape always counts; a mesh not baked can't say,
+    and counts)."""
+    if isinstance(s, Side):
+        return True
+    try:
+        return bool(outlines(s))
+    except NotBaked:
+        return True
+    except ValueError:
+        return False
+
+
 AXIS_TOLERANCE = 0.05  # degrees: a hole's measured axis against its string's path
 MIN_WALL = 1.0  # mm: the outer holes' walls, at the least (design)
 TOUCH = 0.01  # mm: a wire this close to its hole's bearing line touches it
@@ -144,6 +193,9 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
         m = string_path.agraffe_measured(v)
     except ValueError:
         return []  # the string path itself fails there, and says so
+    if m is None:
+        SKIPPED.add(f"{where} (its measurements)")
+        return []
     g, paths = string_path.geometry(v), string_path.strings_3d(v)
     found = [f"{where}: holes {d:.4f} mm apart, not {string_path.AGRAFFE_SPACING:g}"
              for d in m.spacing if abs(d - string_path.AGRAFFE_SPACING) > 1e-6]  # fmt: skip
@@ -156,14 +208,6 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
     return found
-
-
-def cut_of(s: Shape) -> list[Loop]:
-    """A shape's outlines in the cut, none for a mesh too broken to cut (its problems say why)."""
-    try:
-        return outlines(s)
-    except ValueError:
-        return []
 
 
 def string_plane_problems() -> list[str]:
@@ -215,10 +259,26 @@ def glossary_problems() -> list[str]:
     return missing + extra
 
 
+def topology_report() -> list[str]:
+    """Each mesh's cage topology at the defaults (model/topology.py), one line each."""
+    out = []
+    for p in PARTS:
+        for i, s in enumerate(p.shapes):
+            if isinstance(s, Mesh):
+                note = f" [allowed: {TOPOLOGY_EXCEPTIONS[p.id]}]" if p.id in TOPOLOGY_EXCEPTIONS else ""
+                out.append(f"  part {p.id} ({p.name}), shape {i + 1}: {topology.measure(s).summary()}{note}")
+    return out
+
+
 def main() -> None:
     found = problems() + glossary_problems()
     for line in found:
         print(line)
+    print("Mesh topology (the cages, at the defaults):")
+    print("\n".join(topology_report()))
+    if bake.skipped():
+        print(f"WARNING: baked checks SKIPPED ({bake.state()['why']}): {len(SKIPPED)} meshes with modifiers not "
+              f"checked, {len(ON_CAGE)} with none checked on their cages")  # fmt: skip
     print(f"Model data: {len(PARTS)} parts, " + (f"{len(found)} problems" if found else "no problems"))
     sys.exit(1 if found else 0)
 

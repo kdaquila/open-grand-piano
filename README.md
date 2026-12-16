@@ -50,7 +50,7 @@ A slice along middle C (C4), the string the FEM study models, growing into 3D. O
 
 ## Checking it
 
-- The model: `uv run piano check`, the quality gate without Blender (formatting, lint, types, the rules and skills, the tests and the model's data), and `uv run piano section --selftest`, the drawing tested in Blender headless; what each checks is in `/model-guide`. `uv run piano format` formats the Python.
+- The model: `uv run piano check`, the quality gate (formatting, lint, types, the rules and skills, the bake of every mesh's modifiers in headless Blender, the tests and the model's data; without Blender it skips the baked checks, loudly), and `uv run piano section --selftest`, the drawing tested in Blender headless; what each checks is in `/model-guide`. `uv run piano format` formats the Python.
 - The FEM study has its own checks, run from `fem-study/`: `uv run pytest` (the fast bin, about two minutes; `-m dormant` for the slow checks), `uv run pyrefly check`, and ruff, which `piano check` also runs over it.
 - The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [the engine's building guide](.claude/skills/engine-guide/building.md)).
 - The cabinet has its own gate, `uv run cabinet check`, and self-test, `uv run cabinet grand --selftest`, run from `cabinet/` (see [cabinet/README.md](cabinet/README.md)).

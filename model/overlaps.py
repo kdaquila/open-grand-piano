@@ -25,15 +25,20 @@ import math
 import sys
 from dataclasses import replace
 
-from model import action, mechanism, pedals, section, shift, sostenuto, string_path
+from model import action, bake, mechanism, pedals, section, shift, sostenuto, string_path
 from model.joins import CONTACT_DEPTH, JOINS, Join, joined
-from model.overlap_mesh import depth, overlap, swallows
+from model.overlap_mesh import SKIPPED, checked, depth, overlap, swallows
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
 from model.shapes import Solid
 
 STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths the check presses to
 PEDAL_STROKE = (0.2, 0.4, 0.6, 0.8, 1.0)  # of the sustain pedal's travel
+
+
+def solids_of(part: Part, dy: float) -> list[Solid]:
+    """A part's solids in 3D, moved up by dy, that the check can mesh (not a mesh whose bake was skipped)."""
+    return [s for s in part_solids(part, dy) if checked(s)]
 
 
 def part_depth(a: list[Solid], b: list[Solid]) -> float:
@@ -66,7 +71,7 @@ def kind_problems(
         if j.a not in by_id or j.b not in by_id or (moving is not None and not {j.a, j.b} & moving):
             continue
         pa, pb = by_id[j.a], by_id[j.b]
-        out += join_problems(j, part_solids(pa, moved[pa.anchor]), part_solids(pb, moved[pb.anchor]), at)
+        out += join_problems(j, solids_of(pa, moved[pa.anchor]), solids_of(pb, moved[pb.anchor]), at)
     return out
 
 
@@ -76,7 +81,7 @@ def overlaps(
     """Every pair of parts whose solids overlap (only pairs with a part in involving, if it's given),
     with the anchors where values put them (as drawn, if they don't)."""
     moved = anchor_offsets({a.key: (values or {}).get(a.key, a.value) for a in ANCHORS})
-    solids = {p.id: part_solids(p, moved[p.anchor]) for p in parts}
+    solids = {p.id: solids_of(p, moved[p.anchor]) for p in parts}
     return [
         (a, b)
         for a, b in itertools.combinations(parts, 2)
@@ -300,7 +305,7 @@ def main() -> None:
         for a, b in overlaps(PARTS):
             join = next((j for j in JOINS if {j.a, j.b} == {a.id, b.id}), None)
             how = f"{join.kind}, {join.how}" if join else "NOT A JOIN"
-            deep = part_depth(part_solids(a, moved[a.anchor]), part_solids(b, moved[b.anchor]))
+            deep = part_depth(solids_of(a, moved[a.anchor]), solids_of(b, moved[b.anchor]))
             print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}, {deep:.2f} mm deep: {how}")
     if "--notched" in sys.argv[1:]:
         for j in JOINS:
@@ -317,6 +322,9 @@ def main() -> None:
         "the sustain pedal, both, the sostenuto's sequences and the soft pedal, at the keyboard's ends too); the "
         "strings at the side bearing's ends"
     )
+    if bake.skipped():
+        print(f"WARNING: baked checks SKIPPED ({bake.state()['why']}): {len(SKIPPED)} meshes with modifiers left out; "
+              "meshes with none checked on their cages")  # fmt: skip
     if found:
         sys.exit(1)
 

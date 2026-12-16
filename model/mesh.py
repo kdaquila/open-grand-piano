@@ -18,19 +18,24 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from itertools import pairwise
 
-from model.shapes import Loop, Mesh, Point, Vec3, loop_area
+from model.bake import attach
+from model.shapes import Edge, Loop, Mesh, Modifier, Point, Vec3, loop_area
 
 Tri = tuple[int, int, int]
 UV = Sequence[Point] | Mapping[int, Point]  # a flat face's points in its plane, by vertex index
 
 
 class Builder:
-    """A mesh being built: add vertices, faces (anticlockwise seen from outside) and landmarks."""
+    """A mesh being built: add vertices, faces (anticlockwise seen from outside), landmarks, and its
+    edges' bevel weights and creases; mesh() makes it, with its recipe, its applied mesh attached
+    (model/bake.py)."""
 
     def __init__(self) -> None:
         self.verts: list[Vec3] = []
         self.faces: list[tuple[int, ...]] = []
         self.marks: dict[str, tuple[int, ...]] = {}
+        self.bevels: list[Edge] = []
+        self.creases: list[Edge] = []
 
     def add(self, p: Vec3) -> int:
         self.verts.append((float(p[0]), float(p[1]), float(p[2])))
@@ -45,8 +50,17 @@ class Builder:
     def mark(self, name: str, idx: Sequence[int]) -> None:
         self.marks[name] = tuple(idx)
 
-    def mesh(self, m: str, fem: bool = False) -> Mesh:
-        return Mesh(tuple(self.verts), tuple(self.faces), m, tuple(self.marks.items()), fem)
+    def bevel(self, a: int, b: int, weight: float = 1.0) -> None:
+        """Gives edge a-b a bevel weight: a Bevel in the recipe rounds it."""
+        self.bevels.append((a, b, weight))
+
+    def crease(self, a: int, b: int, weight: float = 1.0) -> None:
+        """Creases edge a-b: a Subdivision in the recipe keeps it sharp (1) or partly so."""
+        self.creases.append((a, b, weight))
+
+    def mesh(self, m: str, fem: bool = False, recipe: Sequence[Modifier] = (), smooth: bool = False) -> Mesh:
+        return attach(Mesh(tuple(self.verts), tuple(self.faces), m, tuple(self.marks.items()), fem, tuple(recipe),
+                           tuple(self.bevels), tuple(self.creases), smooth))  # fmt: skip
 
 
 # ---------- Flat faces ----------

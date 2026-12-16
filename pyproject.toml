@@ -56,7 +56,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 [tool.ruff.lint.isort]
 # blender/ modules import each other by bare name, as Blender runs them from their folder.
 # The issue helper (.claude/skills/issue/issue.py) is imported by its tests as `issue`.
-known-first-party = ["kit", "section", "main", "selftest", "grandpiano", "model", "issue"]
+known-first-party = ["bake", "kit", "section", "main", "selftest", "grandpiano", "model", "issue"]
 
 [tool.mypy]
 strict = true
@@ -67,6 +67,7 @@ python_version = "3.13"
 mypy_path = ["blender", ".claude/skills/issue"]
 files = [
     "model",
+    "blender/bake.py",
     "blender/kit.py",
     "blender/section.py",
     "blender/selftest.py",

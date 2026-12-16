@@ -3,7 +3,8 @@ headless (`headless`): the scene's settings, every part of the model drawn once,
 collection, with its facts and materials; every parameter at its minimum and maximum (each build
 must finish, leave valid meshes, change the drawing, and put every part where the model puts it:
 moved with its anchor, posed by its pivot, and the string path drawn from its parameters); the
-Pose sliders posing live; the case, lid, legs and floor hidden; the Piano tab's operators; every
+Pose sliders posing live; the sample cages (model/cages.py) drawn with their recipes' modifiers, each
+making the bake's applied mesh, with its cut; the case, lid, legs and floor hidden; the Piano tab's operators; every
 panel drawn against a stand-in layout that checks each property, operator, icon and argument it's
 given; and every view rendered as a thumbnail, none blank.
 
@@ -29,10 +30,12 @@ from typing import Any, cast
 
 import bpy
 
+import bake
 import kit
-from model import action, lid, mechanism, pedals, section, shift, sostenuto, string_path
+from model import action, cages, lid, mechanism, pedals, section, shift, sostenuto, string_path
+from model import bake as model_bake
 from model.section import PARTS, SYSTEMS, anchor_offsets
-from model.shapes import Solid, loop_area, mesh_cut, rod_rings
+from model.shapes import Bevel, Solid, loop_area, mesh_cut, rod_rings
 
 
 class Results:
@@ -137,7 +140,7 @@ def meshes_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
         )
         base_v = base_f = 0
         for sol, (verts, faces) in zip(solids, blocks, strict=True):
-            if sol.mesh is not None:
+            if sol.mesh is not None and not sol.mesh.recipe:  # one with a recipe is its own object
                 mesh_drawn(r, part.id, sol, me, loc, (base_v, base_f), len(faces) - len(sol.mesh.faces), cap)
                 checked += 1
             base_v, base_f = base_v + len(verts), base_f + len(faces)
@@ -187,6 +190,77 @@ def mesh_drawn(
         bool(loops) == bool(n_caps) and math.isclose(area, want_area, rel_tol=1e-3, abs_tol=1e-12),
         f"part {pid}: a mesh's cut is {area * 1e6:.4g} mm², not the model's {want_area * 1e6:.4g}",
     )
+
+
+SAMPLE_CUT = 5.0  # mm: where the sample cages are cut (each crosses it)
+
+
+def samples_drawn(r: "Results") -> None:
+    """Checks each sample cage (model/cages.py) is drawn by kit.solid_object as its recipe says: an object
+    for its part with its cut, and a child holding the cage, its modifiers in order with their settings,
+    shaded as asked; what Blender evaluates there is the bake's applied mesh (the cache's, or made here
+    if the bake was skipped), vertex for vertex within 0.001 mm; and the cut's area is the applied mesh's."""
+    mats = kit.make_materials()
+    room = bpy.data.collections.new("Sample cages")
+    scene = bpy.context.scene
+    assert scene is not None
+    scene.collection.children.link(room)
+    try:
+        for name, cage in cages.SAMPLES.items():
+            obj = kit.solid_object(f"Sample {name}", [Solid("mesh", [], 0.0, 0.0, cage.m, mesh=cage)], mats, room,
+                                   SAMPLE_CUT)  # fmt: skip
+            children = list(obj.children)
+            if not r.check(len(children) == 1, f"sample {name}: {len(children)} cage objects, not 1"):
+                continue
+            child = children[0]
+            mods = [(m.type, getattr(m, "width", None), getattr(m, "segments", None), getattr(m, "levels", None))
+                    for m in child.modifiers]  # fmt: skip
+            want = [("BEVEL", m.width * kit.MM, m.segments, None) if isinstance(m, Bevel)
+                    else ("SUBSURF", None, None, m.levels) for m in cage.recipe]  # fmt: skip
+            same = len(mods) == len(want) and all(
+                a[0] == b[0]
+                and a[2] == b[2]
+                and a[3] == b[3]
+                and (a[1] is None or math.isclose(a[1], b[1] or 0.0, rel_tol=1e-6))  # 32-bit
+                for a, b in zip(mods, want, strict=True)
+            )
+            r.check(same, f"sample {name}: modifiers {mods}, not the recipe's {want}")
+            me = child.data
+            assert isinstance(me, bpy.types.Mesh)
+            r.check(all(p.use_smooth for p in me.polygons) == cage.smooth, f"sample {name}: not shaded as asked")
+            applied = model_bake.lookup(cage) if not model_bake.skipped() else bake.apply(cage)
+            if not r.check(applied is not None, f"sample {name}: not in the bake's cache"):
+                continue
+            assert applied is not None
+            view_layer = bpy.context.view_layer
+            assert view_layer is not None
+            view_layer.update()
+            depsgraph = bpy.context.evaluated_depsgraph_get()
+            ev = child.evaluated_get(depsgraph)
+            got = ev.to_mesh()
+            assert got is not None  # a mesh object always gives one
+            world = [child.matrix_world @ v.co for v in got.vertices]
+            ev.to_mesh_clear()
+            drawn = [(w.y / kit.MM, w.z / kit.MM, w.x / kit.MM) for w in world]  # Blender's metres to the model's mm
+            r.check(
+                len(drawn) == len(applied.verts), f"sample {name}: {len(drawn)} vertices, the bake {len(applied.verts)}"
+            )
+            off = max((math.dist(p, q) for p, q in zip(drawn, applied.verts, strict=False)), default=math.inf)
+            r.check(off < 1e-3, f"sample {name}: a vertex {off:.2g} mm off the bake's applied mesh")
+            cap = obj.data
+            assert isinstance(cap, bpy.types.Mesh)
+            want_area = sum(abs(loop_area(lp)) for lp in mesh_cut(applied, SAMPLE_CUT)) * 1e-6  # mm² to m²
+            area = sum(p.area for p in cap.polygons)
+            got_cut, want_cut = f"{area * 1e6:.4g}", f"{want_area * 1e6:.4g}"
+            r.check(want_area > 0 and math.isclose(area, want_area, rel_tol=1e-3),
+                    f"sample {name}: its cut is {got_cut} mm², the applied mesh's {want_cut}")  # fmt: skip
+    finally:
+        for o in list(room.objects):
+            data = o.data
+            bpy.data.objects.remove(o)
+            if isinstance(data, bpy.types.Mesh):
+                bpy.data.meshes.remove(data)
+        bpy.data.collections.remove(room)
 
 
 def placed(r: "Results", values: dict[str, float], what: str) -> None:
@@ -520,6 +594,8 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
     r.check(not mesh_errors(), f"broken meshes: {mesh_errors()[:5]}")
     rods_drawn(r, objects)
     meshes_drawn(r, objects)
+    print("Selftest: the sample cages, with their modifiers", flush=True)
+    samples_drawn(r)
     for name in drawing.CAMERAS:
         cam = bpy.data.objects.get(name)
         r.check(cam is not None and cam.type == "CAMERA", f"no camera {name!r}")
