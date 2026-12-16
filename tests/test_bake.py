@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
+from baking import baked
 
 from model import bake, cages, mesh_check
 from model.shapes import Bevel, Mesh, Subdivision, mesh_cut
@@ -52,14 +53,6 @@ def test_without_the_bake_a_cage_with_no_recipe_stands_for_itself() -> None:
     plain = replace(bare(BOX), recipe=())
     assert bake.surface(plain) is plain
     assert bake.surface(bare(BOX)) is None
-
-
-def baked(mesh: Mesh) -> Mesh:
-    if bake.skipped():
-        pytest.skip(f"baked checks SKIPPED: {bake.state()['why']}")
-    got = bake.applied(mesh)
-    assert got is not None, "the bake ran but missed a sample cage"
-    return got
 
 
 def test_the_sample_cages_bake_and_pass_every_applied_check() -> None:

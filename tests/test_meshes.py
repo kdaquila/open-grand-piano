@@ -5,8 +5,9 @@ import math
 from dataclasses import replace
 
 import pytest
+from baking import baked
 
-from model import agraffe, mesh_check, string_path, validate
+from model import agraffe, mesh_check, string_path, topology, validate
 from model.mesh import flat_triangles, revolved, rounded_box, rounded_rect, rounded_sweep, swept
 from model.shapes import Mesh, loop_area, mesh_cut, nested
 
@@ -92,51 +93,47 @@ def test_the_cut_of_a_mesh_is_its_outline() -> None:
 
 
 def test_the_agraffe_comes_from_the_model() -> None:
-    """Part 63 and its landmarks, read from `model/` alone (the FEM study's way in, #85)."""
+    """Part 63 and its landmarks, read from `model/` alone (the FEM study's way in, #85): a cage keeping the
+    topology rules with no exception, its applied mesh passing every check and measuring as designed."""
     part = next(p for p in string_path.parts(string_path.defaults()).values() if p.id == "63")
     head = next(s for s in part.shapes if isinstance(s, Mesh) and s.fem)
-    assert mesh_check.problems(head) == ()
-    for k in range(3):
-        for name in (
-            "bore front",
-            "bore rear",
-            "mouth front",
-            "mouth rear",
-            "bearing",
-            "edge front",
-            "edge rear",
-            "rim front",
-            "rim rear",
-        ):
-            assert head.landmark(f"{k} {name}")
-    sides = head.landmark("sides")  # the flats' edges: a chord of the turned body
+    assert topology.problems(head) == []
+    t = topology.measure(head)
+    assert (t.triangles, t.ngons, t.fans) == (0, 0, 0)
+    applied = baked(head)
+    assert mesh_check.problems(applied) == ()
+    sides = applied.landmark("sides")  # the flats' edges: a chord of the turned body
     flats = 2 * math.sqrt((agraffe.DIAMETER / 2) ** 2 - (agraffe.THICKNESS / 2) ** 2)
-    assert math.isclose(max(p[2] for p in sides) - min(p[2] for p in sides), flats)
-    seat = head.landmark("seat")  # the collar's rim on the plate
-    assert all(math.isclose(p[1], string_path.PLATE_Y) for p in seat)
-    assert all(p[1] < string_path.PLATE_Y for p in head.landmark("shank end"))
+    assert math.isclose(max(p[2] for p in sides) - min(p[2] for p in sides), flats, abs_tol=1e-4)
+    seat = applied.landmark("seat")  # the collar's rim on the plate
+    assert all(math.isclose(p[1], string_path.PLATE_Y, abs_tol=1e-4) for p in seat)
+    assert all(math.isclose(math.hypot(p[0] - string_path.AGRAFFE_X, p[2]), agraffe.DIAMETER / 2, abs_tol=1e-4)
+               for p in seat)  # fmt: skip
+    assert all(p[1] < string_path.PLATE_Y for p in applied.landmark("shank end"))
     v = string_path.defaults()
     m = string_path.agraffe_measured(v)
     assert m is not None
-    assert all(math.isclose(d, string_path.AGRAFFE_SPACING) for d in m.spacing)
+    assert all(math.isclose(d, string_path.AGRAFFE_SPACING, abs_tol=1e-6) for d in m.spacing)
     assert all(abs(b) < 0.01 for b in m.bearing)
-    assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=validate.ROUND_TOLERANCE) for e in m.edges)
-    # On the cage, in 64-bit floats, the rounds are exact: the tolerance is only for Blender's 32-bit floats.
-    g, paths = string_path.geometry(v), string_path.strings_3d(v)
-    exact = agraffe.measure(head, [path[1:] for path in paths], g.r)
-    assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=1e-9) for e in exact.edges)
+    want = v["agraffeBearingRound"]
+    assert all(math.isclose(e, want, rel_tol=validate.ROUND_TOLERANCE) for e in m.edges)
 
 
 @pytest.mark.parametrize(
     "key",
-    ["counterBearingHeight", "agraffeHeight", "wireDiameter", "agraffeBearingRound", "agraffeRimRound",
-     "agraffeArchRise"],
+    ["counterBearingHeight", "agraffeHeight", "wireDiameter", "agraffeBearingRound", "agraffeArchRise"],
 )  # fmt: skip
 def test_the_agraffe_passes_at_the_ends(key: str) -> None:
     prm = next(p for p in string_path.PARAMS if p.key == key)
     for value in (prm.lo, prm.hi):
         v = string_path.defaults() | {key: value}
-        assert mesh_check.problems(string_path.agraffe_body(v, string_path.AGRAFFE_X)) == ()
+        cage = string_path.agraffe_body(v, string_path.AGRAFFE_X)
+        assert topology.problems(cage) == []
+        assert mesh_check.problems(baked(cage)) == ()
+        m = string_path.agraffe_measured(v)  # measured at the ends too, not only checked
+        assert m is not None
+        assert all(math.isclose(e, v["agraffeBearingRound"], rel_tol=validate.ROUND_TOLERANCE) for e in m.edges)
+        assert all(abs(b) < 0.01 for b in m.bearing)
 
 
 def test_a_rounded_box_passes() -> None:
@@ -176,7 +173,7 @@ def test_a_cut_groups_its_loops_into_outlines_and_holes() -> None:
     assert sorted(groups, key=len) == [[apart], [island], [big, hole]]
 
     # The agraffe's cut through its middle hole: the head above the bore apart from the rest.
-    agraffe = string_path.agraffe_body(string_path.defaults(), string_path.AGRAFFE_X)
+    agraffe = baked(string_path.agraffe_body(string_path.defaults(), string_path.AGRAFFE_X))
     assert [len(g) for g in nested(mesh_cut(agraffe))] == [1, 1]
 
 

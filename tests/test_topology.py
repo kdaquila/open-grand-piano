@@ -3,7 +3,7 @@ triangles, an n-gon and a cluster of poles each fail, on cages closed and wound 
 
 import math
 
-from model import cages, mesh_check, string_path, topology, validate
+from model import cages, mesh_check, string_path, topology
 from model.cages import box_builder
 from model.mesh import Builder
 from model.shapes import Mesh, Vec3
@@ -19,7 +19,7 @@ def test_the_sample_cages_pass() -> None:
         assert topology.problems(mesh) == []
     box, tube = topology.measure(cages.SAMPLES["box"]), topology.measure(cages.SAMPLES["tube"])
     assert (box.poles, box.needed) == (8, 8)  # a box's corners are the poles its shape needs
-    assert (tube.poles, tube.needed) == (0, 0)  # a hole through it: no pole needed
+    assert (tube.poles, tube.needed) == (0, 16)  # a hole through it: none needed here, though a block's 16 might be
 
 
 def test_a_fan_of_triangles_fails() -> None:
@@ -90,9 +90,10 @@ def test_a_cluster_of_poles_fails() -> None:
     assert [p for p in topology.problems(mesh) if "poles" in p]
 
 
-def test_the_agraffe_is_the_one_exception() -> None:
-    """#121's agraffe, its rounds real geometry, breaks the rules, and is allowed past them by name, alone."""
-    assert set(validate.TOPOLOGY_EXCEPTIONS) == {"63"}
+def test_a_block_with_holes_may_have_its_corners_and_its_holes_poles() -> None:
+    """V - E + F nets a block's corners against its holes' poles: the allowance counts both (8 and 8 a hole)."""
     part = next(p for p in string_path.parts(string_path.defaults()).values() if p.id == "63")
     head = next(s for s in part.shapes if isinstance(s, Mesh) and s.fem)
-    assert topology.problems(head)
+    t = topology.measure(head)  # the agraffe: three holes through a turned block
+    assert t.needed == 8 + 8 * 3
+    assert topology.problems(head) == []

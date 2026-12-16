@@ -9,7 +9,12 @@ The measures:
 - Poles: vertices not meeting 4 edges. A closed cage of quads alone must have some: the edges' count
   against 4 at each vertex sums to 4 times its Euler characteristic (V - E + F), 8 for a closed shape
   with no hole through it (a box's 8 corners), 0 for one with a hole (a tube can have none), -8 for two
-  holes. So the poles the shape needs are |4 (V - E + F)|, and the excess is those beyond it. (With
+  holes. That sum nets corners against holes, though: a block with a hole through it needs its 8 corners
+  (3 edges each) and 8 more where the hole's ring of quads meets the faces round it (5 edges each), 16
+  poles, while its sum is 0. So the poles a shape may need are a block's 8 corners and 8 for each hole
+  through it, 8 + 4 (2 - (V - E + F)) (or |4 (V - E + F)|, if that's more: a cage in several pieces), and
+  the excess is those beyond it. A shape with holes but no corners (a tube) is allowed its 8 too: the
+  sum can't tell corners from holes, so the allowance is the most a block of that shape may need. (With
   triangles or n-gons the sum shifts, by one for each corner a face has under or over 4: their own limits
   catch those cages.)
 - Fans: vertices where FAN or more triangles meet, a loop ending in a fan.
@@ -38,7 +43,7 @@ class Topology:
     ngons: int
     verts: int
     poles: int  # vertices not meeting 4 edges
-    needed: int  # the poles the shape needs: |4 (V - E + F)|
+    needed: int  # the poles the shape may need: 8 corners and 8 a hole (see above)
     fans: int  # vertices where FAN or more triangles meet
     valences: tuple[tuple[int, int], ...]  # (edges at a vertex, how many vertices), fewest edges first
 
@@ -66,7 +71,7 @@ def measure(mesh: Mesh) -> Topology:
         ngons=sum(1 for f in mesh.faces if len(f) > 4),
         verts=len(mesh.verts),
         poles=sum(1 for v in valence if v != 4),
-        needed=abs(4 * euler),
+        needed=max(abs(4 * euler), 8 + 4 * (2 - euler)),
         fans=sum(1 for n in tris_at.values() if n >= FAN),
         valences=tuple(sorted(Counter(valence).items())),
     )

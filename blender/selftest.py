@@ -125,7 +125,9 @@ def meshes_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
     """Checks every mesh (shapes.Mesh) is drawn as the model gives it: its part's object holds its
     vertices in order (within 1e-6 mm, and Blender's 32-bit rounding where it's far from the object's
     middle) and its faces as given, closed, with its cut where it crosses middle C's plane (the cut's
-    area the model's)."""
+    area the model's). A mesh with a recipe is drawn as a cage child of its part's object (kit.cage_child):
+    its cage's vertices and faces in number, its modifiers the recipe's kinds in order (samples_drawn checks
+    the modifiers' settings and what Blender evaluates, on the sample cages)."""
     moved = anchor_offsets({a.key: a.value for a in section.ANCHORS})
     checked = 0
     for i, part in enumerate(PARTS):
@@ -145,6 +147,16 @@ def meshes_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
         for sol, (verts, faces) in zip(solids, blocks, strict=True):
             if sol.mesh is not None and not sol.mesh.recipe:  # one with a recipe is its own object
                 mesh_drawn(r, part.id, sol, me, loc, (base_v, base_f), len(faces) - len(sol.mesh.faces), cap)
+                checked += 1
+            elif sol.mesh is not None:
+                cage = sol.mesh
+                kids = [(c, c.data) for c in o.children if c.get("cage_of") is not None]
+                found = [c for c, d in kids if isinstance(d, bpy.types.Mesh) and len(d.vertices) == len(cage.verts)
+                         and len(d.polygons) == len(cage.faces)]  # fmt: skip
+                kinds = [m.type for m in found[0].modifiers] if found else []
+                want = ["BEVEL" if isinstance(m, Bevel) else "SUBSURF" for m in cage.recipe]
+                r.check(bool(found) and kinds == want, f"part {part.id}: its cage isn't drawn as a child with its "
+                        f"recipe's modifiers ({kinds}, not {want})")  # fmt: skip
                 checked += 1
             base_v, base_f = base_v + len(verts), base_f + len(faces)
     r.check(checked > 0, "no mesh was checked (part 63's head and collar are meshes)")

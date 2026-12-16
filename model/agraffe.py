@@ -1,31 +1,29 @@
-"""The agraffe (part 63) as one mesh: a turned brass body, DIAMETER across, its head milled from it, its
-collar the whole cylinder below the head, seated on the plate, and its threaded shank below that, screwed
-into the plate (the owner's form, 2026-12-15, and the owner's target, 2026-12-16). The pilot of the
-meshing standard (.claude/rules/model.md) and its bar for finish.
+"""The agraffe (part 63) as one cage (.claude/rules/model.md's meshing standard): a turned brass body,
+DIAMETER across, its head milled from it, its collar the whole cylinder below the head, seated on the plate,
+and its threaded shank below that, screwed into the plate (the owner's form, 2026-12-15). The cage keeps the
+owner's target's layout (2026-12-16, the object "Cylinder"): RING vertices round the body, eight round each
+hole, the same loops on the flats, the top, the sides and the floors. Its recipe makes it final: a
+Subdivision at level 1, with every edge where two of its surfaces meet creased, so the round surfaces come
+out round and the flat ones flat; then a Bevel limited by weight, rounding each hole's bearing edges alone
+(where the bore meets the countersinks: the string bears there). The countersinks' rims, where they meet
+the flats, stay creased and sharp, as the target's are.
 
 The head is the body with a notch milled out in front of it and behind it, leaving two flats square to the
 string, THICKNESS apart; its sides are the cylinder's own surface, and its top arches over along the
 string, its crown HEAD_HIGH above the notches' floors (the collar's top), which lie HOLE_UP below the
 holes' centres. Each of its three holes runs on its own axis, sloped in the section and turned in plan as
-its string's path sets it (string_path.Geometry.hole_slope, hole_in_plan), HOLE_STEPS facets round,
-countersunk at 90° on both flats; its bearing edges (where the bore meets each countersink) and its
-countersinks' rims (where they meet the flats) are rounded, the edges the owner's target marks, as real
-geometry. Every other edge is sharp, as the target's are.
+its string's path sets it (string_path.Geometry.hole_slope, hole_in_plan), countersunk at 90° on both flats.
 
-Laid out as the target is, in quads: each hole's rings; on each flat a cell round each hole and a
-frame of quads out to the flat's edges; the top in strips along the arch; the cylinder's sides in a grid;
-each floor in rings from the flat's foot out to the collar's rim; the collar, the shank and its end as
-rings. The FEM study meshes the whole piece (#85), so no face is longer than FACET_RATIO times its width
-(its triangles keep mesh_check.FEM_MIN_ANGLE); triangles only where a coarse ring meets a fine one (the
-head's sides above the collar, the collar's seat round the shank) and where each floor pinches out.
+Where a Subdivision leaves a vertex is its limit, not where the cage has it: on a round loop, a little
+inside it. So each round loop of the cage is set where its limit lands on the circle the part wants (ring,
+F8), and the arch's ridge above the crown; the flats, floors and the shank's end are flat, and stay so.
+Inside the flats, the floors and the shank's end the cage's vertices are where their neighbours' average
+puts them (relaxed): the target's layout, on these dimensions.
 
-Landmarks: for hole k (0 the bass string's, 2 the treble's), "k bore front" and "k bore rear", the bore's
-end rings, where its bearing edges' rounds begin; "k edge front" and "k edge rear", each bearing round's
-profile from the bore to the countersink, on the bearing side; "k rim front" and "k rim rear", each
-countersink's rim round's profile on the bearing side; "k mouth front" and "k mouth rear", the
-countersinks' rims on the flats; "k bearing", the bore's top line from front to rear, where its string
-bears (its bottom line, if the string turns up there); "sides", the flats' edges up the cylinder; "seat",
-the collar's rim on the plate; and "shank end", the shank's end in the plate.
+Landmarks, which come through the bake (model/bake.py): "sides", the flats' edges up the cylinder; "seat",
+the collar's rim on the plate; and "shank end", the shank's end in the plate. A hole's loops are all
+moved by the Subdivision and its bearing edges rounded by the Bevel, which loses a landmark on them, so the
+holes are measured from the applied mesh's own vertices (measure).
 """
 
 import math
@@ -34,8 +32,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from itertools import pairwise
 
-from model.mesh import Builder, arc_steps, cross3, improved, unit, zipped
-from model.shapes import Mesh, Point, Vec3, loop_area
+from model.mesh import Builder, cross3, newell, unit
+from model.shapes import Bevel, Mesh, Point, Subdivision, Vec3
 
 DIAMETER = 14.0  # mm: the turned body, head and collar (the owner's target, 2026-12-16)
 THICKNESS = 2.74  # mm: the head's flats apart, along the string (the owner's target)
@@ -45,19 +43,31 @@ SHANK = 6.35  # mm: the threaded shank, 1/4 in (agraffes are sold as 1/4-36; see
 SHANK_DEPTH = 15.0  # mm: the shank's thread in the plate (the owner's target)
 AGRAFFE_HOLE = 1.4  # the hole's diameter (design): wide enough for the 1.40 mm cord sold to clean agraffe holes
 # (Steve's Piano Service, SH561), so it passes the thickest wire (1.3 mm); the target's 1.25 wouldn't
-COUNTERSINK = 2.2  # the countersinks' diameter on both flats, before their rims are rounded, cut at 90° (design)
-HOLE_STEPS = 16  # facets round each bore and countersink (design: see string-path.md)
-SHANK_STEPS = 16  # facets round the shank (design)
-FACET_RATIO = 3.5  # a face at most this long for its width: its triangles over 15° (design)
-CELL_TALL = 1.2  # each hole's cell on the flats this much taller than it's wide: room for a steep hole's mouth (design)
-LAYER = 1.25  # mm: each flat's frame in layers at most this far apart (design)
-FLOOR_RING = 2.0  # mm: each floor's rings at most this far apart: more would split its pinched corners into slivers
+COUNTERSINK = 2.2  # the countersinks' diameter on both flats, cut at 90° (design)
+RING = 24  # vertices round the turned body, the collar and the shank (the owner's target)
+HOLE_RING = 8  # vertices round each hole (the owner's target)
+COLLAR_STRIP = 5.0  # mm: the collar's strips at most this tall, so the FEM's 10° holds when it's tall (design)
+SHANK_STRIPS = 4  # the shank's strips of quads down its length: fewer would make the FEM's triangles too thin
+LEVELS = 1  # the Subdivision's levels: 48 facets round the body, 16 round a hole
+SEGMENTS = 3  # the Bevel's segments in each round
+END_SQUARE = 0.5  # the shank's end: its grid a square this share of its radius each way from its middle
+TURN = math.pi / 4  # the turn each round makes: a 90° countersink meets the bore and its flat at 45°
+F8 = (
+    4 + 2 * math.cos(2 * math.pi / HOLE_RING)
+) / 6  # a Subdivision's limit at a regular octagon's corners, a share of its radius
 UP: Vec3 = (0.0, 1.0, 0.0)
+DOWN: Vec3 = (0.0, -1.0, 0.0)
 
 
 def axis_of(slope: float, plan: float) -> Vec3:
     """A hole's axis (unit, towards the tail): sloped by slope in the section and turned by plan in plan."""
     return unit((1.0, math.tan(slope), math.tan(plan)))
+
+
+def axes(x: float, hole_y: float, slope: float, holes: Sequence[tuple[float, float]]) -> list[tuple[Vec3, Vec3]]:
+    """Each hole's centre (on the agraffe's axis's plane, x) and axis, as body places them: what measure
+    looks for the holes round."""
+    return [((x, hole_y, z), axis_of(slope, plan)) for z, plan in holes]
 
 
 def frame(t: Vec3) -> tuple[Vec3, Vec3]:
@@ -72,32 +82,9 @@ def along(p: Vec3, d: Vec3, s: float) -> Vec3:
     return (p[0] + s * d[0], p[1] + s * d[1], p[2] + s * d[2])
 
 
-def rect_points(z0: float, y0: float, z1: float, y1: float, nz: int, ny: int) -> list[Point]:
-    """A rectangle's points in a face's (z, y), anticlockwise from its top-left corner: down its left side
-    (ny steps), along its bottom (nz), up its right side and back along its top."""
-    top = [(z0 + (z1 - z0) * i / nz, y1) for i in range(nz, 0, -1)]
-    left = [(z0, y1 - (y1 - y0) * i / ny) for i in range(ny)]
-    bottom = [(z0 + (z1 - z0) * i / nz, y0) for i in range(nz)]
-    right = [(z1, y0 + (y1 - y0) * i / ny) for i in range(ny)]
-    return left + bottom + right + top
-
-
-def cell_points(zc: float, yc: float, h: float, hv: float, n: int) -> list[Point]:
-    """A hole's cell's points round it at (zc, yc), h each way across and hv up and down, n steps a side:
-    anticlockwise from the middle of its top, as the hole's rim starts."""
-    pts = rect_points(zc - h, yc - hv, zc + h, yc + hv, n, n)
-    # rect_points starts at the top-left corner; the top's middle is n / 2 steps back from it.
-    k = len(pts) - n // 2
-    return pts[k:] + pts[:k]
-
-
-def lerp(p: Point, q: Point, t: float) -> Point:
-    return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
-
-
-def levels(a: float, b: float, n: int) -> list[float]:
-    """n steps from a to b, both ends exact."""
-    return [a, *(a + (b - a) * i / n for i in range(1, n)), b]
+def offset(radius: float) -> float:
+    """How far along each face a Bevel's round of this radius reaches from its edge, at a TURN."""
+    return radius * math.tan(TURN / 2)
 
 
 @dataclass(frozen=True)
@@ -105,8 +92,42 @@ class Form:
     """The agraffe's rounds and arch (mm), each a designed parameter (string_path's agraffe... sliders)."""
 
     bearing: float = 0.3  # each hole's bearing edge, where its bore meets its countersinks, rounded to this
-    rim: float = 0.3  # each countersink's rim, where it meets its flat, rounded to this
     rise: float = 0.65  # the arched top's crown above where it meets the flats (the owner's target)
+
+
+def ring(limits: Sequence[Point], fixed: Sequence[int] = ()) -> list[Point]:
+    """A closed loop's cage points (in a plane's two coordinates) whose Subdivision limit is limits: each
+    vertex's limit is a sixth of each neighbour and four sixths of itself, along a crease or across a
+    cylinder's straight rings alike; the fixed ones (a crease's corners) stay where they are."""
+    n = len(limits)
+    pts = list(limits)
+    free = [i for i in range(n) if i not in fixed]
+    for _ in range(200):
+        for i in free:
+            a, b, c = pts[i - 1], limits[i], pts[(i + 1) % n]
+            pts[i] = ((6 * b[0] - a[0] - c[0]) / 4, (6 * b[1] - a[1] - c[1]) / 4)
+    return pts
+
+
+def relax(b: Builder, faces: Sequence[Sequence[int]], free: Sequence[int]) -> None:
+    """Moves each free vertex to its neighbours' average (along the faces' edges) until they settle: a flat
+    patch's inside, its boundary fixed, evenly spread as the layout lets it (Tutte's)."""
+    near: dict[int, set[int]] = {i: set() for i in free}
+    for f in faces:
+        for a, c in zip(f, (*f[1:], f[0]), strict=True):
+            if a in near:
+                near[a].add(c)
+            if c in near:
+                near[c].add(a)
+    for _ in range(5000):
+        moved = 0.0
+        for i in free:
+            ps = [b.verts[j] for j in near[i]]
+            p = (sum(q[0] for q in ps) / len(ps), sum(q[1] for q in ps) / len(ps), sum(q[2] for q in ps) / len(ps))
+            moved = max(moved, math.dist(p, b.verts[i]))
+            b.verts[i] = p
+        if moved < 1e-12:
+            return
 
 
 # validate and the overlap check build it at every parameter's ends, most leaving it as it is; bounded, so
@@ -118,328 +139,257 @@ def body(
     hole_y: float,
     slope: float,
     holes: Sequence[tuple[float, float]],
-    top: bool = True,
     form: Form = Form(),
-    steps: int = HOLE_STEPS,
 ) -> Mesh:
     """The agraffe, one turned piece: a cylinder DIAMETER across, its axis upright through (x, middle C's
     plane), standing on the plate at plate_y with its SHANK screwed SHANK_DEPTH into it. Its head is milled
     from it: two flats, square to the string, THICKNESS apart, cut down to the notches' floors HOLE_UP below
     the holes' centres (hole_y), so its sides are the cylinder's own surface; below the floors it's the
-    whole cylinder, the collar. Its top is a cylinder's arc across the keyboard, its crown HEAD_HIGH above
-    the floors and form.rise above the flats' tops. Each hole is given as its place across at x and its
-    axis's angle in plan (radians), all sloping by slope in the section; top: whether the wires bear on
-    their holes' tops (they turn down there), or their bottoms. Each hole's bearing edges are rounded to
-    form.bearing and its countersinks' rims to form.rim; steps: facets round each hole (a multiple of 8)."""
-    if steps % 8:
-        raise ValueError(
-            "the agraffe's holes need a multiple of 8 facets: each hole's cell has 4 sides, and its "
-            "rim starts at the middle of the cell's top"
-        )
+    whole cylinder, the collar. Its top arches across the keyboard, its crown HEAD_HIGH above the floors and
+    form.rise above the flats' tops. Each hole is given as its place across at x and its axis's angle in
+    plan (radians), all sloping by slope in the section; three, evenly spaced, as the target lays them out.
+    Each hole's bearing edges are rounded to form.bearing."""
     if form.rise <= 0:
         raise ValueError("the agraffe's top needs an arch: its rise must be over 0")
     zs = [z for z, _ in holes]
-    if len(zs) < 2 or any(abs((q - p) - (zs[1] - zs[0])) > 1e-9 for p, q in pairwise(zs)):
-        raise ValueError("the agraffe's holes must be evenly spaced: each flat's cells are one width")
+    if len(zs) != 3 or any(abs((q - p) - (zs[1] - zs[0])) > 1e-9 for p, q in pairwise(zs)):
+        raise ValueError("the agraffe's layout (the owner's target) has three holes, evenly spaced")
     b = Builder()
+    faces: list[tuple[tuple[int, ...], Vec3]] = []  # each face and a direction its normal should point along
+    free: list[int] = []  # vertices whose places relax sets
     rc, rs, h = DIAMETER / 2, SHANK / 2, THICKNESS / 2
-    n = steps // 4  # points along each side of a hole's cell
-    m = n * len(zs)  # steps along the flats' tops and feet: the cells' tops and bottoms
     bottom = hole_y - HOLE_UP  # the notches' floors, the collar's top
     crest = bottom + HEAD_HIGH
-    big = (h * h + form.rise**2) / (2 * form.rise)  # the arch's radius: its crown form.rise above the flats' tops
-    axis_y = crest - big  # the arch's axis, across the keyboard at x
+    edge_y = crest - form.rise  # the flats' tops
+    zc = math.sqrt(rc * rc - h * h)  # the flats' edges, across
+    z_side = (6 * rc - 2 * zc) / 4  # the head's sides' middle column: its limit on the cylinder
+    if plate_y >= bottom:
+        raise ValueError("the agraffe's collar needs height: its floors must stand above the plate")
 
-    def at(xx: float, y: float, z: float) -> int:
-        """A vertex at xx along from the agraffe's axis."""
-        return b.at((x + xx, y, z))
+    def quad(idx: Sequence[int], out: Vec3) -> None:
+        faces.append((tuple(idx), out))
 
-    def on_cyl(xx: float) -> float:
-        """How far across the cylinder's surface stands, xx along from its axis."""
-        return math.sqrt(max(0.0, rc * rc - xx * xx))
+    def crease_loop(idx: Sequence[int], closed: bool) -> None:
+        for a, c in pairwise((*idx, idx[0]) if closed else idx):
+            b.crease(a, c)
 
-    def arch(xx: float) -> float:
-        return axis_y + math.sqrt(big * big - xx * xx)
+    def placeholder() -> int:
+        i = b.add((x, bottom, 0.0))
+        free.append(i)
+        return i
 
-    zc = on_cyl(h)  # the flats' edges, across
+    # ---- The body's rings (angles from the treble side, +z, towards the tail, +x): the side's middle, the
+    # rear floor's rim from the treble flat's corner to the bass's, the bass side's middle, the front floor's.
+    thc = math.asin(h / rc)
+    step = (math.pi - 2 * thc) / 10
+    angles = [0.0, *(thc + i * step for i in range(11)), math.pi, *(math.pi + thc + i * step for i in range(11))]
+    corners = (1, 11, 13, 23)  # rear treble, rear bass, front bass, front treble: where the flats' edges stand
 
-    # ---- The holes ----
-    mouths = [hole(b, k, (x, hole_y, z), axis_of(slope, plan), x - h, x + h, form, top, steps)
-              for k, (z, plan) in enumerate(holes)]  # fmt: skip
+    def circle(r: float) -> list[Point]:
+        return [(r * math.sin(a), r * math.cos(a)) for a in angles]
 
-    # ---- The top: strips along the string, the arch's facets evenly spaced along it (so the sides' columns
-    # under them are too), as many as a round of its turn gets (mesh.arc_steps); across, at the flats' tops'
-    # points, out to the cylinder.
-    n_arch = arc_steps(2 * math.asin(h / big))
-    xs = levels(-h, h, n_arch)
-    ss = levels(-1.0, 1.0, m)  # fractions of the way across, -1 the bass side
-    tops = [[at(xx, arch(xx), s * on_cyl(xx)) for s in ss] for xx in xs]
-    for i in range(n_arch):
-        for j in range(m):
-            xm = (xs[i] + xs[i + 1]) / 2
-            b.quad_out((tops[i][j], tops[i + 1][j], tops[i + 1][j + 1], tops[i][j + 1]), (xm, arch(xm) - axis_y, 0.0))
+    def lay(pts: Sequence[Point], y: float) -> list[int]:
+        return b.add_all([(x + p[0], y, p[1]) for p in pts])
 
-    # ---- The cylinder's sides beside the head (zs = 1 the treble's): a grid under the arch's facets, its rows
-    # the flats' edges' points; its lowest row in triangles down to the flats' feet and the middle, so the
-    # collar below keeps few points round.
-    grids: dict[float, list[list[int]]] = {}
-    for side in (-1.0, 1.0):
+    top_ring = lay(ring(circle(rc), corners), bottom)  # the collar's top: the floors' rims, the sides' feet
+    seat_ring = lay(ring(circle(rc)), plate_y)
+    strips = max(1, math.ceil((bottom - plate_y) / COLLAR_STRIP - 1e-9))  # the collar's, round its side
+    collar = [seat_ring, *(lay(ring(circle(rc)), plate_y + (bottom - plate_y) * k / strips) for k in range(1, strips)),
+              top_ring]  # fmt: skip
+    shank_angles = [
+        2 * math.pi * i / RING for i in range(RING)
+    ]  # evenly round: the seat's and shank's quads wide enough
+    shank_rings = [
+        lay(ring([(rs * math.sin(a), rs * math.cos(a)) for a in shank_angles]), y)
+        for y in (plate_y - SHANK_DEPTH * k / SHANK_STRIPS for k in range(SHANK_STRIPS + 1))
+    ]
+    ft, fb, rt, rb = top_ring[23], top_ring[13], top_ring[1], top_ring[11]  # the flats' bottom corners
 
-        def cyl(xx: float, y: float, side: float = side) -> int:
-            return at(xx, y, side * on_cyl(xx))
-
-        # The lowest row's points only at the flats' edges: the triangles below the grid reach down from it.
-        grid = [[cyl(xx, y) if k or i in (0, n_arch) else -1 for k, y in enumerate(levels(bottom, arch(xx), n))]
-                for i, xx in enumerate(xs)]  # fmt: skip
-        grids[side] = grid
-        for i in range(n_arch):
-            xm = (xs[i] + xs[i + 1]) / 2
-            for k in range(1, n):
-                quad = (grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1])
-                b.quad_out(quad, (xm, 0.0, side * on_cyl(xm)))
-        foot = [grid[-1][0], cyl(0.0, bottom), grid[0][0]]  # along the floors' line, from the rear
-        above = [grid[i][1] for i in range(n_arch, -1, -1)]  # the grid's lowest row, from the rear
-        uv: dict[int, Point] = {i: (b.verts[i][0] - x, b.verts[i][1]) for i in [*foot, *above]}
-        for t in improved(uv, zipped(uv, foot, above, closed=False)):
-            xm = sum(b.verts[i][0] for i in t) / 3 - x
-            b.face_out(t, (xm, 0.0, side * on_cyl(xm)))
-
-    # ---- The flats: each its outline (from its top-left corner, anticlockwise in (z, y)), a cell round each
-    # hole (CELL_TALL times taller than wide) joined to its mouth, and a frame of quads in layers from the
-    # cells out to the outline.
-    hh = (zs[1] - zs[0]) / 2  # each cell's half width
-    hv = CELL_TALL * hh  # and half height
-    sides: list[int] = []
-    feet: list[list[int]] = []
-    for col, xf, sign, k_m in ((0, -h, -1.0, 0), (n_arch, h, 1.0, 1)):
-        lo, hi = grids[-1.0][col], grids[1.0][col]
-        left = [lo[k] for k in range(n, 0, -1)]
-        foot_row = [at(xf, bottom, s * zc) for s in ss[:-1]]
-        right = [hi[k] for k in range(n)]
-        top_row = [tops[col][j] for j in range(m, 0, -1)]
-        outline = left + foot_row + right + top_row
-        sides += left + right
-        feet.append([*foot_row, hi[0]])
-        yc = hole_y + xf * math.tan(slope)  # the holes' centres on this flat (their axes slope)
-        uv = {i: (b.verts[i][2], b.verts[i][1]) for i in outline}
-
-        def on_flat(p: Point, xf: float = xf, uv: dict[int, Point] = uv) -> int:
-            i = at(xf, p[1], p[0])
-            uv[i] = p
-            return i
-
-        for z, mo in zip(zs, mouths, strict=True):
-            for i in mo[k_m]:
-                uv[i] = (b.verts[i][2], b.verts[i][1])
-            rim = ccw(uv, mo[k_m])
-            cell = [on_flat(p) for p in cell_points(z, yc, hh, hv, n)]
-            for j in range(steps):
-                j2 = (j + 1) % steps
-                b.quad_out((rim[j], rim[j2], cell[j2], cell[j]), (sign, 0.0, 0.0))
-        block = [on_flat(p) for p in rect_points(zs[0] - hh, yc - hv, zs[-1] + hh, yc + hv, m, n)]
-        reach = max(yc - hv - bottom, arch(h) - yc - hv, zc - zs[-1] - hh, zs[0] - hh + zc)
-        n_layer = max(1, math.ceil(reach / LAYER))
-        loops = [block]
-        for k in range(1, n_layer):
-            loops.append([on_flat(lerp(uv[p], uv[q], k / n_layer)) for p, q in zip(block, outline, strict=True)])
-        loops.append(outline)
-        for inner, outer in pairwise(loops):
-            for j in range(len(inner)):
-                j2 = (j + 1) % len(inner)
-                b.quad_out((inner[j], inner[j2], outer[j2], outer[j]), (sign, 0.0, 0.0))
-
-    # ---- The floors, each between its flat's foot and the collar's rim, in rings: quads, but for a triangle
-    # at each end of each ring, where the floor pinches out.
-    b0 = math.asin(h / rc)
-    arcs: list[list[int]] = []
-    for chord, sign in zip(feet, (-1.0, 1.0), strict=True):
-        betas = levels(b0, math.pi - b0, m)
-        arc = [chord[0], *(at(sign * rc * math.sin(be), bottom, -rc * math.cos(be)) for be in betas[1:-1]), chord[-1]]
-        arcs.append(arc)
-        uv = {i: (b.verts[i][0] - x, b.verts[i][2]) for i in [*chord, *arc]}
-        n_ring = max(1, math.ceil((rc - h) / FLOOR_RING))
-        rows = [chord]
-        for k in range(1, n_ring):
-            rows.append([at(*lift(lerp(uv[p], uv[q], k / n_ring), bottom)) for p, q in zip(chord, arc, strict=True)])
-        rows.append(arc)
-        for inner, outer in pairwise(rows):
-            for j in range(m):
-                b.quad_out((inner[j], inner[j + 1], outer[j + 1], outer[j]), UP)
-
-    # ---- The collar's side, from the plate up to the floors, round through the floors' rims and the middle of
-    # each side; its rings at most FACET_RATIO times its narrowest face's width apart.
-    ring_top = [*arcs[0], at(0.0, bottom, rc), *arcs[1][::-1], at(0.0, bottom, -rc)]
-    ring_top = [i for k, i in enumerate(ring_top) if i != ring_top[k - 1]]
-    ring_xz = [(b.verts[i][0] - x, b.verts[i][2]) for i in ring_top]
-    n_c = len(ring_xz)
-    narrow = min(math.dist(ring_xz[i], ring_xz[(i + 1) % n_c]) for i in range(n_c))
-    collar_levels = levels(plate_y, bottom, max(1, math.ceil((bottom - plate_y) / (FACET_RATIO * narrow))))
-    rings = [[at(xx, y, zz) for xx, zz in ring_xz] for y in collar_levels[:-1]] + [ring_top]
-    for lo_r, hi_r in pairwise(rings):
-        for i in range(n_c):
-            i2 = (i + 1) % n_c
-            mx, mz = (ring_xz[i][0] + ring_xz[i2][0]) / 2, (ring_xz[i][1] + ring_xz[i2][1]) / 2
-            b.quad_out((lo_r[i], lo_r[i2], hi_r[i2], hi_r[i]), (mx, 0.0, mz))
-
-    # ---- The shank, down into the plate; the collar's seat round it; the shank's end.
-    down: Vec3 = (0.0, -1.0, 0.0)
-    shank_xz = [(rs * math.sin(2 * math.pi * i / SHANK_STEPS), rs * math.cos(2 * math.pi * i / SHANK_STEPS))
-                for i in range(SHANK_STEPS)]  # fmt: skip
-    width = 2 * rs * math.sin(math.pi / SHANK_STEPS)
-    shank_levels = levels(plate_y - SHANK_DEPTH, plate_y, max(1, math.ceil(SHANK_DEPTH / (FACET_RATIO * width))))
-    shank_rings = [[at(xx, y, zz) for xx, zz in shank_xz] for y in shank_levels]
-    for lo_r, hi_r in pairwise(shank_rings):
-        for i in range(SHANK_STEPS):
-            i2 = (i + 1) % SHANK_STEPS
-            sx, sz = shank_xz[i]
-            b.quad_out((lo_r[i], lo_r[i2], hi_r[i2], hi_r[i]), (sx, 0.0, sz))
-    seat(b, rings[0], shank_rings[-1], x, down)
-    end = shank_rings[0]
-    middle = at(0.0, plate_y - SHANK_DEPTH, 0.0)
-    for i in range(0, SHANK_STEPS, 2):
-        b.quad_out((middle, end[i], end[i + 1], end[(i + 2) % SHANK_STEPS]), down)
-
-    b.mark("sides", sides)
-    b.mark("seat", rings[0])
-    b.mark("shank end", end)
-    return b.mesh("brass", fem=True)
-
-
-def lift(p: Point, y: float) -> tuple[float, float, float]:
-    """A floor's point (x along, z across) at height y."""
-    return (p[0], y, p[1])
-
-
-def seat(b: Builder, outer: list[int], inner: list[int], x: float, out: Vec3) -> None:
-    """The flat ring between the collar's rim (outer) and the shank (inner), both about the upright axis
-    through x: one band of triangles, zipped."""
-    uv: dict[int, Point] = {i: (b.verts[i][0] - x, b.verts[i][2]) for i in [*outer, *inner]}
-    o, inn = ccw(uv, outer), ccw(uv, inner)
-    k = min(range(len(inn)), key=lambda k: math.dist(uv[inn[k]], uv[o[0]]))
-    for t in improved(uv, zipped(uv, inn[k:] + inn[:k], o)):
-        b.face_out(t, out)
-
-
-def hole(
-    b: Builder, k: int, c: Vec3, t: Vec3, x0: float, x1: float, form: Form, top: bool, steps: int
-) -> tuple[list[int], list[int]]:
-    """Hole k, its axis through c along t: its bore, its bearing edges rounded to form.bearing at both ends,
-    its countersinks out to the flats at x0 and x1, their rims rounded to form.rim. Returns its mouths on the
-    flats, front and rear; marks its landmarks. The bore's, the bearing rounds' and the
-    countersinks' rings are circles about the axis, so the quads between them are flat; each rim round's
-    rings are copies of one cut, scaled, in planes parallel to its flat (see rim), so its quads are flat too
-    and its mouth lies on the flat."""
-    e_up, e_side = frame(t)
-    rho, sink, q, r = AGRAFFE_HOLE / 2, COUNTERSINK / 2, form.bearing, form.rim
+    # ---- The holes: each a front mouth (its countersink's rim on the front flat), the bore's ends (its bearing
+    # edges) and the rear mouth, eight round; the loops' limits on the cone and the bore.
+    rho, sink = AGRAFFE_HOLE / 2, COUNTERSINK / 2
     depth = sink - rho  # a 90° countersink is as deep along its axis as it widens
-    # Along the axis from c: where it meets each flat, and the bearing edges (where the bore would meet each
-    # cone). Each round turns through 45°, reaching r tan(22.5°) along both faces from its edge.
-    f_front, f_rear = (x0 - c[0]) / t[0], (x1 - c[0]) / t[0]
-    e_front, e_rear = f_front + depth, f_rear - depth
-    tan8 = math.tan(math.pi / 8)
-    s_front, s_rear = e_front + q * tan8, e_rear - q * tan8
-    n_arc = arc_steps(math.pi / 4)
+    mouths: list[tuple[list[int], list[int]]] = []
+    for c, t in axes(x, hole_y, slope, holes):
+        e_up, e_side = frame(t)
+        dirs: list[Vec3] = []
+        for j in range(HOLE_RING):
+            ca, sa = math.cos(2 * math.pi * j / HOLE_RING), math.sin(2 * math.pi * j / HOLE_RING)
+            dirs.append((ca * e_up[0] + sa * e_side[0], ca * e_up[1] + sa * e_side[1], ca * e_up[2] + sa * e_side[2]))
+        loops = []
+        for xf, sign in ((x - h, -1.0), (x + h, 1.0)):
+            s_edge = (xf - c[0]) / t[0] - sign * depth  # the bearing edge, along the axis from c
+            o_edge = along(c, t, s_edge)
+            apex = along(c, t, s_edge - sign * rho)  # the countersink's cone, from its apex through the edge
+            edge = b.add_all([along(o_edge, d, rho / F8) for d in dirs])
+            o = along(c, t, (xf - c[0]) / t[0])  # the axis on the flat
+            mouth = []
+            for d in dirs:
+                on_edge = along(o_edge, d, rho)
+                gen = sub3(on_edge, apex)  # the cone's line through it
+                on_flat = along(apex, gen, (xf - apex[0]) / gen[0])
+                mouth.append(b.add(along(o, sub3(on_flat, o), 1 / F8)))
+            loops.append((mouth, edge))
+        (mf, ef), (mr, er) = loops
+        for lo, hi in ((mf, ef), (ef, er), (er, mr)):
+            for j in range(HOLE_RING):
+                j2 = (j + 1) % HOLE_RING
+                cell = (lo[j], lo[j2], hi[j2], hi[j])
+                mc = centre([b.verts[i] for i in cell])
+                quad(cell, sub3(along(c, t, dot3(sub3(mc, c), t)), mc))  # into the hole
+        for loop in (mf, ef, er, mr):
+            crease_loop(loop, closed=True)
+        for loop in (ef, er):
+            for a, c2 in zip(loop, (*loop[1:], loop[0]), strict=True):
+                b.bevel(a, c2)
+        mouths.append((mf, mr))
 
-    def ring(s: float, rad: float) -> list[Vec3]:
-        return ring_points(along(c, t, s), e_up, e_side, rad, steps)
+    # ---- The flats (front, then rear), each in its (z across, y up): its top row and foot, its edges up the
+    # cylinder, the holes' mouths, a row above them (t1) and below (b1), and one vertex out at each side (xs).
+    tops: list[list[int]] = []
+    feet: list[list[int]] = []
+    flat_sides: list[dict[float, list[int]]] = []
+    zs11 = [-zc + 2 * zc * i / 10 for i in range(11)]
+    for k_f, (xf, sign, (c_b, c_t)) in enumerate(((x - h, -1.0, (fb, ft)), (x + h, 1.0, (rb, rt)))):
+        yc = hole_y + (xf - x) * math.tan(slope)
+        rows = ((bottom + yc) / 2, yc, (yc + edge_y) / 2)  # the edges' points up the cylinder
+        top_row = b.add_all([(xf, edge_y, z) for z in zs11])
+        foot_row = [c_b, *b.add_all([(xf, bottom, z) for z in zs11[1:-1]]), c_t]
+        col = {
+            sd: [c_b if sd < 0 else c_t, *b.add_all([(xf, y, sd * zc) for y in rows]), top_row[0 if sd < 0 else -1]]
+            for sd in (-1.0, 1.0)
+        }
+        tops.append(top_row)
+        feet.append(foot_row)
+        flat_sides.append(col)
+        m = [mouths[k][k_f] for k in range(3)]
+        t1 = [placeholder() for _ in range(9)]
+        b1 = [placeholder() for _ in range(9)]
+        xb, xt = placeholder(), placeholder()
+        chain_top = [i for mm in m for i in (mm[7], mm[0], mm[1])]
+        chain_bot = [i for mm in m for i in (mm[5], mm[4], mm[3])]
+        out: Vec3 = (sign, 0.0, 0.0)
+        upper = [col[-1.0][3], *t1, col[1.0][3]]
+        lower = [col[-1.0][1], *b1, col[1.0][1]]
+        for i in range(10):
+            quad((top_row[i], top_row[i + 1], upper[i + 1], upper[i]), out)
+            quad((lower[i], lower[i + 1], foot_row[i + 1], foot_row[i]), out)
+        for i in range(8):
+            quad((t1[i], t1[i + 1], chain_top[i + 1], chain_top[i]), out)
+            quad((chain_bot[i], chain_bot[i + 1], b1[i + 1], b1[i]), out)
+        for k in range(2):
+            quad((m[k][1], m[k + 1][7], m[k + 1][6], m[k][2]), out)
+            quad((m[k][2], m[k + 1][6], m[k + 1][5], m[k][3]), out)
+        for sd, mm, (tr, rr, br), t_end, b_end, xx in ((1.0, m[2], (1, 2, 3), t1[8], b1[8], xt),
+                                                        (-1.0, m[0], (7, 6, 5), t1[0], b1[0], xb)):  # fmt: skip
+            quad((t_end, mm[tr], mm[rr], xx), out)
+            quad((xx, mm[rr], mm[br], b_end), out)
+            quad((t_end, xx, col[sd][2], col[sd][3]), out)
+            quad((xx, b_end, col[sd][1], col[sd][2]), out)
+        crease_loop(top_row, closed=False)
+        crease_loop(foot_row, closed=False)
+        for sd in (-1.0, 1.0):
+            crease_loop(col[sd], closed=False)
 
-    def bearing_rings(s_edge: float, sign: float) -> list[list[Vec3]]:
-        """The bearing edge's round at s_edge (sign -1 the front's, 1 the rear's), from its touch on the bore
-        round to its touch on the cone. In the plane through the axis (s along it, the radius out from it) its
-        centre is at (s_edge - sign q tan(22.5°), rho + q)."""
-        cs, cr = s_edge - sign * q * tan8, rho + q
-        out = []
-        for i in range(n_arc + 1):
-            a = 1.5 * math.pi + sign * math.pi / 4 * i / n_arc
-            out.append(ring(cs + q * math.cos(a), cr + q * math.sin(a)))
-        return out
+    # ---- The top: the front flat's top row, the ridge, the rear's; the ridge set where its limit is the crown.
+    ridge_y = crest + form.rise / 2
+    ridge = b.add_all([(x, ridge_y, z) for z in [-z_side, *zs11[1:-1], z_side]])
+    for i in range(10):
+        quad((tops[0][i], tops[0][i + 1], ridge[i + 1], ridge[i]), UP)
+        quad((ridge[i], ridge[i + 1], tops[1][i + 1], tops[1][i]), UP)
+    for e_i in (0, 10):
+        crease_loop((tops[0][e_i], ridge[e_i], tops[1][e_i]), closed=False)
 
-    def rim(cone: list[int], s_apex: float, xf: float, inward: float) -> list[list[int]]:
-        """The countersink out from the bearing round's last ring (cone) to the flat at xf (inward: +1 the
-        front's, -1 the rear's), its rim rounded to r: its rings from the flat inwards. The cone runs from its
-        apex on the axis (at s_apex) to where a plane parallel to the flat cuts it, as deep inside the flat as
-        the round turns away from it; there the round starts. Each of the round's rings lies in a plane
-        parallel to the flat, a copy of that cut scaled about the axis, so the last lies on the flat and the
-        quads between them are flat (each pair of rings a scaling of the other). Scaled to the round's
-        profile at the cut's mean radius: there the round is r's arc, tangent to the cone and the flat.
-        Where a sloped hole's cut is longer or shorter than its mean, the round is wider or narrower than r
-        (on the bearing side, within 4% at the defaults and about 30% at counterBearingHeight's ends), as a
-        deburred edge may be; only the bearing edges' radius is validated."""
-        apex = along(c, t, s_apex)
+    # ---- The head's sides, between the flats' edges, under the ridge's ends: a column in the middle.
+    for sd, foot_mid, r_end in ((1.0, top_ring[0], ridge[10]), (-1.0, top_ring[12], ridge[0])):
+        fc, rc_ = flat_sides[0][sd], flat_sides[1][sd]
+        ys = [(b.verts[fc[j]][1] + b.verts[rc_[j]][1]) / 2 for j in (1, 2, 3)]
+        mids = [foot_mid, *b.add_all([(x, y, sd * z_side) for y in ys]), r_end]
+        for j in range(4):
+            quad((fc[j], fc[j + 1], mids[j + 1], mids[j]), (0.0, 0.0, sd))
+            quad((mids[j], mids[j + 1], rc_[j + 1], rc_[j]), (0.0, 0.0, sd))
 
-        def on_axis(xp: float) -> Vec3:
-            return along(c, t, (xp - c[0]) / t[0])
+    # ---- The floors, each between its flat's foot and the collar's rim, as the target fills them: rows across
+    # from the foot, the middle ones turning up into the rim at a pole each side (p).
+    for k_f, arc in enumerate((top_ring[13:24], top_ring[1:12])):
+        a_row = feet[k_f]
+        # The rim's vertices by their place across: r(i) for i from -5 (bass) to 5 (treble).
+        rim = {i: arc[5 + i] if k_f == 0 else arc[5 - i] for i in range(-5, 6)}
+        at_foot = {i: a_row[5 + i] for i in range(-5, 6)}
+        bb = {i: placeholder() for i in range(-4, 5)}
+        cc = {i: placeholder() for i in range(-2, 3)}
+        dd = {i: placeholder() for i in range(-2, 3)}
+        pole = {hs: placeholder() for hs in (-1, 1)}
+        turn = {hs: placeholder() for hs in (-1, 1)}
+        for hs in (-1, 1):  # the treble's half, then the bass's, mirrored
+            a0, a1, a2, a3, a4, a5 = (at_foot[hs * i] for i in range(6))
+            v0, v1, v2, v3, v4 = (bb[hs * i] for i in range(5))
+            c0, c1, c2 = (cc[hs * i] for i in range(3))
+            d0, d1, d2 = (dd[hs * i] for i in range(3))
+            r0, r1, r2, r3, r4 = (rim[hs * i] for i in range(5))
+            pv, qv = pole[hs], turn[hs]
+            for fq in ((a0, a1, v1, v0), (a1, a2, v2, v1), (a2, a3, v3, v2), (a3, a4, v4, v3), (a4, a5, r4, v4),
+                       (v0, v1, c1, c0), (v1, v2, c2, c1), (v2, v3, pv, c2), (v3, v4, qv, pv), (v4, r4, r3, qv),
+                       (c0, c1, d1, d0), (c1, c2, d2, d1), (c2, pv, qv, d2), (qv, r3, r2, d2),
+                       (d0, d1, r1, r0), (d1, d2, r2, r1)):  # fmt: skip
+                quad(fq, UP)
+        crease_loop(arc, closed=False)
 
-        x_cut = xf + inward * r * (1 - math.cos(math.pi / 4))
-        cut = []
-        for i in cone:
-            g = sub3(b.verts[i], apex)
-            cut.append(along(apex, g, (x_cut - apex[0]) / g[0]))
-        c0 = on_axis(x_cut)
-        mean = sum(math.dist(p, c0) for p in cut) / len(cut)
-        rings = [b.add_all(cut)]
-        for step in range(1, n_arc + 1):
-            th = 1.25 * math.pi - math.pi / 4 * step / n_arc
-            inset = r + r * math.cos(th)  # in from the flat
-            scale = (mean + r * math.sin(math.pi / 4) + r * math.sin(th)) / mean
-            xk = xf + inward * inset if step < n_arc else xf
-            ck = on_axis(xk)
-            rings.append(b.add_all([along(ck, sub3(p, c0), scale) for p in cut]))
-        return rings[::-1]
+    # ---- The collar, its seat on the plate round the shank, the shank and its end (a grid, no fan).
+    for i in range(RING):
+        i2 = (i + 1) % RING
+        radial = (math.sin(angles[i]) + math.sin(angles[i2]), 0.0, math.cos(angles[i]) + math.cos(angles[i2]))
+        for lo, hi in pairwise(collar):
+            quad((lo[i], lo[i2], hi[i2], hi[i]), radial)
+        quad((seat_ring[i], seat_ring[i2], shank_rings[0][i2], shank_rings[0][i]), DOWN)
+        for lo, hi in pairwise(shank_rings):
+            quad((hi[i], hi[i2], lo[i2], lo[i]), radial)
+    end_ring = shank_rings[-1]
+    y_end = plate_y - SHANK_DEPTH
+    side = RING // 4  # the end's grid, side by side quads, inside a square of RING points round its middle
+    a_sq = END_SQUARE * rs
+    sq_corners = [(a_sq, a_sq), (a_sq, -a_sq), (-a_sq, -a_sq), (-a_sq, a_sq)]  # (x, z), at the rim's 45°s
+    square = [0] * RING
+    for k in range(4):
+        (x0, z0), (x1, z1) = sq_corners[k], sq_corners[(k + 1) % 4]
+        for j in range(side):
+            square[(side // 2 + side * k + j) % RING] = b.add(
+                (x + x0 + (x1 - x0) * j / side, y_end, z0 + (z1 - z0) * j / side)
+            )
+    grid = [[-1] * (side + 1) for _ in range(side + 1)]
+    first = side // 2  # the square's first corner on the rim's ring
+    for j in range(side + 1):
+        grid[j][0] = square[(first + j) % RING]
+        grid[side][j] = square[(first + side + j) % RING]
+        grid[side - j][side] = square[(first + 2 * side + j) % RING]
+        grid[0][side - j] = square[(first + 3 * side + j) % RING]
+    for i in range(1, side):
+        for j in range(1, side):
+            grid[i][j] = placeholder()
+            b.verts[grid[i][j]] = (x, y_end, 0.0)
+    for i in range(RING):
+        i2 = (i + 1) % RING
+        quad((end_ring[i], end_ring[i2], square[i2], square[i]), DOWN)
+    for i in range(side):
+        for j in range(side):
+            quad((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]), DOWN)
+    crease_loop(seat_ring, closed=True)
+    crease_loop(shank_rings[0], closed=True)
+    crease_loop(end_ring, closed=True)
 
-    n_seg = max(1, math.ceil((s_rear - s_front) / (FACET_RATIO * 2 * math.pi * rho / steps)))
-    bore = [ring(s_front + (s_rear - s_front) * i / n_seg, rho) for i in range(1, n_seg)]
-    front_b = [b.add_all(p) for p in bearing_rings(e_front, -1.0)[::-1]]  # cone to bore
-    rear_b = [b.add_all(p) for p in bearing_rings(e_rear, 1.0)]  # bore to cone
-    front_r = rim(front_b[0], e_front + rho, x0, 1.0)  # from the flat inwards
-    rear_r = rim(rear_b[-1], e_rear - rho, x1, -1.0)[::-1]  # outwards to the flat
-    m_front, m_rear = front_r[0], rear_r[-1]
-    middle = [b.add_all(p) for p in bore]
-    seq = [*front_r, *front_b, *middle, *rear_b, *rear_r]
-    for lo, hi in pairwise(seq):
-        for j in range(steps):
-            j2 = (j + 1) % steps
-            quad = (lo[j], hi[j], hi[j2], lo[j2])
-            mid = centre([b.verts[i] for i in quad])
-            b.quad_out(quad, sub3(axis_point(c, t, mid), mid))
-    j = 0 if top else steps // 2
-    bore_front, bore_rear = front_b[-1], rear_b[0]
-    b.mark(f"{k} bore front", bore_front)
-    b.mark(f"{k} bore rear", bore_rear)
-    b.mark(f"{k} mouth front", m_front)
-    b.mark(f"{k} mouth rear", m_rear)
-    b.mark(f"{k} bearing", [r_[j] for r_ in [bore_front, *middle, bore_rear]])
-    b.mark(f"{k} edge front", [r_[j] for r_ in front_b])
-    b.mark(f"{k} edge rear", [r_[j] for r_ in rear_b])
-    b.mark(f"{k} rim front", [r_[j] for r_ in front_r])
-    b.mark(f"{k} rim rear", [r_[j] for r_ in rear_r])
-    return m_front, m_rear
-
-
-def ring_points(ctr: Vec3, e_up: Vec3, e_side: Vec3, r: float, steps: int = HOLE_STEPS) -> list[Vec3]:
-    out = []
-    for j in range(steps):
-        a = 2 * math.pi * j / steps
-        cu, su = r * math.cos(a), r * math.sin(a)
-        out.append((ctr[0] + cu * e_up[0] + su * e_side[0], ctr[1] + cu * e_up[1] + su * e_side[1],
-                    ctr[2] + cu * e_up[2] + su * e_side[2]))  # fmt: skip
-    return out
-
-
-def axis_point(c: Vec3, t: Vec3, p: Vec3) -> Vec3:
-    """The foot of p on the axis through c along t."""
-    s = sum((p[i] - c[i]) * t[i] for i in range(3))
-    return along(c, t, s)
-
-
-def ccw(uv: dict[int, Point], loop: list[int]) -> list[int]:
-    """A loop anticlockwise in uv, from the same first point."""
-    return loop if loop_area([uv[i] for i in loop]) > 0 else [loop[0], *loop[1:][::-1]]
+    # ---- The flats', floors' and end's insides relaxed, each in its plane; then the faces, wound outwards.
+    relax(b, [f for f, _ in faces], free)
+    for face, toward in faces:
+        b.face(*(face if dot3(newell([b.verts[i] for i in face]), toward) > 0 else face[::-1]))
+    b.mark("sides", [i for col in flat_sides for sd in (-1.0, 1.0) for i in col[sd]])
+    b.mark("seat", seat_ring)
+    b.mark("shank end", end_ring)
+    return b.mesh("brass", fem=True, recipe=(Subdivision(LEVELS), Bevel(offset(form.bearing), SEGMENTS)))
 
 
 @dataclass(frozen=True)
 class Measured:
-    """What the head's landmarks measure (mm and degrees), hole by hole from the bass string's."""
+    """What the head measures on its applied mesh (mm and degrees), hole by hole from the bass string's."""
 
     spacing: tuple[float, ...]  # between neighbouring holes' centres, across the keyboard, at the agraffe's line
     slope: tuple[float, ...]  # each hole's axis in the section, degrees (up towards the tail)
@@ -476,41 +426,108 @@ def dot3(p: Vec3, q: Vec3) -> float:
     return p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
 
 
-def measure(head_mesh: Mesh, wires: Sequence[Sequence[Vec3]], r: float) -> Measured:
-    """Measures the head from its landmarks: its holes' centres (halfway between their bore rings), their
-    axes (front ring's centre to rear's), each wire's gap to its hole's bearing line (wires: each string's
-    centre line through its hole, a polyline; r its radius), the outer holes' walls (to the head's side
-    flats' edges, where the walls are thinnest) and each bearing edge's radius (through its round's profile)."""
-    n = len(wires)
-    fronts = [centre(head_mesh.landmark(f"{k} bore front")) for k in range(n)]
-    rears = [centre(head_mesh.landmark(f"{k} bore rear")) for k in range(n)]
-    mids = [centre([f, b]) for f, b in zip(fronts, rears, strict=True)]
-    axes = [sub3(b, f) for f, b in zip(fronts, rears, strict=True)]
-    bearing = []
-    for k, wire in enumerate(wires):
-        line = head_mesh.landmark(f"{k} bearing")
-        gaps = [segment_gap(p, q, a, b) for p, q in pairwise(line) for a, b in pairwise(wire)]
-        bearing.append(min(gaps) - r)
-    sides = head_mesh.landmark("sides")
+BORE_RINGS = 1e-3  # mm: the bore's vertices this close along its axis are one ring
+ON_LINE = math.cos(math.radians(0.5))  # a vertex this close in angle to a hole's top (or bottom) lies on that line
+
+
+@dataclass(frozen=True)
+class HolePoint:
+    """An applied vertex near a hole, in the hole's terms (from the place and axis body gave it): s along
+    the axis, rr out from it, toward how near its bearing line's direction (1: on it)."""
+
+    p: Vec3
+    s: float
+    rr: float
+    toward: float
+
+
+def hole_points(head: Mesh, c: Vec3, t: Vec3, bear: Vec3, reach: float) -> list[HolePoint]:
+    out = []
+    for p in head.verts:
+        d = sub3(p, c)
+        if dot3(d, d) > reach * reach:
+            continue
+        s = dot3(d, t)
+        radial = (d[0] - s * t[0], d[1] - s * t[1], d[2] - s * t[2])
+        rr = math.sqrt(dot3(radial, radial))
+        out.append(HolePoint(p, s, rr, dot3(radial, bear) / rr if rr > 0 else 0.0))
+    return out
+
+
+def round_radius(profile: Sequence[Point]) -> float:
+    """A round's radius from its profile in the plane through its hole's axis ((s, rr), from the bore out,
+    the bore's last straight point first): the circle tangent to the bore and the countersink where the
+    round leaves them, from its two tangent lengths to the edge the round replaced. The round is the Bevel's
+    SEGMENTS segments, and the point after them is on the countersink; Blender's Bevel makes a round close to
+    a circle's arc, meeting both faces at its offset from the edge."""
+    start = 1  # profile[0] is a bore point before the round, profile[1] the round's start
+    end = start + SEGMENTS
+    if len(profile) < end + 2:
+        raise ValueError("an agraffe's bearing round: too few points up its countersink to measure")
+    (s0, r0), (s1, r1) = profile[start], profile[end]
+    u = (s0 - profile[0][0], r0 - profile[0][1])  # along the bore, outwards
+    v = (profile[end + 1][0] - s1, profile[end + 1][1] - r1)  # along the countersink, outwards
+    # The edge: where the bore's line through the start meets the countersink's back through the end.
+    den = u[0] * v[1] - u[1] * v[0]
+    k = ((s1 - s0) * v[1] - (r1 - r0) * v[0]) / den
+    edge = (s0 + k * u[0], r0 + k * u[1])
+    phi = math.acos(max(-1.0, min(1.0, (u[0] * v[0] + u[1] * v[1]) / math.hypot(*u) / math.hypot(*v))))
+    tangent = (math.dist(edge, (s0, r0)) + math.dist(edge, (s1, r1))) / 2
+    return tangent / math.tan(phi / 2)
+
+
+def measure(
+    head: Mesh,
+    design: Sequence[tuple[Vec3, Vec3]],
+    wires: Sequence[Sequence[Vec3]],
+    r: float,
+    top: bool,
+) -> Measured:
+    """Measures the head's applied mesh (model/bake.py) round each hole: design gives each hole's centre and
+    axis as body was asked to make it, only to find its vertices. Its bore's vertices (as far out from its
+    axis as the hole's radius) lie in rings; their centres give the hole's centre (the middle ring's) and
+    its axis (the end rings'). Along the hole's top (top: the wires bear there; else its bottom) its
+    vertices make its bearing line, each wire's gap to it (wires: each string's centre line through its
+    hole, a polyline; r its radius), and each bearing edge's round (round_radius). The outer holes' walls
+    run to the flats' edges ("sides"), where the walls are thinnest, from the holes' rounded mouths."""
+    rho = AGRAFFE_HOLE / 2
+    h = THICKNESS / 2
+    reach = math.hypot(h / min(t[0] for _, t in design) + 0.1, COUNTERSINK / 2 + 0.5)
+    mouth = COUNTERSINK / 2 + 0.05  # the mouths' reach on the flats
+    centres, axes_, bearing, edges, extents = [], [], [], [], []
+    for k, (c, t) in enumerate(design):
+        e_up, _ = frame(t)
+        bear = e_up if top else (-e_up[0], -e_up[1], -e_up[2])
+        pts = hole_points(head, c, t, bear, reach)
+        bore = sorted((q for q in pts if 0.99 * rho <= q.rr <= rho + 1e-3), key=lambda q: q.s)
+        rings: list[list[HolePoint]] = []
+        for q in bore:
+            if rings and q.s - rings[-1][-1].s < BORE_RINGS:
+                rings[-1].append(q)
+            else:
+                rings.append([q])
+        mids = [centre([q.p for q in rg]) for rg in rings]
+        centres.append(min(zip(rings, mids, strict=True), key=lambda rm: abs(sum(q.s for q in rm[0]) / len(rm[0])))[1])
+        axes_.append(sub3(mids[-1], mids[0]))
+        line = [q.p for q in bore if q.toward > ON_LINE]
+        wire = wires[k]
+        bearing.append(min(segment_gap(p, q, a, b) for p, q in pairwise(line) for a, b in pairwise(wire)) - r)
+        along_top = [q for q in pts if q.toward > ON_LINE]
+        for sign in (-1.0, 1.0):
+            prof = sorted(
+                ((sign * q.s, q.rr) for q in along_top if sign * q.s >= -BORE_RINGS and q.rr < mouth),
+                key=lambda sr: sr[0],
+            )
+            last = max(i for i, (_, rr) in enumerate(prof) if rr - rho < 1e-4)
+            edges.append(round_radius(prof[last - 1 :]))
+        extents.append([q.p[2] for q in pts if q.rr <= mouth and abs(q.s) <= h / t[0] + 0.05])
+    sides = head.landmark("sides")
     lo, hi = min(p[2] for p in sides), max(p[2] for p in sides)
-
-    def hole(k: int) -> list[Vec3]:
-        return [p for name in ("bore front", "bore rear", "mouth front", "mouth rear")
-                for p in head_mesh.landmark(f"{k} {name}")]  # fmt: skip
-
     return Measured(
-        tuple(b[2] - a[2] for a, b in pairwise(mids)),
-        tuple(math.degrees(math.atan2(a[1], a[0])) for a in axes),
-        tuple(math.degrees(math.atan2(a[2], a[0])) for a in axes),
+        tuple(b[2] - a[2] for a, b in pairwise(centres)),
+        tuple(math.degrees(math.atan2(a[1], a[0])) for a in axes_),
+        tuple(math.degrees(math.atan2(a[2], a[0])) for a in axes_),
         tuple(bearing),
-        (min(p[2] for p in hole(0)) - lo, hi - max(p[2] for p in hole(n - 1))),
-        tuple(round_radius(head_mesh.landmark(f"{k} edge {end}")) for k in range(n) for end in ("front", "rear")),
+        (min(extents[0]) - lo, hi - max(extents[-1])),
+        tuple(edges),
     )
-
-
-def round_radius(pts: Sequence[Vec3]) -> float:
-    """The radius of the circle through a round's first, middle and last points (its arc's, if they're on one)."""
-    a, b, c = pts[0], pts[len(pts) // 2], pts[-1]
-    ab, bc, ca = math.dist(a, b), math.dist(b, c), math.dist(c, a)
-    area2 = math.sqrt(dot3(n := cross3(sub3(b, a), sub3(c, a)), n))
-    return ab * bc * ca / (2 * area2)

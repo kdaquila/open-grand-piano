@@ -16,7 +16,7 @@ One name for each thing, used everywhere: in the model's data, the Blender panel
 - **Recipe:** a cage's modifiers, in order, with their settings (`Bevel` limited by weight, `Subdivision` with creases), data in `model/` like the cage.
 - **Bake:** applying each cage's recipe in headless Blender (`model/bake.py`, `blender/bake.py`), run by `uv run piano check` and cached in `.bake/`.
 - **Applied mesh:** what the bake makes of a cage: its triangles, with its landmarks carried through; what's checked, measured, cut for the section and handed to the FEM study. With an empty recipe, the cage itself.
-- **Landmark:** a named set of a mesh's vertices that something is measured from or held by (an agraffe hole's bore ring, its bearing line); the rest of the mesh is shape only.
+- **Landmark:** a named set of a mesh's vertices that something is measured from or held by (the agraffe's seat on the plate, its flats' sides); the rest of the mesh is shape only.
 - **System:** the group a part belongs to: case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs.
 
 ## Along a string

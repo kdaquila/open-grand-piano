@@ -88,18 +88,12 @@ PARAMS: list[Param] = [
         "raised 1 mm (the owner, 2026-12-16) for the target's holes, 3.9 mm above the notches' floors",
     ),
     Param(
-        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.15, 0.5, "mm", "designed",
+        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.25, 0.45, "mm", "designed",
         "design; the owner's target (2026-12-16) for where it's rounded",
         "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut the wire; "
-        "no source gives a radius. From 0.15 mm (a smaller round's facets would be slivers against the bore's "
-        "16, for the FEM's triangles) to 0.5 (it and the rim's round stay inside the countersink's slant)",
-    ),
-    Param(
-        "agraffeRimRound", "Agraffe: its countersinks' rims, rounded", 0.3, 0.25, 0.4, "mm", "designed",
-        "design; the owner's target (2026-12-16) for where it's rounded",
-        "where each countersink meets its flat, eased as a deburred edge. From 0.25 mm (a smaller round's "
-        "facets would be slivers) to 0.4 (its rim keeps room inside the hole's cell on the flat), for the "
-        "FEM's triangles",
+        "no source gives a radius. A Bevel on the cage's bearing edges (model/agraffe.py), from 0.25 mm (a "
+        "smaller round's strips are slivers, 9.7° at 0.2) to 0.45 (9.3° at 0.5, where it squeezes the cone's "
+        "facets), where the FEM's 10° holds",
     ),
     Param(
         "agraffeArchRise", "Agraffe: its arched top's rise", 0.65, 0.4, 0.9, "mm", "designed",
@@ -1054,23 +1048,26 @@ def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
 
 
 def agraffe_measured(v: dict[str, float]) -> agraffe.Measured | None:
-    """What part 63's head measures from its landmarks on its applied mesh (agraffe.measure, model/bake.py),
+    """What part 63's head measures on its applied mesh (agraffe.measure, model/bake.py),
     its wires the strings' paths; None if there's no applied mesh to measure (the bake was skipped)."""
     g, paths = geometry(v), strings_3d(v)
     applied = bake.surface(agraffe_body(v, AGRAFFE_X))
-    return agraffe.measure(applied, [path[1:] for path in paths], g.r) if applied is not None else None
+    if applied is None:
+        return None
+    design = agraffe.axes(AGRAFFE_X, g.hole_y, g.hole_slope, [hole_in_plan(path) for path in paths])
+    return agraffe.measure(applied, design, [path[1:] for path in paths], g.r, g.turn >= 0)
 
 
 def agraffe_form(v: dict[str, float]) -> agraffe.Form:
     """The agraffe's rounds and arch, from their sliders."""
-    return agraffe.Form(v["agraffeBearingRound"], v["agraffeRimRound"], v["agraffeArchRise"])
+    return agraffe.Form(v["agraffeBearingRound"], v["agraffeArchRise"])
 
 
 def agraffe_body(v: dict[str, float], x: float) -> Mesh:
     """Part 63, at x along the section, on the plate: its holes on the strings' paths, its rounds and arch."""
     g, paths = geometry(v), strings_3d(v)
     holes = tuple(hole_in_plan(path) for path in paths)
-    return agraffe.body(x, PLATE_Y, g.hole_y, g.hole_slope, holes, g.turn >= 0, agraffe_form(v))
+    return agraffe.body(x, PLATE_Y, g.hole_y, g.hole_slope, holes, agraffe_form(v))
 
 
 def agraffe_mesh_rows(v: dict[str, float]) -> list[list[object]]:

@@ -24,10 +24,6 @@ from model.shapes import Line, Mesh, NotBaked, Plan, Rod, Shape, Side, loop_area
 # The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
 
-# The meshes allowed past the topology rules (model/topology.py), by part, each saying why: the only one is
-# the agraffe as #121 made it, its rounds and arch real geometry with no recipe, until it's rebuilt as a cage.
-TOPOLOGY_EXCEPTIONS = {"63": "#121's agraffe, its rounds real geometry with no recipe: to be rebuilt as a cage"}
-
 # The meshes whose baked checks were skipped (no applied mesh: the bake didn't run), by where they are,
 # and those checked on their cages instead (no recipe, so the same surface).
 SKIPPED: set[str] = set()
@@ -149,8 +145,7 @@ def mesh_problems(pid: str, cage: Mesh, where: str) -> list[str]:
     if (vol := mesh_check.volume(cage)) <= 0:
         return [f"its cage's volume is {vol:.4g} mm³: wound inwards"]
     found += [f"its cage: {e}" for e in bake.landmark_problems(cage)]
-    if pid not in TOPOLOGY_EXCEPTIONS:
-        found += [f"its cage: {e}" for e in topology.problems(cage)]
+    found += [f"its cage: {e}" for e in topology.problems(cage)]
     applied = bake.applied(cage)
     if applied is None and not bake.skipped():
         return [*found, "no applied mesh: the bake missed it (run `uv run piano check` again?)"]
@@ -186,21 +181,29 @@ def in_cut(s: Shape) -> bool:
 AXIS_TOLERANCE = 0.05  # degrees: a hole's measured axis against its string's path
 MIN_WALL = 1.0  # mm: the outer holes' walls, at the least (design)
 TOUCH = 0.01  # mm: a wire this close to its hole's bearing line touches it
-# mm: a bearing edge's measured radius against its slider's; the applied mesh comes back from Blender in
-# 32-bit floats, which move a 0.3 mm round's fitted radius by up to about 1e-5 mm (at the parameters' ends)
-ROUND_TOLERANCE = 1e-4
+# A bearing edge's measured radius against its slider's, a share of it. Blender's Bevel starts the round its
+# offset from the edge along the bore, to 32-bit floats, but ends it up to 1.5% beyond that up the
+# countersink, whose facets aren't square to the cone's lines; on a sloped hole the profile through its top
+# cuts them aslant too: the radius measures within 1% at the defaults and 2.2% at the parameters' ends
+# (agraffe.round_radius), so a share of 3%.
+ROUND_TOLERANCE = 0.03
 
 
 def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
-    """The agraffe's head, measured from its landmarks: its holes AGRAFFE_SPACING apart, each on its
+    """The agraffe's head, measured on its applied mesh (agraffe.measure): its holes AGRAFFE_SPACING apart, each on its
     string's axis in the section and in plan, each wire touching its hole's bearing line (overlapping
     no more than a contact's CONTACT_DEPTH), each bearing edge rounded to its slider's radius, and its outer
     holes' walls at least MIN_WALL."""
     where = f"part 63 (Agraffe){at}"
     try:
-        m = string_path.agraffe_measured(v)
+        string_path.geometry(v)
+        string_path.strings_3d(v)
     except ValueError:
         return []  # the string path itself fails there, and says so
+    try:
+        m = string_path.agraffe_measured(v)
+    except ValueError as e:  # the applied mesh lacks what a measurement looks for
+        return [f"{where}: can't be measured: {e or type(e).__name__}"]
     if m is None and not bake.skipped():
         return [f"{where}: no applied mesh to measure: the bake missed it (run `uv run piano check` again?)"]
     if m is None:
@@ -219,7 +222,7 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     found += [
         f"{where}: a bearing edge's radius measures {e:.4f} mm, not {want:g}"
         for e in m.edges
-        if abs(e - want) > ROUND_TOLERANCE
+        if abs(e - want) > ROUND_TOLERANCE * want
     ]
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
@@ -281,8 +284,7 @@ def topology_report() -> list[str]:
     for p in PARTS:
         for i, s in enumerate(p.shapes):
             if isinstance(s, Mesh):
-                note = f" [allowed: {TOPOLOGY_EXCEPTIONS[p.id]}]" if p.id in TOPOLOGY_EXCEPTIONS else ""
-                out.append(f"  part {p.id} ({p.name}), shape {i + 1}: {topology.measure(s).summary()}{note}")
+                out.append(f"  part {p.id} ({p.name}), shape {i + 1}: {topology.measure(s).summary()}")
     return out
 
 
