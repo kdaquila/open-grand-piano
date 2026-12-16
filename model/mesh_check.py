@@ -10,12 +10,13 @@ parameter's minimum and maximum. Nothing Blender runs imports this, so it may us
   every corner, about the face's normal).
 - No self-intersections: no edge of one triangle passes through another triangle that shares no vertex
   with it, and no two such triangles lying in one plane overlap (a box round each triangle, swept along x,
-  sorts out the pairs worth testing).
+  sorts out the pairs worth testing, PAIRS at a time).
 - A mesh marked fem: every triangle's smallest angle at least FEM_MIN_ANGLE, for a tetrahedral mesher.
 """
 
 import math
 from collections import Counter
+from collections.abc import Iterator
 from functools import cache
 
 import numpy as np
@@ -24,6 +25,9 @@ from model.shapes import PLANAR, Mesh, Vec3, triangles
 
 MIN_AREA = 1e-6  # mm²
 FEM_MIN_ANGLE = 10.0  # degrees (a design: a tetrahedral mesher's well-shaped boundary)
+# Candidate pairs of triangles tested at once by the self-intersection check (each costs some hundreds of
+# bytes across its arrays), so a dense applied mesh thin along x stays within memory.
+PAIRS = 500_000
 
 
 def volume(mesh: Mesh) -> float:
@@ -122,28 +126,39 @@ def intersections(mesh: Mesh) -> int:
         return 0
     t = np.array(mesh.verts, dtype=float)[tris]  # (n, 3 corners, 3)
     lo, hi = t.min(axis=1) - 1e-9, t.max(axis=1) + 1e-9
-    i, j = box_pairs(lo, hi)
-    apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
-    i, j = i[apart], j[apart]
-    hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
-    return int(hit.sum())
+    total = 0
+    for near_i, near_j in box_pairs(lo, hi):
+        apart = ~(tris[near_i][:, :, None] == tris[near_j][:, None, :]).any(axis=(1, 2))
+        i, j = near_i[apart], near_j[apart]
+        hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
+        total += int(hit.sum())
+    return total
 
 
-def box_pairs(lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def box_pairs(lo: np.ndarray, hi: np.ndarray, limit: int = PAIRS) -> Iterator[tuple[np.ndarray, np.ndarray]]:
     """The pairs (i < j) of boxes (corners lo, hi: (n, 3)) that meet, by sweeping along x: each box against
-    those starting after it and before it ends, then the other two axes."""
+    those starting after it and before it ends, then the other two axes. In chunks of about `limit`
+    candidates (more only where one box alone has more), so a mesh thin along x, whose boxes nearly all
+    overlap there, still fits in memory."""
     order = np.argsort(lo[:, 0], kind="stable")
     start = lo[order, 0]
     end = np.searchsorted(start, hi[order, 0], side="right")  # boxes k < end start before box's end
     count = np.maximum(end - np.arange(len(order)) - 1, 0)
-    a = np.repeat(np.arange(len(order)), count)
-    # Each box's run of followers: a + 1, a + 2, ... (its own count of them).
-    first = np.repeat(np.cumsum(count) - count, count)
-    b = a + 1 + np.arange(count.sum()) - first
-    i, j = order[a], order[b]
-    meet = np.all((lo[i, 1:] <= hi[j, 1:]) & (lo[j, 1:] <= hi[i, 1:]), axis=1)
-    i, j = i[meet], j[meet]
-    return np.minimum(i, j), np.maximum(i, j)
+    total = np.cumsum(count)
+    row = 0
+    while row < len(order):
+        # The rows from `row` whose candidates, together, come to about `limit` (at least one row).
+        stop = max(int(np.searchsorted(total, total[row] - count[row] + limit, side="right")), row + 1)
+        rows, n = np.arange(row, stop), count[row:stop]
+        a = np.repeat(rows, n)
+        # Each box's run of followers: a + 1, a + 2, ... (its own count of them).
+        first = np.repeat(np.cumsum(n) - n, n)
+        b = a + 1 + np.arange(n.sum()) - first
+        i, j = order[a], order[b]
+        meet = np.all((lo[i, 1:] <= hi[j, 1:]) & (lo[j, 1:] <= hi[i, 1:]), axis=1)
+        i, j = i[meet], j[meet]
+        yield np.minimum(i, j), np.maximum(i, j)
+        row = stop
 
 
 def flat_overlap(p: np.ndarray, q: np.ndarray) -> np.ndarray:

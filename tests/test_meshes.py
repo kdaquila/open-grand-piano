@@ -121,6 +121,10 @@ def test_the_agraffe_comes_from_the_model() -> None:
     assert all(math.isclose(d, string_path.AGRAFFE_SPACING) for d in m.spacing)
     assert all(abs(b) < 0.01 for b in m.bearing)
     assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=validate.ROUND_TOLERANCE) for e in m.edges)
+    # On the cage, in 64-bit floats, the rounds are exact: the tolerance is only for Blender's 32-bit floats.
+    g, paths = string_path.geometry(v), string_path.strings_3d(v)
+    exact = agraffe.measure(head, [path[1:] for path in paths], g.r)
+    assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=1e-9) for e in exact.edges)
 
 
 @pytest.mark.parametrize(

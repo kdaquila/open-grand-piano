@@ -139,9 +139,10 @@ def part_problems(ps: list[Part], at: str) -> list[str]:
 
 def mesh_problems(pid: str, cage: Mesh, where: str) -> list[str]:
     """A mesh's problems: its cage's (closed, manifold and wound outwards, and the topology rules unless
-    its part is an exception), then its applied mesh's (mesh_check, and its cut). Without an applied mesh,
-    where the bake was skipped, the cage is checked in its place if it has no recipe (the same surface),
-    and the applied checks are skipped if it has (noted in SKIPPED)."""
+    its part is an exception; with no recipe, its faces flat and convex too, so Blender's triangles and the
+    cage's own fans make the same surface), then its applied mesh's (mesh_check, and its cut). Without an
+    applied mesh, where the bake was skipped, the cage is checked in its place if it has no recipe (the
+    same surface), and the applied checks are skipped if it has (noted in SKIPPED)."""
     found = mesh_check.edge_problems(cage)
     if found:
         return [f"its cage: {e}" for e in found]
@@ -158,7 +159,9 @@ def mesh_problems(pid: str, cage: Mesh, where: str) -> list[str]:
         return found
     if applied is None:
         ON_CAGE.add(where)
-        applied = cage
+        applied = cage  # its face checks come with mesh_check's below
+    elif not cage.recipe:
+        found += [f"its cage: {e}" for e in mesh_check.face_problems(cage)]
     found += mesh_check.problems(applied)
     try:
         mesh_cut(applied)
@@ -198,6 +201,8 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
         m = string_path.agraffe_measured(v)
     except ValueError:
         return []  # the string path itself fails there, and says so
+    if m is None and not bake.skipped():
+        return [f"{where}: no applied mesh to measure: the bake missed it (run `uv run piano check` again?)"]
     if m is None:
         SKIPPED.add(f"{where} (its measurements)")
         return []
