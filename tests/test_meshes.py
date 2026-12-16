@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from model import agraffe, mesh_check, string_path
+from model import agraffe, mesh_check, string_path, validate
 from model.mesh import flat_triangles, revolved, rounded_box, rounded_rect, rounded_sweep, swept
 from model.shapes import Mesh, loop_area, mesh_cut, nested
 
@@ -120,7 +120,7 @@ def test_the_agraffe_comes_from_the_model() -> None:
     assert m is not None
     assert all(math.isclose(d, string_path.AGRAFFE_SPACING) for d in m.spacing)
     assert all(abs(b) < 0.01 for b in m.bearing)
-    assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=1e-9) for e in m.edges)
+    assert all(math.isclose(e, v["agraffeBearingRound"], abs_tol=validate.ROUND_TOLERANCE) for e in m.edges)
 
 
 @pytest.mark.parametrize(

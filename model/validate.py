@@ -183,6 +183,9 @@ def in_cut(s: Shape) -> bool:
 AXIS_TOLERANCE = 0.05  # degrees: a hole's measured axis against its string's path
 MIN_WALL = 1.0  # mm: the outer holes' walls, at the least (design)
 TOUCH = 0.01  # mm: a wire this close to its hole's bearing line touches it
+# mm: a bearing edge's measured radius against its slider's; the applied mesh comes back from Blender in
+# 32-bit floats, which move a 0.3 mm round's fitted radius by up to about 1e-5 mm (at the parameters' ends)
+ROUND_TOLERANCE = 1e-4
 
 
 def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
@@ -209,7 +212,9 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
             found.append(f"{where}: wire {k} stands {m.bearing[k]:.3f} mm from its hole's bearing line")
     want = v["agraffeBearingRound"]
     found += [
-        f"{where}: a bearing edge's radius measures {e:.4f} mm, not {want:g}" for e in m.edges if abs(e - want) > 1e-6
+        f"{where}: a bearing edge's radius measures {e:.4f} mm, not {want:g}"
+        for e in m.edges
+        if abs(e - want) > ROUND_TOLERANCE
     ]
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
