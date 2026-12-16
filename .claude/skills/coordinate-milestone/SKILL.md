@@ -62,4 +62,4 @@ When no child is working and none can start, report **in the chat** and in the m
 - Nothing merged. Stacks merge parent first, with merge commits.
 ```
 The description renders as Markdown, so keep each item a list line.
-In the chat, add each PR's *Decisions made during the build* in one line each, nudges given, and things the owner didn't ask about but should know.
+In the chat, add each PR's *Decisions made during the build* in one line each, nudges given, and an *Also worth knowing* section.
