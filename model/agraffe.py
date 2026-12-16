@@ -217,7 +217,7 @@ def body(
         yc = hole_y + xf * math.tan(slope)  # the holes' centres on this flat (their axes slope)
         uv = {i: (b.verts[i][2], b.verts[i][1]) for i in outline}
 
-        def on_flat(p: Point, xf: float = xf) -> int:
+        def on_flat(p: Point, xf: float = xf, uv: dict[int, Point] = uv) -> int:
             i = at(xf, p[1], p[0])
             uv[i] = p
             return i
@@ -368,11 +368,11 @@ def hole(
         c0 = on_axis(x_cut)
         mean = sum(math.dist(p, c0) for p in cut) / len(cut)
         rings = [b.add_all(cut)]
-        for k in range(1, n_arc + 1):
-            th = 1.25 * math.pi - math.pi / 4 * k / n_arc
-            depth_k = r + r * math.cos(th)  # in from the flat
+        for step in range(1, n_arc + 1):
+            th = 1.25 * math.pi - math.pi / 4 * step / n_arc
+            inset = r + r * math.cos(th)  # in from the flat
             scale = (mean + r * math.sin(math.pi / 4) + r * math.sin(th)) / mean
-            xk = xf + inward * depth_k if k < n_arc else xf
+            xk = xf + inward * inset if step < n_arc else xf
             ck = on_axis(xk)
             rings.append(b.add_all([along(ck, sub3(p, c0), scale) for p in cut]))
         return rings[::-1]
