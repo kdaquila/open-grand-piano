@@ -188,6 +188,11 @@ def applier(mesh: Mesh) -> Mesh:
     return Mesh(got.verts, got.faces, mesh.m, got.landmarks, mesh.fem, smooth=mesh.smooth)
 
 
+def forget() -> None:
+    """Forgets the applied meshes made so far (kit.build, before each build: only that build's are kept)."""
+    _APPLIED.clear()
+
+
 def install() -> None:
     """Has the model's bake.applied ask Blender itself (for the drawing's cuts and its report)."""
     model_bake.APPLIER = applier

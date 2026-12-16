@@ -27,7 +27,7 @@ from dataclasses import replace
 
 from model import action, bake, mechanism, pedals, section, shift, sostenuto, string_path
 from model.joins import CONTACT_DEPTH, JOINS, Join, joined
-from model.overlap_mesh import SKIPPED, checked, depth, overlap, swallows
+from model.overlap_mesh import SKIPPED, MeshError, checked, depth, overlap, swallows
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
 from model.shapes import Solid
@@ -311,7 +311,10 @@ def main() -> None:
         for j in JOINS:
             if j.kind == "notched":
                 print(f"{j.a}-{j.b}: {j.how}")
-    found = problems(PARTS) + stroke_problems() + side_bearing_problems()
+    try:
+        found = problems(PARTS) + stroke_problems() + side_bearing_problems()
+    except MeshError as e:  # a solid that can't be meshed stops the check: say which
+        found = [str(e)]
     for line in found:
         print(f"  {line}")
     notched = sum(j.kind == "notched" for j in JOINS)

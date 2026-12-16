@@ -532,6 +532,7 @@ def build(drawing: Drawing, scene: bpy.types.Scene) -> Report:
     view = scene.camera.name if scene.camera is not None else None
     clear()
     REPAIRED.clear()
+    bake.forget()
     root = bpy.data.collections.get(ROOT)
     if root is None:
         root = bpy.data.collections.new(ROOT)

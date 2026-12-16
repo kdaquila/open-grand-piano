@@ -87,9 +87,12 @@ def positions() -> dict[str, tuple[float, float, float]]:
     view_layer.update()  # matrix_world is stale until the scene is evaluated
     out: dict[str, tuple[float, float, float]] = {}
     for pid, o in part_objects().items():
-        me = o.data
-        assert isinstance(me, bpy.types.Mesh)
-        pts = [o.matrix_world @ v.co for v in me.vertices]
+        pts = []
+        cages = [c for c in o.children if c.get("cage_of") is not None]  # not its child parts (fix_to)
+        for part_obj in (o, *cages):  # its meshes with recipes are cage children (kit.cage_child)
+            me = part_obj.data
+            assert isinstance(me, bpy.types.Mesh)
+            pts += [part_obj.matrix_world @ v.co for v in me.vertices]
         xs, ys, zs = [p.x / kit.MM for p in pts], [p.y / kit.MM for p in pts], [p.z / kit.MM for p in pts]
         out[pid] = ((min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2, (min(xs) + max(xs)) / 2)
     return out

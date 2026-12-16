@@ -37,6 +37,21 @@ LANDMARK = "landmark "  # a landmark's point attribute in Blender: this, then it
 NAME_MAX = 60  # characters in a landmark's attribute name (Blender keeps up to 63 bytes)
 LANDMARK_MAX = 1000  # vertices in one landmark, so its attribute's mixes stay apart from its own (blender/bake.py)
 
+
+def landmark_problems(mesh: Mesh) -> list[str]:
+    """Landmarks the bake can't carry: a name too long for Blender's attribute names (NAME_MAX), more than
+    LANDMARK_MAX vertices, or a vertex given twice."""
+    out = []
+    for name, idx in mesh.landmarks:
+        if len(name.encode()) > NAME_MAX:
+            out.append(f"landmark {name!r}: its name is over {NAME_MAX} bytes, more than Blender's attributes keep")
+        if len(idx) > LANDMARK_MAX:
+            out.append(f"landmark {name!r}: {len(idx)} vertices, over {LANDMARK_MAX}")
+        if len(set(idx)) != len(idx):
+            out.append(f"landmark {name!r} repeats a vertex")
+    return out
+
+
 # In Blender: a function applying a mesh's recipe there and then (blender/bake.py installs it).
 APPLIER: Callable[[Mesh], Mesh] | None = None
 
@@ -88,9 +103,20 @@ def cage_of(d: dict[str, Any]) -> Mesh:
     )
 
 
+_BAKER: list[str] = []  # the hash of blender/bake.py, read once
+
+
+def baker() -> str:
+    """A hash of Blender's side of the bake (blender/bake.py): a change to how it bakes bakes everything again."""
+    if not _BAKER:
+        _BAKER.append(hashlib.sha256((ROOT / "blender" / "bake.py").read_bytes()).hexdigest()[:16])
+    return _BAKER[0]
+
+
 def key(mesh: Mesh) -> str:
-    """The cache's key for a cage: a hash of its data and the bake's format."""
-    text = json.dumps({"format": FORMAT, "cage": cage_data(mesh)}, sort_keys=True, separators=(",", ":"))
+    """The cache's key for a cage: a hash of its data, the bake's format and Blender's side of the bake."""
+    text = json.dumps({"format": FORMAT, "baker": baker(), "cage": cage_data(mesh)}, sort_keys=True,
+                      separators=(",", ":"))  # fmt: skip
     return hashlib.sha256(text.encode()).hexdigest()[:32]
 
 
@@ -214,7 +240,9 @@ def blender_version(blender: str) -> str:
     except (OSError, ValueError, KeyError):
         pass
     out = subprocess.run([blender, "--version"], capture_output=True, text=True, check=True).stdout
-    version = next(line.split()[1] for line in out.splitlines() if line.startswith("Blender "))
+    version = next((line.split()[1] for line in out.splitlines() if line.startswith("Blender ")), None)
+    if version is None:
+        raise SystemExit(f"Bake: can't read Blender's version from `{blender} --version`:\n{out}")
     memo.write_text(json.dumps({"stamp": stamp, "version": version}), encoding="utf-8")
     return version
 
@@ -229,7 +257,7 @@ def write_state(blender: str | None, why: str) -> None:
 def sources() -> str:
     """A hash of the model's sources (model/*.py): the model, its parameters and their ranges are all
     written there, so the same sources make the same cages."""
-    h = hashlib.sha256(str(FORMAT).encode())
+    h = hashlib.sha256(f"{FORMAT} {baker()}".encode())
     for path in sorted((ROOT / "model").glob("*.py")):
         h.update(path.name.encode() + b"\0" + path.read_bytes())
     return h.hexdigest()[:32]

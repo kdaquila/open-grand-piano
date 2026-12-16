@@ -88,3 +88,12 @@ def test_a_moved_cage_moves_its_applied_mesh() -> None:
     moved = BOX.moved(lambda p: (p[0] + 100.0, p[1], p[2]))
     assert moved.applied is not None
     assert math.isclose(moved.applied.verts[0][0], box.verts[0][0] + 100.0)
+
+
+def test_landmarks_the_bake_cant_carry_fail() -> None:
+    box = bare(BOX)
+    assert bake.landmark_problems(box) == []
+    long = replace(box, landmarks=(("x" * (bake.NAME_MAX + 1), (0, 1)),))
+    assert any("name is over" in p for p in bake.landmark_problems(long))
+    twice = replace(box, landmarks=(("twice", (0, 1, 0)),))
+    assert any("repeats a vertex" in p for p in bake.landmark_problems(twice))

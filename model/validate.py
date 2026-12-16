@@ -147,6 +147,7 @@ def mesh_problems(pid: str, cage: Mesh, where: str) -> list[str]:
         return [f"its cage: {e}" for e in found]
     if (vol := mesh_check.volume(cage)) <= 0:
         return [f"its cage's volume is {vol:.4g} mm³: wound inwards"]
+    found += [f"its cage: {e}" for e in bake.landmark_problems(cage)]
     if pid not in TOPOLOGY_EXCEPTIONS:
         found += [f"its cage: {e}" for e in topology.problems(cage)]
     applied = bake.applied(cage)

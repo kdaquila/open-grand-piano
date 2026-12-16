@@ -9,7 +9,9 @@ The measures:
 - Poles: vertices not meeting 4 edges. A closed cage of quads alone must have some: the edges' count
   against 4 at each vertex sums to 4 times its Euler characteristic (V - E + F), 8 for a closed shape
   with no hole through it (a box's 8 corners), 0 for one with a hole (a tube can have none), -8 for two
-  holes. So the poles the shape needs are |4 (V - E + F)|, and the excess is those beyond it.
+  holes. So the poles the shape needs are |4 (V - E + F)|, and the excess is those beyond it. (With
+  triangles or n-gons the sum shifts, by one for each corner a face has under or over 4: their own limits
+  catch those cages.)
 - Fans: vertices where FAN or more triangles meet, a loop ending in a fan.
 
 Each limit is a design (the owner's rules give no numbers): see MAX_TRIANGLES and the rest.
