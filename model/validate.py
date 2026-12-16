@@ -25,8 +25,8 @@ from model.shapes import Line, Mesh, NotBaked, Plan, Rod, Shape, Side, loop_area
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT
 
 # The meshes allowed past the topology rules (model/topology.py), by part, each saying why: the only one is
-# the agraffe as #39 made it, dense with no recipe, which #121 rebuilds as a cage.
-TOPOLOGY_EXCEPTIONS = {"63": "#39's agraffe, dense with no recipe: #121 rebuilds it as a cage"}
+# the agraffe as #121 made it, its rounds and arch real geometry with no recipe, until it's rebuilt as a cage.
+TOPOLOGY_EXCEPTIONS = {"63": "#121's agraffe, its rounds real geometry with no recipe: to be rebuilt as a cage"}
 
 # The meshes whose baked checks were skipped (no applied mesh: the bake didn't run), by where they are,
 # and those checked on their cages instead (no recipe, so the same surface).
@@ -188,7 +188,8 @@ TOUCH = 0.01  # mm: a wire this close to its hole's bearing line touches it
 def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     """The agraffe's head, measured from its landmarks: its holes AGRAFFE_SPACING apart, each on its
     string's axis in the section and in plan, each wire touching its hole's bearing line (overlapping
-    no more than a contact's CONTACT_DEPTH), and its outer holes' walls at least MIN_WALL."""
+    no more than a contact's CONTACT_DEPTH), each bearing edge rounded to its slider's radius, and its outer
+    holes' walls at least MIN_WALL."""
     where = f"part 63 (Agraffe){at}"
     try:
         m = string_path.agraffe_measured(v)
@@ -206,6 +207,10 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
             found.append(f"{where}: hole {k}'s axis is off its string's ({m.slope[k]:.3f}°, {m.plan[k]:.3f}° in plan)")
         if not -CONTACT_DEPTH <= m.bearing[k] <= TOUCH:
             found.append(f"{where}: wire {k} stands {m.bearing[k]:.3f} mm from its hole's bearing line")
+    want = v["agraffeBearingRound"]
+    found += [
+        f"{where}: a bearing edge's radius measures {e:.4f} mm, not {want:g}" for e in m.edges if abs(e - want) > 1e-6
+    ]
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
     return found

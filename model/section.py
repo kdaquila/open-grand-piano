@@ -114,7 +114,7 @@ ANCHORS: list[Anchor] = [
         f"{STRING_PLANE:.1f} mm above the key bed ({STRING_PLANE_SRC}). Its range, from 150-300 mm, is now "
         "where the action fits under the strings (below 184 the key meets the wippen's heel, since step 1.5b "
         "lowered it to the magic line; 180 before) and the music desk clears the pinblock (above 215)",
-        189.2,
+        188.3,
     ),
 ]
 

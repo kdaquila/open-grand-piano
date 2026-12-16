@@ -91,7 +91,7 @@ def test_a_cluster_of_poles_fails() -> None:
 
 
 def test_the_agraffe_is_the_one_exception() -> None:
-    """#39's dense agraffe breaks the rules, and is allowed past them by name, alone, until #121."""
+    """#121's agraffe, its rounds real geometry, breaks the rules, and is allowed past them by name, alone."""
     assert set(validate.TOPOLOGY_EXCEPTIONS) == {"63"}
     part = next(p for p in string_path.parts(string_path.defaults()).values() if p.id == "63")
     head = next(s for s in part.shapes if isinstance(s, Mesh) and s.fem)

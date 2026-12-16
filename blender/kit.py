@@ -31,7 +31,7 @@ from mathutils.geometry import tessellate_polygon
 import bake
 from model.bake import surface
 from model.materials import MATERIALS
-from model.shapes import Mesh, Solid, mesh_cut, plan_cut, rod_cut, rod_rings, side_cut
+from model.shapes import Mesh, Solid, mesh_cut, nested, plan_cut, rod_cut, rod_rings, side_cut
 
 bake.install()  # the model's applied meshes, made here by Blender itself
 
@@ -340,14 +340,19 @@ def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
     solid doesn't cross it."""
     out: list[list[int]] = []
     if sol.mesh is not None:
-        # The applied mesh's cut, an outline perhaps with holes, as triangles (Blender's own tessellation).
+        # The applied mesh's cut, outlines perhaps with holes, as triangles (Blender's own tessellation), each
+        # outline with its holes on its own: given loops side by side, the tessellation fills between them.
+        # It also joins points in a line (the collar's seat either side of the agraffe's shank) with
+        # triangles of no area; those are left out, by the mesh checks' measure (1e-6 mm²).
         applied = surface(sol.mesh)
-        loops = mesh_cut(applied, z) if applied is not None else []
-        if loops:
+        for group in nested(mesh_cut(applied, z)) if applied is not None else []:
             base = len(verts)
-            verts.extend(at3(x, y, z) for loop in loops for x, y in loop)
-            tris = tessellate_polygon([[at3(x, y, z) for x, y in loop] for loop in loops])
-            out.extend([base + a, base + b, base + c] for a, b, c in tris)
+            pts = [p for loop in group for p in loop]
+            verts.extend(at3(x, y, z) for x, y in pts)
+            for a, b, c in tessellate_polygon([[at3(x, y, z) for x, y in loop] for loop in group]):
+                (ax, ay), (bx, by), (cx, cy) = pts[a], pts[b], pts[c]
+                if abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2 >= 1e-6:  # mm²
+                    out.append([base + a, base + b, base + c])
     elif sol.plane == "xy":
         if sol.lo < z < sol.hi:
             out.append(list(range(len(verts), len(verts) + len(sol.loop))))

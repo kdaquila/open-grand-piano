@@ -8,7 +8,12 @@ imports `model/` with no packages of its own.
   triangles).
 - zipped: the triangles of the strip between two loops or polylines, the way to grade a flat face from
   fine (round a hole) to coarse (its edges) with no sliver.
+- filled: a convex flat face's triangles, with rings of points inset from its outline, for the FEM.
 - improved: flips the edges inside a set of flat triangles to make their smallest angles larger.
+- fillet: a rolling ball's arc, the round between two faces meeting at an edge (convex or concave).
+- rounded_rect: a rectangle's outline with rounded corners, as points and their outward normals.
+- rounded_sweep: an outline swept along a straight line, its ends' edges rounded.
+- rounded_box: a box with every edge and corner rounded (a rounded rectangle, swept and rounded).
 
 Each makes closed meshes wound outwards; model/mesh_check.py checks them, and is the reference where the
 two disagree.
@@ -19,7 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from itertools import pairwise
 
 from model.bake import attach
-from model.shapes import Edge, Loop, Mesh, Modifier, Point, Vec3, loop_area
+from model.shapes import PLANAR, Edge, Loop, Mesh, Modifier, Point, Vec3, loop_area
 
 Tri = tuple[int, int, int]
 UV = Sequence[Point] | Mapping[int, Point]  # a flat face's points in its plane, by vertex index
@@ -36,6 +41,15 @@ class Builder:
         self.marks: dict[str, tuple[int, ...]] = {}
         self.bevels: list[Edge] = []
         self.creases: list[Edge] = []
+        self.pool: dict[tuple[float, float, float], int] = {}
+
+    def at(self, p: Vec3) -> int:
+        """The vertex at p: the one already there if a vertex was added through at() within 1e-7 mm of it,
+        so bands that share an edge, and rounds that close to a pole, share their vertices."""
+        key = (round(p[0], 7), round(p[1], 7), round(p[2], 7))
+        if key not in self.pool:
+            self.pool[key] = self.add(p)
+        return self.pool[key]
 
     def add(self, p: Vec3) -> int:
         self.verts.append((float(p[0]), float(p[1]), float(p[2])))
@@ -46,6 +60,37 @@ class Builder:
 
     def face(self, *idx: int) -> None:
         self.faces.append(tuple(idx))
+
+    def face_out(self, idx: Sequence[int], out: Sequence[float]) -> None:
+        """A face through idx, in order round it either way, wound so its normal points along out. A corner
+        repeated next to itself (a band closing to a pole) counts once; with fewer than three left, no face."""
+        f = [i for k, i in enumerate(idx) if i != idx[k - 1]]
+        if len(set(f)) < 3:
+            return
+        if dot3(newell([self.verts[i] for i in f]), out) < 0:
+            f.reverse()
+        self.faces.append(tuple(f))
+
+    def quad_out(self, idx: Sequence[int], out: Sequence[float]) -> None:
+        """A face through four corners (or three, where two meet at a pole), wound along out: one quad if its
+        corners are flat, else two triangles. Either way it starts from the corner whose fan (the way every
+        face is cut into triangles) gives the larger smallest angle."""
+        f = [i for k, i in enumerate(idx) if i != idx[k - 1]]
+        if len(set(f)) < 4:
+            self.face_out(f, out)
+            return
+        pts = [self.verts[i] for i in f]
+        n = newell(pts)
+        nn = math.sqrt(dot3(n, n))
+        flat = nn > 0 and all(abs(dot3(n, sub(p, pts[0]))) / nn <= PLANAR / 10 for p in pts)
+        k = max((0, 1), key=lambda k: min(min_angle3(pts[k], pts[k + 1], pts[k + 2]),
+                                           min_angle3(pts[k], pts[k + 2], pts[(k + 3) % 4])))  # fmt: skip
+        f = f[k:] + f[:k]
+        if flat:
+            self.face_out(f, out)
+        else:
+            self.face_out((f[0], f[1], f[2]), out)
+            self.face_out((f[0], f[2], f[3]), out)
 
     def mark(self, name: str, idx: Sequence[int]) -> None:
         self.marks[name] = tuple(idx)
@@ -197,6 +242,131 @@ def zipped(uv: UV, inner: list[int], outer: list[int], closed: bool = True) -> l
     return [t if cross2(uv[t[0]], uv[t[1]], uv[t[2]]) > 0 else (t[0], t[2], t[1]) for t in tris]
 
 
+def filled(uv: dict[int, Point], loop: list[int], step: float, new: Callable[[Point], int]) -> list[Tri]:
+    """A convex flat face's triangles, well shaped however many points its outline has: rings inset from
+    its outline step at a time (each its outline offset inwards, its points about step apart), lofted one
+    to the next, the innermost ear-clipped; then the edges flipped (improved), the inner points moved a few
+    times to their neighbours' middle, and flipped again. loop: the outline, indices into uv (its points in
+    the face's plane, either way round); new(p): a new vertex at p in that plane, its index (filled adds it
+    to uv). The triangles come out anticlockwise in uv."""
+    outer = loop if loop_area([uv[i] for i in loop]) > 0 else [loop[0], *loop[1:][::-1]]
+    pts = [uv[i] for i in outer]
+    work: dict[int, Point] = dict(uv)
+    temp = -1  # the inner points' ids until they're placed
+    tris: list[Tri] = []
+    k = 1
+    while True:
+        poly = inset(pts, k * step)
+        per = sum(math.dist(p, q) for p, q in zip(poly, [*poly[1:], poly[0]], strict=True)) if poly else 0.0
+        n = round(per / step)
+        if len(poly) < 3 or n < 3 or loop_area(poly) < (step * step) / 4:
+            break
+        ring = resampled(poly, n)
+        j = min(range(n), key=lambda j: math.dist(ring[j], work[outer[0]]))
+        idx = list(range(temp, temp - n, -1))
+        temp -= n
+        for i, p in zip(idx, ring[j:] + ring[:j], strict=True):
+            work[i] = p
+        tris += lofted(work, idx, outer)
+        outer = idx
+        k += 1
+    tris = improved(work, tris + flat_triangles(work, outer))
+    inner = {i for t in tris for i in t if i < 0}
+    for _ in range(SMOOTHING):
+        near: dict[int, set[int]] = {i: set() for i in inner}
+        for t in tris:
+            for i in t:
+                if i in near:
+                    near[i].update(v for v in t if v != i)
+        for i, ns in near.items():
+            old = work[i]
+            work[i] = (sum(work[v][0] for v in ns) / len(ns), sum(work[v][1] for v in ns) / len(ns))
+            if any(cross2(work[t[0]], work[t[1]], work[t[2]]) <= 1e-12 for t in tris if i in t):
+                work[i] = old  # it would fold a triangle over: stay
+        tris = improved(work, tris)
+    placed = {i: new(work[i]) for i in inner}
+    for i, v in placed.items():
+        uv[v] = work[i]
+    return [(placed.get(a, a), placed.get(b, b), placed.get(c, c)) for a, b, c in tris]
+
+
+SMOOTHING = 5  # rounds of moving a filled face's inner points to their neighbours' middle
+
+
+def lofted(uv: UV, inner: list[int], outer: list[int]) -> list[Tri]:
+    """The triangles of the strip between two closed loops, both anticlockwise, inner inside outer and
+    starting across from each other: each step takes the shorter of the two diagonals forward (the usual
+    rule for lofting), or the other where that one would fold over. Unlike zipped, it follows the loops'
+    shapes rather than the fraction of their lengths walked, for loops of differing proportions."""
+    a, b = [*inner, inner[0]], [*outer, outer[0]]
+    i = j = 0
+    tris: list[Tri] = []
+    while i < len(a) - 1 or j < len(b) - 1:
+        ta = (a[i], a[i + 1], b[j]) if i < len(a) - 1 else None
+        tb = (a[i], b[j + 1], b[j]) if j < len(b) - 1 else None
+        qa = quality(uv, ta) if ta else -2.0
+        qb = quality(uv, tb) if tb else -2.0
+        if qa < 0 and qb < 0:
+            raise ValueError("the strip between two loops folds over: are they wound alike, one inside the other?")
+        if ta is None or qa < 0:
+            take_a = False
+        elif tb is None or qb < 0:
+            take_a = True
+        else:
+            take_a = math.dist(uv[a[i + 1]], uv[b[j]]) <= math.dist(uv[a[i]], uv[b[j + 1]])
+        tris.append(ta if take_a else tb)  # type: ignore[arg-type]
+        i, j = (i + 1, j) if take_a else (i, j + 1)
+    return [t if cross2(uv[t[0]], uv[t[1]], uv[t[2]]) > 0 else (t[0], t[2], t[1]) for t in tris]
+
+
+def inset(pts: Sequence[Point], d: float) -> list[Point]:
+    """A convex polygon (anticlockwise) inset by d: each side moved in by d, the corners where they meet
+    (by clipping a large square with each side's half-plane). Empty when nothing is left."""
+    big = 1e6
+    poly: list[Point] = [(-big, -big), (big, -big), (big, big), (-big, big)]
+    for a, b in zip(pts, [*pts[1:], pts[0]], strict=True):
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(ex, ey)
+        if ln < 1e-12:
+            continue
+        nx, ny = -ey / ln, ex / ln  # inwards, for an anticlockwise polygon
+        o = (a[0] + d * nx, a[1] + d * ny)
+
+        def side(p: Point, o: Point = o, nx: float = nx, ny: float = ny) -> float:
+            return (p[0] - o[0]) * nx + (p[1] - o[1]) * ny
+
+        out: list[Point] = []
+        for p, q in zip(poly, [*poly[1:], poly[0]], strict=True):
+            sp, sq = side(p), side(q)
+            if sp >= 0:
+                out.append(p)
+            if (sp >= 0) != (sq >= 0):
+                t = sp / (sp - sq)
+                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        poly = out
+        if len(poly) < 3:
+            return []
+    return [p for k, p in enumerate(poly) if math.dist(p, poly[k - 1]) > 1e-9]
+
+
+def resampled(poly: Sequence[Point], n: int) -> list[Point]:
+    """n points evenly along a closed polygon's perimeter, from its first corner."""
+    pts = [*poly, poly[0]]
+    lengths = [math.dist(p, q) for p, q in pairwise(pts)]
+    total = sum(lengths)
+    out: list[Point] = []
+    seg, walked_to = 0, 0.0
+    for i in range(n):
+        target = total * i / n
+        while walked_to + lengths[seg] < target:
+            walked_to += lengths[seg]
+            seg += 1
+        t = (target - walked_to) / lengths[seg] if lengths[seg] else 0.0
+        p, q = pts[seg], pts[seg + 1]
+        out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+    return out
+
+
 def walked(uv: UV, idx: list[int]) -> list[float]:
     """The fraction of a polyline's length walked at each of its points."""
     out = [0.0]
@@ -317,6 +487,144 @@ def revolved(
         for k in range(steps):
             b.face(tip, last[k], last[(k + 1) % steps])
     return b.mesh(m, fem)
+
+
+# ---------- Rounded edges ----------
+
+FILLET_STEPS = 4  # facets to a quarter round, on every fillet (the meshing standard; a design)
+
+Outline = list[tuple[Point, Point]]  # a closed outline's points, each with its outward unit normal
+
+
+def arc_steps(angle: float) -> int:
+    """Facets for a round turning through angle (radians): FILLET_STEPS to a quarter, at least one."""
+    return max(1, math.ceil(FILLET_STEPS * angle / (math.pi / 2) - 1e-9))
+
+
+def slerp(u: Vec3, v: Vec3, t: float) -> Vec3:
+    """The unit vector a fraction t of the way from unit u to unit v, along the great circle between them."""
+    th = math.acos(max(-1.0, min(1.0, dot3(u, v))))
+    if th < 1e-12:
+        return u
+    a, c = math.sin((1 - t) * th) / math.sin(th), math.sin(t * th) / math.sin(th)
+    return (a * u[0] + c * v[0], a * u[1] + c * v[1], a * u[2] + c * v[2])
+
+
+def fillet(c: Vec3, d1: Vec3, d2: Vec3, r: float, steps: int) -> list[Vec3]:
+    """A fillet between two faces meeting at an edge, where a ball of radius r centred at c touches both:
+    its arc's points, steps + 1 of them, from the ball's touch on the first face (at c + r d1) round to its
+    touch on the second (c + r d2). Convex (the ball inside the solid): d1, d2 are the faces' outward normals.
+    Concave (the ball outside, filling a corner): they're the faces' inward normals. Swept along a straight
+    edge (c moving along it), its arcs make the round as planar quads."""
+    return [along(c, slerp(d1, d2, i / steps), r) for i in range(steps + 1)]
+
+
+def rounded_rect(u0: float, v0: float, u1: float, v1: float, r: float, step: float = math.inf) -> Outline:
+    """A rectangle's outline, from (u0, v0) to (u1, v1), anticlockwise, its corners rounded to radius r in
+    FILLET_STEPS facets; its straight sides cut into pieces at most step long."""
+    if not 0 < r <= min(u1 - u0, v1 - v0) / 2:
+        raise ValueError("a rounded rectangle's corners can't be larger than half its sides")
+    out: Outline = []
+    corners = (((u1 - r, v0 + r), -math.pi / 2), ((u1 - r, v1 - r), 0.0),
+               ((u0 + r, v1 - r), math.pi / 2), ((u0 + r, v0 + r), math.pi))  # fmt: skip
+    for k, ((cu, cv), a0) in enumerate(corners):
+        for i in range(FILLET_STEPS + 1):
+            a = a0 + math.pi / 2 * i / FILLET_STEPS
+            n = (math.cos(a), math.sin(a))
+            out.append(((cu + r * n[0], cv + r * n[1]), n))
+        # The straight side to the next corner, along this corner's last normal.
+        (pu, pv), n = out[-1]
+        (cu2, cv2), _ = corners[(k + 1) % 4]
+        qu, qv = cu2 + r * n[0], cv2 + r * n[1]
+        pieces = max(1, math.ceil(math.dist((pu, pv), (qu, qv)) / step - 1e-9)) if step < math.inf else 1
+        out += [((pu + (qu - pu) * i / pieces, pv + (qv - pv) * i / pieces), n) for i in range(1, pieces)]
+    # Where the straight sides have length 0 (r half the side), a corner's last point is the next's first.
+    return [o for k, o in enumerate(out) if math.dist(o[0], out[k - 1][0]) > 1e-12]
+
+
+def rounded_sweep(outline: Outline, origin: Vec3, eu: Vec3, ev: Vec3, w0: float, w1: float, r: float, m: str) -> Mesh:
+    """An outline in the plane of the unit vectors eu, ev through origin (points (u, v) with their outward
+    normals; convex, its corners' radii at least r), swept along eu x ev from w0 to w1, the edges round both
+    ends rounded to radius r (FILLET_STEPS facets): the ends are flat faces, the outline inset by r. Planar
+    faces; not graded for the FEM's triangles."""
+    ew = cross3(eu, ev)
+    if not 0 < r <= (w1 - w0) / 2:
+        raise ValueError("a rounded sweep's rounds can't be larger than half its length")
+    b = Builder()
+
+    def at(u: float, v: float, w: float) -> Vec3:
+        return tuple(origin[i] + u * eu[i] + v * ev[i] + w * ew[i] for i in range(3))  # type: ignore[return-value]
+
+    def normal(n: Point, nw: float) -> Vec3:
+        return tuple(n[0] * eu[i] + n[1] * ev[i] + nw * ew[i] for i in range(3))  # type: ignore[return-value]
+
+    # Rows from the w0 end's face round to the w1 end's: (inset, w, the surface's normal: its part along the
+    # outline's normal, and along w).
+    rows: list[tuple[float, float, float, float]] = []
+    for i in range(FILLET_STEPS + 1):
+        a = math.pi / 2 * i / FILLET_STEPS
+        rows.append((r - r * math.sin(a), w0 + r - r * math.cos(a), math.sin(a), -math.cos(a)))
+    rows += [(inset, w0 + w1 - w, sn, -nw) for inset, w, sn, nw in rows[::-1]]
+    grid = [[b.at(at(p[0] - row[0] * n[0], p[1] - row[0] * n[1], row[1])) for p, n in outline] for row in rows]
+    k = len(outline)
+    for j in range(len(rows) - 1):
+        sn, nw = rows[j][2] + rows[j + 1][2], rows[j][3] + rows[j + 1][3]
+        for i in range(k):
+            i2 = (i + 1) % k
+            n = sn * (outline[i][1][0] + outline[i2][1][0]), sn * (outline[i][1][1] + outline[i2][1][1])
+            b.quad_out((grid[j][i], grid[j][i2], grid[j + 1][i2], grid[j + 1][i]), normal(n, 2 * nw))
+    # Each end: one face where its outline turns at every corner, triangulated where its sides run straight
+    # through points (each shared with the band beside it).
+    end = [i for k, i in enumerate(grid[0]) if i != grid[0][k - 1]]
+    uv = {i: (p[0] - r * n[0], p[1] - r * n[1]) for i, (p, n) in zip(grid[0], outline, strict=True)}
+    for ends, nw in ((end, -1.0), ([grid[-1][grid[0].index(i)] for i in end], 1.0)):
+        if is_convex([uv[i] for i in end]):
+            b.face_out(ends, normal((0.0, 0.0), nw))
+        else:
+            for t in flat_triangles(uv, end):
+                b.face_out([ends[end.index(i)] for i in t], normal((0.0, 0.0), nw))
+    return b.mesh(m)
+
+
+def rounded_box(lo: Vec3, hi: Vec3, r: float, m: str) -> Mesh:
+    """A box from corner lo to corner hi, square to the axes, every edge rounded to radius r (its corners
+    eighths of a sphere): a rounded rectangle in (x, z), swept up y with both ends rounded."""
+    outline = rounded_rect(lo[0], -hi[2], hi[0], -lo[2], r)  # v = -z, so that eu x ev is up
+    return rounded_sweep(outline, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, -1.0), lo[1], hi[1], r, m)
+
+
+def along(p: Vec3, d: Vec3, s: float) -> Vec3:
+    return (p[0] + s * d[0], p[1] + s * d[1], p[2] + s * d[2])
+
+
+def sub(p: Sequence[float], q: Sequence[float]) -> Vec3:
+    return (p[0] - q[0], p[1] - q[1], p[2] - q[2])
+
+
+def dot3(p: Sequence[float], q: Sequence[float]) -> float:
+    return p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+
+
+def newell(pts: Sequence[Vec3]) -> Vec3:
+    """A polygon's normal by Newell's method (its length twice its area), whatever its first corner."""
+    n = [0.0, 0.0, 0.0]
+    for p, q in zip(pts, [*pts[1:], pts[0]], strict=True):
+        n[0] += (p[1] - q[1]) * (p[2] + q[2])
+        n[1] += (p[2] - q[2]) * (p[0] + q[0])
+        n[2] += (p[0] - q[0]) * (p[1] + q[1])
+    return (n[0], n[1], n[2])
+
+
+def min_angle3(a: Vec3, b: Vec3, c: Vec3) -> float:
+    """A triangle's smallest angle in 3D, in degrees (0 if it's degenerate)."""
+    out = 180.0
+    for p, q, s in ((a, b, c), (b, c, a), (c, a, b)):
+        u, v = sub(q, p), sub(s, p)
+        nu, nv = math.sqrt(dot3(u, u)), math.sqrt(dot3(v, v))
+        if nu == 0 or nv == 0:
+            return 0.0
+        out = min(out, math.degrees(math.acos(max(-1.0, min(1.0, dot3(u, v) / (nu * nv))))))
+    return out
 
 
 def cross3(p: Sequence[float], q: Sequence[float]) -> Vec3:

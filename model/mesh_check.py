@@ -9,8 +9,8 @@ parameter's minimum and maximum. Nothing Blender runs imports this, so it may us
 - Each face flat (every corner within shapes.PLANAR of its plane) and convex (turning the same way at
   every corner, about the face's normal).
 - No self-intersections: no edge of one triangle passes through another triangle that shares no vertex
-  with it, and no two such triangles lying in one plane overlap (a box round each triangle sorts out the
-  pairs worth testing).
+  with it, and no two such triangles lying in one plane overlap (a box round each triangle, swept along x,
+  sorts out the pairs worth testing).
 - A mesh marked fem: every triangle's smallest angle at least FEM_MIN_ANGLE, for a tetrahedral mesher.
 """
 
@@ -24,7 +24,6 @@ from model.shapes import PLANAR, Mesh, Vec3, triangles
 
 MIN_AREA = 1e-6  # mm²
 FEM_MIN_ANGLE = 10.0  # degrees (a design: a tetrahedral mesher's well-shaped boundary)
-BLOCK = 2000  # triangles tested against the rest at once, for the self-intersection check's memory
 
 
 def volume(mesh: Mesh) -> float:
@@ -123,20 +122,28 @@ def intersections(mesh: Mesh) -> int:
         return 0
     t = np.array(mesh.verts, dtype=float)[tris]  # (n, 3 corners, 3)
     lo, hi = t.min(axis=1) - 1e-9, t.max(axis=1) + 1e-9
-    total = 0
-    # In blocks of BLOCK triangles against all the rest, so an applied mesh's many triangles fit in memory.
-    for start in range(0, len(tris), BLOCK):
-        a, b = lo[start : start + BLOCK], hi[start : start + BLOCK]
-        meet = np.all((a[:, None, :] <= hi[None, :, :]) & (lo[None, :, :] <= b[:, None, :]), axis=2)
-        i, j = np.nonzero(meet)
-        i = i + start
-        later = j > i
-        i, j = i[later], j[later]
-        apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
-        i, j = i[apart], j[apart]
-        hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
-        total += int(hit.sum())
-    return total
+    i, j = box_pairs(lo, hi)
+    apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
+    i, j = i[apart], j[apart]
+    hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
+    return int(hit.sum())
+
+
+def box_pairs(lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The pairs (i < j) of boxes (corners lo, hi: (n, 3)) that meet, by sweeping along x: each box against
+    those starting after it and before it ends, then the other two axes."""
+    order = np.argsort(lo[:, 0], kind="stable")
+    start = lo[order, 0]
+    end = np.searchsorted(start, hi[order, 0], side="right")  # boxes k < end start before box's end
+    count = np.maximum(end - np.arange(len(order)) - 1, 0)
+    a = np.repeat(np.arange(len(order)), count)
+    # Each box's run of followers: a + 1, a + 2, ... (its own count of them).
+    first = np.repeat(np.cumsum(count) - count, count)
+    b = a + 1 + np.arange(count.sum()) - first
+    i, j = order[a], order[b]
+    meet = np.all((lo[i, 1:] <= hi[j, 1:]) & (lo[j, 1:] <= hi[i, 1:]), axis=1)
+    i, j = i[meet], j[meet]
+    return np.minimum(i, j), np.maximum(i, j)
 
 
 def flat_overlap(p: np.ndarray, q: np.ndarray) -> np.ndarray:
