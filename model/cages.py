@@ -63,15 +63,15 @@ def loop_edges(idx: list[int]) -> list[tuple[int, int]]:
 
 
 def sample_box() -> Mesh:
-    """A block 20 by 6 by 10 mm, its top edges rounded 1.5 mm (a Bevel by weight, 3 segments) and the rest
-    kept sharp by creases through a Subdivision at level 2; its bottom corners a landmark, "bottom"."""
+    """A block 20 by 6 by 10 mm, its top edges rounded 1.5 mm by a Bevel limited by weight, in 3 segments,
+    the rest sharp; its bottom corners a landmark, "bottom". No Subdivision after the Bevel: Blender's Bevel
+    gives the edges it makes no crease, so a Subdivision would dome the faces between them (checked in
+    Blender 5.3.0, 2026-12-16)."""
     b, c = box_builder((0.0, 0.0, 0.0), (20.0, 6.0, 10.0))
     for e in loop_edges(c[4:]):
         b.bevel(*e)
-    for e in loop_edges(c[:4]) + [(c[i], c[4 + i]) for i in range(4)]:
-        b.crease(*e)
     b.mark("bottom", c[:4])
-    return b.mesh("brass", recipe=(Bevel(1.5, 3), Subdivision(2)), smooth=True)
+    return b.mesh("brass", recipe=(Bevel(1.5, 3),))
 
 
 def sample_tube() -> Mesh:

@@ -24,7 +24,9 @@ def test_the_key_follows_what_makes_the_applied_mesh() -> None:
     box = bare(BOX)
     assert bake.key(box) == bake.key(replace(box, m="steel", fem=True, smooth=False))
     assert bake.key(box) != bake.key(replace(box, recipe=(Bevel(1.0, 3), Subdivision(2))))
-    assert bake.key(box) != bake.key(replace(box, creases=box.creases[1:]))
+    tube = bare(TUBE)
+    assert bake.key(tube) != bake.key(replace(tube, creases=tube.creases[1:]))
+    assert bake.key(box) != bake.key(replace(box, bevels=box.bevels[1:]))
     assert bake.key(box) != bake.key(box.moved(lambda p: (p[0] + 1.0, p[1], p[2])))
 
 
@@ -66,11 +68,11 @@ def test_the_sample_cages_bake_and_pass_every_applied_check() -> None:
         assert all(len(f) == 3 for f in applied.faces)
         assert mesh_check.problems(applied) == ()
         assert mesh_cut(applied, 5.0)
-        assert len(applied.verts) > 10 * len(mesh.verts)  # a real subdivision
+        assert len(applied.verts) > 2 * len(mesh.verts)  # really modified
 
 
 def test_landmarks_come_through_the_bake() -> None:
-    """The box's bottom corners, creased sharp, stay where the cage has them; the tube's bore rim comes
+    """The box's bottom corners, which its bevel leaves alone, stay where the cage has them; the tube's bore rim comes
     back in order, pulled in a little by the subdivision, at its top."""
     box = baked(BOX)
     for p, q in zip(BOX.landmark("bottom"), box.landmark("bottom"), strict=True):
