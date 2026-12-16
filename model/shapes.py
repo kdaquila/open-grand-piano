@@ -225,16 +225,6 @@ def convex_hull(pts: list[Point]) -> Loop:
     return half(ps)[:-1] + half(ps[::-1])[:-1]
 
 
-def rod_box(sol: Solid) -> tuple[Vec3, Vec3]:
-    """A rod solid's box: its lowest and highest x, y and z."""
-    ra, rb = rod_rings(sol)
-    pts = ra + rb
-    return (
-        (min(p[0] for p in pts), min(p[1] for p in pts), min(p[2] for p in pts)),
-        (max(p[0] for p in pts), max(p[1] for p in pts), max(p[2] for p in pts)),
-    )
-
-
 def across(shape: Shape, z0: float, z1: float) -> Shape:
     """The shape, given its own band across the keyboard."""
     if isinstance(shape, Plan | Side | Rod):

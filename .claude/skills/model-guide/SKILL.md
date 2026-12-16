@@ -42,6 +42,6 @@ uv run piano section --report --set keyBed=660
 
 ## Check it
 - `uv run piano check`: the quality gate, without Blender: formatting, ruff, mypy (strict, against stubs of Blender's API), the rules and skills, the tests, and the model's data. The data check: unique part numbers, known systems, anchors and materials, real outlines at the defaults and at every parameter's minimum and maximum, a source on every part, a glossary that matches, and no two parts overlapping in 3D unless they're a declared join within its kind's depth, at rest and through every pose.
-- `uv run python -m model.overlaps --list` names every overlapping pair at rest; `--notched` lists the joins in notches not yet cut.
+- `uv run python -m model.overlaps --list` names every overlapping pair at rest, with how deep it overlaps (the thinnest side of the smallest box round what the two share, in 3D) and its join's kind and how, or NOT A JOIN; `--notched` lists the joins in notches not yet cut. A solid that makes no closed mesh of its own size stops the check with a `MeshError` naming it.
 - `uv run piano section --selftest`: the drawing and the Piano tab, tested in Blender headless (no window opens). Every slider at its ends must build valid parts, change the drawing and put every part where the model puts it, posed by its pivot.
 - `uv run piano format`: formats the Python.

@@ -13,16 +13,11 @@ the soft pedal held down; and the soft pedal again with the keyboard anchor at i
 (against its rest there): at each pose the parts that have moved must still overlap nothing but their
 joins, and be their rest shapes moved rigidly with their bodies, in 3D.
 
-Two solids swept across the keyboard overlap where their bands overlap and their outlines in the
-section do. A solid drawn in plan (the rim, the lid, the back bottom) and one swept across the
-keyboard overlap where the first, cut down to the second's box in plan (its outline's x span by its
-band), reaches the second's outline in the section between the first's heights: a little
-conservative where the plan solid curves. A solid drawn from the side (the soft pedal's lever, crank
-and return spring) and one drawn in another plane share one axis: each, cut down to the other's sweep
-along its own second axis, spans some of that shared axis, and they overlap where those spans do.
-
-Outlines overlap where their common area is more than AREA_EPS: less is the drawing's rounding,
-parts that touch.
+Every solid is a closed triangle mesh at its pose (overlap_mesh.py): a solid drawn in the section,
+in plan or from the side is its outline extruded along its sweep, a rod its 8-sided tube. Two solids
+overlap where their meshes share more than VOLUME_EPS: less is rounding, parts that touch. A join's
+depth is the thinnest side of the smallest box round what its parts share, whatever planes they're
+drawn in.
 """
 
 import itertools
@@ -30,167 +25,30 @@ import math
 import sys
 from dataclasses import replace
 
-from shapely import get_coordinates, make_valid
-from shapely.geometry import Polygon, box
-from shapely.geometry.base import BaseGeometry
-
 from model import action, mechanism, pedals, section, shift, sostenuto, string_path
 from model.joins import CONTACT_DEPTH, JOINS, Join, joined
+from model.overlap_mesh import depth, overlap, swallows
 from model.section import ANCHORS, PARTS, anchor_offsets, part_solids
 from model.section_types import Part
-from model.shapes import CUT_AXES, Loop, Solid, rod_box, rod_cut
+from model.shapes import Solid
 
-EPS = 1e-6  # mm: bands closer than this touch
 STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths the check presses to
 PEDAL_STROKE = (0.2, 0.4, 0.6, 0.8, 1.0)  # of the sustain pedal's travel
-AREA_EPS = 0.01  # mm²: outlines sharing less than this (a 0.1 mm square) touch
 
 
-def polygon(loop: Loop) -> BaseGeometry:
-    """An outline as a shapely polygon, repaired if it crosses itself."""
-    return make_valid(Polygon(loop))
-
-
-def common_area(a: Loop, b: Loop) -> float:
-    """The area two outlines share (none, quickly, if their boxes don't meet)."""
-    if min(x for x, _ in a) >= max(x for x, _ in b) or min(x for x, _ in b) >= max(x for x, _ in a):
-        return 0.0
-    if min(y for _, y in a) >= max(y for _, y in b) or min(y for _, y in b) >= max(y for _, y in a):
-        return 0.0
-    return float(polygon(a).intersection(polygon(b)).area)
-
-
-def spans_overlap(a0: float, a1: float, b0: float, b1: float) -> bool:
-    return min(a1, b1) - max(a0, b0) > EPS
-
-
-def plan_and_section(plan: Solid, s: Solid) -> bool:
-    """Whether a solid drawn in plan overlaps one swept across the keyboard."""
-    section = polygon(s.loop)
-    x0, _, x1, _ = section.bounds
-    inside = polygon(plan.loop).intersection(box(x0, s.lo, x1, s.hi))
-    if inside.area <= AREA_EPS:
-        return False
-    xa, _, xb, _ = inside.bounds
-    return float(section.intersection(box(xa, plan.lo, xb, plan.hi)).area) > AREA_EPS
-
-
-AXES = {"xy": ("x", "y", "z"), "xz": ("x", "z", "y"), "zy": ("z", "y", "x")}  # a plane's axes, then its sweep's
-
-
-def spans_along(s: Solid, axis: str, cut: tuple[float, float]) -> list[tuple[float, float]]:
-    """The spans along axis (one of the solid's plane's) of its outline, cut down to the cut range along
-    its plane's other axis."""
-    u, _, _ = AXES[s.plane]
-    lo, hi = cut
-    region = polygon(s.loop)
-    x0, y0, x1, y1 = region.bounds
-    region = region.intersection(box(lo, y0, hi, y1) if axis != u else box(x0, lo, x1, hi))
-    parts = getattr(region, "geoms", [region])
-    out = []
-    for g in parts:
-        if g.area > AREA_EPS:
-            gx0, gy0, gx1, gy1 = g.bounds
-            out.append((gx0, gx1) if axis == u else (gy0, gy1))
-    return out
-
-
-def crossed(a: Solid, b: Solid) -> bool:
-    """Whether two solids drawn in different planes overlap: along the axis their planes share."""
-    shared = next(x for x in AXES[a.plane][:2] if x in AXES[b.plane][:2])
-    return any(
-        spans_overlap(p0, p1, q0, q1)
-        for p0, p1 in spans_along(a, shared, (b.lo, b.hi))
-        for q0, q1 in spans_along(b, shared, (a.lo, a.hi))
-    )
-
-
-ROD_STEP = 0.2  # mm between the slices a rod's overlaps are found in
-
-
-def rod_overlap(r: Solid, s: Solid) -> bool:
-    """Whether a rod overlaps another solid: sliced square to the other's sweep (a rod's, to the axis both
-    run furthest along), every ROD_STEP or so, their cuts sharing more than AREA_EPS in some slice."""
-    if s.plane == "rod":
-        return rods_overlap(r, s)
-    lo, hi = rod_box(r)
-    axis = {"xy": 2, "xz": 1, "zy": 0}[s.plane]
-    u, w = CUT_AXES[axis]
-    region = polygon(s.loop)
-    bx0, by0, bx1, by1 = region.bounds
-    span = (max(lo[axis], s.lo), min(hi[axis], s.hi))
-    if min(hi[u], bx1) <= max(lo[u], bx0) or min(hi[w], by1) <= max(lo[w], by0) or span[1] - span[0] <= EPS:
-        return False
-    for v in slices(*span):
-        cut = rod_cut(r, axis, v)
-        if cut and float(polygon(cut).intersection(region).area) > AREA_EPS:
-            return True
-    return False
-
-
-def rods_overlap(r: Solid, s: Solid) -> bool:
-    """Whether two rods overlap: sliced square to the axis both run furthest along."""
-    lo, hi = rod_box(r)
-    lo2, hi2 = rod_box(s)
-    if any(min(hi[k], hi2[k]) - max(lo[k], lo2[k]) <= EPS for k in range(3)):
-        return False
-    axis = max(range(3), key=lambda k: min(hi[k] - lo[k], hi2[k] - lo2[k]))
-    for v in slices(max(lo[axis], lo2[axis]), min(hi[axis], hi2[axis])):
-        ca, cb = rod_cut(r, axis, v), rod_cut(s, axis, v)
-        if ca and cb and common_area(ca, cb) > AREA_EPS:
-            return True
-    return False
-
-
-def slices(lo: float, hi: float) -> list[float]:
-    """Levels inside (lo, hi), about ROD_STEP apart, the first and last half a step in."""
-    n = max(1, math.ceil((hi - lo) / ROD_STEP))
-    return [lo + (hi - lo) * (i + 0.5) / n for i in range(n)]
-
-
-def solids_overlap(a: Solid, b: Solid) -> bool:
-    if a.plane == "rod":
-        return rod_overlap(a, b)
-    if b.plane == "rod":
-        return rod_overlap(b, a)
-    if a.plane == b.plane:
-        return spans_overlap(a.lo, a.hi, b.lo, b.hi) and common_area(a.loop, b.loop) > AREA_EPS
-    if "zy" in (a.plane, b.plane):
-        return crossed(a, b)
-    return plan_and_section(a, b) if a.plane == "xz" else plan_and_section(b, a)
-
-
-def depth(a: Solid, b: Solid) -> float:
-    """How deep two solids drawn in the same plane overlap: the thinnest side of the box round their common
-    outline, square to the axes or the smallest one at any angle (so a sliver along a slanting face is as thin
-    as it is), or their bands' overlap, whichever is least (0 if they don't overlap)."""
-    band = min(a.hi, b.hi) - max(a.lo, b.lo)
-    if band <= EPS or common_area(a.loop, b.loop) <= AREA_EPS:
-        return 0.0
-    common = polygon(a.loop).intersection(polygon(b.loop))
-    x0, y0, x1, y1 = common.bounds
-    # A rectangle, as the common area is more than AREA_EPS (its corners, the first repeated at the end).
-    corners = [(float(x), float(y)) for x, y in get_coordinates(common.minimum_rotated_rectangle)]
-    return min(x1 - x0, y1 - y0, math.dist(corners[0], corners[1]), math.dist(corners[1], corners[2]), band)
-
-
-def swallows(a: Solid, b: Solid) -> bool:
-    """Whether b lies wholly inside a (both drawn in the same plane): its band within a's, and its outline
-    within a's but for the drawing's rounding."""
-    if a.plane != b.plane or a.plane == "rod" or b.lo < a.lo - EPS or b.hi > a.hi + EPS:
-        return False
-    return common_area(a.loop, b.loop) >= float(polygon(b.loop).area) - AREA_EPS
+def part_depth(a: list[Solid], b: list[Solid]) -> float:
+    """How deep two parts (their solids) overlap: the deepest of their solids' overlaps."""
+    return max((depth(x, y) for x in a for y in b), default=0.0)
 
 
 def join_problems(join: Join, a: list[Solid], b: list[Solid], at: str) -> list[str]:
     """How a join's two parts (their solids, a's first) overlap more than its kind allows (joins.py)."""
-    pairs = [(x, y) for x in a for y in b if x.plane == y.plane != "rod"]
     where = f"{at}: join {join.a}-{join.b} ({join.kind}, {join.how})"
     if join.kind == "contact":
-        deepest = max((depth(x, y) for x, y in pairs), default=0.0)
+        deepest = part_depth(a, b)
         if deepest > CONTACT_DEPTH:
             return [f"{where}: they overlap {deepest:.2f} mm deep, more than a contact's {CONTACT_DEPTH} mm"]
-    if join.kind in ("inserted", "inlaid") and b and all(any(swallows(x, y) for x in a) for y in b):
+    if join.kind in ("inserted", "inlaid") and swallows(a, b):
         return [f"{where}: the host {join.b} lies wholly inside {join.a}"]
     return []
 
@@ -223,7 +81,7 @@ def overlaps(
         (a, b)
         for a, b in itertools.combinations(parts, 2)
         if involving is None or a.id in involving or b.id in involving
-        if any(solids_overlap(x, y) for x in solids[a.id] for y in solids[b.id])
+        if any(overlap(x, y) for x in solids[a.id] for y in solids[b.id])
     ]
 
 
@@ -428,9 +286,12 @@ def problems(parts: list[Part]) -> list[str]:
 
 def main() -> None:
     if "--list" in sys.argv[1:]:
+        moved = anchor_offsets({a.key: a.value for a in ANCHORS})
         for a, b in overlaps(PARTS):
-            how = next((j.how for j in JOINS if {j.a, j.b} == {a.id, b.id}), "NOT A JOIN")
-            print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}: {how}")
+            join = next((j for j in JOINS if {j.a, j.b} == {a.id, b.id}), None)
+            how = f"{join.kind}, {join.how}" if join else "NOT A JOIN"
+            deep = part_depth(part_solids(a, moved[a.anchor]), part_solids(b, moved[b.anchor]))
+            print(f"{a.id} {a.name}  overlaps  {b.id} {b.name}, {deep:.2f} mm deep: {how}")
     if "--notched" in sys.argv[1:]:
         for j in JOINS:
             if j.kind == "notched":

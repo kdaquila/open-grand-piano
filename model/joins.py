@@ -1,13 +1,11 @@
 """Where two parts are meant to occupy the same space: a pin driven into a rail, a screw in its part, a
-hinge's two halves on one centre pin. The solids are plain prisms with no holes drilled, so these
-pairs overlap in 3D; every other overlap fails the check (overlaps.py), and so does a join that no
-longer overlaps.
+hinge's two halves on one centre pin. The solids have no holes drilled, so these pairs overlap in 3D;
+every other overlap fails the check (overlaps.py), and so does a join that no longer overlaps.
 
 Each join names its two parts by number, its kind, and how they meet. The kind says how far the two may
-overlap (step 4.1a), which the check measures as the overlap's depth (overlaps.depth: the thinnest side of
-the box round the common outline, square to the axes or at any angle, or the bands' overlap across the
-keyboard), where the two solids are drawn in the same plane; joins between solids drawn in different
-planes (the plate bolt through the soundboard, a rib under it) are only checked to overlap.
+overlap (step 4.1a), which the check measures as the overlap's depth (overlap_mesh.depth: the thinnest
+side of the smallest box round what their meshes share, square to the axes or at any angle), whatever
+planes the two are drawn in, rods included (#120).
 
 - **inserted:** a pin, screw, bolt, wire, rod or dowel (a, always the first) driven, screwed or passed
   into or through its host (b). The host may not lie wholly inside it.
@@ -49,6 +47,7 @@ JOINS: list[Join] = [
     Join("8", "9", "inserted", "the balance pin through the balance rail bearing"),
     Join("8", "15", "inserted", "the balance pin in the key's balance hole"),
     Join("8", "19", "inserted", "the balance pin through the key button"),
+    Join("15", "9", "contact", "the key resting on the balance rail bearing, its fulcrum"),
     Join("4", "3", "inserted", "the front key pin driven into the front rail"),
     Join("4", "5", "inserted", "the front key pin through the front rail punching"),
     Join("4", "5A", "inserted", "the front key pin through the paper punchings"),
@@ -121,8 +120,9 @@ JOINS: list[Join] = [
     Join(
         "82",
         "81",
-        "contact",
-        "the rib glued under the soundboard, flush at middle C's cut; let in a little where it slopes",
+        "drawn",
+        "the rib glued under the soundboard, flush at middle C's cut: drawn flat on top in plan, so across "
+        "the slice it reaches up to 1.1 mm into the sloping board, until its remesh (#175) follows the board",
     ),
     Join("76", "100A", "inserted", "the plate support dowel set into the inner rim"),
     Join("76", "81", "inserted", "the plate support dowel through its hole in the soundboard"),

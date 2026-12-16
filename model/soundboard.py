@@ -93,7 +93,8 @@ def ribs(bridge_x: float) -> tuple[Plan, ...]:
             continue
         # Flat on top, at the board's underside where it's highest along middle C's cut through the rib, so
         # the section shows it glued flush; across the slice the sloping board leaves it let in a little at
-        # one end and short of the board at the other (about 1 mm at most; a join, joins.py).
+        # one end and short of the board at the other (1.1 mm at most, measured in 3D; a drawn join, joins.py, until
+        # the rib's remesh, #175, follows the board).
         cut = plan_cut(pts) or [(min(x for x, _ in pts), max(x for x, _ in pts))]
         reach = (min(a for a, _ in cut), max(b for _, b in cut))
         kinks = (k for k in (FRONT + TAPER, END - TAPER) if reach[0] < k < reach[1])
