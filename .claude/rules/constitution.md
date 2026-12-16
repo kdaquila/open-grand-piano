@@ -32,7 +32,7 @@ Keep chunks manageable: if an issue won't fit one session, say so while planning
 After leaving a known-good state, check the cheapest way first and stop at the first failure, climbing to the full gate: one rendered view before the self-test, one test file before the suite, the engine's own tests before its full gate (about an hour). Long runs report their progress as they go and stop themselves on clear signs of failure; watch them, and abort as soon as something is wrong. A part's own ladder, where it has one, is in its rule.
 
 ## Diligence and direction
-- **Do an expert's due diligence unasked:** estimates, verification, obvious risks. End reports with "things you didn't ask about but should know".
+- **Do an expert's due diligence unasked:** estimates, verification, obvious risks. End reports with an "Also worth knowing" section.
 - **Explore the tree, don't plough a branch.** Name the branch and its stop rule before fixing; if a fix needs a second layer, stop and lay out the alternatives. At a fork, get a fresh critique from a subagent that hasn't seen the reasoning: give it the code or the question, not the conclusion.
 - **Use subagents liberally** (the owner's standing permission, in every part) for self-contained chunks: searches, fact checks against current sources, reviews, critiques. Never for the owner's decisions. Verify what they report before relaying it, and weigh what they cost: each one reads afresh.
 - **Keep state in the repository and the issue, not the chat:** commit at milestones, so there is always a known-good state to go back to.
