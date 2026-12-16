@@ -3,9 +3,9 @@ headless (`headless`): the scene's settings, every part of the model drawn once,
 collection, with its facts and materials; every parameter at its minimum and maximum (each build
 must finish, leave valid meshes, change the drawing, and put every part where the model puts it:
 moved with its anchor, posed by its pivot, and the string path drawn from its parameters); the
-Pose sliders posing live; the case, lid, legs and floor hidden; the Piano tab's operators; and every
+Pose sliders posing live; the case, lid, legs and floor hidden; the Piano tab's operators; every
 panel drawn against a stand-in layout that checks each property, operator, icon and argument it's
-given.
+given; and every view rendered as a thumbnail, none blank.
 
 There's no test in a window: it would take a place on the owner's screen. To see a problem only the
 window shows, write a throwaway script for that problem (Blender's --enable-event-simulate and
@@ -17,9 +17,13 @@ on any traceback or error in Blender's output.
 
 import json
 import math
+import os
+import shutil
+import tempfile
 import time
 import traceback
-from collections.abc import Callable, Iterable
+from array import array
+from collections.abc import Callable, Iterable, Sequence
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -237,6 +241,53 @@ def mesh_errors() -> list[str]:
             if flat:
                 bad.append(f"{o.name} ({flat} faces of no area)")
     return bad
+
+
+THUMBNAIL = (80, 50)  # px: the size each view renders at for views_shown
+
+
+def blank(pixels: Sequence[float]) -> bool:
+    """Whether a render (RGBA floats, as Image.pixels) is one flat colour: every pixel within a few steps
+    of 8-bit colour of the first, which is all background when a camera points at nothing."""
+    first = pixels[:3]
+    return all(abs(pixels[i + c] - first[c]) < 4.0 / 255 for i in range(0, len(pixels), 4) for c in range(3))
+
+
+def views_shown(r: "Results", drawing: kit.Drawing, scene: bpy.types.Scene) -> None:
+    """Renders every view as a small thumbnail, as --render would (Workbench, only the view's parts),
+    and checks none is blank: a camera that has drifted off its subject (#112) shows only background.
+    It reads the render's pixels, so it covers whatever is drawn, prisms, rods or meshes."""
+    rd, shading = scene.render, kit.display_shading_of(scene)
+    camera, size, percent = scene.camera, (rd.resolution_x, rd.resolution_y), rd.resolution_percentage
+    file_format, light, dither = rd.image_settings.file_format, shading.light, rd.dither_intensity
+    hidden = {o.name: o.hide_render for o in scene.objects}
+    folder = tempfile.mkdtemp(prefix="piano-views-")
+    path = os.path.join(folder, "view.png")
+    try:
+        rd.resolution_x, rd.resolution_y = THUMBNAIL
+        rd.resolution_percentage = 100
+        rd.image_settings.file_format = "PNG"
+        rd.dither_intensity = 0.0  # no noise in the 8-bit file: the background is one colour
+        for name in drawing.CAMERAS:
+            kit.aim_render(drawing, scene, bpy.data.objects[name])
+            kit.use_workbench(scene, three_d=kit.is_3d(drawing, name))
+            bpy.ops.render.render()
+            bpy.data.images["Render Result"].save_render(filepath=path, scene=scene)
+            image = bpy.data.images.load(path)
+            try:
+                pixels = array("f", bytes(4 * 4 * THUMBNAIL[0] * THUMBNAIL[1]))  # RGBA, 32-bit floats
+                image.pixels.foreach_get(pixels)
+                r.check(not blank(pixels), f"View {name}: renders blank (its camera sees no part)")
+            finally:
+                bpy.data.images.remove(image)
+    finally:
+        scene.camera = camera
+        rd.resolution_x, rd.resolution_y = size
+        rd.resolution_percentage, rd.image_settings.file_format = percent, file_format
+        shading.light, rd.dither_intensity = light, dither
+        for o in scene.objects:
+            o.hide_render = hidden.get(o.name, False)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def piano_ops() -> Any:
@@ -529,4 +580,12 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
         piano_ops().camera(name=next(iter(drawing.CAMERAS)))  # every part shown again
     except Exception:
         r.crashed("the operators")
+
+    print("Selftest: no view renders blank, at the defaults", flush=True)
+    start = time.perf_counter()
+    try:
+        views_shown(r, drawing, scene)
+    except Exception:
+        r.crashed("no view renders blank")
+    print(f"  ({len(drawing.CAMERAS)} renders in {time.perf_counter() - start:.1f} s)", flush=True)
     return r.summary("headless")

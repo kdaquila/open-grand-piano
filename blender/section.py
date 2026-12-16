@@ -54,38 +54,42 @@ SCHEMA: list[kit.SchemaEntry] = (
     + [[f"String path ({NOTE})", p.key, p.label, p.value, p.lo, p.hi, 0.1, p.unit] for p in string_path.PARAMS]
 )
 
-# The views: name -> (centre x mm, centre y mm, width mm) in the section's axes, or a 3D look (kit.Look).
+# The views, in the Piano tab's order: each in the drawing's coordinates (as drawn, before any anchor
+# moves), hanging from the anchor its subject hangs from (kit.Section, kit.Look), so it follows the Key
+# bed and Plate sliders and a change to an anchor's default (#112). A plate-anchored view's heights are
+# 22.3 mm above where it shows at the defaults, the Plate's default being that far below its drawn height.
 CAMERAS: kit.Cameras = {
-    "Whole piano": (1380.0, 560.0, 2950.0),
-    "Keys and action": (330.0, 760.0, 680.0),
-    "Action": (405.0, 765.0, 230.0),
-    "String path": (780.0, 850.0, 1150.0),
-    "String's front": (370.0, 862.0, 260.0),
-    "Agraffe": (409.9, 868.0, 24.0),
-    "Bridge and hitch pin": (1170.0, 845.0, 300.0),
-    "Pinblock": (300.0, 845.0, 200.0),
-    "Plate's tail": (2620.0, 790.0, 170.0),
-    "Hammer and string": (430.0, 812.0, 270.0),
-    "String path and hammer": (950.0, 818.0, 1500.0),
-    "Damper": (545.0, 795.0, 330.0),
-    "Pedals": (500.0, 330.0, 1150.0),
-    "Sostenuto rod": (512.0, 727.0, 40.0),
-    "3D: whole piano": kit.Look((-2300.0, 2800.0, -2900.0), (1450.0, 650.0, 0.0), 30.0),
-    "3D: rim and beams": kit.Look((-900.0, 3700.0, -1900.0), (1350.0, 700.0, 0.0), 38.0),
-    "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0),
-    "3D: hammer and strings": kit.Look((150.0, 1050.0, -450.0), (480.0, 830.0, 0.0), 35.0),
-    "3D: agraffe": kit.Look((392.0, 885.0, -38.0), (410.0, 848.0, 0.0), 70.0),
-    "3D: pin field and agraffe": kit.Look((335.0, 1080.0, -40.0), (335.0, 868.0, -3.0), 40.0),
-    "3D: keys": kit.Look((-260.0, 900.0, 260.0), (170.0, 705.0, 0.0), 40.0),
-    "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0),
-    "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0),
-    "3D: soft pedal": kit.Look((-250.0, 380.0, -900.0), (480.0, 600.0, -150.0), 24.0),
-    "3D: bridge pins": kit.Look((1040.0, 960.0, -30.0), (1077.0, 853.0, -2.0), 50.0),
-    "3D: soundboard and ribs": kit.Look((1060.0, 300.0, -60.0), (1100.0, 805.0, 0.0), 35.0),
-    "3D: plate and strut": kit.Look((600.0, 1500.0, -500.0), (1000.0, 835.0, 15.0), 45.0),
-    "3D: spine hinge": kit.Look((480.0, 900.0, -960.0), (700.0, 975.0, -705.0), 50.0),
-    "3D: lid open": kit.Look((-2600.0, 2300.0, 2600.0), (1300.0, 1100.0, 0.0), 30.0),
-    "3D: prop": kit.Look((450.0, 1500.0, 1250.0), (1050.0, 940.0, 450.0), 32.0),
+    "Whole piano": kit.Section(1380.0, 560.0, 2950.0, "floor"),
+    "Keys and action": kit.Section(330.0, 760.0, 680.0, "keyboard"),
+    "Action": kit.Section(405.0, 765.0, 230.0, "keyboard"),
+    "String path": kit.Section(780.0, 872.3, 1150.0, "plate"),
+    "String's front": kit.Section(370.0, 884.3, 260.0, "plate"),
+    # The middle string's agraffe hole, the wire bearing on it, 24 mm wide as in step 1.2c.
+    "Agraffe": kit.Section(string_path.AGRAFFE_X, string_path.geometry(string_path.defaults()).hole_y, 24.0, "plate"),
+    "Bridge and hitch pin": kit.Section(1170.0, 867.3, 300.0, "plate"),
+    "Pinblock": kit.Section(300.0, 867.3, 200.0, "plate"),
+    "Plate's tail": kit.Section(2620.0, 812.3, 170.0, "plate"),
+    "Hammer and string": kit.Section(430.0, 834.3, 270.0, "plate"),
+    "String path and hammer": kit.Section(950.0, 840.3, 1500.0, "plate"),
+    "Damper": kit.Section(545.0, 795.0, 330.0, "keyboard"),
+    "Pedals": kit.Section(500.0, 330.0, 1150.0, "floor"),
+    "Sostenuto rod": kit.Section(512.0, 727.0, 40.0, "keyboard"),
+    "3D: whole piano": kit.Look((-2300.0, 2800.0, -2900.0), (1450.0, 650.0, 0.0), 30.0, "floor"),
+    "3D: rim and beams": kit.Look((-900.0, 3700.0, -1900.0), (1350.0, 700.0, 0.0), 38.0, "keyBed"),
+    "3D: middle C's slice": kit.Look((-300.0, 1500.0, -1700.0), (850.0, 700.0, 0.0), 35.0, "keyBed"),
+    "3D: hammer and strings": kit.Look((150.0, 1072.3, -450.0), (480.0, 852.3, 0.0), 35.0, "plate"),
+    "3D: agraffe": kit.Look((392.0, 907.3, -38.0), (410.0, 870.3, 0.0), 70.0, "plate"),
+    "3D: pin field and agraffe": kit.Look((335.0, 1102.3, -40.0), (335.0, 890.3, -3.0), 40.0, "plate"),
+    "3D: keys": kit.Look((-260.0, 900.0, 260.0), (170.0, 705.0, 0.0), 40.0, "keyboard"),
+    "3D: damper": kit.Look((330.0, 930.0, -330.0), (545.0, 790.0, 0.0), 40.0, "keyboard"),
+    "3D: pedals": kit.Look((1300.0, 420.0, 800.0), (470.0, 380.0, 70.0), 26.0, "floor"),
+    "3D: soft pedal": kit.Look((-250.0, 380.0, -900.0), (480.0, 600.0, -150.0), 24.0, "keyBed"),
+    "3D: bridge pins": kit.Look((1040.0, 982.3, -30.0), (1077.0, 875.3, -2.0), 50.0, "plate"),
+    "3D: soundboard and ribs": kit.Look((1060.0, 322.3, -60.0), (1100.0, 827.3, 0.0), 35.0, "plate"),
+    "3D: plate and strut": kit.Look((600.0, 1522.3, -500.0), (1000.0, 857.3, 15.0), 45.0, "plate"),
+    "3D: spine hinge": kit.Look((480.0, 900.0, -960.0), (700.0, 975.0, -705.0), 50.0, "keyBed"),
+    "3D: lid open": kit.Look((-2600.0, 2300.0, 2600.0), (1300.0, 1100.0, 0.0), 30.0, "keyBed"),
+    "3D: prop": kit.Look((450.0, 1500.0, 1250.0), (1050.0, 940.0, 450.0), 32.0, "keyBed"),
 }
 
 # The views that show only some parts (the owner's, 2026-12-11): the string path and what it rests
@@ -172,7 +176,7 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
     root.children.link(room)
     # The floor's cut behind every part's, and the section cameras' far clip just behind that.
     kit.solid_object("Floor", [FLOOR], mats, room, (len(drawn) + 1) * CAP_STEP)["floor"] = True
-    kit.make_cameras(CAMERAS, room, (0.0, (len(drawn) + 2) * CAP_STEP))
+    kit.make_cameras(CAMERAS, room, (0.0, (len(drawn) + 2) * CAP_STEP), moved)
 
 
 # The floor under the piano: a slab a little past the case all round.
