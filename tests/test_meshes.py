@@ -8,7 +8,7 @@ import pytest
 
 from model import agraffe, mesh_check, string_path
 from model.mesh import flat_triangles, revolved, rounded_box, rounded_rect, rounded_sweep, swept
-from model.shapes import Mesh, loop_area, mesh_cut
+from model.shapes import Mesh, loop_area, mesh_cut, nested
 
 CUBE = swept([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], -5.0, 5.0, "brass")
 
@@ -150,3 +150,16 @@ def test_overlapping_flat_triangles_fail() -> None:
     verts = (*CUBE.verts, (2.0, 2.0, 5.0), (6.0, 2.0, 5.0), (2.0, 6.0, 5.0))
     found = mesh_check.problems(replace(CUBE, verts=verts, faces=(*CUBE.faces, (8, 9, 10), (8, 10, 9))))
     assert any("cross each other" in p for p in found)
+
+
+def test_a_cut_groups_its_loops_into_outlines_and_holes() -> None:
+    def square(c: float, h: float) -> list[tuple[float, float]]:
+        return [(c - h, -h), (c + h, -h), (c + h, h), (c - h, h)]
+
+    big, hole, island, apart = square(0, 10), square(0, 5), square(0, 2), square(30, 3)
+    groups = nested([hole, apart, island, big])
+    assert sorted(groups, key=len) == [[apart], [island], [big, hole]]
+
+    # The agraffe's cut through its middle hole: the head above the bore apart from the rest.
+    agraffe = string_path.agraffe_body(string_path.defaults(), string_path.AGRAFFE_X)
+    assert [len(g) for g in nested(mesh_cut(agraffe))] == [1, 1]
