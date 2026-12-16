@@ -8,8 +8,8 @@ imports this, so it may use the gate's libraries (numpy).
 - Each face flat (every corner within shapes.PLANAR of its plane) and convex (turning the same way at
   every corner, about the face's normal).
 - No self-intersections: no edge of one triangle passes through another triangle that shares no vertex
-  with it, and no two such triangles lying in one plane overlap (a box round each triangle sorts out the
-  pairs worth testing).
+  with it, and no two such triangles lying in one plane overlap (a box round each triangle, swept along x,
+  sorts out the pairs worth testing).
 - A mesh marked fem: every triangle's smallest angle at least FEM_MIN_ANGLE, for a tetrahedral mesher.
 """
 
@@ -121,12 +121,28 @@ def intersections(mesh: Mesh) -> int:
         return 0
     t = np.array(mesh.verts, dtype=float)[tris]  # (n, 3 corners, 3)
     lo, hi = t.min(axis=1) - 1e-9, t.max(axis=1) + 1e-9
-    meet = np.all((lo[:, None, :] <= hi[None, :, :]) & (lo[None, :, :] <= hi[:, None, :]), axis=2)
-    i, j = np.nonzero(np.triu(meet, k=1))
+    i, j = box_pairs(lo, hi)
     apart = ~(tris[i][:, :, None] == tris[j][:, None, :]).any(axis=(1, 2))
     i, j = i[apart], j[apart]
     hit = crossing(t[i], t[j]) | crossing(t[j], t[i]) | flat_overlap(t[i], t[j])
     return int(hit.sum())
+
+
+def box_pairs(lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The pairs (i < j) of boxes (corners lo, hi: (n, 3)) that meet, by sweeping along x: each box against
+    those starting after it and before it ends, then the other two axes."""
+    order = np.argsort(lo[:, 0], kind="stable")
+    start = lo[order, 0]
+    end = np.searchsorted(start, hi[order, 0], side="right")  # boxes k < end start before box's end
+    count = np.maximum(end - np.arange(len(order)) - 1, 0)
+    a = np.repeat(np.arange(len(order)), count)
+    # Each box's run of followers: a + 1, a + 2, ... (its own count of them).
+    first = np.repeat(np.cumsum(count) - count, count)
+    b = a + 1 + np.arange(count.sum()) - first
+    i, j = order[a], order[b]
+    meet = np.all((lo[i, 1:] <= hi[j, 1:]) & (lo[j, 1:] <= hi[i, 1:]), axis=1)
+    i, j = i[meet], j[meet]
+    return np.minimum(i, j), np.maximum(i, j)
 
 
 def flat_overlap(p: np.ndarray, q: np.ndarray) -> np.ndarray:

@@ -590,3 +590,27 @@ def distinct(loop: Loop) -> Loop:
 def loop_area(loop: Loop) -> float:
     """A loop's signed area (positive when it runs anticlockwise), by the shoelace formula."""
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(loop, loop[1:] + loop[:1], strict=True)) / 2
+
+
+def inside(p: Point, loop: Loop) -> bool:
+    """Whether a point is inside a loop (even-odd: a ray to the right crosses it an odd number of times)."""
+    out = False
+    for a, b in zip(loop, loop[1:] + loop[:1], strict=True):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            out = not out
+    return out
+
+
+def nested(loops: Sequence[Loop]) -> list[list[Loop]]:
+    """A cut's loops in groups, each an outline and then the holes directly inside it. A loop inside an
+    even number of others is an outline, inside an odd number a hole; a cut through a hole in a part
+    (the agraffe's middle hole) parts it into outlines side by side, each filled on its own."""
+    depth = [sum(inside(a[0], b) for j, b in enumerate(loops) if j != i) for i, a in enumerate(loops)]
+    groups = {i: [loops[i]] for i, d in enumerate(depth) if d % 2 == 0}
+    for i, d in enumerate(depth):
+        if d % 2:
+            outer = [j for j in groups if depth[j] == d - 1 and inside(loops[i][0], loops[j])]
+            # A loop touching another (its first point on the other's edge) can count wrongly: fill it
+            # as an outline of its own rather than fail.
+            groups.setdefault(outer[0] if outer else i, []).append(loops[i])
+    return list(groups.values())

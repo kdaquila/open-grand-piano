@@ -138,7 +138,8 @@ TOUCH = 0.01  # mm: a wire this close to its hole's bearing line touches it
 def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     """The agraffe's head, measured from its landmarks: its holes AGRAFFE_SPACING apart, each on its
     string's axis in the section and in plan, each wire touching its hole's bearing line (overlapping
-    no more than a contact's CONTACT_DEPTH), and its outer holes' walls at least MIN_WALL."""
+    no more than a contact's CONTACT_DEPTH), each bearing edge rounded to its slider's radius, and its outer
+    holes' walls at least MIN_WALL."""
     where = f"part 63 (Agraffe){at}"
     try:
         m = string_path.agraffe_measured(v)
@@ -153,6 +154,10 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
             found.append(f"{where}: hole {k}'s axis is off its string's ({m.slope[k]:.3f}°, {m.plan[k]:.3f}° in plan)")
         if not -CONTACT_DEPTH <= m.bearing[k] <= TOUCH:
             found.append(f"{where}: wire {k} stands {m.bearing[k]:.3f} mm from its hole's bearing line")
+    want = v["agraffeBearingRound"]
+    found += [
+        f"{where}: a bearing edge's radius measures {e:.4f} mm, not {want:g}" for e in m.edges if abs(e - want) > 1e-6
+    ]
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.2f} mm, under {MIN_WALL:g}")
     return found
