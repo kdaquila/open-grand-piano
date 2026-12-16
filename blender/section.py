@@ -136,7 +136,6 @@ POSE_KEYS = {section.KEY_DEPTH, section.SUSTAIN_DEPTH, section.SOSTENUTO_DEPTH, 
 STATE = [(section.SOSTENUTO_HELD, "Held by sostenuto")]
 remember = section.remember
 SHELL = {dict(SYSTEMS)[key] for key in ("case", "lid", "legs")}  # the parts "Hide the case, lid, legs and floor" hides
-CAP_STEP = 0.0005  # mm between one part's cut and the next's (kit.solid_object), all just past z = 0
 PIVOT = "Pivot: "  # the pivots' object names: "Pivot: key", "Pivot: wippen" ...
 
 
@@ -162,7 +161,7 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
         }  # fmt: skip
         # Its cut at middle C's plane, which the section views show: each part's a little nearer than
         # the one before it, so where two meet (a pin in its rail) the later one shows, in drawing order.
-        cap = (len(drawn) - i) * CAP_STEP
+        cap = kit.cap_at(i, len(drawn))
         obj = kit.solid_object(f"{part.id} {part.name}", section.part_solids(part, dy), mats,
                                collections[part.system], cap)  # fmt: skip
         for key, value in facts.items():
@@ -175,8 +174,8 @@ def build(P: kit.Params, root: bpy.types.Collection) -> None:
     room = bpy.data.collections.new("Floor and views")
     root.children.link(room)
     # The floor's cut behind every part's, and the section cameras' far clip just behind that.
-    kit.solid_object("Floor", [FLOOR], mats, room, (len(drawn) + 1) * CAP_STEP)["floor"] = True
-    kit.make_cameras(CAMERAS, room, (0.0, (len(drawn) + 2) * CAP_STEP), moved)
+    kit.solid_object("Floor", [FLOOR], mats, room, kit.cap_at(-1, len(drawn)))["floor"] = True
+    kit.make_cameras(CAMERAS, room, (0.0, kit.cap_at(-2, len(drawn))), moved)
 
 
 # The floor under the piano: a slab a little past the case all round.

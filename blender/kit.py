@@ -25,9 +25,10 @@ import bmesh
 import bpy
 from bpy.app.handlers import persistent
 from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 
 from model.materials import MATERIALS
-from model.shapes import Solid, plan_cut, rod_cut, rod_rings, side_cut
+from model.shapes import Solid, mesh_cut, plan_cut, rod_cut, rod_rings, side_cut
 
 Vec3 = tuple[float, float, float]
 Colour = tuple[float, float, float, float]
@@ -232,25 +233,10 @@ def solid_object(
     slots: list[str] = []
     indices: list[int] = []
     for sol in solids:
-        n = len(sol.loop)
+        block_verts, block_faces = solid_block(sol, cap)
         base = len(verts)
-        if sol.plane == "xy":  # an outline in the section, swept across the keyboard
-            verts.extend(at3(x, y, sol.lo) for x, y in sol.loop)
-            verts.extend(at3(x, y, sol.hi) for x, y in sol.loop)
-        elif sol.plane == "zy":  # an outline drawn from the side, swept front to back
-            verts.extend(at3(sol.lo, y, z) for z, y in sol.loop)
-            verts.extend(at3(sol.hi, y, z) for z, y in sol.loop)
-        elif sol.plane == "rod":  # a rod in 3D, its cross-section round each end
-            ring_a, ring_b = rod_rings(sol)
-            verts.extend(at3(x, y, z) for x, y, z in ring_a)
-            verts.extend(at3(x, y, z) for x, y, z in ring_b)
-        else:  # an outline in plan, swept up
-            verts.extend(at3(x, sol.lo, z) for x, z in sol.loop)
-            verts.extend(at3(x, sol.hi, z) for x, z in sol.loop)
-        new = [list(range(base, base + n))[::-1], list(range(base + n, base + 2 * n))]
-        new += [[base + i, base + (i + 1) % n, base + n + (i + 1) % n, base + n + i] for i in range(n)]
-        if cap is not None:
-            new += cap_faces(sol, cap, verts)
+        verts.extend(block_verts)
+        new = [[base + i for i in f] for f in block_faces]
         faces.extend(new)
         if sol.m not in slots:
             slots.append(sol.m)
@@ -279,11 +265,51 @@ def solid_object(
     return obj
 
 
+def solid_block(sol: Solid, cap: float | None = None) -> tuple[list[Vec3], list[list[int]]]:
+    """A solid's vertices (Blender's metres) and faces, its own indices from 0: a prism's or rod's two
+    ends and sides; a mesh's vertices and faces as the model gives them, in order. With cap (z, mm), its
+    cut there too (cap_faces), after them."""
+    verts: list[Vec3] = []
+    if sol.mesh is not None:  # a mesh, as given: no modifiers, nothing added but its cut
+        verts.extend(at3(*v) for v in sol.mesh.verts)
+        faces = [list(f) for f in sol.mesh.faces]
+        if cap is not None:
+            faces += cap_faces(sol, cap, verts)
+        return verts, faces
+    n = len(sol.loop)
+    if sol.plane == "xy":  # an outline in the section, swept across the keyboard
+        verts.extend(at3(x, y, sol.lo) for x, y in sol.loop)
+        verts.extend(at3(x, y, sol.hi) for x, y in sol.loop)
+    elif sol.plane == "zy":  # an outline drawn from the side, swept front to back
+        verts.extend(at3(sol.lo, y, z) for z, y in sol.loop)
+        verts.extend(at3(sol.hi, y, z) for z, y in sol.loop)
+    elif sol.plane == "rod":  # a rod in 3D, its cross-section round each end
+        ring_a, ring_b = rod_rings(sol)
+        verts.extend(at3(x, y, z) for x, y, z in ring_a)
+        verts.extend(at3(x, y, z) for x, y, z in ring_b)
+    else:  # an outline in plan, swept up
+        verts.extend(at3(x, sol.lo, z) for x, z in sol.loop)
+        verts.extend(at3(x, sol.hi, z) for x, z in sol.loop)
+    faces = [list(range(n))[::-1], list(range(n, 2 * n))]
+    faces += [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+    if cap is not None:
+        faces += cap_faces(sol, cap, verts)
+    return verts, faces
+
+
 def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
     """A solid's cut by the plane at z (mm), as faces whose vertices are added to verts: none if the
     solid doesn't cross it."""
     out: list[list[int]] = []
-    if sol.plane == "xy":
+    if sol.mesh is not None:
+        # The mesh's cut, an outline perhaps with holes, as triangles (Blender's own tessellation).
+        loops = mesh_cut(sol.mesh, z)
+        if loops:
+            base = len(verts)
+            verts.extend(at3(x, y, z) for loop in loops for x, y in loop)
+            tris = tessellate_polygon([[at3(x, y, z) for x, y in loop] for loop in loops])
+            out.extend([base + a, base + b, base + c] for a, b, c in tris)
+    elif sol.plane == "xy":
         if sol.lo < z < sol.hi:
             out.append(list(range(len(verts), len(verts) + len(sol.loop))))
             verts.extend(at3(x, y, z) for x, y in sol.loop)
@@ -301,6 +327,15 @@ def cap_faces(sol: Solid, z: float, verts: list[Vec3]) -> list[list[int]]:
             out.append(list(range(len(verts), len(verts) + 4)))
             verts.extend(at3(x, y, z) for x, y in ((x0, sol.lo), (x1, sol.lo), (x1, sol.hi), (x0, sol.hi)))
     return out
+
+
+CAP_STEP = 0.0005  # mm between one part's cut and the next's (solid_object), all just past z = 0
+
+
+def cap_at(i: int, count: int) -> float:
+    """Where the i-th of count parts (in drawing order; -1 the floor, behind them all) is cut: each part's
+    cut a little nearer than the one before it, so where two meet (a pin in its rail) the later one shows."""
+    return (count - i) * CAP_STEP
 
 
 # The parts of the last build whose meshes Blender had to repair: a bug in their shape.

@@ -32,7 +32,7 @@ import bpy
 import kit
 from model import action, lid, mechanism, pedals, section, shift, sostenuto, string_path
 from model.section import PARTS, SYSTEMS, anchor_offsets
-from model.shapes import rod_rings
+from model.shapes import Solid, loop_area, mesh_cut, rod_rings
 
 
 class Results:
@@ -115,6 +115,80 @@ def rods_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
         r.check(not missing, f"part {part.id}: {len(missing)} of its rods' {len(corners)} corners aren't drawn")
 
 
+def meshes_drawn(r: "Results", objects: dict[str, bpy.types.Object]) -> None:
+    """Checks every mesh (shapes.Mesh) is drawn as the model gives it: its part's object holds its
+    vertices in order (within 1e-6 mm, and Blender's 32-bit rounding where it's far from the object's
+    middle) and its faces as given, closed, with its cut where it crosses middle C's plane (the cut's
+    area the model's)."""
+    moved = anchor_offsets({a.key: a.value for a in section.ANCHORS})
+    checked = 0
+    for i, part in enumerate(PARTS):
+        solids = section.part_solids(part, moved[part.anchor])
+        o = objects.get(part.id)
+        if not any(s.mesh is not None for s in solids) or o is None or not isinstance(o.data, bpy.types.Mesh):
+            continue
+        me = o.data
+        loc = [float(o.location.x), float(o.location.y), float(o.location.z)]
+        cap = kit.cap_at(i, len(PARTS))
+        blocks = [kit.solid_block(s, cap) for s in solids]
+        r.check(
+            sum(len(v) for v, _ in blocks) == len(me.vertices) and sum(len(f) for _, f in blocks) == len(me.polygons),
+            f"part {part.id}: {len(me.vertices)} vertices and {len(me.polygons)} faces, not the model's",
+        )
+        base_v = base_f = 0
+        for sol, (verts, faces) in zip(solids, blocks, strict=True):
+            if sol.mesh is not None:
+                mesh_drawn(r, part.id, sol, me, loc, (base_v, base_f), len(faces) - len(sol.mesh.faces), cap)
+                checked += 1
+            base_v, base_f = base_v + len(verts), base_f + len(faces)
+    r.check(checked > 0, "no mesh was checked (part 63's head and collar are meshes)")
+
+
+def mesh_drawn(
+    r: "Results",
+    pid: str,
+    sol: Solid,
+    me: bpy.types.Mesh,
+    loc: list[float],
+    base: tuple[int, int],
+    n_caps: int,
+    cap: float,
+) -> None:
+    """Checks one mesh solid of a part's object (at loc), its vertices and faces from base, then its
+    n_caps faces of its cut at cap."""
+    base_v, base_f = base
+    mesh = sol.mesh
+    assert mesh is not None
+    if len(me.vertices) < base_v + len(mesh.verts) or len(me.polygons) < base_f + len(mesh.faces):
+        r.check(False, f"part {pid}: its mesh isn't all drawn")
+        return
+    worst = 0.0
+    for k, p in enumerate(mesh.verts):
+        co = me.vertices[base_v + k].co
+        local = [float(co.x), float(co.y), float(co.z)]
+        want = kit.at3(*p)
+        # Blender stores a vertex in 32-bit floats about the object's middle: rounding of 2**-24 of it.
+        tol = 1e-9 + max(abs(c) for c in local) * 2**-23
+        worst = max(worst, max(abs(local[c] + loc[c] - want[c]) for c in range(3)) - tol)
+    r.check(worst <= 0, f"part {pid}: a mesh's vertex is {worst * 1000:.2g} mm off the model's")
+    polys = [me.polygons[base_f + k] for k in range(len(mesh.faces))]
+    drawn = [tuple(me.loops[p.loop_start + i].vertex_index - base_v for i in range(p.loop_total)) for p in polys]
+    r.check(drawn == [tuple(f) for f in mesh.faces], f"part {pid}: a mesh's faces aren't the model's")
+    edges: dict[tuple[int, int], int] = {}
+    for f in drawn:
+        for a, b in zip(f, (*f[1:], f[0]), strict=True):
+            edges[(min(a, b), max(a, b))] = edges.get((min(a, b), max(a, b)), 0) + 1
+    r.check(all(n == 2 for n in edges.values()), f"part {pid}: a mesh isn't closed in Blender")
+    loops = mesh_cut(mesh, cap)
+    first = base_f + len(mesh.faces)
+    area = sum(me.polygons[first + k].area for k in range(n_caps))
+    want_area = sum(abs(loop_area(lp)) for lp in loops) * 1e-6  # mm² to m²
+    r.check(
+        bool(loops) == bool(n_caps) and math.isclose(area, want_area, rel_tol=1e-3, abs_tol=1e-12),
+        f"part {pid}: a mesh's cut is {area * 1e6:.4g} mm², not the model's {want_area * 1e6:.4g}",
+    )
+
+
 def placed(r: "Results", values: dict[str, float], what: str) -> None:
     """Checks every part is drawn where the model puts it, for the values."""
     after, model = positions(), expected(values)
@@ -139,6 +213,8 @@ def expected(values: dict[str, float]) -> dict[str, tuple[float, float, float]]:
                 pts += [(x, y, z) for z, y in sol.loop for x in (sol.lo, sol.hi)]
             elif sol.plane == "rod":  # a rod in 3D: its corners round both ends
                 pts += [p for ring in rod_rings(sol) for p in ring]
+            elif sol.mesh is not None:  # a mesh: its vertices
+                pts += list(sol.mesh.verts)
             else:  # drawn in plan, swept from lo up to hi
                 pts += [(x, y, z) for x, z in sol.loop for y in (sol.lo, sol.hi)]
         body = mechanism.BODY.get(p.id, "")
@@ -443,6 +519,7 @@ def headless(drawing: kit.Drawing, scene: bpy.types.Scene, classes: list[type]) 
         r.check(slots == used, f"part {part.id}: materials {sorted(slots)}, not {sorted(used)}")
     r.check(not mesh_errors(), f"broken meshes: {mesh_errors()[:5]}")
     rods_drawn(r, objects)
+    meshes_drawn(r, objects)
     for name in drawing.CAMERAS:
         cam = bpy.data.objects.get(name)
         r.check(cam is not None and cam.type == "CAMERA", f"no camera {name!r}")
