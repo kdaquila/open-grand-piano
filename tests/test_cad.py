@@ -77,3 +77,17 @@ def test_solid_measures_its_design() -> None:
     assert all(abs(d - string_path.AGRAFFE_SPACING) < 1e-6 for d in m.spacing)
     assert all(abs(e - i.form.bearing) < 1e-6 for e in m.edges)
     assert abs(m.crest - i.head_high) < 1e-6
+
+
+def test_step_is_z_up(exported: artifacts.Exported, tmp_path: Path) -> None:
+    """The STEP is in the z-up frame: model (x, y, z) → STEP (z, x, y), the same solid turned."""
+    from build123d import import_step
+
+    path = tmp_path / "part.step"
+    path.write_bytes(exported.step)
+    step = import_step(path).bounding_box()
+    model = agraffe.solid(agraffe.inputs(string_path.defaults())).bounding_box()
+    pairs = [(step.min.X, model.min.Z), (step.max.X, model.max.Z), (step.min.Y, model.min.X),
+             (step.max.Y, model.max.X), (step.min.Z, model.min.Y), (step.max.Z, model.max.Y)]  # fmt: skip
+    for got, want in pairs:
+        assert abs(got - want) < 1e-6

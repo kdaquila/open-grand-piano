@@ -19,6 +19,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 from build123d import Face, Solid, export_step
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from OCP.gp import gp_Trsf
 
 from cad import agraffe, gltf
 from model import string_path
@@ -34,6 +36,11 @@ LINEAR = 0.01  # mm
 ANGULAR = math.radians(10.0)
 # model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s.
 MODEL_CODE = [ROOT / "model" / "agraffe.py"]
+# The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
+# tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
+# up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
+Z_UP = gp_Trsf()
+Z_UP.SetValues(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0)
 # STEP files carry a date in their header: one fixed date keeps an unchanged part's file byte for byte.
 STEP_DATE = "2026-12-17T00:00:00"
 
@@ -124,9 +131,12 @@ def export(part: Part) -> Exported:
     start = time.perf_counter()
     body, name_of = part.build()
     body.label = f"{part.number} {part.name}"
+    # Turned in its geometry (a copy), not by a location, which STEP would write as an assembly's instance.
+    upright = Solid(BRepBuilderAPI_Transform(body.wrapped, Z_UP, True).Shape())
+    upright.label = body.label
     with tempfile.TemporaryDirectory() as folder:
         scratch = Path(folder) / f"{part.stem}.step"
-        if not export_step(body, scratch, timestamp=STEP_DATE):
+        if not export_step(upright, scratch, timestamp=STEP_DATE):
             raise RuntimeError(f"part {part.number}: the STEP export failed")
         step = scratch.read_bytes()
     mesh = gltf.tessellate(body, name_of, LINEAR, ANGULAR)
