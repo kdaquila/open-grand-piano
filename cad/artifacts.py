@@ -148,9 +148,11 @@ def write() -> None:
                            "bytes": len(data)}  # fmt: skip
         entry["triangles"] = out.triangles
         manifest[part.number] = entry
-        print(f"part {part.number} {part.name}: STEP {len(out.step):,} bytes, glTF {len(out.mesh):,} bytes "
-              f"({out.triangles:,} triangles), in {out.seconds:.1f} s")  # fmt: skip
+        print(f"part {part.number} {part.name}, exported in {out.seconds:.1f} s:\n"
+              f"  STEP  {part.files['step']}  ({len(out.step):,} bytes)\n"
+              f"  glTF  {part.files['mesh']}  ({len(out.mesh):,} bytes, {out.triangles:,} triangles)")  # fmt: skip
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"manifest  {MANIFEST}")
 
 
 def stale() -> list[str]:

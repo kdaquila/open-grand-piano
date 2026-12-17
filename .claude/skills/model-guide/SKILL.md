@@ -48,7 +48,7 @@ uv run piano export
 ```powershell
 uv run piano render 63 --render agraffe.png
 ```
-- `uv run piano export`: builds every CAD part and writes its STEP (`artifacts/step/`), its glTF (`artifacts/mesh/`) and `artifacts/manifest.json`, printing each file's size, the triangles and the time. You rarely need it by hand: `piano render` and the self-test re-export any stale part first (0.4 s each). Never commit what it writes.
+- `uv run piano export`: builds every CAD part and writes its STEP (`artifacts/step/`), its glTF (`artifacts/mesh/`) and `artifacts/manifest.json`, printing each file's full path, its size, the triangles and the time. You rarely need it by hand: `piano render` and the self-test re-export any stale part first (0.4 s each). Never commit what it writes.
 - `uv run piano render <part> --render out.png`: imports the part's glTF into Blender headless, dresses it (its script in `blender/cad_parts/`), lights it and renders a Cycles still; `--samples N` (256), `--size WxH` (1600x1200), `--report` (what the dressing did, checked), `--save out.blend` (to open the dressed scene in Blender; never commit it).
 - **A CAD viewer:** run `uv run piano export`, then open `artifacts/step/63-agraffe.step` in FreeCAD (File, Import), Onshape (upload) or SolidCraft. It's in the model's axes, y up, so it lies on its side in a z-up viewer. FreeCAD reports it in its Part workbench as one valid closed solid.
 - **From Python, without Blender:** `from cad import agraffe; i = agraffe.inputs(string_path.defaults()); body = agraffe.solid(i)` gives the build123d solid; `agraffe.measure(body, i, agraffe.wires(v), string_path.geometry(v).r)` what it measures; `agraffe.feature(face, i)` a face's feature name.
