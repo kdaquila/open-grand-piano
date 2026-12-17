@@ -1,0 +1,156 @@
+"""A CAD part's beauty render (the CAD pipeline, .claude/rules/cad.md), run through `uv run piano render <part>`:
+
+    blender --background --factory-startup --python cad_render.py -- <part> <file.glb> [options]
+
+Imports the part's glTF (artifacts/mesh/), applies its own script (blender/cad_parts/p<number>_*.py: joins,
+tags, seams, unwraps and paints it), lights it and renders a still with Cycles. Options:
+
+    --render out.png      the still (without it, only the dressing runs, and --report says what it did)
+    --samples N           Cycles' samples (default 256), denoised
+    --size WxH            the image (default 1600x1200)
+    --report              print what the part's script did, as JSON, and check it (cad_dress.problems)
+    --save out.blend      save the scene (to look at it in Blender; never committed)
+"""
+
+import importlib
+import json
+import os
+import sys
+from dataclasses import dataclass
+from typing import Any, cast
+
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import cad_dress  # noqa: E402 (found through the path just added)
+
+
+@dataclass
+class Options:
+    part: str
+    glb: str
+    render: str | None = None
+    samples: int = 256
+    size: str = "1600x1200"
+    report: bool = False
+    save: str | None = None
+
+
+def parse(argv: list[str]) -> Options:
+    args = argv[argv.index("--") + 1 :] if "--" in argv else []
+    if len(args) < 2:
+        raise SystemExit("Give the part's number and its glTF file")
+    opts = Options(args[0], args[1])
+    rest = iter(args[2:])
+    for a in rest:
+        if a == "--report":
+            opts.report = True
+            continue
+        v = next(rest, None)
+        if v is None:
+            raise SystemExit(f"{a} needs a value")
+        if a == "--render":
+            opts.render = v
+        elif a == "--samples":
+            opts.samples = int(v)
+        elif a == "--size":
+            opts.size = v
+        elif a == "--save":
+            opts.save = v
+        else:
+            raise SystemExit(f"Unknown option {a}")
+    return opts
+
+
+def part_script(number: str) -> object:
+    """The part's own script in cad_parts/, by its number."""
+    folder = os.path.join(HERE, "cad_parts")
+    names = [f[:-3] for f in os.listdir(folder) if f.startswith(f"p{number}_") and f.endswith(".py")]
+    if len(names) != 1:
+        raise SystemExit(f"part {number}: expected one script in blender/cad_parts, found {names}")
+    return importlib.import_module(f"cad_parts.{names[0]}")
+
+
+def stage(obj: bpy.types.Object, opts: Options) -> None:
+    """A studio: a dark floor under the part, Blender's own studio light for the world (its reflections in the
+    brass), a large soft key light and a camera looking down on the head's front flat from the bass side."""
+    scene = bpy.context.scene
+    assert scene is not None
+    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    lo = Vector([min(c[k] for c in corners) for k in range(3)])
+    hi = Vector([max(c[k] for c in corners) for k in range(3)])
+    middle, size = (lo + hi) / 2, max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
+    # The floor, a little under the shank's end.
+    bpy.ops.mesh.primitive_plane_add(size=size * 40, location=(middle.x, middle.y, lo.z - size * 0.02))
+    floor = bpy.context.active_object
+    assert floor is not None
+    mat = bpy.data.materials.new("floor")
+    assert mat.node_tree is not None
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0.03, 0.03, 0.035, 1.0)  # type: ignore[attr-defined]
+    bsdf.inputs["Roughness"].default_value = 0.45  # type: ignore[attr-defined]
+    floor.data.materials.append(mat)  # type: ignore[union-attr]
+    # The world: Blender's bundled studio light (datafiles/studiolights/world), dimmed.
+    world = bpy.data.worlds.new("studio")
+    scene.world = world
+    assert world.node_tree is not None
+    env = world.node_tree.nodes.new("ShaderNodeTexEnvironment")
+    hdri = os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "studiolights", "world", "studio.exr")
+    env.image = bpy.data.images.load(hdri)  # type: ignore[attr-defined]
+    background = world.node_tree.nodes["Background"]
+    background.inputs["Strength"].default_value = 0.6  # type: ignore[attr-defined]
+    world.node_tree.links.new(env.outputs["Color"], background.inputs["Color"])
+    # The key light, above and to the treble side, and a camera from the front, bass side, above.
+    key = cast(bpy.types.AreaLight, bpy.data.lights.new("key", "AREA"))
+    key.energy = 8.0  # W, for a part a few centimetres across
+    key.size = size * 3
+    light = bpy.data.objects.new("key", key)
+    scene.collection.objects.link(light)
+    light.location = middle + Vector((size * 2.5, -size * 2.0, size * 3.0))
+    light.rotation_euler = (middle - light.location).to_track_quat("-Z", "Y").to_euler()
+    cam_data = bpy.data.cameras.new("camera")
+    cam_data.lens = 100.0
+    cam = bpy.data.objects.new("camera", cam_data)
+    scene.collection.objects.link(cam)
+    toward = Vector((-0.55, -1.0, 0.62)).normalized()
+    cam.location = middle + toward * size * 4.2
+    cam.rotation_euler = (middle - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+    w, h = (int(v) for v in opts.size.split("x"))
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+    cast(Any, scene.render).engine = "CYCLES"  # the stubs list only EEVEE (as kit.use_workbench says)
+    cycles = cast(Any, scene).cycles  # Cycles' settings come with its add-on, which the stubs leave out
+    cycles.samples = opts.samples
+    cycles.use_denoising = True
+    view = scene.view_settings
+    assert view is not None
+    cast(Any, view).view_transform = "AgX"  # the stubs list only "NONE" (as kit.use_workbench says)
+    scene.render.film_transparent = False
+
+
+def main() -> None:
+    opts = parse(sys.argv)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    obj = cad_dress.import_part(os.path.abspath(opts.glb))
+    script = part_script(opts.part)
+    did = script.dress(obj)  # type: ignore[attr-defined]
+    if opts.report:
+        print("CAD dress:", json.dumps(did))
+        found = cad_dress.problems(obj)
+        for p in found:
+            print(f"Error: {p}")
+        if found:
+            raise SystemExit(1)
+    if opts.render:
+        stage(obj, opts)
+        scene = bpy.context.scene
+        assert scene is not None
+        scene.render.filepath = os.path.abspath(opts.render)
+        bpy.ops.render.render(write_still=True)
+    if opts.save:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opts.save))
+
+
+main()

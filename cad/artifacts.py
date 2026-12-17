@@ -1,0 +1,196 @@
+"""The CAD parts' exported files, committed: per part a STEP (for CAD viewers and the FEM study) and a high-poly
+glTF (for Blender), and artifacts/manifest.json, which records each part's input hash and its files' hashes.
+
+`uv run piano export` writes them; `uv run piano check` fails, without building anything, when a part's
+inputs no longer hash to its manifest's (the part's parameters, its CAD code, the libraries' versions or the
+tessellation changed) or a file no longer matches its hash. Run as `python -m cad.artifacts [--write]`."""
+
+import hashlib
+import json
+import math
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from importlib.metadata import version
+from pathlib import Path
+
+from build123d import Face, Solid, export_step
+
+from cad import agraffe, gltf
+from model import string_path
+from model.materials import MATERIALS
+
+ROOT = Path(__file__).resolve().parents[1]
+FOLDER = ROOT / "artifacts"
+MANIFEST = FOLDER / "manifest.json"
+# The tessellation: chords within LINEAR of the surface, and no more than ANGULAR between neighbouring
+# normals. At 10° the agraffe's glTF is a quarter of its size at 5°; its normals are the surfaces' own, so it
+# shades smooth, and its outline is held by LINEAR (.claude/rules/cad.md).
+LINEAR = 0.01  # mm
+ANGULAR = math.radians(10.0)
+# STEP files carry a date in their header: one fixed date keeps an unchanged part's file byte for byte.
+STEP_DATE = "2026-12-17T00:00:00"
+
+
+@dataclass(frozen=True)
+class Part:
+    """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
+    until Blender dresses it, its inputs (as plain data, the staleness key) and how to build it."""
+
+    number: str
+    name: str
+    material: str
+    color: tuple[float, float, float, float]
+    key: Callable[[], dict[str, object]]
+    build: Callable[[], tuple[Solid, Callable[[Face], str]]]
+
+    @property
+    def stem(self) -> str:
+        return f"{self.number}-{self.name.lower().replace(' ', '-')}"
+
+    @property
+    def files(self) -> dict[str, Path]:
+        return {"step": FOLDER / "step" / f"{self.stem}.step", "mesh": FOLDER / "mesh" / f"{self.stem}.glb"}
+
+
+def agraffe_part() -> Part:
+    def key() -> dict[str, object]:
+        return agraffe.inputs(string_path.defaults()).key()
+
+    def build() -> tuple[Solid, Callable[[Face], str]]:
+        i = agraffe.inputs(string_path.defaults())
+        return agraffe.solid(i), lambda f: agraffe.feature(f, i)
+
+    return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
+
+
+def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
+    """A material's sRGB colour (model/materials.py) as glTF's linear base colour factor, rounded."""
+
+    def channel(c: int) -> float:
+        s = c / 255
+        return round(s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4, 4)
+
+    return (channel(hex_rgb >> 16 & 255), channel(hex_rgb >> 8 & 255), channel(hex_rgb & 255), 1.0)
+
+
+PARTS = [agraffe_part()]
+
+
+def code_hash() -> str:
+    """The CAD code's own hash: every module of this package."""
+    h = hashlib.sha256()
+    for path in sorted((ROOT / "cad").glob("*.py")):
+        h.update(path.name.encode())
+        h.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
+def input_hash(part: Part) -> str:
+    """What a part's files are made from, hashed: its inputs, the CAD code, the libraries and the tessellation."""
+    data = {
+        "part": [part.number, part.name, part.material, list(part.color)],
+        "inputs": part.key(),
+        "code": code_hash(),
+        "build123d": version("build123d"),
+        "ocp": version("cadquery-ocp-novtk"),
+        "tessellation": [repr(LINEAR), repr(ANGULAR)],
+        "step date": STEP_DATE,
+    }
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Exported:
+    step: bytes
+    mesh: bytes
+    triangles: int
+    seconds: float
+
+
+def export(part: Part) -> Exported:
+    """Builds a part and exports it, in memory: its STEP and its glTF."""
+    start = time.perf_counter()
+    body, name_of = part.build()
+    body.label = f"{part.number} {part.name}"
+    scratch = FOLDER / f".{part.stem}.step.tmp"
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if not export_step(body, scratch, timestamp=STEP_DATE):
+            raise RuntimeError(f"part {part.number}: the STEP export failed")
+        step = scratch.read_bytes()
+    finally:
+        scratch.unlink(missing_ok=True)
+    mesh = gltf.tessellate(body, name_of, LINEAR, ANGULAR)
+    glb = gltf.glb(mesh, f"{part.number} {part.name}", part.material, part.color)
+    return Exported(step, glb, len(mesh.triangles), time.perf_counter() - start)
+
+
+def write() -> None:
+    """Exports every part and writes the manifest."""
+    manifest: dict[str, object] = {}
+    for part in PARTS:
+        out = export(part)
+        entry: dict[str, object] = {"name": f"{part.number} {part.name}", "inputs": input_hash(part)}
+        for kind, data in (("step", out.step), ("mesh", out.mesh)):
+            path = part.files[kind]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            entry[kind] = {"path": path.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
+                           "bytes": len(data)}  # fmt: skip
+        entry["triangles"] = out.triangles
+        manifest[part.number] = entry
+        print(f"part {part.number} {part.name}: STEP {len(out.step):,} bytes, glTF {len(out.mesh):,} bytes "
+              f"({out.triangles:,} triangles), in {out.seconds:.1f} s")  # fmt: skip
+    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
+
+
+def stale() -> list[str]:
+    """What's out of date, each naming its file; quick, as nothing is built."""
+    if not MANIFEST.exists():
+        return [f"{MANIFEST.relative_to(ROOT).as_posix()} is missing: run `uv run piano export`"]
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    found = []
+    for part in PARTS:
+        entry = manifest.get(part.number)
+        label = f"part {part.number} {part.name}"
+        if entry is None:
+            found.append(f"{label}: not in the manifest; run `uv run piano export`")
+            continue
+        if entry["inputs"] != input_hash(part):
+            found += [f"{label}: {entry[k]['path']} is stale (its inputs changed); run `uv run piano export`"
+                      for k in ("step", "mesh")]  # fmt: skip
+            continue
+        for kind in ("step", "mesh"):
+            path = ROOT / entry[kind]["path"]
+            if not path.exists():
+                found.append(f"{label}: {entry[kind]['path']} is missing; run `uv run piano export`")
+            elif path.read_bytes().startswith(LFS_POINTER):
+                found.append(f"{label}: {entry[kind]['path']} is a Git LFS pointer; run `git lfs pull`")
+            elif file_hash(path) != entry[kind]["sha256"]:
+                found.append(f"{label}: {entry[kind]['path']} doesn't match the manifest; run `uv run piano export`")
+    known = {p.number for p in PARTS}
+    found += [f"the manifest lists part {n}, which has no CAD code" for n in manifest if n not in known]
+    return found
+
+
+def main() -> None:
+    if sys.argv[1:] == ["--write"]:
+        write()
+        return
+    problems = stale()
+    for p in problems:
+        print(p)
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()
