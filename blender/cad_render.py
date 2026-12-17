@@ -8,6 +8,7 @@ tags, seams, unwraps and paints it), lights it and renders a still with Cycles. 
     --render out.png      the still (without it, only the dressing runs, and --report says what it did)
     --samples N           Cycles' samples (default 256), denoised
     --size WxH            the image (default 1600x1200)
+    --view whole|top      the whole part (default), or a close-up of its top quarter (the agraffe's head)
     --report              print what the part's script did, as JSON, and check it (cad_dress.problems)
     --save out.blend      save the scene (to look at it in Blender; never committed)
 """
@@ -34,6 +35,7 @@ class Options:
     render: str | None = None
     samples: int = 256
     size: str = "1600x1200"
+    view: str = "whole"
     report: bool = False
     save: str | None = None
 
@@ -57,6 +59,10 @@ def parse(argv: list[str]) -> Options:
             opts.samples = int(v)
         elif a == "--size":
             opts.size = v
+        elif a == "--view":
+            if v not in ("whole", "top"):
+                raise SystemExit("--view is whole or top")
+            opts.view = v
         elif a == "--save":
             opts.save = v
         else:
@@ -89,8 +95,8 @@ def stage(obj: bpy.types.Object, opts: Options) -> None:
     mat = bpy.data.materials.new("floor")
     assert mat.node_tree is not None
     bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.03, 0.03, 0.035, 1.0)  # type: ignore[attr-defined]
-    bsdf.inputs["Roughness"].default_value = 0.45  # type: ignore[attr-defined]
+    bsdf.inputs["Base Color"].default_value = (0.012, 0.012, 0.014, 1.0)  # type: ignore[attr-defined]
+    bsdf.inputs["Roughness"].default_value = 0.8  # type: ignore[attr-defined]
     floor.data.materials.append(mat)  # type: ignore[union-attr]
     # The world: Blender's bundled studio light (datafiles/studiolights/world), dimmed.
     world = bpy.data.worlds.new("studio")
@@ -100,11 +106,11 @@ def stage(obj: bpy.types.Object, opts: Options) -> None:
     hdri = os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "studiolights", "world", "studio.exr")
     env.image = bpy.data.images.load(hdri)  # type: ignore[attr-defined]
     background = world.node_tree.nodes["Background"]
-    background.inputs["Strength"].default_value = 0.6  # type: ignore[attr-defined]
+    background.inputs["Strength"].default_value = 0.35  # type: ignore[attr-defined]
     world.node_tree.links.new(env.outputs["Color"], background.inputs["Color"])
     # The key light, above and to the treble side, and a camera from the front, bass side, above.
     key = cast(bpy.types.AreaLight, bpy.data.lights.new("key", "AREA"))
-    key.energy = 8.0  # W, for a part a few centimetres across
+    key.energy = 2.5  # W, for a part a few centimetres across
     key.size = size * 3
     light = bpy.data.objects.new("key", key)
     scene.collection.objects.link(light)
@@ -112,11 +118,16 @@ def stage(obj: bpy.types.Object, opts: Options) -> None:
     light.rotation_euler = (middle - light.location).to_track_quat("-Z", "Y").to_euler()
     cam_data = bpy.data.cameras.new("camera")
     cam_data.lens = 100.0
+    cam_data.clip_start, cam_data.clip_end = size / 20, size * 200  # the default 0.1 m would clip a small part
     cam = bpy.data.objects.new("camera", cam_data)
     scene.collection.objects.link(cam)
-    toward = Vector((-0.55, -1.0, 0.62)).normalized()
-    cam.location = middle + toward * size * 4.2
-    cam.rotation_euler = (middle - cam.location).to_track_quat("-Z", "Y").to_euler()
+    toward = Vector((-0.5, -1.0, 0.45)).normalized()
+    aim, reach = middle, size * 4.2
+    if opts.view == "top":  # the top quarter of the part's height, from a little closer to level
+        aim = Vector((middle.x, middle.y, hi.z - (hi.z - lo.z) / 6))
+        reach, toward = size * 1.6, Vector((-0.45, -1.0, 0.3)).normalized()
+    cam.location = aim + toward * reach
+    cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
     w, h = (int(v) for v in opts.size.split("x"))
     scene.render.resolution_x, scene.render.resolution_y = w, h

@@ -10,7 +10,7 @@ import bpy
 import cad_dress
 
 NUMBER = "63"
-BRASS = (0.80, 0.60, 0.26)  # linear RGB: polished brass (a design, for looks only)
+BRASS = (0.78, 0.50, 0.17)  # linear RGB: polished brass (a design, for looks only)
 # The features a real agraffe has turned or milled, not polished: a little rougher.
 ROUGHER = ("side", "floor front", "floor rear", "seat", "shank", "shank end", "top")
 
