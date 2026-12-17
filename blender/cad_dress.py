@@ -17,6 +17,7 @@ import bpy
 from mathutils import Vector
 
 FACE_ATTRIBUTE = "cad_face"  # each polygon's B-rep face, an index into the mesh's "faces"
+CLOSING = "cad_closing"  # 1 on each edge along a closed B-rep face's own seam
 MERGE = 1e-7  # m: vertices this close are one (each B-rep face's tessellation shares its edges' points exactly)
 
 
@@ -55,8 +56,8 @@ def grid(co: Vector) -> tuple[int, int, int]:
 def join(obj: bpy.types.Object) -> None:
     """Tags each polygon with its B-rep face (FACE_ATTRIBUTE), then merges the faces' shared points into one
     connected mesh, keeping every corner's normal as it was (custom normals). A point where two vertices of
-    the same B-rep face met (a closed face's seam, like a bore's) is remembered as the int point attribute
-    "cad_seam", the face's index plus one, so that seam can be cut."""
+    the same B-rep face met (a closed face's seam, like a bore's) lies on its own seam: each edge along it,
+    within that one face, is marked in the edge attribute CLOSING (1), so the seam can be cut."""
     mesh = obj.data
     assert isinstance(mesh, bpy.types.Mesh)
     ids = [round(d.value) for d in cast(bpy.types.FloatAttribute, mesh.attributes["_FACE_ID"]).data]
@@ -70,19 +71,20 @@ def join(obj: bpy.types.Object) -> None:
         if len(fid) != 1:
             raise RuntimeError(f"polygon {f.index} spans B-rep faces {sorted(fid)}")
         f[tag] = fid.pop()
-    # Where two vertices of one B-rep face share a point, that face closes on itself there.
-    seam = bm.verts.layers.int.new("cad_seam")
+    # Where two vertices of one B-rep face share a point, that face closes on itself there (its seam); a
+    # point may lie on several faces' seams at once (a bore's meeting its round's).
     at: dict[tuple[int, int, int], list[int]] = defaultdict(list)
     for v in bm.verts:
         at[grid(v.co)].append(ids[v.index])
-    for v in bm.verts:
-        same = at[grid(v.co)]
-        dup = [i for i in set(same) if same.count(i) > 1]
-        v[seam] = dup[0] + 1 if dup else 0
+    closes = {k: {i for i in same if same.count(i) > 1} for k, same in at.items()}
     n_faces = len(bm.faces)
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=MERGE)
     if len(bm.faces) != n_faces:
         raise RuntimeError("merging the B-rep faces' points collapsed a polygon")
+    closing = bm.edges.layers.int.new(CLOSING)
+    for e in bm.edges:
+        faces = {f[tag] for f in e.link_faces}
+        e[closing] = int(len(faces) == 1 and all(faces <= closes[grid(v.co)] for v in e.verts))
     bm.to_mesh(mesh)
     bm.free()
     mesh.normals_split_custom_set(normals)  # the corners are in their old order: no polygon was removed
@@ -98,7 +100,7 @@ def mark_seams(obj: bpy.types.Object, apart: Iterable[tuple[str, str]] | None = 
     bm = bmesh.new()
     bm.from_mesh(mesh)
     tag = bm.faces.layers.int[FACE_ATTRIBUTE]
-    seam = bm.verts.layers.int["cad_seam"]
+    closing = bm.edges.layers.int[CLOSING]
     count = 0
     for e in bm.edges:
         faces = {f[tag] for f in e.link_faces}
@@ -106,8 +108,7 @@ def mark_seams(obj: bpy.types.Object, apart: Iterable[tuple[str, str]] | None = 
             a, b = (names[i] for i in faces)
             cut = a != b and (pairs is None or frozenset((a, b)) in pairs)
         else:
-            (fid,) = faces
-            cut = all(v[seam] == fid + 1 for v in e.verts)
+            cut = bool(e[closing])
         e.seam = cut
         count += cut
     bm.to_mesh(mesh)

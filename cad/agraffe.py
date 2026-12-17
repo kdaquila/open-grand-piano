@@ -12,7 +12,7 @@ import math
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 
-from build123d import Axis, Edge, Face, GeomType, Plane, Polyline, Solid, Vector, Wire
+from build123d import Axis, Edge, Face, GeomType, Plane, Polyline, Shape, Solid, Vector, Wire
 
 from model import agraffe, string_path
 from model.agraffe import Form
@@ -96,21 +96,29 @@ def solid(i: Inputs) -> Solid:
     # The notches, in front of the head and behind it, down to the floors.
     tall = i.crest + 1 - i.bottom
     for x0 in (i.x - h - BIG, i.x + h):
-        body = body.cut(Solid.make_box(BIG, tall, BIG, Plane(origin=(x0, i.bottom, -BIG / 2)))).solids()[0]
+        body = only(body.cut(Solid.make_box(BIG, tall, BIG, Plane(origin=(x0, i.bottom, -BIG / 2)))), "a notch")
     # The arched top: what stands above the arch's axis outside its cylinder goes.
     big, axis_y = i.arch
     cap = Solid.make_box(BIG, i.crest + 1 - axis_y, BIG, Plane(origin=(i.x - BIG / 2, axis_y, -BIG / 2)))
     arch = Solid.make_cylinder(big, BIG, Plane(origin=(i.x, axis_y, -BIG / 2), x_dir=(1, 0, 0), z_dir=(0, 0, 1)))
-    body = body.cut(cap.cut(arch)).solids()[0]
-    body = body.fuse(shank).clean().solids()[0]
+    body = only(body.cut(cap.cut(arch)), "the arched top")
+    body = only(body.fuse(shank).clean(), "the shank")
     for k in range(len(i.holes)):
-        body = body.cut(hole_tool(i, k)).solids()[0]
+        body = only(body.cut(hole_tool(i, k)), f"hole {k}")
     # The countersinks' rims, where each cone meets its flat.
     rims = [e for f in body.faces() if f.geom_type == GeomType.CONE for e in f.edges()
             if e.geom_type != GeomType.LINE and on_flat(e, i)]  # fmt: skip
     if len(rims) != 2 * len(i.holes):
         raise ValueError(f"the agraffe's countersinks' rims: found {len(rims)}, not {2 * len(i.holes)}")
-    return body.fillet(i.form.rim, rims)
+    return only(body.fillet(i.form.rim, rims), "the rims' rounds")
+
+
+def only(shape: Shape, what: str) -> Solid:
+    """A boolean's result, which must be one solid: never a piece of a body that split."""
+    solids = shape.solids()
+    if len(solids) != 1:
+        raise ValueError(f"the agraffe's body is {len(solids)} solids after {what}, not 1")
+    return solids[0]
 
 
 def hole_tool(i: Inputs, k: int) -> Solid:
@@ -181,8 +189,11 @@ def feature(f: Face, i: Inputs) -> str:
         below = "shank end" if i.plate_y - 1e-6 > p.Y else "seat"
         named = f"flat {end}" if abs(n.X) > 0.99 else f"floor {end}" if n.Y > 0.99 else below
     elif kind == GeomType.CYLINDER:
-        turned = {i.diameter / 2: "side", i.shank / 2: "shank", i.arch[0]: "top"}
-        named = next((nm for r, nm in turned.items() if abs(radius(f) - r) < 1e-6), None)
+        # By radius and axis: upright (the body's side, the shank) or across the keyboard (the arched top).
+        d = turned_axis(f).direction
+        upright, across = abs(d.Y) > 1 - 1e-9, abs(d.Z) > 1 - 1e-9
+        turned = [(i.diameter / 2, upright, "side"), (i.shank / 2, upright, "shank"), (i.arch[0], across, "top")]
+        named = next((nm for r, ok, nm in turned if ok and abs(radius(f) - r) < 1e-6), None)
     if named is not None:
         return named
     k = min(range(len(i.holes)), key=lambda k: dist_to_axis(p, i, k))

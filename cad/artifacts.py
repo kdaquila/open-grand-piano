@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -29,6 +30,8 @@ MANIFEST = FOLDER / "manifest.json"
 # shades smooth, and its outline is held by LINEAR (.claude/rules/cad.md).
 LINEAR = 0.01  # mm
 ANGULAR = math.radians(10.0)
+# model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s.
+MODEL_CODE = [ROOT / "model" / "agraffe.py"]
 # STEP files carry a date in their header: one fixed date keeps an unchanged part's file byte for byte.
 STEP_DATE = "2026-12-17T00:00:00"
 
@@ -79,10 +82,11 @@ PARTS = [agraffe_part()]
 
 
 def code_hash() -> str:
-    """The CAD code's own hash: every module of this package."""
+    """The code that makes the files, hashed: every module of this package, and model/'s modules the solids
+    call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes)."""
     h = hashlib.sha256()
-    for path in sorted((ROOT / "cad").glob("*.py")):
-        h.update(path.name.encode())
+    for path in [*sorted((ROOT / "cad").glob("*.py")), *MODEL_CODE]:
+        h.update(path.relative_to(ROOT).as_posix().encode())
         h.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()
 
@@ -118,14 +122,11 @@ def export(part: Part) -> Exported:
     start = time.perf_counter()
     body, name_of = part.build()
     body.label = f"{part.number} {part.name}"
-    scratch = FOLDER / f".{part.stem}.step.tmp"
-    scratch.parent.mkdir(parents=True, exist_ok=True)
-    try:
+    with tempfile.TemporaryDirectory() as folder:
+        scratch = Path(folder) / f"{part.stem}.step"
         if not export_step(body, scratch, timestamp=STEP_DATE):
             raise RuntimeError(f"part {part.number}: the STEP export failed")
         step = scratch.read_bytes()
-    finally:
-        scratch.unlink(missing_ok=True)
     mesh = gltf.tessellate(body, name_of, LINEAR, ANGULAR)
     glb = gltf.glb(mesh, f"{part.number} {part.name}", part.material, part.color)
     return Exported(step, glb, len(mesh.triangles), time.perf_counter() - start)
