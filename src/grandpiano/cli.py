@@ -5,6 +5,10 @@
     uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
                                                   tests, the model's data
     uv run piano format                           reformat the Python with ruff
+    uv run piano export                           rebuild the CAD parts' files (artifacts/, git-ignored;
+                                                  render and the self-test re-export stale ones themselves)
+    uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
+                                                  (see blender/cad_render.py)
 
 A model opens in the Blender window, built by its script. With a .blend file, that file opens as it
 was saved, with the Piano tab. With --report, --render or --save, Blender runs headless
@@ -14,6 +18,8 @@ Blender is found through the BLENDER environment variable (the path to blender.e
 newest "Blender x.y" folder under Program Files\\Blender Foundation; the drawing needs 5.3 or newer.
 """
 
+import functools
+import json
 import os
 import re
 import subprocess
@@ -123,10 +129,44 @@ def selftest_run(args: Sequence[str]) -> None:
 
 
 def selftest(model: str) -> None:
-    """Tests a model and its Piano tab in Blender, headless (see blender/selftest.py)."""
+    """Tests a model and its Piano tab in Blender, headless (see blender/selftest.py), then each CAD part's
+    dressing (blender/cad_render.py --report: tagged, joined closed, seamed and unwrapped)."""
     blender = str(find_blender())
     tail = ["--python-exit-code", "1", "--python", str(ROOT / "blender" / "main.py"), "--", model, "--selftest"]
     timed("Self-test, headless", lambda: selftest_run([blender, "--background", "--factory-startup", *tail]))
+    for number, glb in cad_meshes().items():
+        args = [blender, "--background", "--factory-startup", *render_tail(number, glb, ["--report"])]
+        timed(f"Self-test, CAD part {number} dressed in Blender", functools.partial(selftest_run, args))
+
+
+def cad_meshes() -> dict[str, Path]:
+    """Each CAD part's glTF, by its number, as the manifest lists them (artifacts/manifest.json), after
+    re-exporting any that are stale or missing (cad/artifacts.py --ensure): the files aren't committed."""
+    if subprocess.run([sys.executable, "-m", "cad.artifacts", "--ensure"], cwd=ROOT, check=False).returncode != 0:
+        raise Failed("The CAD parts' export failed.")
+    folder = ROOT / "artifacts"
+    entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    return {n: folder / e["mesh"]["path"] for n, e in entries.items()}
+
+
+def render_tail(number: str, glb: Path, options: Sequence[str]) -> list[str]:
+    script = str(ROOT / "blender" / "cad_render.py")
+    return ["--python-exit-code", "1", "--python", script, "--", number, str(glb), *options]
+
+
+def render(rest: Sequence[str]) -> int:
+    """Runs Blender headless on a CAD part: its dressing, and with --render a beauty still."""
+    if not rest:
+        raise Failed("uv run piano render <part number> [--render out.png] [--samples N] [--size WxH] [--report]")
+    number, options = rest[0], list(rest[1:])
+    meshes = cad_meshes()
+    if number not in meshes:
+        raise Failed(f"Part {number} isn't a CAD part; the CAD parts: {', '.join(meshes)}.")
+    for i in range(1, len(options)):
+        if options[i - 1] in PATH_OPTIONS:
+            options[i] = str(Path(options[i]).resolve())
+    args = [str(find_blender()), "--background", "--factory-startup", *render_tail(number, meshes[number], options)]
+    return subprocess.run(args, check=False).returncode
 
 
 def timed(name: str, body: Callable[[], None]) -> None:
@@ -154,8 +194,9 @@ def stage(name: str, args: Sequence[str]) -> None:
 def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
     the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
-    tests (tests/), then the model's own data (model/validate.py) and that no two of its parts
-    overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py)."""
+    tests (tests/), then the model's own data (model/validate.py), that no two of its parts
+    overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py), and the CAD
+    parts' solids as designed (cad/check.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
@@ -163,10 +204,14 @@ def check() -> None:
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("Overlaps", ["model.overlaps"])
+    stage("CAD parts: solids measured", ["cad.check"])
 
 
 def usage() -> str:
-    return f"uv run piano <{'|'.join(MODELS)}> [file.blend] [options], or uv run piano check | format"
+    return (
+        f"uv run piano <{'|'.join(MODELS)}> [file.blend] [options], uv run piano render <part> [options], "
+        "or uv run piano check | format | export"
+    )
 
 
 def main() -> None:
@@ -175,12 +220,16 @@ def main() -> None:
         if not args:
             raise Failed(usage())
         command, rest = args[0], args[1:]
-        if command in ("check", "format") and rest:
+        if command in ("check", "format", "export") and rest:
             raise Failed(f"{command} takes no arguments.")
         if command == "check":
             check()
         elif command == "format":
             stage("Format (ruff)", ["ruff", "format", "."])
+        elif command == "export":
+            stage("Export the CAD parts", ["cad.artifacts", "--write"])
+        elif command == "render":
+            sys.exit(render(rest))
         elif command in MODELS and "--selftest" in rest:
             if rest != ["--selftest"]:
                 raise Failed("--selftest takes no file and no other options.")

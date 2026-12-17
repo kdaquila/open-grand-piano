@@ -20,6 +20,9 @@ dev = [
     # Stubs from Blender's daily build (there is no 5.3-specific package yet); the headless
     # runs remain the final word on what 5.3 accepts.
     "fake-bpy-module==20261031",
+    # The CAD parts (cad/): solids in code on OpenCascade, exported as STEP and glTF (.claude/rules/cad.md).
+    # Pinned: its version is part of each exported file's input hash (cad/artifacts.py).
+    "build123d==0.14.0",
     # The overlap check in 3D (model/overlaps.py, model/overlap_mesh.py): every solid as a closed
     # triangle mesh and their common volume (manifold3d), the smallest box round it at any angle
     # (trimesh, which takes its convex hulls from scipy). Nothing Blender runs imports them.
@@ -56,7 +59,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 [tool.ruff.lint.isort]
 # blender/ modules import each other by bare name, as Blender runs them from their folder.
 # The issue helper (.claude/skills/issue/issue.py) is imported by its tests as `issue`.
-known-first-party = ["kit", "section", "main", "selftest", "grandpiano", "model", "issue"]
+known-first-party = ["kit", "section", "main", "selftest", "grandpiano", "model", "issue", "cad", "cad_dress", "cad_parts"]
 
 [tool.mypy]
 strict = true
@@ -71,6 +74,10 @@ files = [
     "blender/section.py",
     "blender/selftest.py",
     "blender/main.py",
+    "blender/cad_dress.py",
+    "blender/cad_render.py",
+    "blender/cad_parts",
+    "cad",
     "src/grandpiano",
     ".claude/skills/issue/issue.py",
     "tests",
@@ -81,7 +88,7 @@ files = [
 # can't mark a single module typed); scipy ships no stubs, and only its QhullError is used. The
 # overlap check's tests (tests/test_overlaps.py) cover the calls instead.
 [[tool.mypy.overrides]]
-module = ["manifold3d", "scipy", "scipy.*"]
+module = ["manifold3d", "scipy", "scipy.*", "OCP", "OCP.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

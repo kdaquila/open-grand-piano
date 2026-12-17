@@ -1,6 +1,6 @@
 ---
 name: model-guide
-description: How to open, view, render, check and read the reference piano (the model, in Blender): the Piano tab's sliders, poses and views, the Measured report, the --render, --view, --set and --report options, the self-test, and what `piano check` and the overlap list say. Use when asked how to see, use, render or check the model, or what a view or a reported figure means.
+description: How to open, view, render, check and read the reference piano (the model, in Blender): the Piano tab's sliders, poses and views, the Measured report, the --render, --view, --set and --report options, the self-test, and what `piano check` and the overlap list say; and the CAD parts (cad/, the agraffe so far): exporting their STEP and glTF, opening the STEP in a CAD viewer, rendering a part in Blender, and what their checks say. Use when asked how to see, use, render, export or check the model or a CAD part, or what a view or a reported figure means.
 ---
 
 # Using the reference piano
@@ -40,9 +40,23 @@ uv run piano section --report --set keyBed=660
 - `--report`: prints the Measured figures. `--save out.blend` saves the built scene.
 - The options are listed in [blender/main.py](../../../blender/main.py). Agents can't see Blender's window: render to look.
 
+## The CAD parts (the agraffe so far)
+Parts built as CAD solids in code (`cad/`), exported to `artifacts/` (made locally, git-ignored, never committed) and rendered in Blender; the decisions are in [cad.md](../../rules/cad.md).
+```powershell
+uv run piano export
+```
+```powershell
+uv run piano render 63 --render agraffe.png
+```
+- `uv run piano export`: builds every CAD part and writes its STEP (`artifacts/step/`), its glTF (`artifacts/mesh/`) and `artifacts/manifest.json`, printing each file's full path, its size, the triangles and the time. You rarely need it by hand: `piano render` and the self-test re-export any stale part first (0.4 s each). Never commit what it writes.
+- `uv run piano render <part> --render out.png`: imports the part's glTF into Blender headless, dresses it (its script in `blender/cad_parts/`), lights it and renders a Cycles still; `--samples N` (256), `--size WxH` (1600x1200), `--report` (what the dressing did, checked), `--save out.blend` (to open the dressed scene in Blender; never commit it).
+- **A CAD viewer:** run `uv run piano export`, then open `artifacts/step/63-agraffe.step` in FreeCAD (File, Import), Onshape (upload) or SolidCraft. It's z-up, in Blender's frame: X towards the treble, Y towards the tail, Z up, in millimetres, in its place in the piano (so it sits about 860 mm up). FreeCAD reports it in its Part workbench as one valid closed solid.
+- **From Python, without Blender:** `from cad import agraffe; i = agraffe.inputs(string_path.defaults()); body = agraffe.solid(i)` gives the build123d solid; `agraffe.measure(body, i, agraffe.wires(v), string_path.geometry(v).r)` what it measures; `agraffe.feature(face, i)` a face's feature name.
+
 ## Check it
 - `uv run piano check`: the quality gate, without Blender: formatting, ruff, mypy (strict, against stubs of Blender's API), the rules and skills, the tests, and the model's data. The data check: unique part numbers, known systems, anchors and materials, real outlines at the defaults and at every parameter's minimum and maximum, a source on every part, a glossary that matches, and no two parts overlapping in 3D unless they're a declared join within its kind's depth, at rest and through every pose.
 - Meshes (the agraffe, part 63, so far): the data check runs `model/mesh_check.py` on each, at the defaults and at every parameter's ends, and names what fails: an edge "with a face on one side only" (not closed), edges "run the same way in two faces" (a face wound the wrong way, or a non-manifold edge), a volume that's negative (wound inwards), a face not flat or not convex, a degenerate triangle, "pairs of triangles cross each other", and, on a mesh the FEM meshes, "a triangle's smallest angle" under 10°. The agraffe's measurements (hole spacing, axes, the wires' gap to their bearing lines, the outer walls, the bearing edges' radius) fail by name too, and are in the Measured report as "Agraffe: ..." rows. From Python, without Blender: `string_path.parts(string_path.defaults())["63"].shapes` holds its one body; `body.landmark("1 bearing")` gives a landmark's points.
 - `uv run python -m model.overlaps --list` names every overlapping pair at rest, with how deep it overlaps (the thinnest side of the smallest box round what the two share, in 3D) and its join's kind and how, or NOT A JOIN; `--notched` lists the joins in notches not yet cut. A solid that makes no closed mesh of its own size stops the check with a `MeshError` naming it.
-- `uv run piano section --selftest`: the drawing and the Piano tab, tested in Blender headless (no window opens). Every slider at its ends must build valid parts, change the drawing and put every part where the model puts it, posed by its pivot.
+- The CAD parts (`cad/check.py`, the last stage of `piano check`): each solid valid, closed and measuring its design at the defaults and every parameter's ends: a failure names the part, the setting ("with agraffeHeight=12") and the feature ("hole 1's axis in plan (radians) measures ..., not ...").
+- `uv run piano section --selftest`: the drawing and the Piano tab, tested in Blender headless (no window opens). Every slider at its ends must build valid parts, change the drawing and put every part where the model puts it, posed by its pivot. Then each CAD part is dressed in Blender: every polygon tagged with its feature, the mesh closed once joined, seams marked and a UV map.
 - `uv run piano format`: formats the Python.

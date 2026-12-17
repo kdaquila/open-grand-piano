@@ -14,6 +14,9 @@ __pycache__/
 *.png
 *.jpg
 
+# The CAD parts' exports: made locally by `uv run piano export`, never committed (.claude/rules/cad.md)
+artifacts/
+
 # FEM study run outputs (meshes, snapshots, traces)
 fem-study/results/
 
