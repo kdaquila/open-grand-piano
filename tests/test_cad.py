@@ -1,8 +1,9 @@
-"""The CAD parts' exports (cad/): deterministic, current, and tagged face by face."""
+"""The CAD parts' exports (cad/): deterministic, re-exported when stale, and tagged face by face."""
 
 import json
 import struct
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -24,23 +25,21 @@ def test_export_is_deterministic(exported: artifacts.Exported) -> None:
     assert again.mesh == exported.mesh
 
 
-def test_committed_files_are_this_export(exported: artifacts.Exported) -> None:
-    """The committed files, when the manifest says they're current, are byte for byte what this machine
-    exports now: the export doesn't depend on the process that ran it."""
-    if artifacts.stale():
-        pytest.skip("the artifacts are stale; cad.check fails on that")
-    assert PART.files["step"].read_bytes() == exported.step
-    assert PART.files["mesh"].read_bytes() == exported.mesh
-
-
-def test_a_changed_parameter_makes_the_files_stale(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_changed_parameter_makes_the_files_stale(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Freshly written files are current; a changed parameter makes them stale, and so does an altered file."""
+    monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
+    monkeypatch.setattr(artifacts, "MANIFEST", tmp_path / "manifest.json")
+    assert any("manifest.json is missing" in f for f in artifacts.stale())
+    artifacts.write()
+    assert artifacts.stale() == []
     defaults = string_path.defaults()
-    if artifacts.stale():
-        pytest.skip("the artifacts are already stale")
     monkeypatch.setattr(string_path, "defaults", lambda: defaults | {"agraffeArchRise": 0.7})
     found = artifacts.stale()
-    assert any("artifacts/step/63-agraffe.step is stale" in f for f in found)
-    assert any("artifacts/mesh/63-agraffe.glb is stale" in f for f in found)
+    assert any("step/63-agraffe.step is stale" in f for f in found)
+    assert any("mesh/63-agraffe.glb is stale" in f for f in found)
+    monkeypatch.setattr(string_path, "defaults", lambda: defaults)
+    (tmp_path / "mesh" / "63-agraffe.glb").write_bytes(b"altered")
+    assert any("doesn't match the manifest" in f for f in artifacts.stale())
 
 
 def gltf_json(glb: bytes) -> Any:

@@ -5,7 +5,8 @@
     uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
                                                   tests, the model's data
     uv run piano format                           reformat the Python with ruff
-    uv run piano export                           rebuild the CAD parts' files (artifacts/, cad/artifacts.py)
+    uv run piano export                           rebuild the CAD parts' files (artifacts/, git-ignored;
+                                                  render and the self-test re-export stale ones themselves)
     uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
                                                   (see blender/cad_render.py)
 
@@ -139,12 +140,13 @@ def selftest(model: str) -> None:
 
 
 def cad_meshes() -> dict[str, Path]:
-    """Each CAD part's glTF, by its number, as the manifest lists them (artifacts/manifest.json)."""
-    manifest = ROOT / "artifacts" / "manifest.json"
-    if not manifest.exists():
-        raise Failed("artifacts/manifest.json is missing: run `uv run piano export`.")
-    entries = json.loads(manifest.read_text(encoding="utf-8"))
-    return {n: ROOT / e["mesh"]["path"] for n, e in entries.items()}
+    """Each CAD part's glTF, by its number, as the manifest lists them (artifacts/manifest.json), after
+    re-exporting any that are stale or missing (cad/artifacts.py --ensure): the files aren't committed."""
+    if subprocess.run([sys.executable, "-m", "cad.artifacts", "--ensure"], cwd=ROOT, check=False).returncode != 0:
+        raise Failed("The CAD parts' export failed.")
+    folder = ROOT / "artifacts"
+    entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    return {n: folder / e["mesh"]["path"] for n, e in entries.items()}
 
 
 def render_tail(number: str, glb: Path, options: Sequence[str]) -> list[str]:
@@ -194,7 +196,7 @@ def check() -> None:
     the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
     tests (tests/), then the model's own data (model/validate.py), that no two of its parts
     overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py), and the CAD
-    parts: their files current and their solids as designed (cad/check.py)."""
+    parts' solids as designed (cad/check.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
@@ -202,7 +204,7 @@ def check() -> None:
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("Overlaps", ["model.overlaps"])
-    stage("CAD parts: files current, solids measured", ["cad.check"])
+    stage("CAD parts: solids measured", ["cad.check"])
 
 
 def usage() -> str:

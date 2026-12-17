@@ -6,9 +6,3 @@
 *.jpg binary
 *.png binary
 *.exr binary
-
-# The CAD parts' exported files (artifacts/, .claude/rules/cad.md), kept byte for byte as exported: their
-# hashes are in artifacts/manifest.json. The glTF meshes, binary and the bulk of the growth, in Git LFS;
-# the STEP files are text, diffable and compress well, in git.
-artifacts/step/*.step -text
-artifacts/mesh/*.glb filter=lfs diff=lfs merge=lfs -text

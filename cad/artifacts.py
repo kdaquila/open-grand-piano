@@ -1,9 +1,11 @@
-"""The CAD parts' exported files, committed: per part a STEP (for CAD viewers and the FEM study) and a high-poly
-glTF (for Blender), and artifacts/manifest.json, which records each part's input hash and its files' hashes.
+"""The CAD parts' exported files, made locally and never committed (artifacts/ is git-ignored): per part a STEP
+(for CAD viewers and the FEM study) and a high-poly glTF (for Blender), and artifacts/manifest.json, which
+records each part's input hash and its files' hashes: a cache key, not a record.
 
-`uv run piano export` writes them; `uv run piano check` fails, without building anything, when a part's
-inputs no longer hash to its manifest's (the part's parameters, its CAD code, the libraries' versions or the
-tessellation changed) or a file no longer matches its hash. Run as `python -m cad.artifacts [--write]`."""
+`uv run piano export` writes them all. `uv run piano render` and the self-test call `--ensure` first, which
+re-exports when a part's inputs no longer hash to its manifest's (its parameters, its CAD code, the
+libraries' versions or the tessellation changed) or a file is missing or altered. Run as
+`python -m cad.artifacts [--write | --ensure]`; with no option it lists what's stale."""
 
 import hashlib
 import json
@@ -142,7 +144,7 @@ def write() -> None:
             path = part.files[kind]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-            entry[kind] = {"path": path.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
+            entry[kind] = {"path": path.relative_to(FOLDER).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
                            "bytes": len(data)}  # fmt: skip
         entry["triangles"] = out.triangles
         manifest[part.number] = entry
@@ -151,13 +153,10 @@ def write() -> None:
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
-LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
-
-
 def stale() -> list[str]:
     """What's out of date, each naming its file; quick, as nothing is built."""
     if not MANIFEST.exists():
-        return [f"{MANIFEST.relative_to(ROOT).as_posix()} is missing: run `uv run piano export`"]
+        return ["artifacts/manifest.json is missing: run `uv run piano export`"]
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     found = []
     for part in PARTS:
@@ -171,11 +170,9 @@ def stale() -> list[str]:
                       for k in ("step", "mesh")]  # fmt: skip
             continue
         for kind in ("step", "mesh"):
-            path = ROOT / entry[kind]["path"]
+            path = FOLDER / entry[kind]["path"]
             if not path.exists():
                 found.append(f"{label}: {entry[kind]['path']} is missing; run `uv run piano export`")
-            elif path.read_bytes().startswith(LFS_POINTER):
-                found.append(f"{label}: {entry[kind]['path']} is a Git LFS pointer; run `git lfs pull`")
             elif file_hash(path) != entry[kind]["sha256"]:
                 found.append(f"{label}: {entry[kind]['path']} doesn't match the manifest; run `uv run piano export`")
     known = {p.number for p in PARTS}
@@ -186,6 +183,10 @@ def stale() -> list[str]:
 def main() -> None:
     if sys.argv[1:] == ["--write"]:
         write()
+        return
+    if sys.argv[1:] == ["--ensure"]:
+        if stale():
+            write()
         return
     problems = stale()
     for p in problems:

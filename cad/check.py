@@ -1,13 +1,13 @@
-"""The CAD parts' checks, run by `uv run piano check` (as `python -m cad.check`): their exported files are
-current (cad/artifacts.py, without building anything), and each solid is valid, closed and measures its
-design, at the defaults and at the ends of every parameter that changes it."""
+"""The CAD parts' checks, run by `uv run piano check` (as `python -m cad.check`): each solid is valid, closed
+and measures its design, at the defaults and at the ends of every parameter that changes it. Their exported
+files aren't committed, so they aren't checked here; cad/artifacts.py re-exports them when stale."""
 
 import sys
 import time
 
 from OCP.BRep import BRep_Tool
 
-from cad import agraffe, artifacts
+from cad import agraffe
 from model import string_path
 from model.joins import CONTACT_DEPTH
 
@@ -80,7 +80,7 @@ def settings() -> list[tuple[str, dict[str, float]]]:
 
 
 def problems() -> list[str]:
-    found = artifacts.stale()
+    found = []
     for at, v in settings():
         found += agraffe_problems(v, at)
     return found

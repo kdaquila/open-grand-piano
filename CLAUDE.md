@@ -6,14 +6,14 @@ An open, cited, parametric model of a grand piano: a 2D section now, a 3D model 
 - [The issues](https://github.com/kdaquila/open-grand-piano/issues): the work, each a step with a spec; `/plan-step` picks one up, `/wrap-up` finishes it, `/issue` sets its status and fields; `/coordinate-milestone` runs a milestone's issues in batch to open PRs
 - [README.md](README.md): the purpose, how the repository is laid out, and how the model is built, opened and checked
 - [.claude/rules/model.md](.claude/rules/model.md): the model's ground rules, linking each system's topic rule; how to use the model is the `/model-guide` skill
-- [.claude/rules/cad.md](.claude/rules/cad.md): the CAD pipeline (`cad/` → `artifacts/` → Blender), parts as build123d solids; `uv run piano export` regenerates their files
+- [.claude/rules/cad.md](.claude/rules/cad.md): the CAD pipeline (`cad/` → `artifacts/`, local and git-ignored → Blender), parts as build123d solids; `uv run piano export` makes their files
 - [docs/glossary.md](docs/glossary.md): the one name for each part and term
 - [.claude/rules/fem-study.md](.claude/rules/fem-study.md): the FEM study (`fem-study/`), the owner's hands-on simulation lane, with its own environment and gate; its decisions are the `fem-*.md` rules, how to run it the `/fem-guide` skill
 - [engine/CLAUDE.md](engine/CLAUDE.md): the real-time engine (`engine/`, on hold), with its own build, gate (`npm run check`, from `engine/`) and rules in `engine/.claude/rules/`
 - [cabinet/CLAUDE.md](cabinet/CLAUDE.md): the cabinet (`cabinet/`), its own Blender models, command line and gate (`uv run cabinet check`, from `cabinet/`), and its rules in `cabinet/.claude/rules/`
 
 ## The quality gate
-`uv run piano check` checks formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), validates the model's data and checks the CAD parts' files are current and their solids as designed. It must pass before work is handed over. It doesn't need Blender. `uv run piano section --selftest` must pass too. `piano check` also lints `fem-study/` with ruff (under its own settings); for work there, run `uv run pytest` and `uv run pyrefly check` from `fem-study/` as well.
+`uv run piano check` checks formatting, lints with ruff, type-checks with mypy (strict, against stubs of Blender's API), validates the model's data and checks the CAD parts' solids are as designed. It must pass before work is handed over. It doesn't need Blender. `uv run piano section --selftest` must pass too. `piano check` also lints `fem-study/` with ruff (under its own settings); for work there, run `uv run pytest` and `uv run pyrefly check` from `fem-study/` as well.
 
 ## Seeing the model
 Agents can't look at Blender's window, so render instead: `uv run piano section --render out.png --view "String path"` (with `--set`), and `--report` for what the build measured. The options are listed in [blender/main.py](blender/main.py).
