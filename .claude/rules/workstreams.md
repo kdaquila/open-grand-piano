@@ -4,7 +4,9 @@ paths:
   - ".claude/skills/coordinate/**"
   - ".claude/skills/plan-step/**"
   - ".claude/skills/wrap-up/**"
+  - ".claude/skills/dependency-map/**"
   - "tests/test_issue_helper.py"
+  - "tests/test_deps.py"
   - "tests/issue_fake.py"
   - ".github/ISSUE_TEMPLATE/**"
 ---
@@ -26,7 +28,7 @@ The issues are organised as **workstreams: chains of nodes linked by blocked-by.
   - nothing started: **Draft** if any open one is Draft, else **Backlog**; a parent the owner set to **Todo** stays Todo until a sub-issue starts.
   - `start` on a sub-issue sets its parent In progress at once.
 - **The caps:** at most **50** blocked-by and 50 blocking links per issue (`block` refuses past them) and **100** sub-issues per parent (`sub --add` and `create --parent` refuse). Chains keep real counts at one or two.
-- **`issue.py tree`** prints each chain and flags what breaks these conventions: an open issue that's neither a node nor a sub-issue, a parent with no Workstream, a sub-issue with a Workstream or sub-issues, a cycle. Keep it clean.
+- **`issue.py tree`** prints each chain and flags what breaks these conventions: an open issue that's neither a node nor a sub-issue, a parent with no Workstream, a sub-issue with a Workstream or sub-issues, a cycle. Keep it clean. `/dependency-map` (`deps.py`) adds the graph's analyses (ready, critical path, stalled Drafts), more checks and an interactive page, reusing the helper's functions rather than its own.
 - **A batch run reports into its parent's body**, between `<!-- batch-run -->` markers (`issue.py report <parent>`).
 - **The Workstream field and the Epic type are account-wide:** both are defined on the owner's GitHub account (Settings → Planning) and apply to all their repositories. The `gh` token can't read or change them there (only through the repository), so the owner edits them by hand.
 
