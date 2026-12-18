@@ -121,7 +121,8 @@ def issue(
 class FakeGitHub:
     """Answers the helper's queries from its issues, applies and records its mutations.
     `fail_at`: the write (counted from 1) that fails, `fail_times` times running, with
-    `fail_message` (a rate limit by default)."""
+    `fail_message` (a rate limit by default). It lists closed issues too when the query asks for them,
+    `page_size` a page."""
 
     def __init__(self, issues: list[Rec]) -> None:
         self.issues = {i.number: i for i in issues}
@@ -130,6 +131,7 @@ class FakeGitHub:
         self.fail_times = 1
         self.fail_message = "GitHub said: You have exceeded a secondary rate limit."
         self.next_number = max([98, *self.issues]) + 1
+        self.page_size: int | None = None  # issues per page of a list query (None: all in one)
 
     # --- reading ---
 
@@ -191,8 +193,13 @@ class FakeGitHub:
         if "planningStatuses" in query:
             return REPO_DATA
         if "issues(first" in query:
-            nodes = [self.node(r) for r in self.issues.values() if r.state == "OPEN"]
-            return {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}
+            wanted = ("OPEN", "CLOSED") if "CLOSED" in query else ("OPEN",)
+            found = [self.node(r) for r in self.issues.values() if r.state in wanted]
+            start = int(variables.get("after") or 0)
+            end = start + (self.page_size or len(found))
+            more = end < len(found)
+            info = {"hasNextPage": more, "endCursor": str(end) if more else None}
+            return {"repository": {"issues": {"pageInfo": info, "nodes": found[start:end]}}}
         if "issue(number" in query:
             rec = self.issues.get(variables["number"])
             return {"repository": {"issue": self.node(rec) if rec else None}}
