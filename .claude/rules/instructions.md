@@ -12,7 +12,7 @@ paths:
 Rules and skills are the repository's documentation: people work with it through Claude, so knowledge lives where Claude loads it, and only there. Nothing else repeats a rule's or a skill's content; a README or a `CLAUDE.md` points to them.
 
 - **Rules are for building:** decisions and constraints, loaded when files matching their `paths:` are touched.
-- **Skills are for using and doing:** how to open, view, render, run and read a part (one guide skill per part), and the workflow's steps (`/plan-step`, `/wrap-up`, `/issue`, `/coordinate-milestone`), loaded when a request matches their `description`.
+- **Skills are for using and doing:** how to open, view, render, run and read a part (one guide skill per part), and the workflow's steps (`/plan-step`, `/wrap-up`, `/issue`, `/coordinate`), loaded when a request matches their `description`.
 - **Evidence stays a doc:** research notes (`docs/research/`), requirement matrices (`docs/fem-felt-requirements.md`) and other records of what was read or measured are cited by a rule like any source; they aren't restated in it.
 
 ## Where they go
