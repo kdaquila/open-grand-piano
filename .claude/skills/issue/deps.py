@@ -542,6 +542,29 @@ def report(a: Analysis, only: str | None = None) -> str:
 # --- The page --------------------------------------------------------------------------------------
 
 
+STATES = ("waiting", "ready", "inprogress", "done", "draft")
+
+
+def state(graph: Graph, issue: Issue) -> str:
+    """How the page draws an issue (the owner's five states): done when closed; draft or in progress
+    by its (derived) status; otherwise waiting while it, or its parent, has an open blocker (nothing
+    inside a blocked parent can start); else a parent is ready if one of its open sub-issues is, and
+    anything else is ready."""
+    if not issue.is_open:
+        return "done"
+    status = (effective_status(issue) or "").lower()
+    if status == "draft":
+        return "draft"
+    if status in IN_FLIGHT:
+        return "inprogress"
+    if waiting_on(issue):
+        return "waiting"
+    if issue.subs:
+        subs = [graph.open[s.number] for s in issue.subs if s.number in graph.open]
+        return "ready" if any(state(graph, s) == "ready" for s in subs) else "waiting"
+    return "ready"
+
+
 def page_data(snapshot: Snapshot, a: Analysis) -> dict[str, Any]:
     """What the page draws, all of it computed here: the issues it may show, the lanes and the analyses,
     each analysis also as the text report's lines."""
@@ -570,6 +593,8 @@ def page_data(snapshot: Snapshot, a: Analysis) -> dict[str, Any]:
                 "components": [c.strip() for c in i.fields.get("Component", "").split(",") if c.strip()],
                 "parent": i.parent.number if i.parent else None,
                 "subs": [s.number for s in i.subs],
+                "levels": [{"ordered": False, "children": [s.number for s in i.subs]}] if i.subs else [],
+                "state": state(g, i),
                 "blockedBy": [{"number": b, "open": o} for b, o in i.blocked_by],
                 "blocks": sorted(blocks.get(n, [])),
                 "waiting": [{"who": w, "by": b} for w, b in waiting_on(i)] if i.is_open else [],

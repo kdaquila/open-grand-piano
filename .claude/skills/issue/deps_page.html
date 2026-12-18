@@ -4,9 +4,511 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workstreams and dependencies</title>
+<meta name="claude:search" content="A read-only map of a repository's GitHub issues as workstream swimlanes: each lane's cards flow left to right in dependency order, and parent issues open into trees of sub-issues. Click a card to trace what it waits on and what waits on it, focus a workstream's handoffs, or highlight what's ready, the longest chain and stalled drafts. Quiet ink on stone with one accent colour, like a planning office board or a dependency graph viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e8e5de,#151412);--panel:light-dark(#f7f5f0,#201e1b);--ink:light-dark(#1b1a17,#ece8df);
+  --mut:light-dark(#6a665d,#9d978b);--rule:light-dark(#c9c3b6,#3b3833);--acc:light-dark(#c8481c,#f2784a);
+  --bad:light-dark(#b3261e,#ff6b62);--lw:150px;--cw:228px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Schibsted Grotesk",system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+header{padding:20px max(2vw,16px) 8px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+.sync{color:var(--mut);font-size:13px;margin:6px 0 0}
+.stats{display:flex;flex-wrap:wrap;gap:4px 28px;margin:0;padding:0;list-style:none}
+.stats li{display:flex;flex-direction:column}
+.stats b{font-size:28px;line-height:1.1;font-weight:700}
+.stats span{font-size:13px;color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px max(2vw,16px);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>span{font-size:13px;color:var(--mut);margin-right:2px}
+.chip{border:1px solid var(--rule);background:var(--panel);border-radius:999px;padding:4px 10px;min-height:32px;cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,.card:focus-visible,.sub:focus-visible,.lname:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#q{border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:6px 10px;min-height:36px;width:220px;font-size:16px}
+details.more{font-size:13px}
+details.more summary{cursor:pointer;color:var(--mut);min-height:32px;display:flex;align-items:center}
+#board{overflow:auto;max-height:calc(100vh - 210px);min-height:320px;position:relative;border-bottom:1px solid var(--rule)}
+#inner{position:relative;width:max-content;min-width:100%;padding-bottom:24px}
+.lane{display:grid;grid-template-columns:var(--lw) auto;border-bottom:1px solid var(--rule)}
+.lname{position:sticky;left:0;z-index:3;background:var(--bg);border:0;border-right:1px solid var(--rule);text-align:left;padding:14px 12px;cursor:pointer;font-weight:700;font-size:15px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.lname small{font-weight:400;color:var(--mut);font-size:13px}
+.lname[aria-pressed=true]{color:var(--acc)}
+.cols{position:relative;z-index:1;pointer-events:none;display:flex;gap:28px;padding:14px 28px 14px 16px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:14px;width:var(--cw)}
+.col.done{width:96px;gap:6px}
+.dchip{font-size:13px;border-radius:6px;background:var(--ink);color:var(--bg);opacity:.5;padding:2px 8px;cursor:pointer;border:0;text-align:left}
+.card,.dchip{pointer-events:auto}
+.card{position:relative;z-index:1;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;cursor:pointer;transition:opacity .15s}
+.card .hd{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.card .hd .n{color:var(--ink);font-weight:700}
+.card .st{margin-left:auto}
+.tag{border:1px solid var(--rule);border-radius:4px;padding:0 5px;font-size:12px}
+.card .ti{margin:3px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.epic{box-shadow:4px 4px 0 -1px var(--panel),4px 4px 0 0 var(--rule)}
+.glyphs{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px;align-items:center}
+.glyphs em{font-style:normal;font-size:12px;color:var(--mut);margin-left:4px}
+.mk{display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid var(--mut);flex:none}
+.exp{margin-top:6px;border:0;background:none;padding:2px 0;color:var(--mut);font-size:13px;cursor:pointer;text-decoration:underline}
+.tree{margin:6px 0 0 4px;border-left:1px solid var(--rule)}
+.sub{position:relative;display:flex;gap:6px;align-items:center;padding:3px 4px 3px 18px;font-size:13px;border-radius:4px;cursor:pointer}
+.sub::before{content:"";position:absolute;left:0;top:50%;width:12px;border-top:1px solid var(--rule)}
+.sub span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub b{font-weight:700;flex:none}
+.s-waiting{}
+.s-ready{border:2px solid var(--acc)}
+.s-inprogress{border:2px dashed var(--acc)}
+.s-done{background:var(--ink);color:var(--bg);opacity:.55}
+.s-done .hd,.s-done .hd .n{color:var(--bg)}
+.s-draft{border:2px dotted var(--mut);color:var(--mut)}
+.mk.s-done{background:var(--ink);opacity:1}
+.sub.s-ready,.sub.s-inprogress,.sub.s-draft,.sub.s-done{border:0;background:none;color:inherit;opacity:1}
+.sub.s-done{opacity:.55}
+.sub.s-draft{color:var(--mut)}
+.dim{opacity:.22}
+.up{outline:3px solid var(--acc);outline-offset:1px}
+.down{outline:3px solid var(--ink);outline-offset:1px}
+.sel{outline:4px solid var(--acc);outline-offset:3px}
+.cyc{outline:3px solid var(--bad);outline-offset:1px}
+#wires{position:absolute;left:0;top:0;pointer-events:none;z-index:0;overflow:visible}
+#wires path{fill:none}
+#wires .w{stroke:var(--mut);stroke-width:1.25;opacity:.7}
+#wires .w.x{stroke:var(--ink);opacity:.85}
+#wires .w.thick{stroke-width:2.75}
+#wires .w.a{stroke:var(--acc);opacity:1;stroke-width:2.25}
+#wires .w.i{stroke:var(--ink);opacity:1;stroke-width:2.25}
+#wires .w.r{stroke:var(--bad);opacity:1;stroke-width:2.25}
+#wires .w.f{opacity:.08}
+#wires .w.hot{stroke:var(--acc);opacity:1;stroke-width:3}
+#wires .hit{stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:help}
+#wires .notch{stroke:var(--ink);stroke-width:2}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;display:none;max-width:320px}
+#panel{position:fixed;right:16px;bottom:16px;z-index:10;width:min(380px,calc(100vw - 32px));max-height:min(70vh,640px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--ink);border-radius:10px}
+#panel .ph{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--rule)}
+#panel .ph h2{font-size:16px;margin:0;flex:1;line-height:1.25}
+#panel .pb{overflow:auto;padding:10px 12px 14px;font-size:14px}
+#panel.min .pb{display:none}
+#panel.min .ph{border-bottom:0}
+#panel h3{font-size:13px;color:var(--mut);font-weight:500;margin:14px 0 4px}
+#panel h3:first-child{margin-top:0}
+.ic{border:1px solid var(--rule);background:none;border-radius:6px;min-width:36px;min-height:36px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.ichip{border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:1px 6px;cursor:pointer;font-size:13px;min-height:28px}
+.ichip.s-ready{border:2px solid var(--acc)}
+.ichip.s-inprogress{border:2px dashed var(--acc)}
+.ichip.s-draft{border:2px dotted var(--mut)}
+.ichip.s-done{background:var(--ink);color:var(--bg)}
+.lines{margin:0;padding:0;list-style:none;font-size:13px}
+.lines li{padding:2px 0;border-bottom:1px dotted var(--rule)}
+.lines .ichip{min-height:24px;padding:0 4px}
+dl.f{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;font-size:13px}
+dl.f dt{color:var(--mut)}dl.f dd{margin:0}
+.note{font-size:13px;color:var(--mut);margin:4px 0}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);padding:8px max(2vw,16px)}
+.key i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--rule);background:var(--panel)}
+@media(max-width:700px){:root{--lw:96px;--cw:200px}.lname{font-size:13px;padding:10px 8px}#board{max-height:none}
+  #panel{left:8px;right:8px;bottom:8px;width:auto;max-height:50vh}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
 </head>
 <body>
-<p>Stub: the page's design is still to come.</p>
+<header>
+  <div>
+    <h1>Workstreams and dependencies</h1>
+    <p class="sync" id="sync"></p>
+  </div>
+  <ul class="stats" id="stats"></ul>
+</header>
+<div class="bar">
+  <input id="q" type="search" placeholder="Find by number or title" aria-label="Find by number or title">
+  <div class="grp" id="hl"><span>Highlight</span></div>
+  <div class="grp"><button class="chip" id="all" aria-pressed="false">Expand all</button><button class="chip" id="closed" aria-pressed="false">Show closed</button><button class="chip" id="clear">Clear</button></div>
+  <details class="more"><summary>Filters</summary>
+    <div class="grp" id="fws"><span>Workstream</span></div>
+    <div class="grp" id="fst"><span>Status</span></div>
+    <div class="grp" id="fco"><span>Component</span></div>
+  </details>
+</div>
+<div class="key"><span><i></i>Waiting</span><span><i style="border:2px solid var(--acc)"></i>Ready</span><span><i style="border:2px dashed var(--acc)"></i>In progress</span><span><i style="border:2px dotted var(--mut)"></i>Draft</span><span><i style="background:var(--ink);opacity:.55"></i>Done</span><span>Thick arrow: waits on the whole card. Thin: on that one issue. A tick on a card's edge: the arrow goes to an issue inside it.</span></div>
+<div id="board"><div id="inner"><svg id="wires"></svg></div></div>
+<aside id="panel" aria-label="Details"><div class="ph"><h2 id="pt">Overview</h2><button class="ic" id="pmin" aria-label="Collapse the panel" aria-expanded="true">–</button></div><div class="pb" id="pb"></div></aside>
+<div id="tip" role="tooltip"></div>
 <script id="data" type="application/json">/*DATA*/null</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const I = new Map(D.issues.map(i => [i.number, i]));
+const STATE = {waiting: 'Waiting', ready: 'Ready', inprogress: 'In progress', done: 'Done', draft: 'Draft'};
+const KEY = 'deps-view-1';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+const succ = new Map(), pred = new Map();
+for (const [u, v] of D.edges) { push(succ, u, v); push(pred, v, u); }
+const laneOf = new Map();
+for (const l of D.lanes) { for (const [n] of l.nodes) laneOf.set(n, l.name); for (const n of l.closed) laneOf.set(n, l.name); }
+const cycleSet = new Set(D.cycles.flat());
+const statuses = [...new Set(D.issues.filter(i => i.open).map(i => i.status || 'no status'))].sort();
+const comps = [...new Set(D.issues.flatMap(i => i.components))].sort();
+
+const fresh = {ws: [], st: [], co: [], q: '', hl: 'none', all: false, closed: false, open: [], sel: null, focus: null, min: false};
+let V = Object.assign({}, fresh);
+let stored = null;
+try { stored = localStorage.getItem(KEY); } catch (e) {}
+if (stored) { try { Object.assign(V, JSON.parse(stored)); } catch (e) {} } else if (innerWidth < 700) V.min = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(V)); } catch (e) {} };
+
+function reach(start, map) {
+  const seen = new Set(), todo = [start];
+  while (todo.length) for (const w of map.get(todo.pop()) || []) if (!seen.has(w)) { seen.add(w); todo.push(w); }
+  seen.delete(start);
+  return seen;
+}
+
+// --- header, legend and controls --------------------------------------------------------------
+$('sync').textContent = 'Snapshot of ' + D.repo + ', taken ' + new Date(D.taken).toLocaleString();
+const leaves = D.issues.filter(i => i.open && !i.subs.some(s => I.get(s)?.open));
+for (const [v, t] of [[leaves.length, 'open issues to build'], [D.lanes.length, 'workstreams'], [D.cross.length, 'handoffs between them'], [D.criticalLength, 'issues on the longest chain'], [D.ready.length, 'ready now']]) {
+  const li = el('li'); li.append(el('b', '', v), el('span', '', t)); $('stats').append(li);
+}
+function chipGroup(box, items, key, label) {
+  for (const it of items) {
+    const b = el('button', 'chip', label ? label(it) : it);
+    b.setAttribute('aria-pressed', String(V[key].includes(it)));
+    b.onclick = () => { V[key] = V[key].includes(it) ? V[key].filter(x => x !== it) : [...V[key], it]; b.setAttribute('aria-pressed', String(V[key].includes(it))); update(true); };
+    box.append(b);
+  }
+}
+chipGroup($('fws'), D.lanes.map(l => l.name), 'ws');
+chipGroup($('fst'), statuses, 'st');
+chipGroup($('fco'), comps, 'co');
+for (const [k, t] of [['none', 'Nothing'], ['ready', 'Ready'], ['critical', 'Longest chain'], ['stalled', 'Stalled Drafts']]) {
+  const b = el('button', 'chip', t); b.dataset.hl = k;
+  b.onclick = () => { V.hl = k; V.sel = null; V.focus = null; update(false); };
+  $('hl').append(b);
+}
+$('q').value = V.q;
+$('q').oninput = () => { V.q = $('q').value; update(false); };
+$('all').onclick = () => { V.all = !V.all; update(true); };
+$('closed').onclick = () => { V.closed = !V.closed; update(true); };
+$('clear').onclick = () => { const keep = V.min; V = Object.assign({}, fresh, {min: keep}); $('q').value = ''; document.querySelectorAll('.chip[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', 'false')); update(true); };
+$('pmin').onclick = () => { V.min = !V.min; update(false); };
+
+// --- the board --------------------------------------------------------------------------------
+const nodes = new Map(); // issue number -> its element on the board (card, sub-issue row or done chip)
+function card(n) {
+  const i = I.get(n), c = el('div', 'card s-' + i.state + (i.subs.length ? ' epic' : ''));
+  c.dataset.n = n; c.tabIndex = 0; c.setAttribute('role', 'button');
+  const hd = el('div', 'hd'); hd.append(el('span', 'n', '#' + n));
+  if (i.subs.length) hd.append(el('span', 'tag', i.type || 'Parent'));
+  hd.append(el('span', 'st', i.status || STATE[i.state]));
+  c.append(hd, el('div', 'ti', i.title));
+  nodes.set(n, c);
+  if (!i.subs.length) return c;
+  const kids = i.levels[0].children.map(k => I.get(k)).filter(Boolean);
+  const open = kids.filter(k => k.open).length;
+  const g = el('div', 'glyphs');
+  for (const k of kids.slice(0, 30)) { const m = el('i', 'mk s-' + k.state); m.title = '#' + k.number + ' ' + STATE[k.state]; g.append(m); }
+  g.append(el('em', '', open + '/' + kids.length + ' open'));
+  c.append(g);
+  const expanded = V.all || V.open.includes(n);
+  const b = el('button', 'exp', expanded ? 'Hide sub-issues' : 'Show sub-issues');
+  b.setAttribute('aria-expanded', String(expanded));
+  b.onclick = e => { e.stopPropagation(); V.open = V.open.includes(n) ? V.open.filter(x => x !== n) : [...V.open, n]; if (V.all && !V.open.includes(n)) { V.all = false; } update(true); };
+  c.append(b);
+  if (expanded) {
+    const t = el('div', 'tree');
+    for (const k of kids) {
+      if (!k.open && !V.closed) continue;
+      const r = el('div', 'sub s-' + k.state); r.dataset.n = k.number; r.tabIndex = 0; r.setAttribute('role', 'button');
+      r.append(el('i', 'mk s-' + k.state), el('b', '', '#' + k.number), el('span', '', k.title));
+      r.title = '#' + k.number + ' ' + k.title + ' (' + (k.status || STATE[k.state]) + ')';
+      nodes.set(k.number, r); t.append(r);
+    }
+    c.append(t);
+  }
+  return c;
+}
+function build() {
+  nodes.clear();
+  const inner = $('inner'), wires = $('wires');
+  inner.replaceChildren(wires);
+  for (const l of D.lanes) {
+    if (V.ws.length && !V.ws.includes(l.name)) continue;
+    const lane = el('section', 'lane'); lane.dataset.ws = l.name;
+    const name = el('button', 'lname', l.name);
+    const open = l.nodes.length;
+    name.append(el('small', '', open + ' open, ' + l.closed.length + ' done'));
+    name.setAttribute('aria-pressed', String(V.focus === l.name));
+    name.onclick = () => { V.focus = V.focus === l.name ? null : l.name; V.sel = null; update(false); };
+    const cols = el('div', 'cols');
+    if (l.closed.length) {
+      const d = el('div', 'col done');
+      for (const n of l.closed) { const b = el('button', 'dchip', '#' + n); b.title = I.get(n).title; b.dataset.n = n; nodes.set(n, b); d.append(b); }
+      cols.append(d);
+    }
+    const byCol = new Map();
+    for (const [n, c] of l.nodes) push(byCol, c, n);
+    const last = Math.max(-1, ...byCol.keys());
+    for (let c = 0; c <= last; c++) {
+      const col = el('div', 'col');
+      for (const n of byCol.get(c) || []) col.append(card(n));
+      cols.append(col);
+    }
+    lane.append(name, cols);
+    inner.append(lane);
+  }
+}
+
+// --- the arrows -------------------------------------------------------------------------------
+const NS = 'http://www.w3.org/2000/svg';
+let wires = [];
+function anchor(n) { // the element an arrow to or from issue n attaches to, and whether it's lifted to a parent
+  if (nodes.has(n)) return [nodes.get(n), false];
+  const p = I.get(n)?.parent;
+  if (p != null && nodes.has(p)) return [nodes.get(p), true];
+  return [null, false];
+}
+function draw() {
+  const svg = $('wires'), inner = $('inner');
+  svg.replaceChildren();
+  const box = inner.getBoundingClientRect();
+  svg.setAttribute('width', inner.scrollWidth); svg.setAttribute('height', inner.scrollHeight);
+  const rect = e => { const r = e.getBoundingClientRect(); return {l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, h: r.height}; };
+  const seen = new Set();
+  wires = [];
+  for (const i of D.issues) {
+    if (!i.open) continue;
+    for (const b of i.blockedBy) {
+      if (!b.open || !I.has(b.number)) continue;
+      const [se, sl] = anchor(b.number), [te, tl] = anchor(i.number);
+      if (!se || !te || se === te) continue;
+      const key = se.dataset.n + '>' + te.dataset.n;
+      if (seen.has(key)) { wires.find(w => w.key === key).pairs.push([b.number, i.number]); continue; }
+      seen.add(key);
+      const s = rect(se), t = rect(te);
+      const y1 = s.t + Math.min(18, s.h / 2), y2 = t.t + Math.min(18, t.h / 2);
+      const x1 = s.r, x2 = t.l, dx = Math.max(40, Math.abs(x2 - x1) / 2);
+      const d = 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ',' + (x2 - dx) + ' ' + y2 + ',' + (x2 - 6) + ' ' + y2 + ' l0 0';
+      const p = document.createElementNS(NS, 'path');
+      const cross = laneOf.get(I.get(b.number).parent ?? b.number) !== laneOf.get(I.get(i.number).parent ?? i.number);
+      p.setAttribute('d', d);
+      p.setAttribute('class', 'w' + (cross ? ' x' : '') + (I.get(b.number).subs.length && !sl ? ' thick' : ''));
+      const head = document.createElementNS(NS, 'path');
+      head.setAttribute('d', 'M' + (x2 - 8) + ' ' + (y2 - 5) + ' L' + x2 + ' ' + y2 + ' L' + (x2 - 8) + ' ' + (y2 + 5));
+      head.setAttribute('class', p.getAttribute('class'));
+      const hit = document.createElementNS(NS, 'path');
+      hit.setAttribute('d', d); hit.setAttribute('class', 'hit');
+      const w = {key, pairs: [[b.number, i.number]], p, head, lifted: [sl, tl], cross, base: p.getAttribute('class')};
+      hit.addEventListener('mousemove', e => tip(e, w));
+      hit.addEventListener('mouseleave', () => { $('tip').style.display = 'none'; hot(null); });
+      svg.append(p, head, hit);
+      for (const [lift, x, y] of [[sl, x1, y1], [tl, x2, y2]]) if (lift) {
+        const m = document.createElementNS(NS, 'path');
+        m.setAttribute('d', 'M' + x + ' ' + (y - 6) + ' L' + x + ' ' + (y + 6)); m.setAttribute('class', 'notch');
+        svg.append(m);
+      }
+      wires.push(w);
+    }
+  }
+  paint();
+}
+function tip(e, w) {
+  const t = $('tip');
+  t.textContent = w.pairs.map(([b, n]) => '#' + n + ' waits on ' + (I.get(b).subs.length && !w.lifted[0] ? 'all of ' : '') + '#' + b + ' ' + I.get(b).title).join('\n');
+  t.style.whiteSpace = 'pre-line';
+  t.style.display = 'block'; t.style.left = Math.min(e.clientX + 14, innerWidth - 330) + 'px'; t.style.top = (e.clientY + 14) + 'px';
+  hot(new Set(w.pairs.flat()));
+}
+function hot(numbers) {
+  for (const w of wires) {
+    const on = numbers && w.pairs.some(([b, n]) => numbers.has(b) && numbers.has(n) || numbers.size === 1 && (numbers.has(b) || numbers.has(n)));
+    w.p.classList.toggle('hot', !!on); w.head.classList.toggle('hot', !!on);
+  }
+}
+
+// --- what's emphasised ------------------------------------------------------------------------
+function matches(i) {
+  const q = V.q.trim().toLowerCase().replace(/^#/, '');
+  if (q && !(String(i.number) === q || i.title.toLowerCase().includes(q))) return false;
+  if (V.st.length && !V.st.includes(i.status || 'no status')) return false;
+  if (V.co.length && !i.components.some(c => V.co.includes(c))) return false;
+  return true;
+}
+function paint() {
+  let strong = null, accent = new Set(), inkset = new Set(), wireClass = () => '';
+  if (V.sel != null && I.has(V.sel)) {
+    const up = reach(V.sel, pred), down = reach(V.sel, succ);
+    accent = up; inkset = down; strong = new Set([V.sel, ...up, ...down]);
+    wireClass = w => w.pairs.some(([b, n]) => (up.has(b) || b === V.sel) && (up.has(n) || n === V.sel)) ? 'a'
+      : w.pairs.some(([b, n]) => (down.has(b) || b === V.sel) && (down.has(n) || n === V.sel)) ? 'i' : 'f';
+  } else if (V.focus) {
+    const ins = D.cross.filter(([a, b]) => laneOf.get(I.get(b).parent ?? b) === V.focus);
+    const outs = D.cross.filter(([a, b]) => laneOf.get(I.get(a).parent ?? a) === V.focus);
+    strong = new Set(D.issues.filter(i => laneOf.get(i.parent ?? i.number) === V.focus).map(i => i.number));
+    for (const [a, b] of ins) { accent.add(a); strong.add(a); }
+    for (const [a, b] of outs) { inkset.add(b); strong.add(b); }
+    const key = l => l.map(([a, b]) => a + '>' + b);
+    const inK = new Set(key(ins)), outK = new Set(key(outs));
+    wireClass = w => w.pairs.some(([b, n]) => inK.has(b + '>' + n)) ? 'a' : w.pairs.some(([b, n]) => outK.has(b + '>' + n)) ? 'i' : 'f';
+  } else if (V.hl === 'ready') {
+    strong = new Set(D.ready);
+    for (const n of D.ready) { const p = I.get(n).parent; if (p != null) strong.add(p); }
+    accent = new Set(D.ready);
+    wireClass = () => 'f';
+  } else if (V.hl === 'critical') {
+    strong = new Set(D.critical); accent = strong;
+    const on = new Set(D.critical.slice(1).map((n, k) => D.critical[k] + '>' + n));
+    wireClass = w => w.pairs.some(([b, n]) => on.has(b + '>' + n) || strong.has(b) && strong.has(n)) ? 'a' : 'f';
+  } else if (V.hl === 'stalled') {
+    accent = new Set(D.stalled.map(s => s.number));
+    for (const s of D.stalled) for (const f of s.folded) accent.add(f);
+    for (const n of accent) for (const d of reach(n, succ)) if (!accent.has(d)) inkset.add(d);
+    strong = new Set([...accent, ...inkset]);
+    wireClass = w => w.pairs.some(([b, n]) => strong.has(b) && strong.has(n)) ? 'i' : 'f';
+  }
+  for (const [n, e] of nodes) {
+    const i = I.get(n);
+    const inside = i.subs.some(s => strong && strong.has(s));
+    e.classList.toggle('dim', !matches(i) && !i.subs.some(s => I.get(s) && matches(I.get(s))) || !!strong && !strong.has(n) && !inside);
+    e.classList.toggle('up', accent.has(n) && V.sel !== n);
+    e.classList.toggle('down', inkset.has(n));
+    e.classList.toggle('sel', V.sel === n);
+    e.classList.toggle('cyc', cycleSet.has(n));
+  }
+  for (const w of wires) {
+    let c = wireClass(w);
+    if (w.pairs.some(([b, n]) => cycleSet.has(b) && cycleSet.has(n))) c = 'r';
+    for (const e of [w.p, w.head]) e.setAttribute('class', w.base + (c ? ' ' + c : ''));
+  }
+  for (const b of document.querySelectorAll('#hl .chip')) b.setAttribute('aria-pressed', String(V.hl === b.dataset.hl && V.sel == null && !V.focus));
+  $('all').setAttribute('aria-pressed', String(V.all));
+  $('closed').setAttribute('aria-pressed', String(V.closed));
+  for (const b of document.querySelectorAll('.lname')) b.setAttribute('aria-pressed', String(b.parentNode.dataset.ws === V.focus));
+  panel();
+  save();
+}
+
+// --- the panel --------------------------------------------------------------------------------
+function ichip(n, extra) {
+  const i = I.get(n);
+  const b = el('button', 'ichip' + (i ? ' s-' + i.state : ''), '#' + n + (extra ? ' ' + extra : ''));
+  if (i) b.title = i.title + ' (' + (i.status || STATE[i.state]) + ')';
+  b.onclick = () => go(n);
+  return b;
+}
+function chips(list, extra) { const d = el('div', 'chips'); for (const n of list) d.append(ichip(n, extra && extra(n))); return d; }
+function lines(text) { // the report's lines, each #n a chip
+  const ul = el('ul', 'lines');
+  for (const line of text) {
+    const li = el('li');
+    for (const part of line.trim().split(/(#\d+)/)) {
+      if (/^#\d+$/.test(part) && I.has(+part.slice(1))) li.append(ichip(+part.slice(1)));
+      else if (part) li.append(document.createTextNode(part));
+    }
+    ul.append(li);
+  }
+  return ul;
+}
+function section(pb, title, ...kids) { pb.append(el('h3', '', title), ...kids); }
+function panel() {
+  const pb = $('pb'), pt = $('pt');
+  $('panel').classList.toggle('min', V.min);
+  $('pmin').textContent = V.min ? '+' : '–';
+  $('pmin').setAttribute('aria-expanded', String(!V.min));
+  pb.replaceChildren();
+  if (V.sel != null && I.has(V.sel)) {
+    const i = I.get(V.sel);
+    pt.textContent = '#' + i.number + ' ' + i.title;
+    const a = el('a', '', 'Open #' + i.number + ' on GitHub'); a.href = i.url; a.target = '_blank'; a.rel = 'noopener';
+    const dl = el('dl', 'f');
+    const row = (k, v) => { dl.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); };
+    row('State', STATE[i.state]);
+    row('Status', (i.status || 'none') + (i.stored !== i.status ? ' (stored: ' + (i.stored || 'none') + '; run issue.py sync)' : ''));
+    row('Type', i.type || 'none');
+    row('Workstream', i.workstream || 'none');
+    if (i.parent != null) row('Parent', ichip(i.parent));
+    row('Priority', i.priority || 'none');
+    row('Component', i.components.join(', ') || 'none');
+    pb.append(a, dl);
+    const open = i.blockedBy.filter(b => b.open).map(b => b.number);
+    if (open.length) section(pb, 'Waits on', chips(open));
+    const inherited = i.waiting.filter(w => w.who !== i.number);
+    if (inherited.length) section(pb, 'Waits through its parent', chips(inherited.map(w => w.by)));
+    const blocks = i.blocks.filter(n => I.get(n)?.open);
+    if (blocks.length) section(pb, 'Blocks', chips(blocks));
+    if (i.subs.length) section(pb, 'Sub-issues', chips(i.subs.filter(s => V.closed || I.get(s)?.open)));
+    if (i.state === 'waiting' || i.state === 'draft') {
+      const up = [...reach(i.number, pred)].map(n => I.get(n)).filter(u => u && u.open && !u.subs.some(s => I.get(s)?.open));
+      const start = up.filter(u => u.state === 'ready' || u.state === 'inprogress').map(u => u.number).sort((a, b) => a - b);
+      section(pb, "Why can't this start?", el('p', 'note', up.length + ' unfinished issue' + (up.length === 1 ? '' : 's') + ' upstream' + (i.state === 'draft' ? ', and it is still a Draft' : '') + '. Workable now:'), start.length ? chips(start) : el('p', 'note', 'None: everything upstream is waiting or a Draft.'));
+    }
+    return;
+  }
+  if (V.focus) {
+    pt.textContent = V.focus + ': handoffs';
+    const ins = D.cross.filter(([a, b]) => laneOf.get(I.get(b).parent ?? b) === V.focus);
+    const outs = D.cross.filter(([a, b]) => laneOf.get(I.get(a).parent ?? a) === V.focus);
+    const ul = (list, f) => { const u = el('ul', 'lines'); for (const p of list) { const li = el('li'); f(li, p); u.append(li); } return u; };
+    section(pb, "Can't start until", ins.length ? ul(ins, (li, [a, b]) => li.append(ichip(a), document.createTextNode(' (' + laneOf.get(I.get(a).parent ?? a) + ') unblocks '), ichip(b))) : el('p', 'note', 'Nothing from other workstreams.'));
+    section(pb, 'Waiting on us', outs.length ? ul(outs, (li, [a, b]) => li.append(ichip(b), document.createTextNode(' (' + laneOf.get(I.get(b).parent ?? b) + ') waits on '), ichip(a))) : el('p', 'note', 'Nothing in other workstreams.'));
+    return;
+  }
+  pt.textContent = 'Overview';
+  section(pb, 'Ready now', D.ready.length ? chips(D.ready) : el('p', 'note', 'Nothing is ready.'));
+  if (D.inFlight.length) section(pb, 'In flight', chips(D.inFlight));
+  if (V.hl === 'critical') pb.append(el('p', 'note', 'A delay to any issue on the longest chain delays the finish.'));
+  for (const [k, t] of [['checks', 'Convention checks'], ['cycles', 'Cycles'], ['critical', 'Longest chain'], ['stalled', 'Stalled at a Draft'], ['cross', 'Cross-workstream links'], ['ready', 'Ready, by workstream'], ['lanes', 'Lanes']]) {
+    const d = el('details'); const s = el('summary', '', t + ' (' + Math.max(0, D.text[k].length - 1 - (D.text[k][1]?.trim() === 'None' ? 1 : 0)) + ')');
+    d.append(s, lines(D.text[k].slice(1)));
+    if (k === 'checks' || k === 'cycles' && D.cycles.length) d.open = true;
+    pb.append(d);
+  }
+}
+
+// --- moving about -----------------------------------------------------------------------------
+function go(n) {
+  const i = I.get(n);
+  if (!i) return;
+  V.sel = n; V.focus = null;
+  if (i.parent != null && !nodes.has(n) && I.get(i.parent)?.subs.length && !V.open.includes(i.parent)) { V.open = [...V.open, i.parent]; }
+  if (!i.open && i.parent != null) V.closed = true;
+  update(true);
+  const e = nodes.get(n) || nodes.get(i.parent);
+  if (e) e.scrollIntoView({block: 'center', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+$('inner').addEventListener('click', e => {
+  const t = e.target.closest('[data-n]');
+  if (!t || e.target.closest('.exp')) return;
+  const n = +t.dataset.n;
+  V.sel = V.sel === n ? null : n; V.focus = null;
+  update(false);
+});
+$('inner').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.n) { e.preventDefault(); e.target.click(); } });
+$('inner').addEventListener('mouseover', e => { const t = e.target.closest('[data-n]'); if (t) hot(new Set([+t.dataset.n])); });
+$('inner').addEventListener('mouseout', e => { if (e.target.closest('[data-n]')) hot(null); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { V.sel = null; V.focus = null; update(false); } });
+
+function update(rebuild) {
+  if (rebuild) { build(); draw(); } else paint();
+}
+const ro = new ResizeObserver(() => draw());
+window.claude?.hot?.snapshot?.(() => V);
+const start = data => { if (data && typeof data === 'object' && 'hl' in data) Object.assign(V, data); $('q').value = V.q; build(); draw(); ro.observe($('inner')); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(null);
+document.fonts?.ready.then(() => draw());
+addEventListener('claude:export', e => e.detail.setRows('#board', D.issues.filter(i => i.open).map(i => ({
+  Issue: '#' + i.number, Title: i.title, State: STATE[i.state], Status: i.status || '', Workstream: i.workstream || '',
+  Parent: i.parent != null ? '#' + i.parent : '', 'Blocked by': i.blockedBy.filter(b => b.open).map(b => '#' + b.number).join(', '), Link: i.url,
+}))));
+}
+</script>
 </body>
 </html>

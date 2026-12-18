@@ -263,10 +263,12 @@ def test_page_escapes_a_closing_tag_in_a_title() -> None:
     assert inlined(html)["issues"][0]["title"] == "</script><b>x"
 
 
-def test_template_loads_nothing_from_outside_and_has_one_placeholder() -> None:
+def test_template_loads_only_its_font_from_outside_and_has_one_placeholder() -> None:
     template = TEMPLATE.read_text(encoding="utf-8")
     assert template.count(PLACEHOLDER) == 1
-    assert not re.search(r"""(src|href)\s*=\s*["']?(https?:)?//""", template)
+    outside = re.findall(r"""(?:src|href)\s*=\s*["']?((?:https?:)?//[^"'\s>]+)""", template)
+    assert outside and all(re.match(r"https://fonts\.(googleapis|gstatic)\.com(/|$)", u) for u in outside), outside
+    assert "<script src" not in template
     assert not re.search(r"@import|url\(\s*['\"]?(https?:)?//|fetch\(|XMLHttpRequest|WebSocket", template)
 
 
@@ -276,3 +278,25 @@ def test_page_data_lists_each_issues_blockers_and_what_it_blocks() -> None:
     assert by_number[10]["blocks"] == [11, 23]
     assert by_number[12]["waiting"] == [{"who": 11, "by": 10}]
     assert by_number[23]["workstream"] == "Geometry"
+
+
+def test_page_states_and_levels() -> None:
+    snap = snapshot()
+    by_number = {i["number"]: i for i in page_data(snap, analyse(snap))["issues"]}
+    states = {n: by_number[n]["state"] for n in (10, 11, 12, 14, 16, 20, 21, 22, 26, 27, 30, 40)}
+    assert states == {
+        10: "ready",  # Todo, no blockers
+        11: "inprogress",  # derived from its closed sub-issue
+        12: "waiting",  # through its parent's blocker
+        14: "done",
+        16: "done",
+        20: "draft",
+        21: "waiting",
+        22: "waiting",  # every open sub-issue waits through its blocker, #21
+        26: "waiting",
+        27: "ready",
+        30: "inprogress",
+        40: "waiting",
+    }
+    assert by_number[11]["levels"] == [{"ordered": False, "children": [12, 13, 14]}]
+    assert by_number[10]["levels"] == []
