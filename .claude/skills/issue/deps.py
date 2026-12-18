@@ -626,10 +626,11 @@ def page_data(snapshot: Snapshot, a: Analysis) -> dict[str, Any]:
 
 
 def page(snapshot: Snapshot, a: Analysis, template: str) -> str:
-    """The page: the template with its placeholder replaced by the data as JSON (`</` escaped)."""
+    """The page: the template with its placeholder replaced by the data as JSON, every `<` escaped, so no
+    `</script>` or `<!--` in an issue's title can end or confuse the data script."""
     if template.count(PLACEHOLDER) != 1:
         raise Failed(f"The page's template must hold {PLACEHOLDER} exactly once.")
-    data = json.dumps(page_data(snapshot, a), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    data = json.dumps(page_data(snapshot, a), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     return template.replace(PLACEHOLDER, data)
 
 

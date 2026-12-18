@@ -284,6 +284,7 @@ function anchor(n) { // the element an arrow to or from issue n attaches to, and
 function draw() {
   const svg = $('wires'), inner = $('inner');
   svg.replaceChildren();
+  svg.setAttribute('width', 0); svg.setAttribute('height', 0);
   const box = inner.getBoundingClientRect();
   svg.setAttribute('width', inner.scrollWidth); svg.setAttribute('height', inner.scrollHeight);
   const rect = e => { const r = e.getBoundingClientRect(); return {l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, h: r.height}; };

@@ -255,12 +255,14 @@ def test_page_carries_the_same_analyses_as_the_report(tmp_path: Path) -> None:
     assert data["lanes"][0] == {"name": "CAD parts", "nodes": [[10, 0], [11, 1], [15, 2]], "closed": [16]}
 
 
-def test_page_escapes_a_closing_tag_in_a_title() -> None:
-    gh = FakeGitHub([issue(1, "Backlog", workstream="Repo", title="</script><b>x")])
+def test_page_escapes_markup_in_a_title() -> None:
+    titles = ["</script><b>x", "<!--<script> y"]
+    gh = FakeGitHub([issue(n + 1, "Backlog", workstream="Repo", title=t) for n, t in enumerate(titles)])
     snap = snapshot(gh)
     html = page(snap, analyse(snap), TEMPLATE.read_text(encoding="utf-8"))
-    assert "</script><b>" not in html
-    assert inlined(html)["issues"][0]["title"] == "</script><b>x"
+    data = html[html.index('<script id="data"') :].split(">", 1)[1].split("</script>", 1)[0]
+    assert "<" not in data  # nothing in the data can end the script or open a comment
+    assert [i["title"] for i in inlined(html)["issues"]] == titles
 
 
 def test_template_loads_only_its_font_from_outside_and_has_one_placeholder() -> None:
