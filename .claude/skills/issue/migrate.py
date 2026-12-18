@@ -114,6 +114,8 @@ ISSUE_STREAMS = {
     108: "Cabinet look",
     316: "Repo",
     317: "Repo",
+    319: "Repo",  # the patents and trademarks note: docs and a sources rule
+    320: "Geometry",  # the grand's history and patents, checked part by part
 }
 # The milestones whose issues become an Epic parent's sub-issues (the rest become lone nodes).
 PARENT_MILESTONES = re.compile(r"^Model M3\.(0[2-9]|1\d|2[01])\b")
