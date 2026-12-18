@@ -16,7 +16,7 @@ paths:
 - **The page draws the owner's tree-card design:** workstreams as swimlanes; a parent as a tree card, its sub-issues one unordered level (each level carries `ordered`, false today, so ordered levels and a second level can come later); a thick arrow from a card's header for the whole card, a thin one from a row for one sub-issue, a tick on the edge of a closed card for an arrow to something inside it.
 - **Five states,** computed in `deps.py` (`state`), not in the page: done (closed), draft, in progress (In progress, In review), waiting (it or its parent has an open blocker), else ready (a parent: if one of its open sub-issues is). Drawn as: waiting plain, ready a solid accent border, in progress a dashed accent border, Draft dotted and muted, done filled with ink; a parent's sub-issue squares as solid fills by state.
 - **Stalled Drafts fold:** a Draft sub-issue holding up exactly what its Draft parent does is listed with the parent, not on its own line.
-- **The page is one file:** the data inlined as JSON (`</` escaped), plain HTML, CSS and JavaScript with no build step; the only outside load is one Google Font (Schibsted Grotesk, with a system fallback). Values from the data are set as text, never markup. Read-only: changes go through `/issue`.
+- **The page is one file:** the data inlined as JSON (every `<` escaped), plain HTML, CSS and JavaScript with no build step; the only outside load is one Google Font (Schibsted Grotesk, with a system fallback). Values from the data are set as text, never markup. Read-only: changes go through `/issue`.
 - **The gate stays offline:** `tests/test_deps.py` runs on a fixture through the fake GitHub; nothing in `piano check` reaches GitHub.
 
 ## Why and sources
