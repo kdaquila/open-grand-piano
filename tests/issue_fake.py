@@ -123,13 +123,16 @@ def issue(
 
 class FakeGitHub:
     """Answers the helper's queries from its issues and milestones, applies and records its mutations.
-    `fail_at`: the write (counted from 1, REST included) that fails, as a rate limit would."""
+    `fail_at`: the write (counted from 1, REST included) that fails, `fail_times` times running, with
+    `fail_message` (a rate limit by default)."""
 
     def __init__(self, issues: list[Rec], milestones: list[dict[str, Any]] | None = None) -> None:
         self.issues = {i.number: i for i in issues}
         self.milestones = {m["number"]: {"state": "OPEN", "description": "", **m} for m in milestones or []}
         self.mutations: list[tuple[str, dict[str, Any]]] = []
         self.fail_at: int | None = None
+        self.fail_times = 1
+        self.fail_message = "GitHub said: You have exceeded a secondary rate limit."
         self.next_number = max([98, *self.issues]) + 1
 
     # --- reading ---
@@ -212,9 +215,9 @@ class FakeGitHub:
     # --- writing ---
 
     def count(self, name: str, variables: dict[str, Any]) -> None:
-        if self.fail_at is not None and len(self.mutations) + 1 >= self.fail_at:
-            self.fail_at = None
-            raise Failed("GitHub said: You have exceeded a secondary rate limit.")
+        if self.fail_at is not None and len(self.mutations) + 1 == self.fail_at and self.fail_times > 0:
+            self.fail_times -= 1
+            raise Failed(self.fail_message)
         self.mutations.append((name, variables))
 
     def mutate(self, query: str, v: dict[str, Any]) -> dict[str, Any]:
@@ -263,9 +266,13 @@ class FakeGitHub:
         return {name: {"issue": {"number": rec.number}}}
 
     def send(self, method: str, path: str, fields: dict[str, Any]) -> None:
-        """The REST runner: closing or editing a milestone."""
+        """The REST runner: an issue's milestone, or a milestone's state."""
         self.count("rest", {"method": method, "path": path, **fields})
-        self.milestones[int(path.rsplit("/", 1)[1])].update(fields)
+        number = int(path.rsplit("/", 1)[1])
+        if "/issues/" in path:
+            self.issues[number].milestone = fields["milestone"]
+        else:
+            self.milestones[number].update({"state": "OPEN" if fields["state"] == "open" else "CLOSED"})
 
     def names(self) -> list[str]:
         """The writes made, by name, in order."""
