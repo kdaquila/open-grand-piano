@@ -815,14 +815,14 @@ def run_command(
     if args.command == "plan":
         issues = read_open(run, repo)
         plan = make_plan(issues, read_milestones(run, repo), today)
-        Path(args.out).write_text(json.dumps(plan, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        Path(args.out).write_text(json.dumps(plan, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         say(markdown(plan, issues))
     elif args.command == "describe":
         say(markdown(json.loads(Path(args.file).read_text(encoding="utf-8")), read_open(run, repo)))
     elif args.command == "snapshot":
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(snapshot(run, repo), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        out.write_text(json.dumps(snapshot(run, repo), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         say(f"Wrote {out}.")
     else:
         raw = json.loads(Path(args.file).read_text(encoding="utf-8"))
