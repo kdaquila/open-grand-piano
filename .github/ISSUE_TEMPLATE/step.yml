@@ -31,7 +31,7 @@ body:
     id: open-questions
     attributes:
       label: Open questions
-      description: What the building session settles first, each with a recommendation: with the owner, or by its own judgement when a coordinator runs the milestone in batch. "None" if none.
+      description: What the building session settles first, each with a recommendation: with the owner, or by its own judgement when a coordinator runs the parent in batch. "None" if none.
     validations:
       required: true
   - type: textarea

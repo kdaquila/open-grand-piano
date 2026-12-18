@@ -6,7 +6,7 @@ The cabinet of open-grand-piano, the last link of its chain: a home for the inst
 - [README.md](README.md): what the cabinet is, its two concepts, and its textures' sources
 - The topic rules in `.claude/rules/`: [short-grand.md](.claude/rules/short-grand.md) (the design the work goes into), [upright.md](.claude/rules/upright.md) (paused), [materials.md](.claude/rules/materials.md) (materials, rendering, reference photos), [blender-models.md](.claude/rules/blender-models.md) (how the scripts are written)
 - The `/cabinet-guide` skill: how to open, view, change, render and check the models
-- [The issues](https://github.com/kdaquila/open-grand-piano/issues) with Component Cabinet: the work, in milestones "Cabinet M1" onward
+- [The issues](https://github.com/kdaquila/open-grand-piano/issues) with Component Cabinet: the work, in the workstreams Cabinet look and Cabinet build
 
 ## The quality gate
 `uv run cabinet check` checks formatting, lints with ruff and type-checks with mypy (strict, against stubs of Blender's API). It must pass before work is handed over. It doesn't need Blender.

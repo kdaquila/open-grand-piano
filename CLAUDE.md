@@ -3,7 +3,7 @@
 An open, cited, parametric model of a grand piano: a 2D section now, a 3D model later, with dimensions shared with the owner's FEM studies. The scripts are written by AI agents; the owner makes the decisions, reviews PRs and looks at the model in Blender.
 
 ## Read first
-- [The issues](https://github.com/kdaquila/open-grand-piano/issues): the work, each a step with a spec; `/plan-step` picks one up, `/wrap-up` finishes it, `/issue` sets its status and fields; `/coordinate-milestone` runs a milestone's issues in batch to open PRs
+- [The issues](https://github.com/kdaquila/open-grand-piano/issues): the work, each a step with a spec; `/plan-step` picks one up, `/wrap-up` finishes it, `/issue` sets its status, fields and place in its workstream ([.claude/rules/workstreams.md](.claude/rules/workstreams.md)); `/coordinate` runs a parent's sub-issues in batch to open PRs
 - [README.md](README.md): the purpose, how the repository is laid out, and how the model is built, opened and checked
 - [.claude/rules/model.md](.claude/rules/model.md): the model's ground rules, linking each system's topic rule; how to use the model is the `/model-guide` skill
 - [.claude/rules/cad.md](.claude/rules/cad.md): the CAD pipeline (`cad/` → `artifacts/`, local and git-ignored → Blender), parts as build123d solids; `uv run piano export` makes their files

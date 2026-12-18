@@ -822,7 +822,9 @@ def run_command(
     elif args.command == "snapshot":
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(snapshot(run, repo), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        out.write_text(
+            json.dumps(snapshot(run, repo), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+        )
         say(f"Wrote {out}.")
     else:
         raw = json.loads(Path(args.file).read_text(encoding="utf-8"))
