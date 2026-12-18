@@ -5,7 +5,6 @@ paths:
   - ".claude/skills/plan-step/**"
   - ".claude/skills/wrap-up/**"
   - "tests/test_issue_helper.py"
-  - "tests/test_issue_migrate.py"
   - "tests/issue_fake.py"
   - ".github/ISSUE_TEMPLATE/**"
 ---

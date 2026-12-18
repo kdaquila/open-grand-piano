@@ -1,5 +1,5 @@
-"""A fake GitHub for the issue helper's and the migration's tests: it answers their GraphQL queries
-from a table of issues and milestones, applies their mutations to that table, and records them."""
+"""A fake GitHub for the issue helper's tests: it answers its GraphQL queries from a table of issues,
+applies its mutations to that table, and records them."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -74,7 +74,6 @@ class Rec:
     fields: dict[str, str] = field(default_factory=dict)
     parent: int | None = None
     blocked_by: list[int] = field(default_factory=list)
-    milestone: int | None = None
 
     def __post_init__(self) -> None:
         self.title = self.title or f"Issue {self.number}"
@@ -91,7 +90,6 @@ def issue(
     target: str | None = None,
     parent: int | None = None,
     blocked_by: tuple[int, ...] = (),
-    milestone: int | None = None,
     title: str = "",
     body: str = "",
     kind: str = "Task",
@@ -117,18 +115,16 @@ def issue(
         fields,
         parent,
         list(blocked_by),
-        milestone,
     )
 
 
 class FakeGitHub:
-    """Answers the helper's queries from its issues and milestones, applies and records its mutations.
-    `fail_at`: the write (counted from 1, REST included) that fails, `fail_times` times running, with
+    """Answers the helper's queries from its issues, applies and records its mutations.
+    `fail_at`: the write (counted from 1) that fails, `fail_times` times running, with
     `fail_message` (a rate limit by default)."""
 
-    def __init__(self, issues: list[Rec], milestones: list[dict[str, Any]] | None = None) -> None:
+    def __init__(self, issues: list[Rec]) -> None:
         self.issues = {i.number: i for i in issues}
-        self.milestones = {m["number"]: {"state": "OPEN", "description": "", **m} for m in milestones or []}
         self.mutations: list[tuple[str, dict[str, Any]]] = []
         self.fail_at: int | None = None
         self.fail_times = 1
@@ -156,7 +152,6 @@ class FakeGitHub:
         subs = [r for r in self.issues.values() if r.parent == rec.number]
         parent = self.issues.get(rec.parent) if rec.parent else None
         blocking = [r.number for r in self.issues.values() if rec.number in r.blocked_by]
-        milestone = self.milestones.get(rec.milestone) if rec.milestone else None
         return {
             "id": f"I-{rec.number}",
             "number": rec.number,
@@ -187,7 +182,6 @@ class FakeGitHub:
                 ],
             },
             "issueFieldValues": self.values(rec),
-            "milestone": {"number": milestone["number"], "title": milestone["title"]} if milestone else None,
         }
 
     def by_id(self, node_id: str) -> Rec:
@@ -196,14 +190,6 @@ class FakeGitHub:
     def __call__(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         if "planningStatuses" in query:
             return REPO_DATA
-        if "milestones(" in query:
-            nodes = [
-                {"number": n, "title": m["title"], "description": m["description"]}
-                for n, m in sorted(self.milestones.items())
-                if m["state"] == "OPEN"
-            ]
-            page = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}
-            return {"repository": {"milestones": page}}
         if "issues(first" in query:
             nodes = [self.node(r) for r in self.issues.values() if r.state == "OPEN"]
             return {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}
@@ -264,15 +250,6 @@ class FakeGitHub:
         elif name == "updateIssue":
             rec.body = v["body"]
         return {name: {"issue": {"number": rec.number}}}
-
-    def send(self, method: str, path: str, fields: dict[str, Any]) -> None:
-        """The REST runner: an issue's milestone, or a milestone's state."""
-        self.count("rest", {"method": method, "path": path, **fields})
-        number = int(path.rsplit("/", 1)[1])
-        if "/issues/" in path:
-            self.issues[number].milestone = fields["milestone"]
-        else:
-            self.milestones[number].update({"state": "OPEN" if fields["state"] == "open" else "CLOSED"})
 
     def names(self) -> list[str]:
         """The writes made, by name, in order."""

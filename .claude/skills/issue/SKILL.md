@@ -41,5 +41,3 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 - An assignee or title change is plain `gh issue edit`.
 
 Its tests are `tests/test_issue_helper.py`, run by `uv run piano check`.
-
-**The one-off migration** from milestones (#315 plans it, #317 applies it and then deletes it): `migrate.py plan` writes `migration-plan.json` and prints it as Markdown; `describe <file>` reprints an edited plan; `snapshot --out <file>` saves the open issues and milestones; `apply <file> --dry-run` lists every write with a count per step, and `apply <file>` makes them, paced under GitHub's hourly limit (about two hours), skipping what's done, so a rerun after a failure finishes the job. Its tests are `tests/test_issue_migrate.py`.
