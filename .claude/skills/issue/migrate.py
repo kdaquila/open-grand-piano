@@ -595,11 +595,12 @@ def plan_writes(
                 Write(STEPS[4], f"#{n}: text blocker removed", call(run, SET_BODY, issues[n].issue.id, body=body))
             )
 
-    # 6. Each parent's stored status as derived (for those found; new ones were made with it).
-    for key in plan.parents:
+    # 6. Each parent's stored status as derived (for those found; new ones were made with it), from the
+    # plan's sub-issues: the live ones were read before step 2 attached the rest.
+    for key, p in plan.parents.items():
         if key in found:
             parent = found[key]
-            derived = derived_status(parent)
+            derived = derived_status(stand_in([issues[n].issue for n in p["subs"]], parent.status))
             if derived and derived != parent.status:
                 writes.append(
                     Write(STEPS[5], f"#{parent.number}: status {derived}", set_status_of(run, repo, key, derived))
@@ -618,15 +619,15 @@ def plan_writes(
     return writes
 
 
-def stand_in(subs: list[Issue]) -> Issue:
-    """A parent-to-be with these sub-issues, for its derived status."""
+def stand_in(subs: list[Issue], status: str | None = None) -> Issue:
+    """A parent with these sub-issues and this stored status, for its derived status."""
     return Issue(
         id="",
         number=0,
         title="",
         state="OPEN",
         url="",
-        status=None,
+        status=status,
         fields={},
         subs=tuple(Sub(s.number, s.is_open, s.status, False) for s in subs),
     )

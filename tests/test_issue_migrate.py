@@ -239,3 +239,17 @@ def test_apply_refuses_a_link_past_the_cap() -> None:
             w["nodes"] += list(range(500, 550))
     with pytest.raises(Failed, match="#312 would block more than 50 issues"):
         go(gh, plan, dry_run=True)
+
+
+def test_a_rerun_derives_a_parents_status_from_all_its_planned_sub_issues() -> None:
+    recs = without_unplaced(world())
+    next(r for r in recs if r.number == 124).status = "Backlog"  # #124 is attached first, #123 (Draft) next
+    gh, plan = setup(recs)
+    gh.fail_at, gh.fail_message = 8, "GitHub said: Something went wrong."  # after #124 is attached, before #123
+    with pytest.raises(Failed):
+        go(gh, plan)
+    supports = next(r for r in gh.issues.values() if r.type == "Epic" and "supports" in r.title)
+    assert [r.number for r in gh.issues.values() if r.parent == supports.number] == [124]
+    go(gh, plan)
+    assert supports.status == "Draft"  # derived from #123 and #124, not from #124 alone
+    assert go(gh, plan, dry_run=True)[0] == 0
