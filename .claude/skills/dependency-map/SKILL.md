@@ -42,9 +42,11 @@ The page is the owner's private artifact titled exactly **"Workstreams and depen
 
 ## Read the page
 
-- **Lanes:** one row per workstream, its nodes left to right by column, coloured by status; links in the chain as arrows, links across workstreams in the accent colour. A parent is a stacked card marked Epic with its open/total sub-issues; click it to show its sub-issues (closed ones only with "show closed"). Closed nodes are faded.
-- **Highlights:** the ready set, the critical path, stalled Drafts and what they hold up; cycles always in red.
-- **Filters:** Workstream, status and Component, and a search by number or title; remembered in the viewer's browser only.
-- **Panel:** each analysis as the text report's lines, each linking to its node; a selected node's fields, blockers and what it blocks, with its GitHub link; when the snapshot was taken.
+- **Lanes:** one row per workstream, its name pinned at the left (with its open and done counts); its closed nodes as faded chips first, then its cards left to right in dependency order, one column per card (its depth in the graph), with no step axis. Arrows run from what must finish first to what waits; links across workstreams are darker.
+- **Cards:** a lone node shows its number, title and status. A parent (Epic) is a stacked card with a row of squares, one per sub-issue, drawn in its state, and its open/total count; "Show sub-issues" opens it into a tree (closed ones only with "Show closed"), "Expand all" opens every one. A thick arrow from a card's header means the whole card; a thin one from a row just that sub-issue; a tick on a card's edge means the arrow goes to a sub-issue inside it, still closed.
+- **States:** waiting (plain), ready (solid accent border), in progress (dashed accent), Draft (dotted, muted), done (filled with ink); cycles are outlined in red.
+- **Click a card** to trace it: what it waits on in the accent, what waits on it in ink, the rest faded; the panel shows its fields, blockers, what it blocks, its sub-issues, "Why can't this start?" (the unfinished issues upstream and which of them can be worked now) and its GitHub link. **Click a lane's name** for its handoffs: "Can't start until" and "Waiting on us". Escape clears both.
+- **Highlight:** Ready, Longest chain or Stalled Drafts (and what they hold up). **Filters:** Workstream, status and Component, and a search by number or title. Hover an arrow for who waits on whom; hover a card or row to light its arrows.
+- **Panel:** with nothing selected, the ready-now and in-flight issues, then each section of the text report, its issue numbers as chips that jump to the card; it collapses to its title. The header gives the counts and when the snapshot was taken. The view (filters, highlight, opened cards, selection) is remembered in the viewer's browser only.
 
 Its code: `.claude/skills/issue/deps.py` (fetch, analyses, report, page writer) and `deps_page.html` (the page's template, plain HTML, CSS and JavaScript). Its tests are `tests/test_deps.py`, run by `uv run piano check`; the gate never reaches GitHub.
