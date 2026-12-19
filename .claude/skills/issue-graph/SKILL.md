@@ -33,6 +33,7 @@ To refresh, fetch again (step 2) and reload the page.
 - **Links:** an arrow is a blocked-by link, drawn between what's visible: a link to a sub-issue inside a closed box is drawn to the box, and several links between the same two cards merge into one with a count. A **dashed** arrow crosses parents (its two issues sit under different parents). Hover an arrow for who blocks whom.
 - **Click a card** to trace it: what it waits on outlined in the accent, what waits on it in ink, the rest faded; waits it inherits through its parents count. The panel then shows its fields, "Under: #W › #E", blockers, what it blocks, the waits it inherits, its sub-issues and its GitHub link. Escape clears it.
 - **Search** by number or title; picking a match opens its boxes and selects it. **Highlight** lights Ready, the Longest chain, or the Drafts holding work up. **Done** shows closed issues too.
+- **Filters**, in the row under the bar, come from the input itself: Under (a parent's subtree), Type, Status (grouped open, active, closed), each single- and multi-select field (Priority, Component, …), labels and assignees. Picks are or-ed within a filter and and-ed across them; what they don't keep is hidden, a parent holding a match stays (quieter), and a closed box says "n match". They're remembered per repository; Clear filters or Reset View drops them.
 - **The panel**, with nothing selected, lists what's ready, in flight, the longest chain, the Drafts holding work up, cycles and the checks, each issue a chip that jumps to it. It floats at the right on a wide window and sits below the graph under 900px.
 - **The header** says when the snapshot was taken, warning past a day; Open file…, Paste… or a file dropped on the page loads another input. Producing an input from another tracker: [producing-input.md](../../../issue-graph/docs/producing-input.md).
 
@@ -46,15 +47,15 @@ To refresh, fetch again (step 2) and reload the page.
 
 Follow [applying-changesets.md](../../../issue-graph/docs/applying-changesets.md): validate it, fetch each touched issue and flag what changed since, show the plan and diffs, and **write nothing before the owner's go-ahead**; then apply in its order, stop at the first failure, and refetch. In this repository, carry each op out with the [issue helper](../issue/SKILL.md), whose guards keep the three levels and GitHub's caps ([workstreams.md](../../rules/workstreams.md)), rather than raw mutations:
 
-| Op                       | Command, from the repository's root (`issue.py` is `uv run python .claude/skills/issue/issue.py`) |
-| ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `create`                 | `issue.py create --title T --body-file F --status Draft` (the item's spec is still to be written)  |
-| `setTitle`               | `gh issue edit <n> --title T`                                                                     |
-| `setBody`                | `gh issue edit <n> --body-file F`                                                                 |
-| `setParent` to a parent  | `issue.py sub <parent> --add <n> --move`                                                          |
-| `setParent` to null      | `issue.py sub <old parent> --remove <n>`                                                          |
-| `addBlocker`             | `issue.py block <n> --by <blocker>`                                                               |
-| `removeBlocker`          | `issue.py unblock <n> --by <blocker>`                                                             |
+| Op                      | Command, from the repository's root (`issue.py` is `uv run python .claude/skills/issue/issue.py`) |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `create`                | `issue.py create --title T --body-file F --status Draft` (the item's spec is still to be written) |
+| `setTitle`              | `gh issue edit <n> --title T`                                                                     |
+| `setBody`               | `gh issue edit <n> --body-file F`                                                                 |
+| `setParent` to a parent | `issue.py sub <parent> --add <n> --move`                                                          |
+| `setParent` to null     | `issue.py sub <old parent> --remove <n>`                                                          |
+| `addBlocker`            | `issue.py block <n> --by <blocker>`                                                               |
+| `removeBlocker`         | `issue.py unblock <n> --by <blocker>`                                                             |
 
 A `new:n` names the issue its `create` made. After the last op, `issue.py sync` (the parents' statuses follow their sub-issues), then fetch again.
 
