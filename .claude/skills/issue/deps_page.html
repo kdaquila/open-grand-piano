@@ -33,8 +33,28 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;le
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip:focus-visible,.card:focus-visible,.sub:focus-visible,.lname:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #q{border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:6px 10px;min-height:36px;width:220px;font-size:16px}
-details.more{font-size:13px}
-details.more summary{cursor:pointer;color:var(--mut);min-height:32px;display:flex;align-items:center}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px;width:100%}
+.cb{position:relative;flex:1 1 220px;max-width:420px}
+.cbf{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;min-height:44px;padding:5px 8px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;cursor:text}
+.cbf:focus-within{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--acc)}
+.cbf>label{font-size:13px;color:var(--mut);margin-right:2px;cursor:text}
+.picks{display:contents}
+.pick{display:inline-flex;align-items:center;gap:2px;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 0 0 10px;font-size:13px;min-height:32px;max-width:100%}
+.pick>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick button{border:0;background:none;color:inherit;border-radius:999px;min-width:32px;min-height:32px;cursor:pointer;font-size:16px;line-height:1}
+.pick button:hover{background:color-mix(in srgb,var(--bg) 22%,transparent)}
+.pick button:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.cbf input{flex:1 1 72px;min-width:72px;border:0;background:none;outline:none;font-size:16px;min-height:32px;padding:0 2px}
+.cbf input::placeholder{color:var(--mut)}
+.cbl{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:min(320px,60vh);overflow:auto;background:var(--panel);border:1px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .25)}
+.cbl[hidden]{display:none}
+.cbl li{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:6px;cursor:pointer;font-size:15px}
+.cbl li::before{content:"";flex:none;width:16px;height:16px;border:1px solid var(--mut);border-radius:4px}
+.cbl li[aria-selected=true]::before{content:"✓";display:grid;place-items:center;font-size:12px;background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cbl li.act{background:color-mix(in srgb,var(--acc) 16%,var(--panel));outline:2px solid var(--acc);outline-offset:-2px}
+.cbl li small{margin-left:auto;color:var(--mut);font-size:13px}
+.cbl li.none{cursor:default;color:var(--mut)}
+.cbl li.none::before{display:none}
 #board{overflow:auto;max-height:calc(100vh - 210px);min-height:320px;position:relative;border-bottom:1px solid var(--rule)}
 #inner{position:relative;width:max-content;min-width:100%;padding-bottom:24px}
 .lane{display:grid;grid-template-columns:var(--lw) auto;border-bottom:1px solid var(--rule)}
@@ -132,14 +152,13 @@ dl.f dt{color:var(--mut)}dl.f dd{margin:0}
   <ul class="stats" id="stats"></ul>
 </header>
 <div class="bar">
-  <input id="q" type="search" placeholder="Find by number or title" aria-label="Find by number or title">
-  <div class="grp" id="hl"><span>Highlight</span></div>
-  <div class="grp"><button class="chip" id="all" aria-pressed="false">Expand all</button><button class="chip" id="closed" aria-pressed="false">Show closed</button><button class="chip" id="clear">Clear</button></div>
-  <details class="more"><summary>Filters</summary>
-    <div class="grp" id="fws"><span>Workstream</span></div>
-    <div class="grp" id="fst"><span>Status</span></div>
-    <div class="grp" id="fco"><span>Component</span></div>
-  </details>
+  <div class="grp"><input id="q" type="search" placeholder="Find by number or title" aria-label="Find by number or title"><button class="chip" id="all" aria-pressed="false">Expand all</button><button class="chip" id="reset">Reset View</button></div>
+  <div class="filters" role="group" aria-label="View">
+    <div class="cb" id="fhl"></div>
+    <div class="cb" id="fws"></div>
+    <div class="cb" id="fst"></div>
+    <div class="cb" id="fco"></div>
+  </div>
 </div>
 <div class="key"><span><i></i>Waiting</span><span><i style="border:2px solid var(--acc)"></i>Ready</span><span><i style="border:2px dashed var(--acc)"></i>In progress</span><span><i style="border:2px dotted var(--mut)"></i>Draft</span><span><i style="background:var(--ink);opacity:.55"></i>Done</span><span>Thick arrow: waits on the whole card. Thin: on that one issue. A tick on a card's edge: the arrow goes to an issue inside it.</span></div>
 <div id="board"><div id="inner"><svg id="wires"></svg></div></div>
@@ -160,14 +179,16 @@ for (const [u, v] of D.edges) { push(succ, u, v); push(pred, v, u); }
 const laneOf = new Map();
 for (const l of D.lanes) { for (const [n] of l.nodes) laneOf.set(n, l.name); for (const n of l.closed) laneOf.set(n, l.name); }
 const cycleSet = new Set(D.cycles.flat());
-const statuses = [...new Set(D.issues.filter(i => i.open).map(i => i.status || 'no status'))].sort();
 const comps = [...new Set(D.issues.flatMap(i => i.components))].sort();
 
-const fresh = {ws: [], st: [], co: [], q: '', hl: 'none', all: false, closed: false, open: [], sel: null, focus: null, min: false};
+const fresh = {ws: [], st: [], co: [], q: '', hl: 'none', all: false, open: [], sel: null, focus: null, min: false};
 let V = Object.assign({}, fresh);
 let stored = null;
 try { stored = localStorage.getItem(KEY); } catch (e) {}
 if (stored) { try { Object.assign(V, JSON.parse(stored)); } catch (e) {} } else if (innerWidth <= 900) V.min = true;
+delete V.closed; // "Show closed" is gone: the Status field shows closed issues by their status
+// A closed issue shows where an open one would (a tree's row, the panel's sub-issues) when its status is picked, or while it's selected.
+const shownClosed = i => i.open || V.st.includes(i.status || 'no status') || V.sel === i.number;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(V)); } catch (e) {} };
 
 function reach(start, map) {
@@ -183,27 +204,91 @@ const leaves = D.issues.filter(i => i.open && !i.subs.some(s => I.get(s)?.open))
 for (const [v, t] of [[leaves.length, 'open issues to build'], [D.lanes.length, 'workstreams'], [D.cross.length, 'handoffs between them'], [D.criticalLength, 'issues on the longest chain'], [D.ready.length, 'ready now']]) {
   const li = el('li'); li.append(el('b', '', v), el('span', '', t)); $('stats').append(li);
 }
-function chipGroup(box, items, key, label) {
-  for (const it of items) {
-    const b = el('button', 'chip', label ? label(it) : it);
-    b.setAttribute('aria-pressed', String(V[key].includes(it)));
-    b.onclick = () => { V[key] = V[key].includes(it) ? V[key].filter(x => x !== it) : [...V[key], it]; b.setAttribute('aria-pressed', String(V[key].includes(it))); update(true); };
-    box.append(b);
+// A view control: an autocomplete field (the ARIA combobox pattern), its picks as removable chips. `get` and `set`
+// read and write the picks as a list (one at most when `single`: picking replaces); `name` and `count` label an option.
+// Returns a function that redraws the field from V, which paint() calls.
+function combo(box, label, {items, get, set, single = false, name = it => it, count, none = 'Any'}) {
+  const id = box.id, input = el('input'), list = el('ul', 'cbl'), picks = el('span', 'picks'), field = el('div', 'cbf');
+  const lab = el('label', '', label); lab.htmlFor = id + '-in';
+  input.id = id + '-in'; input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false;
+  input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false'); input.setAttribute('aria-controls', id + '-list');
+  list.id = id + '-list'; list.hidden = true; list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-multiselectable', String(!single)); list.setAttribute('aria-label', label);
+  field.append(lab, picks, input); box.append(field, list);
+  let shown = [], act = -1;
+  const toggle = it => { const now = get(); set(now.includes(it) ? now.filter(x => x !== it) : single ? [it] : [...now, it]); };
+  const pick = it => { input.value = ''; act = items.indexOf(it); toggle(it); if (single) close(); }; // the list then shows every option, the pick still active
+  function move(k) { // k < 0: no active option
+    act = k < 0 || !shown.length ? -1 : Math.min(k, shown.length - 1);
+    list.querySelectorAll('li').forEach((li, j) => li.classList.toggle('act', j === act));
+    if (act < 0) input.removeAttribute('aria-activedescendant');
+    else { input.setAttribute('aria-activedescendant', id + '-o' + act); list.children[act].scrollIntoView({block: 'nearest'}); }
   }
+  function fill() { // the options matching what's typed
+    const q = input.value.trim().toLowerCase();
+    shown = items.filter(it => name(it).toLowerCase().includes(q));
+    list.replaceChildren();
+    const now = get();
+    shown.forEach((it, j) => {
+      const li = el('li', '', name(it)), c = count(it); li.id = id + '-o' + j; li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(now.includes(it)));
+      li.append(el('small', '', c)); li.setAttribute('aria-label', name(it) + ', ' + c);
+      li.onclick = () => pick(it);
+      list.append(li);
+    });
+    if (!shown.length) { const li = el('li', 'none', 'No matches'); li.setAttribute('role', 'option'); li.setAttribute('aria-disabled', 'true'); list.append(li); }
+    move(q ? Math.max(act, 0) : act); // typing makes the first match active, so Enter picks it
+  }
+  list.onmousedown = e => e.preventDefault(); // keep the focus in the field
+  const open = () => { if (list.hidden) { list.hidden = false; input.setAttribute('aria-expanded', 'true'); act = -1; } fill(); };
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); act = -1; };
+  field.onclick = e => { if (e.target.closest('.pick')) return; input.focus(); open(); };
+  input.oninput = () => { act = 0; open(); };
+  input.onblur = () => { input.value = ''; close(); }; // the typed text only narrows the list
+  input.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = shown.length, down = e.key === 'ArrowDown';
+      if (list.hidden) { open(); move(down ? 0 : shown.length - 1); } else move(act < 0 ? (down ? 0 : n - 1) : (act + (down ? 1 : -1) + n) % n);
+    } else if (e.key === 'Enter') {
+      if (!list.hidden && act >= 0 && shown[act] != null) { e.preventDefault(); pick(shown[act]); }
+    } else if (e.key === 'Escape') {
+      if (!list.hidden || input.value) { e.stopPropagation(); e.preventDefault(); if (list.hidden) input.value = ''; close(); } // else it clears the board's selection
+    } else if (e.key === 'Backspace' && !input.value && get().length) {
+      e.preventDefault(); toggle(get()[get().length - 1]);
+    }
+  };
+  return function sync() {
+    picks.replaceChildren();
+    for (const it of get()) {
+      const p = el('span', 'pick'), x = el('button', '', '×');
+      x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + label + ' ' + name(it));
+      x.onclick = () => { input.focus(); toggle(it); };
+      p.append(el('span', '', name(it)), x); picks.append(p);
+    }
+    input.placeholder = get().length ? '' : none;
+    if (!list.hidden) fill();
+  };
 }
-chipGroup($('fws'), D.lanes.map(l => l.name), 'ws');
-chipGroup($('fst'), statuses, 'st');
-chipGroup($('fco'), comps, 'co');
-for (const [k, t] of [['none', 'Nothing'], ['ready', 'Ready'], ['critical', 'Longest chain'], ['stalled', 'Stalled Drafts']]) {
-  const b = el('button', 'chip', t); b.dataset.hl = k;
-  b.onclick = () => { V.hl = k; V.sel = null; V.focus = null; update(false); };
-  $('hl').append(b);
-}
+const HL = {ready: 'Ready', critical: 'Longest chain', stalled: 'Stalled Drafts'};
+const counted = f => it => D.issues.filter(i => f(i, it)).length;
+const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+const HL_COUNT = {ready: many(D.ready.length, 'issue', 'issues'), critical: many(D.criticalLength, 'issue', 'issues'), stalled: many(D.stalled.length, 'Draft', 'Drafts')}; // as the header and the panel count them
+const filter = key => ({get: () => V[key], set: v => { V[key] = v; update(true); }});
+const combos = [
+  combo($('fhl'), 'Highlight', {items: Object.keys(HL), single: true, none: 'Nothing', name: k => HL[k], count: k => HL_COUNT[k],
+    get: () => V.hl in HL ? [V.hl] : [], set: v => { V.hl = v[0] || 'none'; V.sel = null; V.focus = null; update(false); }}),
+  combo($('fws'), 'Workstream', {items: D.lanes.map(l => l.name), ...filter('ws'),
+    count: it => counted((i, w) => i.open && laneOf.get(i.parent ?? i.number) === w)(it) + ' open'}),
+  combo($('fst'), 'Status', {items: D.statuses, ...filter('st'), count: it => many(counted((i, s) => (i.status || 'no status') === s)(it), 'issue', 'issues')}),
+  combo($('fco'), 'Component', {items: comps, ...filter('co'), count: it => counted((i, c) => i.open && i.components.includes(c))(it) + ' open'}),
+];
 $('q').value = V.q;
 $('q').oninput = () => { V.q = $('q').value; update(false); };
 $('all').onclick = () => { V.all = !V.all; update(true); };
-$('closed').onclick = () => { V.closed = !V.closed; update(true); };
-$('clear').onclick = () => { const keep = V.min; V = Object.assign({}, fresh, {min: keep}); $('q').value = ''; document.querySelectorAll('.chip[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', 'false')); update(true); };
+$('reset').onclick = () => { const keep = V.min; V = Object.assign({}, fresh, {min: keep}); $('q').value = ''; update(true); };
 $('pmin').onclick = () => { // opened below 900px wide, the panel docks below the board: bring it into view
   V.min = !V.min; update(false);
   if (!V.min && matchMedia('(max-width: 900px)').matches) $('panel').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
@@ -234,7 +319,7 @@ function card(n) {
   if (expanded) {
     const t = el('div', 'tree');
     for (const k of kids) {
-      if (!k.open && !V.closed) continue;
+      if (!shownClosed(k)) continue;
       const r = el('div', 'sub s-' + k.state); r.dataset.n = k.number; r.tabIndex = 0; r.setAttribute('role', 'button');
       r.append(el('i', 'mk s-' + k.state), el('b', '', '#' + k.number), el('span', '', k.title));
       r.title = '#' + k.number + ' ' + k.title + ' (' + (k.status || STATE[k.state]) + ')';
@@ -397,9 +482,8 @@ function paint() {
     if (w.pairs.some(([b, n]) => cycleSet.has(b) && cycleSet.has(n))) c = 'r';
     for (const e of [w.p, w.head]) e.setAttribute('class', w.base + (c ? ' ' + c : ''));
   }
-  for (const b of document.querySelectorAll('#hl .chip')) b.setAttribute('aria-pressed', String(V.hl === b.dataset.hl && V.sel == null && !V.focus));
   $('all').setAttribute('aria-pressed', String(V.all));
-  $('closed').setAttribute('aria-pressed', String(V.closed));
+  for (const sync of combos) sync();
   for (const b of document.querySelectorAll('.lname')) b.setAttribute('aria-pressed', String(b.parentNode.dataset.ws === V.focus));
   panel();
   save();
@@ -453,7 +537,7 @@ function panel() {
     if (inherited.length) section(pb, 'Waits through its parent', chips(inherited.map(w => w.by)));
     const blocks = i.blocks.filter(n => I.get(n)?.open);
     if (blocks.length) section(pb, 'Blocks', chips(blocks));
-    if (i.subs.length) section(pb, 'Sub-issues', chips(i.subs.filter(s => V.closed || I.get(s)?.open)));
+    if (i.subs.length) section(pb, 'Sub-issues', chips(i.subs.filter(s => I.has(s) && shownClosed(I.get(s)))));
     if (i.state === 'waiting' || i.state === 'draft') {
       const up = [...reach(i.number, pred)].map(n => I.get(n)).filter(u => u && u.open && !u.subs.some(s => I.get(s)?.open));
       const start = up.filter(u => u.state === 'ready' || u.state === 'inprogress').map(u => u.number).sort((a, b) => a - b);
@@ -488,7 +572,6 @@ function go(n) {
   if (!i) return;
   V.sel = n; V.focus = null;
   if (i.parent != null && !nodes.has(n) && I.get(i.parent)?.subs.length && !V.open.includes(i.parent)) { V.open = [...V.open, i.parent]; }
-  if (!i.open && i.parent != null) V.closed = true;
   update(true);
   const e = nodes.get(n) || nodes.get(i.parent);
   if (e) e.scrollIntoView({block: 'center', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
@@ -515,7 +598,7 @@ function update(rebuild) {
 }
 const ro = new ResizeObserver(() => draw());
 window.claude?.hot?.snapshot?.(() => V);
-const start = data => { if (data && typeof data === 'object' && 'hl' in data) Object.assign(V, data); $('q').value = V.q; build(); draw(); ro.observe($('inner')); };
+const start = data => { if (data && typeof data === 'object' && 'hl' in data) { Object.assign(V, data); delete V.closed; } $('q').value = V.q; build(); draw(); ro.observe($('inner')); };
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(null);
 document.fonts?.ready.then(() => draw());
 addEventListener('claude:export', e => e.detail.setRows('#board', D.issues.filter(i => i.open).map(i => ({
