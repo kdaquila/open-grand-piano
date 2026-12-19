@@ -118,7 +118,7 @@ dl.f dt{color:var(--mut)}dl.f dd{margin:0}
 .note{font-size:13px;color:var(--mut);margin:4px 0}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);padding:8px max(2vw,16px)}
 .key i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--rule);background:var(--panel)}
-@media(max-width:900px){#panel{position:static;width:auto;max-height:none;margin:12px max(2vw,8px) 16px}}
+@media(max-width:900px){#panel:not(.min){position:static;width:auto;max-height:none;margin:12px max(2vw,8px) 16px}}
 @media(max-width:700px){:root{--lw:96px;--cw:200px}.lname{font-size:13px;padding:10px 8px}#board{max-height:none}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 </style>
@@ -167,7 +167,7 @@ const fresh = {ws: [], st: [], co: [], q: '', hl: 'none', all: false, closed: fa
 let V = Object.assign({}, fresh);
 let stored = null;
 try { stored = localStorage.getItem(KEY); } catch (e) {}
-if (stored) { try { Object.assign(V, JSON.parse(stored)); } catch (e) {} } else if (innerWidth < 700) V.min = true;
+if (stored) { try { Object.assign(V, JSON.parse(stored)); } catch (e) {} } else if (innerWidth <= 900) V.min = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(V)); } catch (e) {} };
 
 function reach(start, map) {
@@ -204,7 +204,10 @@ $('q').oninput = () => { V.q = $('q').value; update(false); };
 $('all').onclick = () => { V.all = !V.all; update(true); };
 $('closed').onclick = () => { V.closed = !V.closed; update(true); };
 $('clear').onclick = () => { const keep = V.min; V = Object.assign({}, fresh, {min: keep}); $('q').value = ''; document.querySelectorAll('.chip[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', 'false')); update(true); };
-$('pmin').onclick = () => { V.min = !V.min; update(false); };
+$('pmin').onclick = () => { // opened below 900px wide, the panel docks below the board: bring it into view
+  V.min = !V.min; update(false);
+  if (!V.min && matchMedia('(max-width: 900px)').matches) $('panel').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+};
 
 // --- the board --------------------------------------------------------------------------------
 const nodes = new Map(); // issue number -> its element on the board (card, sub-issue row or done chip)
