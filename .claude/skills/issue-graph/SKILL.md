@@ -1,7 +1,7 @@
 ---
 name: issue-graph
 description: Open the Issue Graph, the issues' dependency graph as a local web app (issue-graph/), and carry out a changeset exported from it. Fetches this repository's issues read-only with the user's gh, serves the app on localhost and gives the link. Also answers in text from the same fetch. Use when asked to "open the issue graph", "show the issues as a graph", "show the workstreams" or "the roadmap", refresh it, "apply this changeset", or "what's the dependency order", "what can be built now", "what's the critical path", "what is a Draft holding up".
-argument-hint: [open | apply <changeset>]
+argument-hint: "[open | apply <changeset>]"
 ---
 
 # The Issue Graph
