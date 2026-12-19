@@ -1,6 +1,7 @@
 // The graph: the view laid out by ELK, drawn by React Flow. Cards and boxes are React Flow nodes
 // (a box's children carry its `parentId`); links are drawn along ELK's routes. Laying out runs in
 // the engine (a Web Worker on the page); the last picture stays up until the next one is ready.
+import Alert from "@mui/material/Alert";
 import {
     Background,
     Controls,
@@ -161,9 +162,15 @@ function GraphInner({ engine }: { engine: LayoutEngine }) {
                 </p>
             ) : null}
             {notice !== null ? (
-                <p className="graph-status bad notice" role="alert">
+                <Alert
+                    severity="error"
+                    variant="filled"
+                    className="notice"
+                    closeText="Dismiss"
+                    onClose={() => setNotice(null)}
+                >
                     {notice}
-                </p>
+                </Alert>
             ) : null}
             {error !== null ? (
                 <p className="graph-status bad" role="alert">
