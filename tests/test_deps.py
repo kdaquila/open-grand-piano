@@ -4,13 +4,14 @@ issue helper's fake GitHub (tests/issue_fake.py), across two pages."""
 import datetime
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 from issue_fake import FakeGitHub, issue
 
-from deps import PLACEHOLDER, TEMPLATE, Snapshot, analyse, fetch, page, page_data, report, run_command
+from deps import PLACEHOLDER, TEMPLATE, Snapshot, analyse, fetch, main, page, page_data, report, run_command
 from issue import Failed, flags, to_issue
 
 NOW = datetime.datetime(2026, 12, 18, 9, 30, tzinfo=datetime.UTC)
@@ -217,6 +218,50 @@ def test_save_then_from_round_trips(tmp_path: Path) -> None:
     assert run_command(["--from", str(saved), "--only", "cycles"], offline, ("", ""), NOW).startswith("Cycles:")
 
 
+def bad_snapshots(tmp_path: Path) -> dict[str, Path]:
+    """One file per way a --from file can be wrong."""
+    files = {
+        "missing": tmp_path / "missing.json",
+        "not JSON": tmp_path / "not.json",
+        "not a snapshot": tmp_path / "keys.json",
+        "a bad issue": tmp_path / "issue.json",
+    }
+    files["not JSON"].write_text("{", encoding="utf-8")
+    files["not a snapshot"].write_text('{"taken": "x", "issues": []}', encoding="utf-8")
+    good = json.loads(snapshot().to_json())
+    good["issues"][0] = {"number": 10}
+    files["a bad issue"].write_text(json.dumps(good), encoding="utf-8")
+    return files
+
+
+@pytest.mark.parametrize(
+    ("case", "message"),
+    [
+        ("missing", r"Can't read the snapshot .*missing\.json: "),
+        ("not JSON", r"not\.json isn't JSON \(Expecting property name enclosed in double quotes, line 1 column 2\)"),
+        ("not a snapshot", r"keys\.json isn't a snapshot: no 'repo', 'workstreams'\."),
+        ("a bad issue", r"issue\.json isn't a snapshot: issue 10 can't be read \(KeyError: "),
+    ],
+)
+def test_a_bad_from_file_fails_saying_why(tmp_path: Path, case: str, message: str) -> None:
+    path = bad_snapshots(tmp_path)[case]
+    with pytest.raises(Failed, match=message):
+        run_command(["--from", str(path)], fixture(), ("", ""), NOW)
+
+
+def test_a_bad_from_file_prints_one_line_and_exits_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for path in bad_snapshots(tmp_path).values():
+        monkeypatch.setattr(sys, "argv", ["deps.py", "--from", str(path)])
+        with pytest.raises(SystemExit) as stop:
+            main()
+        assert stop.value.code == 1
+        out, err = capsys.readouterr()
+        assert out == ""
+        assert err.startswith("deps.py: ") and err.count("\n") == 1, err
+
+
 def test_report_has_every_section_and_says_none_when_empty() -> None:
     text = report(analyse(snapshot(FakeGitHub([issue(1, "Backlog", workstream="Repo")]))))
     headings = [b.splitlines()[0] for b in text.split("\n\n")]
@@ -253,6 +298,25 @@ def test_page_carries_the_same_analyses_as_the_report(tmp_path: Path) -> None:
     shown = {i["number"] for i in data["issues"]}
     assert {14, 16} <= shown  # the closed sub-issue and the closed node, to draw faded or hide
     assert data["lanes"][0] == {"name": "CAD parts", "nodes": [[10, 0], [11, 1], [15, 2]], "closed": [16]}
+
+
+def test_page_counts_each_section_in_what_it_lists() -> None:
+    """The panel's headings count issues, links, cycles or checks, never the report's lines (the Lanes
+    section has a line per workstream as well as per issue)."""
+    s = snapshot()
+    assert page_data(s, analyse(s))["counts"] == {
+        "lanes": "3 workstreams, 10 open, 1 done",
+        "cross": "1 link",
+        "cycles": "1 cycle",
+        "ready": "3 ready, 1 in flight",
+        "critical": "4 issues",
+        "stalled": "1 Draft",
+        "checks": "10 checks",
+    }
+    empty = FakeGitHub([issue(1, "Done", workstream="Repo")])
+    e = snapshot(empty)
+    assert page_data(e, analyse(e))["counts"]["ready"] == "0 ready"
+    assert page_data(e, analyse(e))["counts"]["checks"] == "0 checks"
 
 
 def test_page_escapes_markup_in_a_title() -> None:
