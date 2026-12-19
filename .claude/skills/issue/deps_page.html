@@ -104,7 +104,7 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;le
 .s-inprogress{--sb:var(--prog-bg);--sf:var(--prog-fg)}
 .s-draft{--sb:var(--draft-bg);--sf:var(--draft-fg)}
 .s-done{--sb:var(--done-bg);--sf:var(--done-fg)}
-.card.s-done,.sub.s-done{opacity:.6}
+.card.s-done:not(.dim),.sub.s-done:not(.dim){opacity:.6}
 .card.s-draft .ti,.sub.s-draft span{color:var(--mut)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dim{opacity:.22}
