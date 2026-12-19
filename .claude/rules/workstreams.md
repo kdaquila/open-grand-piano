@@ -6,7 +6,6 @@ paths:
   - ".claude/skills/wrap-up/**"
   - ".claude/skills/issue-graph/**"
   - "tests/test_issue_helper.py"
-  - "tests/test_issue_graph.py"
   - "tests/issue_fake.py"
   - ".github/ISSUE_TEMPLATE/**"
 ---
@@ -31,7 +30,7 @@ The issues are organised in **three levels of sub-issues, ordered by blocked-by 
 - **`issue.py tree`** prints the open issues as an outline (workstreams, their epics, their issues), siblings in link order, ties in the order to take them, and flags what breaks these conventions: an issue past level 3, an open issue under a closed parent, a link between an issue and its own ancestor or descendant, a cycle. Keep it clean. `list --under <n>` lists everything beneath an issue; `show` says where an issue sits ("Under: #W > #E").
 - **A batch run reports into its parent's body**, between `<!-- batch-run -->` markers (`issue.py report <parent>`).
 - **The issue types are account-wide:** they're defined on the owner's GitHub account (Settings → Planning) and apply to all their repositories. The `gh` token can't read or change them there (only through the repository), so the owner edits them by hand.
-- **Until the migration (#364)** the live issues are still one level, grouped by the old Workstream field: each of today's nodes reads as a level-1 issue, which the helper accepts as it is. The helper no longer reads or sets the field (`show` prints it as any other field); the Issue Graph's lanes page (`issue_graph.py`) still groups by it, with its own lane checks, until the switch-over (#363) retires it.
+- **Until the migration (#364)** the live issues are still one level, grouped by the old Workstream field: each of today's nodes reads as a level-1 issue, which the helper accepts as it is. The helper no longer reads or sets the field (`show` prints it as any other field), and neither does the Issue Graph.
 
 ## Why and sources
 - **Three levels in place of the Workstream field** (the owner, 2026-12-19, #354): a workstream as an issue carries its own goal, status and links, and groups natively, where a field had to be copied onto each node and could drift; three levels hold today's shape (a goal, a themed group, an issue) with room for one more grouping. Blocked-by anywhere bar an issue's own line of descent, crossing links allowed, and workstreams closing as derived parents are #354's settled answers 9 and 10; the chain rule (one predecessor and successor per node in a workstream) is retired with it.

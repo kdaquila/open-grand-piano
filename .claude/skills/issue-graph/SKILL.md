@@ -1,7 +1,7 @@
 ---
 name: issue-graph
-description: Open the Issue Graph, the issues' dependency graph as a local web app (issue-graph/), and carry out a changeset exported from it. Fetches this repository's issues read-only with the user's gh, serves the app on localhost and gives the link. Use when asked to "open the issue graph", "show the issues as a graph", refresh it, or "apply this changeset". Until the switch-over (#363), also answers "what's the dependency order", "what can be built now", "what's blocking X", "what's the critical path", "what is a Draft holding up", "show the workstreams" or "the roadmap", and publishes the old lanes page, through lanes-page.md.
-argument-hint: [open | apply <changeset>]
+description: Open the Issue Graph, the issues' dependency graph as a local web app (issue-graph/), and carry out a changeset exported from it. Fetches this repository's issues read-only with the user's gh, serves the app on localhost and gives the link. Also answers in text from the same fetch. Use when asked to "open the issue graph", "show the issues as a graph", "show the workstreams" or "the roadmap", refresh it, "apply this changeset", or "what's the dependency order", "what can be built now", "what's the critical path", "what is a Draft holding up".
+argument-hint: "[open | apply <changeset>]"
 ---
 
 # The Issue Graph
@@ -59,6 +59,11 @@ Follow [applying-changesets.md](../../../issue-graph/docs/applying-changesets.md
 
 A `new:n` names the issue its `create` made. After the last op, `issue.py sync` (the parents' statuses follow their sub-issues), then fetch again.
 
-## Until the switch-over (#363)
+## Answer a question in text
 
-The lanes page and the text report (`issue_graph.py`) still answer the questions about order, readiness, the critical path and stalled Drafts, and publish the claude.ai "Issue Graph" artifact: [lanes-page.md](lanes-page.md). #363 retires them, and this section with them.
+Fetch (steps 1 to 3 of *Open the graph*), then, from `issue-graph/`:
+```
+npm run --silent issue-graph -- report .data/input.json                 # every section
+npm run --silent issue-graph -- report --only ready .data/input.json    # one: states, ready, critical, stalled, cycles, checks
+```
+Each section is `#n [Status] title` lines under its heading, `(under #W › #E)` saying where an issue sits, so quote them: what's ready and in flight (by Priority), the critical path, the Drafts holding work up (most first), cycles and the checks. What each means: [analysis.md](../../../issue-graph/.claude/rules/analysis.md). "What's blocking #n" is `issue.py show <n>`.
