@@ -1,18 +1,18 @@
 ---
-name: dependency-map
-description: Analyse the issues' dependency graph and show it as an interactive page, the owner's private claude.ai artifact "Workstreams and dependencies". Answers "what's the dependency order", "what can be built now", "what's blocking X", "what's the critical path", "what is a Draft holding up", "show the workstreams" or "the roadmap", and checks the workstream conventions. Use when asked any of these, or to publish or refresh the page.
+name: issue-graph
+description: Analyse the issues' dependency graph and show it as an interactive page, the owner's private claude.ai artifact "Issue Graph". Answers "what's the dependency order", "what can be built now", "what's blocking X", "what's the critical path", "what is a Draft holding up", "show the workstreams" or "the roadmap", and checks the workstream conventions. Use when asked any of these, or to publish or refresh the page.
 argument-hint: [--only lanes|cross|cycles|ready|critical|stalled|checks]
 ---
 
-# The dependency map
+# The Issue Graph
 
-The issues' order and dependencies, not their dates: the workstreams' chains ([workstreams.md](../../rules/workstreams.md)), read from GitHub by `deps.py`, which sits beside the [issue helper](../issue/SKILL.md) and uses its nodes, derived parent statuses, waiting test and convention flags. It's read-only; change issues with `/issue`.
+The issues' order and dependencies, not their dates: the workstreams' chains ([workstreams.md](../../rules/workstreams.md)), read from GitHub by `issue_graph.py`, which sits beside the [issue helper](../issue/SKILL.md) and uses its nodes, derived parent statuses, waiting test and convention flags. It's read-only; change issues with `/issue`.
 
 ## Answer a question from the text
 
 ```
-uv run python .claude/skills/issue/deps.py                    # every section
-uv run python .claude/skills/issue/deps.py --only ready       # one: lanes, cross, cycles, ready, critical, stalled, checks
+uv run python .claude/skills/issue/issue_graph.py                    # every section
+uv run python .claude/skills/issue/issue_graph.py --only ready       # one: lanes, cross, cycles, ready, critical, stalled, checks
 ```
 
 Each section is plain `#n [Status] title` lines under its heading ("None" when empty), so quote them:
@@ -28,16 +28,16 @@ Each section is plain `#n [Status] title` lines under its heading ("None" when e
 
 ## Publish the page
 
-The page is the owner's private artifact titled exactly **"Workstreams and dependencies"**; no slug is kept, so every worktree finds the same one. A script can't publish; the session does it with the claude-artifacts tools:
+The page is the owner's private artifact titled exactly **"Issue Graph"**; no slug is kept, so every worktree finds the same one. A script can't publish; the session does it with the claude-artifacts tools:
 
 1. Take one snapshot and make the report and the page from it:
    ```
-   uv run python .claude/skills/issue/deps.py --save artifacts/dependency-map/snapshot.json
-   uv run python .claude/skills/issue/deps.py --from artifacts/dependency-map/snapshot.json --page
+   uv run python .claude/skills/issue/issue_graph.py --save artifacts/issue-graph/snapshot.json
+   uv run python .claude/skills/issue/issue_graph.py --from artifacts/issue-graph/snapshot.json --page
    ```
-   The page is written to `artifacts/dependency-map/index.html` (git-ignored): one self-contained file, the data inlined. A snapshot that can't be read fails with one `deps.py: ...` line saying why.
-2. Find the artifact: `list_artifacts` with `query` "Workstreams and dependencies", taking the one of the owner's ("mine") whose title is exactly that.
-3. Found: `list_files` it, then `publish_files` the page `as` `index.html` with its slug and version as `base_version` (and `shared_live` if its read mode isn't `owner`). None: `publish_files` it as a new artifact, private, titled "Workstreams and dependencies", icon "map".
+   The page is written to `artifacts/issue-graph/index.html` (git-ignored): one self-contained file, the data inlined. A snapshot that can't be read fails with one `issue_graph.py: ...` line saying why.
+2. Find the artifact: `list_artifacts` with `query` "Issue Graph", taking the one of the owner's ("mine") whose title is exactly that.
+3. Found: `list_files` it, then `publish_files` the page `as` `index.html` with its slug and version as `base_version` (and `shared_live` if its read mode isn't `owner`). None: `publish_files` it as a new artifact, private, titled "Issue Graph", icon "map".
 4. Give the owner the link. Without the artifacts tools, stop at the local file and say where it is.
 
 ## Read the page
@@ -53,4 +53,4 @@ The page is the owner's private artifact titled exactly **"Workstreams and depen
 - **Hover** an arrow for who waits on whom; hover a card or row to light its arrows (a closed card's include those of the sub-issues inside it).
 - **Panel:** with nothing selected, the ready-now and in-flight issues, then each section of the text report, its heading counting what it lists, its issue numbers as chips that jump to the card; it collapses to its title. It floats at the bottom right on a window 900px wide or more; narrower, it starts as a title bar naming what's selected, and opening it puts it below the board. The header gives the counts and when the snapshot was taken. The view (filters, highlight, opened cards, selection) is remembered in the viewer's browser only.
 
-Its code: `.claude/skills/issue/deps.py` (fetch, analyses, report, page writer) and `deps_page.html` (the page's template, plain HTML, CSS and JavaScript). Its tests are `tests/test_deps.py`, run by `uv run piano check`; the gate never reaches GitHub.
+Its code: `.claude/skills/issue/issue_graph.py` (fetch, analyses, report, page writer) and `issue_graph_page.html` (the page's template, plain HTML, CSS and JavaScript). Its tests are `tests/test_issue_graph.py`, run by `uv run piano check`; the gate never reaches GitHub.

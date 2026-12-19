@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workstreams and dependencies</title>
+<title>Issue Graph</title>
 <meta name="claude:search" content="A read-only map of a repository's GitHub issues as workstream swimlanes: each lane's cards flow left to right in dependency order, and parent issues open into trees of sub-issues. Click a card to trace what it waits on and what waits on it, focus a workstream's handoffs, or highlight what's ready, the longest chain and stalled drafts. Quiet ink on stone with one accent colour, like a planning office board or a dependency graph viewer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -152,7 +152,7 @@ dl.f dt{color:var(--mut)}dl.f dd{margin:0}
 <body>
 <header>
   <div>
-    <h1>Workstreams and dependencies</h1>
+    <h1>Issue Graph</h1>
     <p class="sync" id="sync"></p>
   </div>
   <ul class="stats" id="stats"></ul>
@@ -176,7 +176,7 @@ dl.f dt{color:var(--mut)}dl.f dd{margin:0}
 const D = JSON.parse(document.getElementById('data').textContent);
 const I = new Map(D.issues.map(i => [i.number, i]));
 const STATE = {waiting: 'Waiting', ready: 'Ready', inprogress: 'In progress', done: 'Done', draft: 'Draft'};
-const KEY = 'deps-view-1';
+const KEY = 'issue-graph-view-1';
 // the state, and the GitHub status where it says something the state doesn't ("Ready · Backlog")
 const extraStatus = i => i.status && i.status.toLowerCase() !== STATE[i.state].toLowerCase() ? i.status : '';
 const stateText = i => STATE[i.state] + (extraStatus(i) ? ' · ' + extraStatus(i) : '');

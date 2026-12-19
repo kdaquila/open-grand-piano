@@ -1,12 +1,12 @@
 """The issues' dependency graph: the workstreams' lanes, what's ready, the critical path, what a Draft
 holds up and what breaks the conventions, as text, and as an interactive page.
 
-    uv run python .claude/skills/issue/deps.py [--only SECTION] [--save FILE | --from FILE] [--page [FILE]]
+    uv run python .claude/skills/issue/issue_graph.py [--only SECTION] [--save FILE | --from FILE] [--page [FILE]]
 
 Sections: lanes, cross, cycles, ready, critical, stalled, checks (all of them by default).
 `--save FILE` writes the snapshot fetched from GitHub as JSON; `--from FILE` reads one instead of
 GitHub, so a report and a page can be made from the same data. `--page` also writes the page
-(artifacts/dependency-map/index.html by default).
+(artifacts/issue-graph/index.html by default).
 
 It reads what the issue helper (issue.py) reads, the same way: the nodes, parents, derived statuses,
 effective blockers and convention flags are the helper's (.claude/rules/workstreams.md). The graph
@@ -65,9 +65,9 @@ SECTIONS = {
 READY = ("backlog", "todo")
 IN_FLIGHT = ("in progress", "in review")
 HERE = Path(__file__).resolve().parent
-TEMPLATE = HERE / "deps_page.html"
+TEMPLATE = HERE / "issue_graph_page.html"
 PLACEHOLDER = "/*DATA*/null"
-DEFAULT_PAGE = Path("artifacts/dependency-map/index.html")
+DEFAULT_PAGE = Path("artifacts/issue-graph/index.html")
 
 
 # --- The snapshot ----------------------------------------------------------------------------------
@@ -675,7 +675,9 @@ def page(snapshot: Snapshot, a: Analysis, template: str) -> str:
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="deps.py", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p = argparse.ArgumentParser(
+        prog="issue_graph.py", description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
     p.add_argument("--only", choices=list(SECTIONS), help="print only this section")
     source = p.add_mutually_exclusive_group()
     source.add_argument("--save", metavar="FILE", help="fetch from GitHub and save the snapshot here")
@@ -721,7 +723,7 @@ def main() -> None:
         repo = ("", "") if offline else current_repo()
         print(run_command(argv, gh_runner, repo, datetime.datetime.now(datetime.UTC)))
     except Failed as e:
-        print(f"deps.py: {e}", file=sys.stderr)
+        print(f"issue_graph.py: {e}", file=sys.stderr)
         sys.exit(1)
 
 

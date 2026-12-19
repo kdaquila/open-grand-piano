@@ -41,6 +41,6 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 - `report` puts a file into a parent issue's body as its batch-run block (between `<!-- batch-run -->` markers), replacing the last run's and keeping the rest: `/coordinate`'s report.
 - An assignee or title change is plain `gh issue edit`.
 
-- For the whole graph (what's ready, the critical path, what a Draft holds up, more convention checks) and its interactive page, use [the dependency map](../dependency-map/SKILL.md) (`deps.py`, beside this helper).
+- For the whole graph (what's ready, the critical path, what a Draft holds up, more convention checks) and its interactive page, use [the Issue Graph](../issue-graph/SKILL.md) (`issue_graph.py`, beside this helper).
 
 Its tests are `tests/test_issue_helper.py`, run by `uv run piano check`.
