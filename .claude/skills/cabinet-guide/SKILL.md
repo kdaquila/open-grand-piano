@@ -1,6 +1,6 @@
 ---
 name: cabinet-guide
-description: How to open, view, change, render and check the cabinet's models (cabinet/): setup, the commands, the short grand's Piano tab (views, finishes, checks, derived dimensions, parameters, material sliders), showing Claude a change through a saved .blend and --inspect, the headless options (--report, --render, --set, --state, --save), what the self-test covers, and the upright's three.js page. Use when asked how to see, use, render or check the cabinet.
+description: "How to open, view, change, render and check the cabinet's models (cabinet/): setup, the commands, the short grand's Piano tab (views, finishes, checks, derived dimensions, parameters, material sliders), showing Claude a change through a saved .blend and --inspect, the headless options (--report, --render, --set, --state, --save), what the self-test covers, and the upright's three.js page. Use when asked how to see, use, render or check the cabinet."
 ---
 
 # Using the cabinet's models

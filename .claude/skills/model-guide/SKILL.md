@@ -1,6 +1,6 @@
 ---
 name: model-guide
-description: How to open, view, render, check and read the reference piano (the model, in Blender): the Piano tab's sliders, poses and views, the Measured report, the --render, --view, --set and --report options, the self-test, and what `piano check` and the overlap list say; and the CAD parts (cad/, the agraffe so far): exporting their STEP and glTF, opening the STEP in a CAD viewer, rendering a part in Blender, and what their checks say. Use when asked how to see, use, render, export or check the model or a CAD part, or what a view or a reported figure means.
+description: "How to open, view, render, check and read the reference piano (the model, in Blender): the Piano tab's sliders, poses and views, the Measured report, the --render, --view, --set and --report options, the self-test, and what `piano check` and the overlap list say; and the CAD parts (cad/, the agraffe so far): exporting their STEP and glTF, opening the STEP in a CAD viewer, rendering a part in Blender, and what their checks say. Use when asked how to see, use, render, export or check the model or a CAD part, or what a view or a reported figure means."
 ---
 
 # Using the reference piano
