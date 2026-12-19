@@ -309,7 +309,7 @@ def test_page_counts_each_section_in_what_it_lists() -> None:
         "ready": "3 ready, 1 in flight",
         "critical": "4 issues",
         "stalled": "1 Draft",
-        "checks": "10 checks",
+        "checks": "8 checks",
     }
     empty = FakeGitHub([issue(1, "Done", workstream="Repo")])
     e = snapshot(empty)
