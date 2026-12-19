@@ -35,25 +35,34 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;le
 #q{border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:6px 10px;min-height:36px;width:220px;font-size:16px}
 .filters{display:flex;flex-wrap:wrap;gap:8px 12px;width:100%}
 .cb{position:relative;flex:1 1 220px;max-width:420px}
-.cbf{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;min-height:44px;padding:5px 8px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;cursor:text}
+.cbf{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;height:44px;padding:0 4px 0 8px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;cursor:text;overflow:hidden}
 .cbf:focus-within{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--acc)}
-.cbf>label{font-size:13px;color:var(--mut);margin-right:2px;cursor:text}
-.picks{display:contents}
-.pick{display:inline-flex;align-items:center;gap:2px;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 0 0 10px;font-size:13px;min-height:32px;max-width:100%}
+.cbf>label{flex:none;font-size:13px;color:var(--mut);margin-right:2px;cursor:text}
+.picks{display:flex;gap:4px;align-items:center;flex:0 1 auto;min-width:0}
+.pick{display:inline-flex;align-items:center;gap:2px;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 10px;font-size:13px;height:32px;min-width:min(76px,100%);flex:0 1 auto}
+.pick:has(button){padding-right:0}
+.pick.paused{background:none;color:var(--mut);border:1px dashed var(--mut)}
+.pick em{font-style:normal;font-size:12px}
+.more{flex:none;border:1px solid var(--ink);background:var(--panel);border-radius:999px;height:32px;min-width:36px;padding:0 8px;font-size:13px;font-weight:700;cursor:pointer}
+.more:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
 .pick>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pick button{border:0;background:none;color:inherit;border-radius:999px;min-width:32px;min-height:32px;cursor:pointer;font-size:16px;line-height:1}
+.pick button{flex:none;border:0;background:none;color:inherit;border-radius:999px;width:32px;height:32px;cursor:pointer;font-size:16px;line-height:1}
 .pick button:hover{background:color-mix(in srgb,var(--bg) 22%,transparent)}
 .pick button:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
-.cbf input{flex:1 1 72px;min-width:72px;border:0;background:none;outline:none;font-size:16px;min-height:32px;padding:0 2px}
+.cbf input{flex:1 1 44px;min-width:44px;border:0;background:none;outline:none;font-size:16px;min-height:32px;padding:0 2px}
 .cbf input::placeholder{color:var(--mut)}
 .cbl{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:min(320px,60vh);overflow:auto;background:var(--panel);border:1px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .25)}
 .cbl[hidden]{display:none}
 .cbl li{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:6px;cursor:pointer;font-size:15px}
-.cbl li::before{content:"";flex:none;width:16px;height:16px;border:1px solid var(--mut);border-radius:4px}
+.cbl li::before{content:"";box-sizing:border-box;flex:none;width:16px;height:16px;border:1px solid var(--mut);border-radius:4px}
 .cbl li[aria-selected=true]::before{content:"✓";display:grid;place-items:center;font-size:12px;background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cbl[aria-multiselectable=false] li::before{border-radius:50%}
+.cbl[aria-multiselectable=false] li[aria-selected=true]::before{content:"";background:var(--panel);border:5px solid var(--ink)}
 .cbl li.act{background:color-mix(in srgb,var(--acc) 16%,var(--panel));outline:2px solid var(--acc);outline-offset:-2px}
 .cbl li small{margin-left:auto;color:var(--mut);font-size:13px}
 .cbl li.none{cursor:default;color:var(--mut)}
+.cbl li.was+li:not(.was){margin-top:5px;position:relative}
+.cbl li.was+li:not(.was)::after{content:"";position:absolute;left:6px;right:6px;top:-3px;border-top:1px solid var(--rule)}
 .cbl li.none::before{display:none}
 #board{overflow:auto;max-height:calc(100vh - 210px);min-height:320px;position:relative;border-bottom:1px solid var(--rule)}
 #inner{position:relative;width:max-content;min-width:100%;padding-bottom:24px}
@@ -204,10 +213,14 @@ const leaves = D.issues.filter(i => i.open && !i.subs.some(s => I.get(s)?.open))
 for (const [v, t] of [[leaves.length, 'open issues to build'], [D.lanes.length, 'workstreams'], [D.cross.length, 'handoffs between them'], [D.criticalLength, 'issues on the longest chain'], [D.ready.length, 'ready now']]) {
   const li = el('li'); li.append(el('b', '', v), el('span', '', t)); $('stats').append(li);
 }
-// A view control: an autocomplete field (the ARIA combobox pattern), its picks as removable chips. `get` and `set`
-// read and write the picks as a list (one at most when `single`: picking replaces); `name` and `count` label an option.
+// A view control: an autocomplete field (the ARIA combobox pattern), on one line. `get` and `set` read and write the
+// picks as a list; `name` and `count` label an option.
+// - Multi-select: the field shows the first pick as a chip and a "+n" badge for the rest; the open list puts the
+//   picks first, ticked (a click unpicks), in the order they had when it opened, so nothing jumps while you pick.
+// - Single (`single`): picking replaces; `blank` is the value an emptied field falls back to, shown with no ×;
+//   `paused()` says when the board overrides the pick, which the chip then shows.
 // Returns a function that redraws the field from V, which paint() calls.
-function combo(box, label, {items, get, set, single = false, name = it => it, count, none = 'Any'}) {
+function combo(box, label, {items, get, set, single = false, blank = null, paused = () => '', name = it => it, count, none = 'Any'}) {
   const id = box.id, input = el('input'), list = el('ul', 'cbl'), picks = el('span', 'picks'), field = el('div', 'cbf');
   const lab = el('label', '', label); lab.htmlFor = id + '-in';
   input.id = id + '-in'; input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false;
@@ -216,9 +229,14 @@ function combo(box, label, {items, get, set, single = false, name = it => it, co
   list.id = id + '-list'; list.hidden = true; list.setAttribute('role', 'listbox');
   list.setAttribute('aria-multiselectable', String(!single)); list.setAttribute('aria-label', label);
   field.append(lab, picks, input); box.append(field, list);
-  let shown = [], act = -1;
-  const toggle = it => { const now = get(); set(now.includes(it) ? now.filter(x => x !== it) : single ? [it] : [...now, it]); };
-  const pick = it => { input.value = ''; act = items.indexOf(it); toggle(it); if (single) close(); }; // the list then shows every option, the pick still active
+  let order = items, first = new Set(), shown = [], act = -1;
+  const toggle = it => { const now = get(); set(now.includes(it) ? (single && blank != null ? [blank] : now.filter(x => x !== it)) : single ? [it] : [...now, it]); };
+  const removable = it => !(single && it === blank);
+  const pick = it => { input.value = ''; act = order.indexOf(it); toggle(it); if (single) close(); }; // the list then shows every option, the pick still active
+  function arrange() { // the order the open list keeps: the picks first (a stale one too, so it can be unpicked), then the rest
+    const now = single ? [] : get();
+    order = [...now, ...items.filter(it => !now.includes(it))]; first = new Set(now);
+  }
   function move(k) { // k < 0: no active option
     act = k < 0 || !shown.length ? -1 : Math.min(k, shown.length - 1);
     list.querySelectorAll('li').forEach((li, j) => li.classList.toggle('act', j === act));
@@ -227,13 +245,13 @@ function combo(box, label, {items, get, set, single = false, name = it => it, co
   }
   function fill() { // the options matching what's typed
     const q = input.value.trim().toLowerCase();
-    shown = items.filter(it => name(it).toLowerCase().includes(q));
+    shown = order.filter(it => name(it).toLowerCase().includes(q));
     list.replaceChildren();
     const now = get();
     shown.forEach((it, j) => {
-      const li = el('li', '', name(it)), c = count(it); li.id = id + '-o' + j; li.setAttribute('role', 'option');
+      const li = el('li', first.has(it) ? 'was' : '', name(it)), c = items.includes(it) ? count(it) : ''; li.id = id + '-o' + j; li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(now.includes(it)));
-      li.append(el('small', '', c)); li.setAttribute('aria-label', name(it) + ', ' + c);
+      li.append(el('small', '', c)); li.setAttribute('aria-label', name(it) + (c ? ', ' + c : ''));
       li.onclick = () => pick(it);
       list.append(li);
     });
@@ -241,7 +259,7 @@ function combo(box, label, {items, get, set, single = false, name = it => it, co
     move(q ? Math.max(act, 0) : act); // typing makes the first match active, so Enter picks it
   }
   list.onmousedown = e => e.preventDefault(); // keep the focus in the field
-  const open = () => { if (list.hidden) { list.hidden = false; input.setAttribute('aria-expanded', 'true'); act = -1; } fill(); };
+  const open = () => { if (list.hidden) { arrange(); list.hidden = false; input.setAttribute('aria-expanded', 'true'); act = -1; } fill(); };
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); act = -1; };
   field.onclick = e => { if (e.target.closest('.pick')) return; input.focus(); open(); };
   input.oninput = () => { act = 0; open(); };
@@ -256,30 +274,43 @@ function combo(box, label, {items, get, set, single = false, name = it => it, co
       if (!list.hidden && act >= 0 && shown[act] != null) { e.preventDefault(); pick(shown[act]); }
     } else if (e.key === 'Escape') {
       if (!list.hidden || input.value) { e.stopPropagation(); e.preventDefault(); if (list.hidden) input.value = ''; close(); } // else it clears the board's selection
-    } else if (e.key === 'Backspace' && !input.value && get().length) {
+    } else if (e.key === 'Backspace' && !input.value && get().length && removable(get()[get().length - 1])) {
       e.preventDefault(); toggle(get()[get().length - 1]);
     }
   };
   return function sync() {
+    const now = get(), why = paused();
     picks.replaceChildren();
-    for (const it of get()) {
-      const p = el('span', 'pick'), x = el('button', '', '×');
-      x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + label + ' ' + name(it));
-      x.onclick = () => { input.focus(); toggle(it); };
-      p.append(el('span', '', name(it)), x); picks.append(p);
+    if (now.length) {
+      const it = now[0], p = el('span', 'pick' + (why ? ' paused' : '')), t = el('span', '', name(it));
+      if (why) { p.title = why; t.append(el('em', '', ' · paused')); } else p.title = name(it);
+      p.append(t);
+      if (removable(it)) {
+        const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + label + ' ' + name(it));
+        x.onclick = () => { input.focus(); toggle(it); };
+        p.append(x);
+      }
+      picks.append(p);
     }
-    input.placeholder = get().length ? '' : none;
+    if (now.length > 1) {
+      const rest = now.slice(1).map(name), b = el('button', 'more', '+' + rest.length);
+      b.type = 'button'; b.title = rest.length + ' more selected: ' + rest.join(', ');
+      b.setAttribute('aria-label', b.title + '. Show them all');
+      picks.append(b); // a click opens the list, which lists every pick
+    }
+    input.placeholder = now.length ? '' : none;
     if (!list.hidden) fill();
   };
 }
-const HL = {ready: 'Ready', critical: 'Longest chain', stalled: 'Stalled Drafts'};
+const HL = {none: 'Nothing', ready: 'Ready', critical: 'Longest chain', stalled: 'Stalled Drafts'};
 const counted = f => it => D.issues.filter(i => f(i, it)).length;
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
-const HL_COUNT = {ready: many(D.ready.length, 'issue', 'issues'), critical: many(D.criticalLength, 'issue', 'issues'), stalled: many(D.stalled.length, 'Draft', 'Drafts')}; // as the header and the panel count them
+const HL_COUNT = {none: '', ready: many(D.ready.length, 'issue', 'issues'), critical: many(D.criticalLength, 'issue', 'issues'), stalled: many(D.stalled.length, 'Draft', 'Drafts')}; // as the header and the panel count them
 const filter = key => ({get: () => V[key], set: v => { V[key] = v; update(true); }});
 const combos = [
-  combo($('fhl'), 'Highlight', {items: Object.keys(HL), single: true, none: 'Nothing', name: k => HL[k], count: k => HL_COUNT[k],
-    get: () => V.hl in HL ? [V.hl] : [], set: v => { V.hl = v[0] || 'none'; V.sel = null; V.focus = null; update(false); }}),
+  combo($('fhl'), 'Highlight', {items: Object.keys(HL), single: true, blank: 'none', name: k => HL[k], count: k => HL_COUNT[k],
+    get: () => [V.hl in HL ? V.hl : 'none'], set: v => { V.hl = v[0] || 'none'; V.sel = null; V.focus = null; update(false); },
+    paused: () => V.hl !== 'none' && (V.sel != null || V.focus) ? 'Paused while a ' + (V.sel != null ? 'card' : 'lane') + ' is selected: Escape or a click on it clears the selection and brings the highlight back' : ''}),
   combo($('fws'), 'Workstream', {items: D.lanes.map(l => l.name), ...filter('ws'),
     count: it => counted((i, w) => i.open && laneOf.get(i.parent ?? i.number) === w)(it) + ' open'}),
   combo($('fst'), 'Status', {items: D.statuses, ...filter('st'), count: it => many(counted((i, s) => (i.status || 'no status') === s)(it), 'issue', 'issues')}),
