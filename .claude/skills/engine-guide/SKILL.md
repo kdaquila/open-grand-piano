@@ -1,6 +1,6 @@
 ---
 name: engine-guide
-description: How to build, run, play, render and measure the real-time engine (piano-lab, in engine/): the npm commands and the quality gate, starting the piano and its web UI, the piano-lab command, settings.toml, rendering MIDI or MusicXML to WAV, npm run analyze and what it measures, comparing and fitting against the reference pianos (references, compare, fit, losses, directivity), the web API, and the player's manual (network mode, curves, touch, hammers, strings, soundboard). Use when asked how to use, run, hear or check the engine, or what one of its settings or measurements means.
+description: "How to build, run, play, render and measure the real-time engine (piano-lab, in engine/): the npm commands and the quality gate, starting the piano and its web UI, the piano-lab command, settings.toml, rendering MIDI or MusicXML to WAV, npm run analyze and what it measures, comparing and fitting against the reference pianos (references, compare, fit, losses, directivity), the web API, and the player's manual (network mode, curves, touch, hammers, strings, soundboard). Use when asked how to use, run, hear or check the engine, or what one of its settings or measurements means."
 ---
 
 # Using the real-time engine

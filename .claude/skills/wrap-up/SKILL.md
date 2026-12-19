@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: Finish an issue's work inside its PR, the constitution's wrap-up. Puts the step's decisions into topic rules and guide skills, runs the gates and code review, opens the PR with `Closes #n`, comments on the issue with what was done and what's open, files follow-ups as new issues, and reports. Use when a step's work is built and checked.
+description: "Finish an issue's work inside its PR, the constitution's wrap-up. Puts the step's decisions into topic rules and guide skills, runs the gates and code review, opens the PR with `Closes #n`, comments on the issue with what was done and what's open, files follow-ups as new issues, and reports. Use when a step's work is built and checked."
 argument-hint: "[issue number]"
 ---
 
