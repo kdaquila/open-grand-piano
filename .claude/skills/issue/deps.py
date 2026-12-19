@@ -29,7 +29,6 @@ from typing import Any
 from issue import (
     BLOCK_CAP,
     ISSUE_SELECTION,
-    PARENT_TYPE,
     REPO_QUERY,
     Failed,
     Issue,
@@ -413,11 +412,6 @@ def checks(graph: Graph) -> list[str]:
                 listed = ", ".join(f"#{m}" for m in sorted(which))
                 found.append(f"#{n} has {len(which)} {what}s in {name} ({listed}): a chain has one")
     for n, i in sorted(graph.issues.items()):
-        is_epic = (i.type or "").lower() == PARENT_TYPE.lower()
-        if i.is_open and i.subs and not is_epic:
-            found.append(f"#{n} has sub-issues but is a {i.type or 'issue with no type'}, not an {PARENT_TYPE}")
-        if i.is_open and is_epic and not i.subs:
-            found.append(f"#{n} is an {PARENT_TYPE} with no sub-issues")
         if not i.is_open and open_subs(i):
             found.append(f"#{n} is closed but has {open_subs(i)} open sub-issues")
         if i.is_open and i.subs and not open_subs(i):
@@ -499,7 +493,7 @@ def section_lines(a: Analysis, key: str) -> list[str]:
                 i = g.open[n]
                 notes = [f"column {col}"]
                 if i.subs:
-                    notes.insert(0, f"{PARENT_TYPE}, {open_subs(i)}/{len(i.subs)} sub-issues open")
+                    notes.insert(0, f"parent, {open_subs(i)}/{len(i.subs)} sub-issues open")
                 own = [b for b, o in i.blocked_by if o and b in g.open]
                 if own:
                     shown = [

@@ -55,7 +55,7 @@ REPO_DATA = {
                 {"__typename": "IssueFieldText", "id": "F-text", "name": "Notes"},
             ]
         },
-        "issueTypes": {"nodes": [{"id": f"T-{n}", "name": n} for n in ("Task", "Bug", "Feature", "Epic")]},
+        "issueTypes": {"nodes": [{"id": f"T-{n}", "name": n} for n in ("Task", "Bug", "Feature")]},
     }
 }
 

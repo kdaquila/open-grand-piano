@@ -22,13 +22,13 @@ def fixture() -> FakeGitHub:
         [
             # CAD parts: a lone node, then a parent (stale: stored Backlog, derived In progress), then a node.
             issue(10, "Todo", workstream="CAD parts", title="Ten"),
-            issue(11, "Backlog", workstream="CAD parts", blocked_by=(10,), kind="Epic", title="Eleven"),
+            issue(11, "Backlog", workstream="CAD parts", blocked_by=(10,), kind="Feature", title="Eleven"),
             issue(12, "Backlog", parent=11, title="Twelve"),  # waits only through its parent's blocker
             issue(13, "Todo", parent=11, title="Thirteen"),
             issue(14, "Done", parent=11, title="Fourteen"),  # a closed sub-issue
             issue(15, "Backlog", workstream="CAD parts", blocked_by=(11,), title="Fifteen"),
             issue(16, "Done", workstream="CAD parts", title="Sixteen"),  # a closed node
-            # Geometry: a Draft holding up the chain; a parent that isn't an Epic; two predecessors; a cycle.
+            # Geometry: a Draft holding up the chain; a parent typed Task; two predecessors; a cycle.
             issue(20, "Draft", workstream="Geometry", title="Twenty"),
             issue(21, "Backlog", workstream="Geometry", blocked_by=(20,), title="Twenty-one"),
             issue(22, "Backlog", workstream="Geometry", blocked_by=(21,), title="Twenty-two"),
@@ -43,7 +43,7 @@ def fixture() -> FakeGitHub:
             issue(30, "In progress", workstream="Hearing", title="Thirty"),
             # An orphan, and a parent with no Workstream.
             issue(50, "Backlog", title="Fifty"),
-            issue(60, "Backlog", kind="Epic", title="Sixty"),
+            issue(60, "Backlog", kind="Feature", title="Sixty"),
             issue(61, "Backlog", parent=60, title="Sixty-one"),
         ]
     )
@@ -80,13 +80,13 @@ def test_lanes_in_chain_order_with_columns_and_closed_nodes() -> None:
     assert section(report(analyse(snapshot()), "lanes"), "Lanes") == [
         "  CAD parts:",
         "    #10 [Todo] Ten (column 0)",
-        "    #11 [In progress] Eleven (Epic, 2/3 sub-issues open; column 1; blocked by #10)",
+        "    #11 [In progress] Eleven (parent, 2/3 sub-issues open; column 1; blocked by #10)",
         "    #15 [Backlog] Fifteen (column 2; blocked by #11)",
         "    closed: #16",
         "  Geometry:",
         "    #20 [Draft] Twenty (column 0)",
         "    #21 [Backlog] Twenty-one (column 1; blocked by #20)",
-        "    #22 [Backlog] Twenty-two (Epic, 3/3 sub-issues open; column 2; blocked by #21)",
+        "    #22 [Backlog] Twenty-two (parent, 3/3 sub-issues open; column 2; blocked by #21)",
         "    #24 [Backlog] Twenty-four (column 3; blocked by #22, #21)",
         "    #40 [Backlog] Forty (column 0; blocked by #41)",
         "    #41 [Backlog] Forty-one (column 0; blocked by #40)",
@@ -145,7 +145,7 @@ def test_a_draft_holding_up_its_chain() -> None:
 def test_draft_sub_issues_fold_into_their_draft_parent() -> None:
     gh = FakeGitHub(
         [
-            issue(1, "Backlog", workstream="Repo", kind="Epic"),
+            issue(1, "Backlog", workstream="Repo", kind="Feature"),
             issue(2, "Draft", parent=1),
             issue(3, "Draft", parent=1),
             issue(4, "Backlog", workstream="Repo", blocked_by=(1,)),
@@ -172,18 +172,16 @@ def test_convention_checks_are_trees_flags_then_its_own() -> None:
         "  #21 has 2 successors in Geometry (#22, #24): a chain has one",
         "  #24 has 2 predecessors in Geometry (#21, #22): a chain has one",
         "  #11's stored status is Backlog, derived In progress (run `issue.py sync`)",
-        "  #22 has sub-issues but is a Task, not an Epic",
-        "  #26 has sub-issues but is a Task, not an Epic",
     ]
 
 
-def test_more_checks_parents_epics_and_the_cap() -> None:
+def test_more_checks_parents_and_the_cap() -> None:
     gh = FakeGitHub(
         [
-            issue(1, "Backlog", workstream="Repo", kind="Epic"),  # an Epic with no sub-issues
-            issue(2, "Backlog", workstream="Repo", kind="Epic"),  # open, its only sub-issue closed
+            issue(1, "Backlog", workstream="Repo", kind="Feature"),  # no sub-issues: not a parent, and not flagged
+            issue(2, "Backlog", workstream="Repo", kind="Feature"),  # open, its only sub-issue closed
             issue(3, "Done", parent=2),
-            issue(4, "Done", workstream="Repo", kind="Epic"),  # closed, a sub-issue open
+            issue(4, "Done", workstream="Repo", kind="Feature"),  # closed, a sub-issue open
             issue(5, "Backlog", parent=4),
         ]
     )
@@ -191,7 +189,7 @@ def test_more_checks_parents_epics_and_the_cap() -> None:
     nodes = [dict(n) for n in raw.issues]
     nodes[0] = {**nodes[0], "blocking": {"totalCount": 51}}
     checks = analyse(Snapshot(raw.taken, raw.repo, raw.workstreams, tuple(nodes))).checks
-    assert "#1 is an Epic with no sub-issues" in checks
+    assert not any(c.startswith("#1 ") and "sub-issues" in c for c in checks)
     assert "#1 blocks 51 issues, past the cap of 50" in checks
     assert "#2 is open but all its sub-issues are closed (run `issue.py sync`)" in checks
     assert "#4 is closed but has 1 open sub-issues" in checks

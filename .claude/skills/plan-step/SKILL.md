@@ -8,7 +8,7 @@ argument-hint: "[issue number]"
 
 The constitution's *Find the task* and *Plan together*, for one issue. Don't build anything until step 5 is done. **Batch mode** (a coordinator started this session to run a parent's sub-issues unattended) asks the owner nothing: where a step below says to ask or tell the owner, it says so in the batch line.
 
-1. **Find the issue.** First bring the parents' statuses up to date (`uv run python .claude/skills/issue/issue.py sync`). If one was named (`$ARGUMENTS`), use it. Otherwise take the first Todo issue that isn't waiting (its own or its parent's blocker open), as the helper orders them (Priority, High first; then the earliest Target date; then the lowest number). A parent (Epic) isn't built itself: take its first ready sub-issue instead.
+1. **Find the issue.** First bring the parents' statuses up to date (`uv run python .claude/skills/issue/issue.py sync`). If one was named (`$ARGUMENTS`), use it. Otherwise take the first Todo issue that isn't waiting (its own or its parent's blocker open), as the helper orders them (Priority, High first; then the earliest Target date; then the lowest number). A parent (an issue with sub-issues) isn't built itself: take its first ready sub-issue instead.
    ```
    uv run python .claude/skills/issue/issue.py list --status Todo --ready
    ```

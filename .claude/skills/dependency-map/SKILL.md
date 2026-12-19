@@ -16,13 +16,13 @@ uv run python .claude/skills/issue/deps.py --only ready       # one: lanes, cros
 ```
 
 Each section is plain `#n [Status] title` lines under its heading ("None" when empty), so quote them:
-- **Lanes:** each workstream's nodes in chain order, each with its column (depth in the graph), blockers, and for a parent (Epic) its open/total sub-issues; then the workstream's closed nodes.
+- **Lanes:** each workstream's nodes in chain order, each with its column (depth in the graph), blockers, and for a parent its open/total sub-issues; then the workstream's closed nodes.
 - **Cross-workstream links:** `#a (A) blocks #b (B)`; a sub-issue counts in its parent's workstream.
 - **Cycles:** issues that wait on each other; none expected.
 - **Ready:** open lone nodes and sub-issues in Backlog or Todo that aren't waiting (neither they nor their parent has an open blocker), by workstream, in the order `issue.py list` takes them; then those in flight (In progress, In review).
 - **Critical path:** the longest chain of waiting, in issues; a parent with open sub-issues counts 0 (its sub-issues count).
 - **Stalled at a Draft:** each Draft with non-Draft work waiting downstream of it, most held up first; a Draft parent's Draft sub-issues that hold up the same are folded into its line.
-- **Convention checks:** `issue.py tree`'s flags, then more: a node with two predecessors or successors in its own workstream, a parent that isn't an Epic or an Epic with no sub-issues, a parent's open/closed state against its sub-issues', a stored status that isn't the derived one (`issue.py sync` fixes it), the 50-link cap. Warnings only.
+- **Convention checks:** `issue.py tree`'s flags, then more: a node with two predecessors or successors in its own workstream, a parent's open/closed state against its sub-issues', a stored status that isn't the derived one (`issue.py sync` fixes it), the 50-link cap. Warnings only.
 
 "What's blocking #n" is in `issue.py show <n>` (its blockers and what it waits on); the lanes and the critical path give the wider picture.
 
@@ -43,7 +43,7 @@ The page is the owner's private artifact titled exactly **"Workstreams and depen
 ## Read the page
 
 - **Lanes:** one row per workstream, its name pinned at the left (with its open and done counts); its closed nodes as faded chips first, then its cards left to right in dependency order, one column per card (its depth in the graph), with no step axis. Arrows run from what must finish first to what waits; links across workstreams are darker.
-- **Cards:** a lone node shows its number, title and status. A parent (Epic) is a stacked card with a row of squares, one per sub-issue, drawn in its state, and its open/total count; "Show sub-issues" opens it into a tree (closed ones only with "Show closed"), "Expand all" opens every one. A thick arrow from a card's header means the whole card; a thin one from a row just that sub-issue; a tick on a card's edge means the arrow goes to a sub-issue inside it, still closed.
+- **Cards:** a lone node shows its number, title and status. A parent (any issue with sub-issues, tagged "Parent") is a stacked card with a row of squares, one per sub-issue, drawn in its state, and its open/total count; "Show sub-issues" opens it into a tree (closed ones only with "Show closed"), "Expand all" opens every one. A thick arrow from a card's header means the whole card; a thin one from a row just that sub-issue; a tick on a card's edge means the arrow goes to a sub-issue inside it, still closed.
 - **States:** waiting (plain), ready (solid accent border), in progress (dashed accent), Draft (dotted, muted), done (filled with ink); cycles are outlined in red.
 - **Click a card** to trace it: what it waits on in the accent, what waits on it in ink, the rest faded; the panel shows its fields, blockers, what it blocks, its sub-issues, "Why can't this start?" (the unfinished issues upstream and which of them can be worked now) and its GitHub link. **Click a lane's name** for its handoffs: "Can't start until" and "Waiting on us". Escape clears both.
 - **Highlight:** Ready, Longest chain or Stalled Drafts (and what they hold up). **Filters:** Workstream, status and Component, and a search by number or title. Hover an arrow for who waits on whom; hover a card or row to light its arrows.
