@@ -40,7 +40,7 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 - `report` puts a file into a parent issue's body as its batch-run block (between `<!-- batch-run -->` markers), replacing the last run's and keeping the rest: `/coordinate`'s report.
 - An assignee or title change is plain `gh issue edit`.
 
-- The Workstream field is no longer read or set: until the live issues move to three levels (#364), today's nodes read as level-1 issues, and `show` prints the field as it prints any other.
+- There's no Workstream field: a workstream is a level-1 issue with sub-issues (today's ten are #379–#388), so an issue joins one with `sub --add` or `create --parent`. While the retired field still exists on the account, `show` prints it as any other field; nothing reads or sets it.
 - For the whole graph (what's ready, the critical path, what a Draft holds up, more convention checks) and its interactive page, use [the Issue Graph](../issue-graph/SKILL.md) (the app in `issue-graph/`, and its text report).
 
 Its tests are `tests/test_issue_helper.py`, run by `uv run piano check`.
