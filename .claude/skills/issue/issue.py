@@ -1,33 +1,35 @@
 """Reads and sets an issue's status, issue fields, parent and blockers, and creates issues, through `gh api graphql`.
 
-    uv run python .claude/skills/issue/issue.py list [--status Todo] [--parent N | --workstream W] [--ready]
-    uv run python .claude/skills/issue/issue.py tree [--workstream W]
+    uv run python .claude/skills/issue/issue.py list [--status Todo] [--parent N | --under N] [--ready]
+    uv run python .claude/skills/issue/issue.py tree
     uv run python .claude/skills/issue/issue.py show <n>
     uv run python .claude/skills/issue/issue.py status <n> "<Status>" [--of <m>]
-    uv run python .claude/skills/issue/issue.py set <n> [--priority P] [--component A,B] [--workstream W]
-        [--start D] [--target D] [--type T]
+    uv run python .claude/skills/issue/issue.py set <n> [--priority P] [--component A,B] [--start D] [--target D]
+        [--type T]
     uv run python .claude/skills/issue/issue.py start <n>
     uv run python .claude/skills/issue/issue.py sync [<n>]
     uv run python .claude/skills/issue/issue.py sub <parent> (--add a,b [--move] | --remove c)
-    uv run python .claude/skills/issue/issue.py create --title T --body-file F (--parent N | --workstream W)
+    uv run python .claude/skills/issue/issue.py create --title T --body-file F [--parent N]
         [--type Task] [--status Backlog] [--priority P] [--component A,B] [--start D] [--target D]
     uv run python .claude/skills/issue/issue.py block <n> --by <m>[,<k>]     (and `unblock`, the same way)
     uv run python .claude/skills/issue/issue.py report <parent> --body-file F
 
-The work is organised as workstreams (.claude/rules/workstreams.md): chains of nodes linked by
-blocked-by. A node is an open issue with a Workstream; it's a parent if it has
-sub-issues (whatever its type), and a sub-issue takes its parent's Workstream and waits while its parent is blocked.
+The work is organised in three levels of sub-issues (.claude/rules/workstreams.md): a workstream (a
+level-1 issue with sub-issues), an epic (a level-2 one with sub-issues), and issues, linked by
+blocked-by links that may run between any two issues bar an issue and its own ancestor. An issue
+waits while it, its parent or its grandparent has an open blocker.
 
 `block` records that issue n can't be built until m is (a native blocked-by link); `unblock` removes
 the link. `sub` adds or removes sub-issues. `sync` derives each parent's status from its sub-issues,
-closing the finished ones. `tree` prints each workstream's chain and flags what breaks the
-conventions. `report` puts the file's text into the parent issue's body as its "Batch run" block,
-between markers, replacing the block an earlier run left there and keeping the rest.
+deepest first, closing the finished ones and reopening a closed one with an open sub-issue. `tree`
+prints the open issues as an outline and flags what breaks the conventions. `report` puts the
+file's text into the parent issue's body as its "Batch run" block, between markers, replacing the
+block an earlier run left there and keeping the rest.
 
 Statuses: Draft, Backlog, Todo, In progress, In review, Done, Not planned, Duplicate (with --of, the
 issue it duplicates). Dates are YYYY-MM-DD or `today`; `none` clears a field. `start` sets the issue
-In progress and its Start date to today if it has none, and its parent In progress. Names match
-case-insensitively.
+In progress and its Start date to today if it has none, and each open ancestor In progress. Names
+match case-insensitively.
 
 Everything works on the issue itself (native statuses, issue fields, sub-issues and blocked-by links);
 issues alone track the work. The repository is the one `gh` sees from here.
@@ -41,6 +43,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from dataclasses import field as default
 from typing import Any
 
 # Runs one GraphQL query with its variables and returns the response's `data`.
@@ -51,10 +54,11 @@ DATE_FIELDS = {"start": "Start date", "target": "Target date"}
 # direction (the changelog's 50; the stricter of the figures met, see the workstreams rule).
 SUB_ISSUE_CAP = 100
 BLOCK_CAP = 50
+# The repository's convention: three levels of sub-issues (workstream, epic, issue); GitHub allows eight.
+MAX_DEPTH = 3
 # The repository's issue statuses, in their order: the docstring's list, for readers that show them all.
 STATUSES = ("Draft", "Backlog", "Todo", "In progress", "In review", "Done", "Not planned", "Duplicate")
 STARTED = ("in progress", "in review")
-NO_DATE = datetime.date(2000, 1, 1)  # field_inputs reads its date only for `today`; clearing a field never does
 
 
 class Failed(Exception):
@@ -180,7 +184,6 @@ def field_inputs(
     *,
     priority: str | None = None,
     component: str | None = None,
-    workstream: str | None = None,
     dates: dict[str, str] | None = None,
     today: datetime.date,
 ) -> list[dict[str, Any]]:
@@ -195,8 +198,6 @@ def field_inputs(
         else:
             ids = [pick(field.options, c, "Component") for c in component.split(",") if c.strip()]
             inputs.append({"fieldId": field.id, "multiSelectOptionIds": ids})
-    if workstream is not None:
-        inputs.append(single_select(repo, "Workstream", workstream))
     for key, value in (dates or {}).items():
         field = pick(repo.fields, DATE_FIELDS[key], "issue field")
         date = parse_date(value, today)
@@ -212,23 +213,38 @@ FIELD_VALUES = """
         ... on IssueFieldMultiSelectValue { options { name } field { ... on IssueFieldMultiSelect { name } } }
         ... on IssueFieldDateValue { value field { ... on IssueFieldDate { name } } } } }
 """
-ISSUE_SELECTION = (
+ANCESTOR = "number state blockedBy(first: 50) { nodes { number state } }"
+SUB = "number state stateReason status { name }"
+# An issue, its parent and grandparent with their blockers (an issue waits on theirs too), and the
+# great-grandparent's number, which shows an issue past MAX_DEPTH; without its sub-issues.
+ISSUE_BASE = (
     """
       id number title state stateReason url
       status { name }
       issueType { name }
       blockedBy(first: 50) { totalCount nodes { number state } }
       blocking(first: 1) { totalCount }
-      parent { number state blockedBy(first: 50) { nodes { number state } }"""
+      parent { """
+    + ANCESTOR
     + FIELD_VALUES
-    + """ }
-      subIssues(first: 100) { totalCount nodes { number state stateReason status { name } } }"""
+    + " parent { "
+    + ANCESTOR
+    + " parent { number state } } }"
     + FIELD_VALUES
 )
+# One issue also gets its sub-issues two deep, and how many each of those has: enough for its height.
 ISSUE_QUERY = (
     "query($owner: String!, $name: String!, $number: Int!) {"
-    " repository(owner: $owner, name: $name) { issue(number: $number) {" + ISSUE_SELECTION + "} } }"
+    " repository(owner: $owner, name: $name) { issue(number: $number) {"
+    + ISSUE_BASE
+    + " subIssues(first: 100) { totalCount nodes { "
+    + SUB
+    + " subIssues(first: 100) { totalCount nodes { "
+    + SUB
+    + " subIssues { totalCount } } } } } } } }"
 )
+# Lists of issues get each one's sub-issues one deep.
+ISSUE_SELECTION = ISSUE_BASE + " subIssues(first: 100) { totalCount nodes { " + SUB + " } }"
 OPEN_ISSUES_QUERY = (
     "query($owner: String!, $name: String!, $after: String) {"
     " repository(owner: $owner, name: $name) {"
@@ -245,22 +261,27 @@ query($owner: String!, $name: String!, $number: Int!) {
 
 @dataclass(frozen=True)
 class Sub:
-    """A sub-issue, as its parent sees it."""
+    """A sub-issue, as its parent sees it; `subs` and `sub_count` are its own sub-issues, filled two
+    deep by ISSUE_QUERY (the deepest give only their count)."""
 
     number: int
     open: bool
     status: str | None
     done: bool  # closed as completed
+    subs: tuple["Sub", ...] = ()
+    sub_count: int = 0
 
 
 @dataclass(frozen=True)
 class Parent:
-    """An issue's parent, as the issue sees it."""
+    """An ancestor, as the issue sees it: its parent, whose own `parent` is the grandparent, and so on
+    to the great-grandparent (whose blockers and fields aren't read)."""
 
     number: int
     open: bool
-    workstream: str | None
-    blocked_by: tuple[tuple[int, bool], ...]  # (number, still open)
+    blocked_by: tuple[tuple[int, bool], ...] = ()  # (number, still open)
+    fields: dict[str, str] = default(default_factory=dict)  # the parent's only
+    parent: "Parent | None" = None
 
 
 @dataclass(frozen=True)
@@ -305,17 +326,37 @@ def links(data: dict[str, Any] | None) -> tuple[tuple[int, bool], ...]:
     return tuple((b["number"], b["state"] == "OPEN") for b in (data or {}).get("nodes", []))
 
 
-def to_issue(data: dict[str, Any]) -> Issue:
-    """An issue from the fields ISSUE_SELECTION asks for."""
-    state = data["state"] + (f" ({data['stateReason']})" if data.get("stateReason") else "")
-    parent = None
-    if data.get("parent"):
-        p = data["parent"]
-        parent = Parent(p["number"], p["state"] == "OPEN", field_values(p).get("Workstream"), links(p.get("blockedBy")))
-    subs = tuple(
-        Sub(s["number"], s["state"] == "OPEN", (s.get("status") or {}).get("name"), s.get("stateReason") == "COMPLETED")
-        for s in (data.get("subIssues") or {}).get("nodes", [])
+def to_parent(data: dict[str, Any] | None) -> Parent | None:
+    """An ancestor chain from ISSUE_SELECTION's nested `parent`s."""
+    if not data:
+        return None
+    return Parent(
+        data["number"],
+        data["state"] == "OPEN",
+        links(data.get("blockedBy")),
+        field_values(data),
+        to_parent(data.get("parent")),
     )
+
+
+def to_subs(data: dict[str, Any] | None) -> tuple[Sub, ...]:
+    """Sub-issues, as deep as the query asked for them."""
+    return tuple(
+        Sub(
+            s["number"],
+            s["state"] == "OPEN",
+            (s.get("status") or {}).get("name"),
+            s.get("stateReason") == "COMPLETED",
+            to_subs(s.get("subIssues")),
+            (s.get("subIssues") or {}).get("totalCount", 0),
+        )
+        for s in (data or {}).get("nodes", [])
+    )
+
+
+def to_issue(data: dict[str, Any]) -> Issue:
+    """An issue from the fields ISSUE_SELECTION (or ISSUE_QUERY) asks for."""
+    state = data["state"] + (f" ({data['stateReason']})" if data.get("stateReason") else "")
     return Issue(
         id=data["id"],
         number=data["number"],
@@ -326,8 +367,8 @@ def to_issue(data: dict[str, Any]) -> Issue:
         fields=field_values(data),
         blocked_by=links(data.get("blockedBy")),
         type=(data.get("issueType") or {}).get("name"),
-        parent=parent,
-        subs=subs,
+        parent=to_parent(data.get("parent")),
+        subs=to_subs(data.get("subIssues")),
         blocked_by_count=(data.get("blockedBy") or {}).get("totalCount", 0),
         blocking_count=(data.get("blocking") or {}).get("totalCount", 0),
     )
@@ -354,26 +395,55 @@ def all_open_issues(run: Runner, repo: Repo) -> list[Issue]:
         after = found["pageInfo"]["endCursor"]
 
 
-# --- The conventions: nodes, parents, derived status, waiting ---------------------------------------
+# --- The conventions: levels, derived status, waiting -----------------------------------------------
 
 
-def workstream(issue: Issue) -> tuple[str | None, int | None]:
-    """The issue's Workstream and, if it's inherited, the parent it comes from."""
-    if issue.parent is not None:
-        return issue.parent.workstream, issue.parent.number
-    return issue.fields.get("Workstream"), None
+def ancestors(issue: Issue) -> list[Parent]:
+    """The issue's ancestors as far as the query reads them, its parent first."""
+    found: list[Parent] = []
+    up = issue.parent
+    while up is not None:
+        found.append(up)
+        up = up.parent
+    return found
 
 
-def derived_status(issue: Issue) -> str | None:
+def depth(issue: Issue) -> int:
+    """The issue's level: 1 for an issue with no parent, 2 under a workstream, 3 under an epic."""
+    return 1 + len(ancestors(issue))
+
+
+def sub_height(sub: Sub) -> int:
+    """How many levels a sub-issue spans with its own sub-issues, as deep as they were read (one whose
+    sub-issues weren't read but has some counts as two)."""
+    if sub.subs:
+        return 1 + max(sub_height(s) for s in sub.subs)
+    return 2 if sub.sub_count else 1
+
+
+def height(issue: Issue) -> int:
+    """How many levels the issue spans with its sub-issues: 1 for a leaf."""
+    return 1 + max((sub_height(s) for s in issue.subs), default=0)
+
+
+def under_text(issue: Issue) -> str:
+    """'#W > #E': the issue's ancestors from the top, or '(top level)'."""
+    chain_up = ancestors(issue)
+    return " > ".join(f"#{a.number}" for a in reversed(chain_up)) or "(top level)"
+
+
+def derived_status(issue: Issue, changed: dict[int, Sub] | None = None) -> str | None:
     """A parent's status, from its sub-issues (the workstreams rule); None for an issue with none.
     All closed: Done if any is Done, else Not planned. Any started or already closed: In progress.
-    Otherwise Draft if any open one is Draft, else Backlog; Todo stays Todo until one starts."""
+    Otherwise Draft if any open one is Draft, else Backlog; Todo stays Todo until one starts.
+    `changed` holds sub-issues as `sync` has just set them, by number."""
     if not issue.subs:
         return None
-    still_open = [s for s in issue.subs if s.open]
+    subs = [(changed or {}).get(s.number, s) for s in issue.subs]
+    still_open = [s for s in subs if s.open]
     if not still_open:
-        return "Done" if any(s.done for s in issue.subs) else "Not planned"
-    if len(still_open) < len(issue.subs) or any((s.status or "").lower() in STARTED for s in still_open):
+        return "Done" if any(s.done for s in subs) else "Not planned"
+    if len(still_open) < len(subs) or any((s.status or "").lower() in STARTED for s in still_open):
         return "In progress"
     if (issue.status or "").lower() == "todo":
         return issue.status
@@ -386,12 +456,12 @@ def effective_status(issue: Issue) -> str | None:
 
 
 def waiting_on(issue: Issue) -> list[tuple[int, int]]:
-    """(who, blocker) for each open blocker the issue waits on: its own, then its parent's."""
-    own = [(issue.number, n) for n, still_open in issue.blocked_by if still_open]
-    inherited = (
-        [(issue.parent.number, n) for n, still_open in issue.parent.blocked_by if still_open] if issue.parent else []
-    )
-    return own + inherited
+    """(who, blocker) for each open blocker the issue waits on: its own, then its parent's, then its
+    grandparent's."""
+    found = [(issue.number, n) for n, still_open in issue.blocked_by if still_open]
+    for up in ancestors(issue):
+        found += [(up.number, n) for n, still_open in up.blocked_by if still_open]
+    return found
 
 
 def waiting_text(issue: Issue) -> str:
@@ -419,21 +489,19 @@ def open_issues(
     status: str | None = None,
     *,
     parent: int | None = None,
-    stream: str | None = None,
+    under: int | None = None,
     ready: bool = False,
 ) -> list[Issue]:
-    """The open issues with the given (effective) status, under the given parent or in the given
-    workstream, without the waiting ones if `ready`, in the order to take them."""
+    """The open issues with the given (effective) status, the given parent's sub-issues or every issue
+    under the given ancestor, without the waiting ones if `ready`, in the order to take them."""
     wanted = pick(repo.statuses, status, "status")[1] if status else None
-    if stream is not None:
-        pick(pick(repo.fields, "workstream", "issue field").options, stream, "Workstream")
     issues = all_open_issues(run, repo)
     if wanted is not None:
         issues = [i for i in issues if effective_status(i) == wanted]
     if parent is not None:
         issues = [i for i in issues if i.parent is not None and i.parent.number == parent]
-    if stream is not None:
-        issues = [i for i in issues if (workstream(i)[0] or "").lower() == stream.strip().lower()]
+    if under is not None:
+        issues = [i for i in issues if any(a.number == under for a in ancestors(i))]
     if ready:
         issues = [i for i in issues if not waiting_on(i)]
     return sorted(issues, key=take_order)
@@ -454,7 +522,7 @@ def one_line(issue: Issue) -> str:
 
 
 def describe(issue: Issue) -> str:
-    """An issue's status, fields, parent, sub-issues and blockers, one per line."""
+    """An issue's status, fields, place, sub-issues and blockers, one per line."""
     lines = [f"#{issue.number} {issue.title}", f"  {issue.url}", f"  State: {issue.state}"]
     status = issue.status or "(none)"
     derived = derived_status(issue) if issue.is_open else None
@@ -462,11 +530,10 @@ def describe(issue: Issue) -> str:
         status += f" (derived from its sub-issues: {derived}; `sync` sets it)"
     lines.append(f"  Status: {status}")
     lines.append(f"  Type: {issue.type or '(none)'}")
-    stream, source = workstream(issue)
-    lines.append(f"  Workstream: {stream or '(none)'}" + (f" (from #{source})" if source else ""))
-    known = ("Priority", "Component", "Workstream", "Start date", "Target date")
-    lines += [f"  {name}: {issue.fields.get(name, '(none)')}" for name in known if name != "Workstream"]
+    known = ("Priority", "Component", "Start date", "Target date")
+    lines += [f"  {name}: {issue.fields.get(name, '(none)')}" for name in known]
     lines += [f"  {name}: {value}" for name, value in sorted(issue.fields.items()) if name not in known]
+    lines.append(f"  Under: {under_text(issue)}")
     lines.append(f"  Parent: #{issue.parent.number}" if issue.parent else "  Parent: (none)")
     if issue.subs:
         numbers = ", ".join(f"#{s.number}" + ("" if s.open else " (closed)") for s in issue.subs)
@@ -481,26 +548,29 @@ def describe(issue: Issue) -> str:
     return "\n".join(lines)
 
 
-# --- tree: each workstream's chain, and what breaks the conventions ---------------------------------
+# --- tree: the outline, and what breaks the conventions ---------------------------------------------
+
+
+def related(a: Issue, b: Issue) -> bool:
+    """Whether one of the two is the other's ancestor (as far as the query reads them)."""
+    return any(p.number == b.number for p in ancestors(a)) or any(p.number == a.number for p in ancestors(b))
 
 
 def flags(issues: Iterable[Issue]) -> list[str]:
-    """What breaks the conventions among the open issues: an issue neither a node nor a sub-issue,
-    a parent with no Workstream, a sub-issue with a Workstream or sub-issues of its own, and cycles."""
+    """What breaks the conventions among the open issues: an issue past MAX_DEPTH, an open issue under
+    a closed parent, a blocked-by link between an issue and its own ancestor or descendant, and cycles."""
     found: list[str] = []
     issues = list(issues)
+    by_number = {i.number: i for i in issues}
     for i in sorted(issues, key=lambda i: i.number):
-        has_stream = "Workstream" in i.fields
-        if i.parent is not None:
-            if has_stream:
-                found.append(f"#{i.number} is a sub-issue (of #{i.parent.number}) with a Workstream of its own")
-            if i.subs:
-                found.append(f"#{i.number} is a sub-issue (of #{i.parent.number}) with sub-issues: one level only")
-        elif not has_stream:
-            what = (
-                "a parent with no Workstream" if i.subs else "neither a node nor a sub-issue (no Workstream, no parent)"
-            )
-            found.append(f"#{i.number} is {what}")
+        if depth(i) > MAX_DEPTH:
+            found.append(f"#{i.number} is under {under_text(i)}: past {MAX_DEPTH} levels")
+        if i.parent is not None and not i.parent.open:
+            found.append(f"#{i.number} is open under closed #{i.parent.number} (run `issue.py sync`)")
+        for n, still_open in i.blocked_by:
+            other = by_number.get(n)
+            if still_open and other is not None and related(i, other):
+                found.append(f"#{i.number} is blocked by #{n}, its own ancestor or descendant: it can never start")
     found += [f"cycle: {' -> '.join(f'#{n}' for n in cycle)}" for cycle in cycles(issues)]
     return found
 
@@ -538,8 +608,8 @@ def cycles(issues: Iterable[Issue]) -> list[list[int]]:
 
 
 def chain(nodes: list[Issue]) -> list[Issue]:
-    """A workstream's nodes in link order: each after the nodes of the same workstream that block it
-    (a node in a cycle where it's first met), ties in the order to take them."""
+    """Siblings in link order: each after the siblings that block it (one in a cycle where it's first
+    met), ties in the order to take them."""
     by_number = {n.number: n for n in nodes}
     placed: list[Issue] = []
     done: set[int] = set()
@@ -555,49 +625,29 @@ def chain(nodes: list[Issue]) -> list[Issue]:
     return placed
 
 
-def tree(run: Runner, repo: Repo, stream: str | None = None) -> str:
-    """Each workstream's chain, each node with its status and blockers, each parent's sub-issues
-    beneath it; then the flags."""
+def tree(run: Runner, repo: Repo) -> str:
+    """The open issues as an outline (workstreams, their epics and issues), siblings in link order, each
+    with its status and its own open blockers; then the flags."""
     issues = all_open_issues(run, repo)
-    field = repo.fields.get("workstream")
-    order = list(field.options) if field else []
-    if stream is not None:
-        if field is None:
-            raise Failed("There's no Workstream field.")
-        pick(field.options, stream, "Workstream")
     by_number = {i.number: i for i in issues}
-    nodes: dict[str, list[Issue]] = {}
+    children: dict[int | None, list[Issue]] = {}
     for i in issues:
-        if i.parent is None and "Workstream" in i.fields:
-            nodes.setdefault(i.fields["Workstream"], []).append(i)
-
-    def status_of(i: Issue) -> str:
-        return effective_status(i) or "no status"
-
+        up = i.parent.number if i.parent is not None and i.parent.number in by_number else None
+        children.setdefault(up, []).append(i)
     lines: list[str] = []
-    for name in sorted(nodes, key=lambda n: (order.index(n.lower()) if n.lower() in order else len(order), n)):
-        if stream is not None and name.lower() != stream.strip().lower():
-            continue
-        lines.append(f"{name}:")
-        for node in chain(nodes[name]):
-            extra = waiting_text(node)
-            elsewhere = [
-                f"#{b} ({by_number[b].fields.get('Workstream', '?')})"
-                for b, still_open in node.blocked_by
-                if still_open and b in by_number and by_number[b].fields.get("Workstream") != name
-            ]
-            if elsewhere:
-                extra = (extra + "; " if extra else "") + "after " + ", ".join(elsewhere)
-            lines.append(f"  #{node.number} [{status_of(node)}] {node.title}" + (f" ({extra})" if extra else ""))
-            for s in sorted((by_number[s.number] for s in node.subs if s.number in by_number), key=take_order):
-                own = [f"#{n}" for n, still_open in s.blocked_by if still_open]
-                note = f" (blocked by {', '.join(own)})" if own else ""
-                lines.append(f"      #{s.number} [{status_of(s)}] {s.title}{note}")
-    if stream is None:
-        found = flags(issues)
-        lines.append("")
-        lines += ["Flags:", *(f"  {f}" for f in found)] if found else ["No flags."]
-    return "\n".join(lines) or "No nodes."
+
+    def outline(parent: int | None, indent: int) -> None:
+        for i in chain(children.get(parent, [])):
+            own = [f"#{n}" for n, still_open in i.blocked_by if still_open]
+            note = f" (blocked by {', '.join(own)})" if own else ""
+            lines.append(f"{'  ' * indent}#{i.number} [{effective_status(i) or 'no status'}] {i.title}{note}")
+            outline(i.number, indent + 1)
+
+    outline(None, 0)
+    found = flags(issues)
+    lines.append("")
+    lines += ["Flags:", *(f"  {f}" for f in found)] if found else ["No flags."]
+    return "\n".join(lines)
 
 
 # --- Mutations -------------------------------------------------------------------------------------
@@ -640,6 +690,9 @@ mutation($issue: ID!, $type: ID!) {
 SET_BODY = """
 mutation($issue: ID!, $body: String!) { updateIssue(input: {id: $issue, body: $body}) { issue { number } } }
 """
+REOPEN = """
+mutation($issue: ID!) { reopenIssue(input: {issueId: $issue}) { issue { number } } }
+"""
 CREATE = """
 mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { id number url } } }
 """
@@ -657,19 +710,21 @@ def set_status(run: Runner, repo: Repo, issue: Issue, status: str, duplicate_of:
 def set_fields(run: Runner, issue: Issue, inputs: list[dict[str, Any]]) -> None:
     """Sets issue fields on an issue; nothing to set is an error, to catch a forgotten option."""
     if not inputs:
-        raise Failed("Nothing to set: give --priority, --component, --workstream, --start, --target or --type.")
+        raise Failed("Nothing to set: give --priority, --component, --start, --target or --type.")
     run(SET_FIELDS, {"issue": issue.id, "fields": inputs})
 
 
 def start(run: Runner, repo: Repo, issue: Issue, today: datetime.date) -> None:
-    """Sets an issue In progress, its Start date to today if it has none, and its parent In progress."""
+    """Sets an issue In progress, its Start date to today if it has none, and each open ancestor In
+    progress, its parent first."""
     set_status(run, repo, issue, "In progress")
     if "Start date" not in issue.fields:
         set_fields(run, issue, field_inputs(repo, dates={"start": "today"}, today=today))
-    if issue.parent is not None and issue.parent.open:
-        parent = load_issue(run, repo, issue.parent.number)
-        if (parent.status or "").lower() != "in progress":
-            set_status(run, repo, parent, "In progress")
+    for up in ancestors(issue):
+        if up.open:
+            above = load_issue(run, repo, up.number)
+            if (above.status or "").lower() != "in progress":
+                set_status(run, repo, above, "In progress")
 
 
 def numbers(text: str, what: str) -> list[int]:
@@ -699,6 +754,12 @@ def set_blocked_by(run: Runner, repo: Repo, issue: Issue, by: str, add: bool) ->
     todo = [n for n in blockers(by, issue.number) if (n in linked) != add]
     others = [load_issue(run, repo, n) for n in todo]
     if add:
+        for other in others:
+            if related(issue, other):
+                raise Failed(
+                    f"#{other.number} and #{issue.number} are on one line of descent: a link between an issue and"
+                    " its own ancestor or descendant never clears."
+                )
         if issue.blocked_by_count + len(others) > BLOCK_CAP:
             raise Failed(f"#{issue.number} would be blocked by more than {BLOCK_CAP} issues (GitHub's cap).")
         for other in others:
@@ -715,20 +776,27 @@ def set_type(run: Runner, repo: Repo, issue: Issue, name: str) -> None:
         run(SET_TYPE, {"issue": issue.id, "type": pick(repo.types, name, "issue type")})
 
 
-def add_subs(run: Runner, repo: Repo, parent: Issue, children: list[Issue], move: bool = False) -> list[int]:
-    """Makes each child a sub-issue of the parent, clearing its Workstream; the parent's type is left
-    alone. Every child is checked before anything is written. Returns the children added."""
-    if parent.parent is not None:
-        raise Failed(f"#{parent.number} is a sub-issue of #{parent.parent.number}: one level only.")
+def add_subs(run: Runner, parent: Issue, children: list[Issue], move: bool = False) -> list[int]:
+    """Makes each child a sub-issue of the parent; the parent's type is left alone. Refuses a child
+    that would end up past MAX_DEPTH (the parent's level plus the child's own height) or that's the
+    parent's ancestor. Every child is checked before anything is written. Returns the children added."""
     current = {s.number for s in parent.subs}
+    above = {a.number for a in ancestors(parent)}
     adding: list[Issue] = []
     for child in children:
         if child.number == parent.number:
             raise Failed(f"#{child.number} can't be its own sub-issue.")
         if child.number in current:
             continue
-        if child.subs:
-            raise Failed(f"#{child.number} has sub-issues of its own: one level only.")
+        if child.number in above:
+            raise Failed(
+                f"#{child.number} is above #{parent.number} (under {under_text(parent)}): it can't go under it."
+            )
+        if depth(parent) + height(child) > MAX_DEPTH:
+            raise Failed(
+                f"#{child.number} spans {height(child)} level(s) and #{parent.number} is at level {depth(parent)}:"
+                f" under it, it would pass {MAX_DEPTH} levels."
+            )
         if child.parent is not None and not move:
             raise Failed(f"#{child.number} is already a sub-issue of #{child.parent.number}; give --move to move it.")
         adding.append(child)
@@ -736,8 +804,6 @@ def add_subs(run: Runner, repo: Repo, parent: Issue, children: list[Issue], move
         raise Failed(f"#{parent.number} would have more than {SUB_ISSUE_CAP} sub-issues (GitHub's cap).")
     for child in adding:
         run(ADD_SUB, {"issue": parent.id, "sub": child.id, "replace": child.parent is not None})
-        if "Workstream" in child.fields:
-            run(SET_FIELDS, {"issue": child.id, "fields": field_inputs(repo, workstream="none", today=NO_DATE)})
     return [c.number for c in adding]
 
 
@@ -751,20 +817,37 @@ def remove_subs(run: Runner, parent: Issue, children: list[Issue]) -> list[int]:
     return [c.number for c in children]
 
 
+CLOSING = ("done", "not planned", "duplicate")
+
+
 def sync(run: Runner, repo: Repo, number: int | None = None) -> str:
-    """Sets each open parent's stored status (or one's) to the one derived from its sub-issues, which
-    closes a finished one; returns what changed."""
-    parents = [load_issue(run, repo, number)] if number is not None else all_open_issues(run, repo)
-    changed: list[str] = []
-    for p in sorted(parents, key=lambda i: i.number):
+    """Sets each parent's stored status (or one's) to the one derived from its sub-issues, deepest
+    first so each level derives from the one below as it now stands. That closes a finished parent,
+    and reopens a closed one that has an open sub-issue; returns what changed."""
+    if number is not None:
+        parents = [load_issue(run, repo, number)]
+    else:
+        opened = all_open_issues(run, repo)
+        closed_above = sorted({a.number for i in opened for a in ancestors(i) if not a.open})
+        parents = [i for i in opened if i.subs] + [load_issue(run, repo, n) for n in closed_above]
+    changed: dict[int, Sub] = {}
+    report: list[str] = []
+    for p in sorted(parents, key=lambda i: (-depth(i), i.number)):
+        derived = derived_status(p, changed)
+        if derived is None:
+            continue
+        stays_open = derived.lower() not in CLOSING
+        if p.is_open and derived == p.status:
+            continue
+        if not p.is_open and not stays_open:
+            continue  # a closed parent stays closed unless a sub-issue is open
         if not p.is_open:
-            continue
-        derived = derived_status(p)
-        if derived is None or derived == p.status:
-            continue
+            run(REOPEN, {"issue": p.id})
         set_status(run, repo, p, derived)
-        changed.append(f"#{p.number} {p.title}: {p.status or 'no status'} -> {derived}")
-    return "\n".join(changed) or "Every parent's status is as derived."
+        changed[p.number] = Sub(p.number, stays_open, derived, derived.lower() == "done")
+        was = p.status or "no status"
+        report.append(f"#{p.number} {p.title}: {was}{'' if p.is_open else ' (closed)'} -> {derived}")
+    return "\n".join(report) or "Every parent's status is as derived."
 
 
 BLOCK_START = "<!-- batch-run -->"
@@ -811,18 +894,16 @@ def parent_report(run: Runner, repo: Repo, number: int, body_file: str) -> str:
 
 def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.date) -> str:
     """Creates an issue with its type, then sets its status and fields with the same mutations
-    `status` and `set` use, and adds it to its parent; returns the issue as it stands. Every name
-    is checked before anything is created."""
-    if (args.parent is None) == (args.workstream is None):
-        raise Failed("Give exactly one of --parent (a sub-issue) and --workstream (a node).")
+    `status` and `set` use, and adds it to its parent (none: a level-1 issue); returns the issue as it
+    stands. Every name, and the parent's level, is checked before anything is created."""
     with open(args.body_file, encoding="utf-8") as f:
         body = f.read()
     type_id = pick(repo.types, args.type, "issue type")
     parent = None
     if args.parent is not None:
         parent = load_issue(run, repo, args.parent)
-        if parent.parent is not None:
-            raise Failed(f"#{parent.number} is a sub-issue of #{parent.parent.number}: one level only.")
+        if depth(parent) >= MAX_DEPTH:
+            raise Failed(f"#{parent.number} is at level {depth(parent)}: a sub-issue would pass {MAX_DEPTH} levels.")
         if len(parent.subs) + 1 > SUB_ISSUE_CAP:
             raise Failed(f"#{parent.number} has {SUB_ISSUE_CAP} sub-issues already (GitHub's cap).")
     status_id = pick(repo.statuses, args.status, "status")[0]
@@ -830,7 +911,6 @@ def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.da
         repo,
         priority=args.priority,
         component=args.component,
-        workstream=args.workstream,
         dates=chosen_dates(args),
         today=today,
     )
@@ -858,16 +938,15 @@ def parser() -> argparse.ArgumentParser:
     ls.add_argument("--status", help="the status, a parent's derived from its sub-issues")
     where = ls.add_mutually_exclusive_group()
     where.add_argument("--parent", type=int, help="only this parent's sub-issues")
-    where.add_argument("--workstream", help="only this workstream's nodes and their sub-issues")
+    where.add_argument("--under", type=int, help="every issue under this one, at any depth")
     ls.add_argument("--ready", action="store_true", help="leave out the waiting issues")
-    t = sub.add_parser("tree", help="each workstream's chain, and what breaks the conventions")
-    t.add_argument("--workstream", help="only this workstream (and no flags)")
+    sub.add_parser("tree", help="the open issues as an outline, and what breaks the conventions")
     sub.add_parser("show", help="an issue's status and fields").add_argument("number", type=int)
     s = sub.add_parser("status", help="set an issue's status")
     s.add_argument("number", type=int)
     s.add_argument("status")
     s.add_argument("--of", type=int, help="the issue a Duplicate duplicates")
-    sub.add_parser("start", help="In progress, Start date today if empty, parent In progress").add_argument(
+    sub.add_parser("start", help="In progress, Start date today if empty, open ancestors In progress").add_argument(
         "number", type=int
     )
     sub.add_parser("sync", help="derive every parent's status (or one's)").add_argument("number", type=int, nargs="?")
@@ -893,15 +972,13 @@ def parser() -> argparse.ArgumentParser:
 
     f = sub.add_parser("set", help="set an issue's fields")
     f.add_argument("number", type=int)
-    f.add_argument("--workstream", help="a node's workstream (none clears); not on a sub-issue")
     f.add_argument("--type", help="the issue type: Task, Feature or Bug")
     add_fields(f)
     c = sub.add_parser("create", help="create an issue with its spec, status and fields")
     c.add_argument("--title", required=True)
     c.add_argument("--body-file", required=True, help="the spec, in the template's sections")
     c.add_argument("--type", default="Task", help="Task, Feature or Bug (default Task)")
-    c.add_argument("--parent", type=int, help="the parent it's a sub-issue of")
-    c.add_argument("--workstream", help="the workstream it's a node of")
+    c.add_argument("--parent", type=int, help="the parent it's a sub-issue of (none: a level-1 issue)")
     c.add_argument("--status", default="Backlog", help="default Backlog; Draft if the spec is incomplete")
     add_fields(c)
     return p
@@ -914,10 +991,10 @@ def whole_repo_command(args: argparse.Namespace, run: Runner, repo: Repo, today:
     if args.command == "report":
         return parent_report(run, repo, args.number, args.body_file)
     if args.command == "list":
-        found = open_issues(run, repo, args.status, parent=args.parent, stream=args.workstream, ready=args.ready)
+        found = open_issues(run, repo, args.status, parent=args.parent, under=args.under, ready=args.ready)
         return "\n".join(one_line(i) for i in found) or "No open issues match."
     if args.command == "tree":
-        return tree(run, repo, args.workstream)
+        return tree(run, repo)
     if args.command == "sync":
         return sync(run, repo, args.number)
     return None
@@ -933,13 +1010,10 @@ def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.da
     if args.command == "status":
         set_status(run, repo, issue, args.status, args.of)
     elif args.command == "set":
-        if args.workstream is not None and issue.parent is not None:
-            raise Failed(f"#{issue.number} is a sub-issue of #{issue.parent.number}, and takes its Workstream from it.")
         inputs = field_inputs(
             repo,
             priority=args.priority,
             component=args.component,
-            workstream=args.workstream,
             dates=chosen_dates(args),
             today=today,
         )
@@ -955,14 +1029,14 @@ def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.da
         text = args.add if args.add is not None else args.remove
         children = [load_issue(run, repo, n) for n in numbers(text, "the issues")]
         if args.add is not None:
-            add_subs(run, repo, issue, children, args.move)
+            add_subs(run, issue, children, args.move)
         else:
             if args.move:
                 raise Failed("--move goes with --add.")
             removed = remove_subs(run, issue, children)
             note = ", ".join(f"#{n}" for n in removed)
             return describe(load_issue(run, repo, args.number)) + (
-                f"\n{note}: now neither a node nor a sub-issue; give each a parent or a Workstream."
+                f"\n{note}: now at level 1; give each a parent if it belongs under one."
             )
     elif args.command in ("block", "unblock"):
         set_blocked_by(run, repo, issue, args.by, add=args.command == "block")

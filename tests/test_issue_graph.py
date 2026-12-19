@@ -11,8 +11,20 @@ from typing import Any
 import pytest
 from issue_fake import FakeGitHub, issue
 
-from issue import STATUSES, Failed, flags, to_issue
-from issue_graph import PLACEHOLDER, TEMPLATE, Snapshot, analyse, fetch, main, page, page_data, report, run_command
+from issue import STATUSES, Failed, to_issue
+from issue_graph import (
+    PLACEHOLDER,
+    TEMPLATE,
+    Snapshot,
+    analyse,
+    fetch,
+    lane_flags,
+    main,
+    page,
+    page_data,
+    report,
+    run_command,
+)
 
 NOW = datetime.datetime(2026, 12, 18, 9, 30, tzinfo=datetime.UTC)
 
@@ -110,13 +122,13 @@ def test_cycles() -> None:
 
 def test_ready_leaves_out_waiting_issues_and_lists_those_in_flight() -> None:
     a = analyse(snapshot())
-    assert a.ready == [10, 27, 61]  # 12 and 13 wait through their parent's blocker, 40 and 41 on each other
+    # 12 and 13 wait through their parent's blocker, 27 through its grandparent's, 40 and 41 on each other
+    assert a.ready == [10, 61]
     assert a.in_flight == [30]
     assert section(report(a, "ready"), "Ready") == [
         "  CAD parts:",
         "    #10 [Todo] Ten",
         "  no workstream:",
-        "    #27 [Backlog] Twenty-seven (sub-issue of #26)",
         "    #61 [Backlog] Sixty-one (sub-issue of #60)",
         "  In flight:",
         "    Hearing:",
@@ -159,10 +171,10 @@ def test_draft_sub_issues_fold_into_their_draft_parent() -> None:
     ]
 
 
-def test_convention_checks_are_trees_flags_then_its_own() -> None:
+def test_convention_checks_are_the_lane_flags_then_its_own() -> None:
     snap = snapshot()
     checks = section(report(analyse(snap), "checks"), "Convention checks")
-    tree_flags = flags(i for i in (to_issue(n) for n in snap.issues) if i.is_open)
+    tree_flags = lane_flags(i for i in (to_issue(n) for n in snap.issues) if i.is_open)
     assert checks[: len(tree_flags)] == [f"  {f}" for f in tree_flags]
     assert checks == [
         "  #25 is a sub-issue (of #22) with a Workstream of its own",
@@ -306,7 +318,7 @@ def test_page_counts_each_section_in_what_it_lists() -> None:
         "lanes": "3 workstreams, 10 open, 1 done",
         "cross": "1 link",
         "cycles": "1 cycle",
-        "ready": "3 ready, 1 in flight",
+        "ready": "2 ready, 1 in flight",
         "critical": "4 issues",
         "stalled": "1 Draft",
         "checks": "8 checks",
@@ -358,7 +370,7 @@ def test_page_states_and_levels() -> None:
         21: "waiting",
         22: "waiting",  # every open sub-issue waits through its blocker, #21
         26: "waiting",
-        27: "ready",
+        27: "waiting",  # through its grandparent's blocker, #21
         30: "inprogress",
         40: "waiting",
     }
