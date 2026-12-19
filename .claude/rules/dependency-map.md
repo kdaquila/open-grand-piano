@@ -17,6 +17,9 @@ paths:
 - **Five states,** computed in `deps.py` (`state`), not in the page: done (closed), draft, in progress (In progress, In review), waiting (it or its parent has an open blocker), else ready (a parent: if one of its open sub-issues is). Drawn as: waiting plain, ready a solid accent border, in progress a dashed accent border, Draft dotted and muted, done filled with ink; a parent's sub-issue squares as solid fills by state.
 - **Stalled Drafts fold:** a Draft sub-issue holding up exactly what its Draft parent does is listed with the parent, not on its own line.
 - **The page is one file:** the data inlined as JSON (every `<` escaped), plain HTML, CSS and JavaScript with no build step; the only outside load is one Google Font (Schibsted Grotesk, with a system fallback). Values from the data are set as text, never markup. Read-only: changes go through `/issue`.
+- **The panel floats only on wide windows:** from 900px wide it floats at the bottom right; narrower, it starts minimised, floating as a title bar that names the selection, and opened it docks in the page below the board (scrolled into view), so it never covers the board. Its section headings count what each lists (`section_counts` in `deps.py`: workstreams and issues, links, cycles, issues, Drafts, checks), never the report's lines.
+- **Hovering a card lights every arrow drawn to it,** its hidden sub-issues' (ticked) arrows as well as its own.
+- **A bad snapshot fails in one line:** a `--from` file that can't be read, isn't JSON, lacks a snapshot's keys or holds an issue `to_issue` can't read raises `Failed` (`deps.py: ...`, exit 1), never a traceback.
 - **The gate stays offline:** `tests/test_deps.py` runs on a fixture through the fake GitHub; nothing in `piano check` reaches GitHub.
 
 ## Why and sources
@@ -26,4 +29,5 @@ paths:
 - **Draft as a fifth state** (the owner, 2026-12-18): a Draft can't be built even with no blockers, and the stalled-Draft analysis depends on seeing it.
 - **One Google Font** (the owner, 2026-12-18), relaxing #316's "nothing remote"; the artifact's content policy allows fonts.googleapis.com.
 - **Folding stalled Drafts** (the agent's call, 2026-12-18): on the live issues the unfolded list ran to about 190 lines, each Draft remesh sub-issue repeating its parent's; folded, 26.
-- Settled on: 2026-12-18, #316.
+- **Docking the panel below 900px** (the agent's call, 2026-12-18, #343): at about 800px the floating panel covered half the board; docked, the board is never covered. Minimised, it still floats as a title bar so a selection's details stay in reach (code review: docked while minimised, a phone's selection showed nowhere in sight). Only starting minimised, or capping its size, were weighed: both still cover the board once it's opened.
+- Settled on: 2026-12-18, #316; the panel, its counts, hovering and bad snapshots, #343.

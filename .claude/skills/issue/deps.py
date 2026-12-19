@@ -86,8 +86,25 @@ class Snapshot:
         return json.dumps(data, indent=1, ensure_ascii=False)
 
     @staticmethod
-    def from_json(text: str) -> "Snapshot":
-        data = json.loads(text)
+    def from_json(text: str, name: str = "the snapshot") -> "Snapshot":
+        """The snapshot in `text`; fails, naming it `name`, if it isn't JSON or isn't a snapshot."""
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as e:
+            raise Failed(f"{name} isn't JSON ({e.msg}, line {e.lineno} column {e.colno}).") from None
+        missing = [k for k in ("taken", "repo", "workstreams", "issues") if not isinstance(data, dict) or k not in data]
+        if missing:
+            raise Failed(f"{name} isn't a snapshot: no {', '.join(repr(k) for k in missing)}.")
+        if not isinstance(data["workstreams"], list) or not isinstance(data["issues"], list):
+            raise Failed(f"{name} isn't a snapshot: 'workstreams' and 'issues' must be lists.")
+        for k, raw in enumerate(data["issues"]):
+            try:
+                to_issue(raw)
+            except (KeyError, TypeError, AttributeError, ValueError) as e:
+                which = raw.get("number", f"at index {k}") if isinstance(raw, dict) else f"at index {k}"
+                raise Failed(
+                    f"{name} isn't a snapshot: issue {which} can't be read ({type(e).__name__}: {e})."
+                ) from None
         return Snapshot(data["taken"], data["repo"], tuple(data["workstreams"]), tuple(data["issues"]))
 
 
@@ -559,6 +576,29 @@ def state(graph: Graph, issue: Issue) -> str:
     return "ready"
 
 
+def counted(n: int, one: str, many: str | None = None) -> str:
+    """'1 issue', '3 issues'."""
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
+def section_counts(a: Analysis) -> dict[str, str]:
+    """What each section of the report holds, counted in what it lists (not in its lines)."""
+    nodes = sum(len(lane.nodes) for lane in a.lanes)
+    done = sum(len(lane.closed) for lane in a.lanes)
+    ready_text = f"{len(a.ready)} ready"
+    if a.in_flight:
+        ready_text += f", {len(a.in_flight)} in flight"
+    return {
+        "lanes": f"{counted(len(a.lanes), 'workstream')}, {nodes} open, {done} done",
+        "cross": counted(len(a.cross), "link"),
+        "cycles": counted(len(a.cycles), "cycle"),
+        "ready": ready_text,
+        "critical": counted(a.critical_length, "issue"),
+        "stalled": counted(len(a.stalled), "Draft"),
+        "checks": counted(len(a.checks), "check"),
+    }
+
+
 def page_data(snapshot: Snapshot, a: Analysis) -> dict[str, Any]:
     """What the page draws, all of it computed here: the issues it may show, the lanes and the analyses,
     each analysis also as the text report's lines."""
@@ -616,6 +656,7 @@ def page_data(snapshot: Snapshot, a: Analysis) -> dict[str, Any]:
         ],
         "checks": a.checks,
         "text": {k: section_lines(a, k) for k in SECTIONS},
+        "counts": section_counts(a),
     }
 
 
@@ -647,7 +688,12 @@ def run_command(argv: Sequence[str], run: Runner, repo: tuple[str, str], now: da
     """Fetches (or reads) the snapshot, writes what was asked, and returns the report."""
     args = parser().parse_args(argv)
     if args.source:
-        snapshot = Snapshot.from_json(Path(args.source).read_text(encoding="utf-8"))
+        try:
+            text = Path(args.source).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            why = e.strerror if isinstance(e, OSError) and e.strerror else str(e)
+            raise Failed(f"Can't read the snapshot {args.source}: {why}.") from None
+        snapshot = Snapshot.from_json(text, args.source)
     else:
         snapshot = fetch(run, *repo, now)
     if args.save:
