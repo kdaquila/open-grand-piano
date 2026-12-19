@@ -3,7 +3,6 @@ paths:
   - ".claude/**"
   - "engine/.claude/**"
   - "cabinet/.claude/**"
-  - "issue-graph/.claude/**"
   - "**/CLAUDE.md"
   - ".github/ISSUE_TEMPLATE/**"
 ---
@@ -17,8 +16,8 @@ Rules and skills are the repository's documentation: people work with it through
 - **Evidence stays a doc:** research notes (`docs/research/`), requirement matrices (`docs/fem-felt-requirements.md`) and other records of what was read or measured are cited by a rule like any source; they aren't restated in it.
 
 ## Where they go
-- Rules live in the `.claude/rules/` of their part: the root's for the model, Blender, the FEM study and every session; `engine/.claude/rules/`, `cabinet/.claude/rules/` and `issue-graph/.claude/rules/` for those parts, with `paths:` relative to that part's folder.
-- Skills live in the root `.claude/skills/<name>/SKILL.md`, all parts' together, with any reference files beside it.
+- Rules live in the `.claude/rules/` of their part: the root's for the model, Blender, the FEM study and every session; `engine/.claude/rules/` and `cabinet/.claude/rules/` for those parts, with `paths:` relative to that part's folder.
+- Skills live in the root `.claude/skills/<name>/SKILL.md`, all parts' together, with any reference files beside it. A plugin's skill lives in its plugin; what this repository adds to it is the plugin's project note (Issue Graph's: `.claude/issue-graph/project.md`, [issue-graph.md](issue-graph.md)).
 - **A skill's frontmatter is `name` (its folder's) and a double-quoted `description`** (and `argument-hint`, if any), each on one line: `description: "..."`, with any quote inside it single (`'like this'`). Unquoted, a ` #` starts a YAML comment and cuts the description there, and a `: ` breaks the YAML, which can leave the skill without its description.
 - **Desktop worktree sessions take their skills from the main checkout,** not the worktree (their `CLAUDE.md` and rules do come from the worktree). A new or changed skill reaches new sessions only once it's merged and the owner's main checkout is pulled (`git pull --ff-only` there); a skill edited on a branch can't be tried by name in its own worktree.
 - `uv run piano check` fails if a link in a rule, a skill or a `CLAUDE.md` doesn't resolve, if a `paths:` glob matches no file (each glob on its own), if a rule other than `constitution.md`, `workflow.md` and `sources.md` has no `paths:`, or if a skill's frontmatter breaks the rule above.

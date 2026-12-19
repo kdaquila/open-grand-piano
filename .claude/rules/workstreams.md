@@ -4,7 +4,7 @@ paths:
   - ".claude/skills/coordinate/**"
   - ".claude/skills/plan-step/**"
   - ".claude/skills/wrap-up/**"
-  - ".claude/skills/issue-graph/**"
+  - ".claude/issue-graph/**"
   - "tests/test_issue_helper.py"
   - "tests/issue_fake.py"
   - ".github/ISSUE_TEMPLATE/**"
