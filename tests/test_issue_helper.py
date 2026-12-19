@@ -346,6 +346,21 @@ def test_sync_reopens_a_closed_parent_that_gains_an_open_sub_issue() -> None:
     assert run(gh, "sync") == "Every parent's status is as derived."
 
 
+def test_sync_of_one_workstream_syncs_its_epics_first() -> None:
+    gh = FakeGitHub(
+        [
+            issue(1, "Backlog", kind="Feature"),
+            issue(10, "In progress", parent=1, kind="Feature"),
+            issue(11, "Done", parent=10),
+            issue(2, "Backlog", kind="Feature"),  # another workstream: left alone
+            issue(20, "Backlog", parent=2),
+            issue(21, "In progress", parent=20),
+        ]
+    )
+    assert run(gh, "sync", "1").splitlines() == ["#10 Issue 10: In progress -> Done", "#1 Issue 1: Backlog -> Done"]
+    assert gh.issues[20].status == "Backlog"
+
+
 def test_sync_of_one_closed_parent_reopens_it() -> None:
     gh = FakeGitHub([issue(10, "Done", kind="Feature"), issue(11, "Todo", parent=10)])
     assert run(gh, "sync", "10") == "#10 Issue 10: Done (closed) -> Backlog"

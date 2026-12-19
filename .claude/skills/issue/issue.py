@@ -821,11 +821,17 @@ CLOSING = ("done", "not planned", "duplicate")
 
 
 def sync(run: Runner, repo: Repo, number: int | None = None) -> str:
-    """Sets each parent's stored status (or one's) to the one derived from its sub-issues, deepest
+    """Sets each parent's stored status (or one's and those of the parents beneath it) to the one
+    derived from its sub-issues, deepest
     first so each level derives from the one below as it now stands. That closes a finished parent,
     and reopens a closed one that has an open sub-issue; returns what changed."""
     if number is not None:
-        parents = [load_issue(run, repo, number)]
+        root = load_issue(run, repo, number)
+
+        def below(subs: tuple[Sub, ...]) -> list[int]:
+            return [n for s in subs for n in ([s.number] if s.subs or s.sub_count else []) + below(s.subs)]
+
+        parents = [root] + [load_issue(run, repo, n) for n in below(root.subs)]
     else:
         opened = all_open_issues(run, repo)
         closed_above = sorted({a.number for i in opened for a in ancestors(i) if not a.open})
