@@ -4,9 +4,9 @@ paths:
   - ".claude/skills/coordinate/**"
   - ".claude/skills/plan-step/**"
   - ".claude/skills/wrap-up/**"
-  - ".claude/skills/dependency-map/**"
+  - ".claude/skills/issue-graph/**"
   - "tests/test_issue_helper.py"
-  - "tests/test_deps.py"
+  - "tests/test_issue_graph.py"
   - "tests/issue_fake.py"
   - ".github/ISSUE_TEMPLATE/**"
 ---
@@ -28,14 +28,14 @@ The issues are organised as **workstreams: chains of nodes linked by blocked-by.
   - nothing started: **Draft** if any open one is Draft, else **Backlog**; a parent the owner set to **Todo** stays Todo until a sub-issue starts.
   - `start` on a sub-issue sets its parent In progress at once.
 - **The caps:** at most **50** blocked-by and 50 blocking links per issue (`block` refuses past them) and **100** sub-issues per parent (`sub --add` and `create --parent` refuse). Chains keep real counts at one or two.
-- **`issue.py tree`** prints each chain and flags what breaks these conventions: an open issue that's neither a node nor a sub-issue, a parent with no Workstream, a sub-issue with a Workstream or sub-issues, a cycle. Keep it clean. `/dependency-map` (`deps.py`) adds the graph's analyses (ready, critical path, stalled Drafts), more checks and an interactive page, reusing the helper's functions rather than its own.
+- **`issue.py tree`** prints each chain and flags what breaks these conventions: an open issue that's neither a node nor a sub-issue, a parent with no Workstream, a sub-issue with a Workstream or sub-issues, a cycle. Keep it clean. `/issue-graph` (`issue_graph.py`) adds the graph's analyses (ready, critical path, stalled Drafts), more checks and an interactive page, reusing the helper's functions rather than its own.
 - **A batch run reports into its parent's body**, between `<!-- batch-run -->` markers (`issue.py report <parent>`).
 - **The Workstream field and the issue types are account-wide:** they're defined on the owner's GitHub account (Settings → Planning) and apply to all their repositories. The `gh` token can't read or change them there (only through the repository), so the owner edits them by hand.
 
 ## Why and sources
 - **Milestones retired** (the owner, 2026-12-17): a milestone can't be linked to another and must be kept up by hand as the plan changes; parent issues and blocked-by links carry grouping and order natively, simply enough for a script to analyse (#316). A milestone's real value is a summary for readers outside the work, which nobody here needs; revisit if outside readers come.
 - **Workstreams are goals** (the owner, 2026-12-18), replacing the first plan of mirroring the components: the Model component alone held three goals (the CAD parts, the geometry's checks, the mechanism in motion), and the engine and cabinet two each.
-- **Epic retired** (the owner, 2026-12-18): parents were typed Epic, but the helper finds parents by their sub-issues (and nodes by their Workstream), so the type was redundant state that could drift, with two of `deps.py`'s checks there only to catch the drift. A parent keeps whatever type fits; the Epic-typed parents are retyped Feature (#344), and the owner deletes the type in Settings → Planning.
+- **Epic retired** (the owner, 2026-12-18): parents were typed Epic, but the helper finds parents by their sub-issues (and nodes by their Workstream), so the type was redundant state that could drift, with two of `issue_graph.py`'s checks there only to catch the drift. A parent keeps whatever type fits; the Epic-typed parents are retyped Feature (#344), and the owner deletes the type in Settings → Planning.
 - **GitHub's limits, read 2026-12-17:**
   - Sub-issues: up to 100 per parent and eight levels, one parent each, within the same owner's repositories (docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues; docs.github.com/en/rest/issues/sub-issues).
   - Blocked-by links: "up to 50 issues for each relationship type" in GitHub's changelog for issue dependencies; the docs give no number, and this repository met a refusal near 100, so the helper holds to the stricter 50.

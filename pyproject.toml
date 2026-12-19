@@ -58,10 +58,10 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 
 [tool.ruff.lint.isort]
 # blender/ modules import each other by bare name, as Blender runs them from their folder.
-# The issue helper (.claude/skills/issue/issue.py) and its dependency report (deps.py) are imported by
-# their tests as `issue` and `deps`.
+# The issue helper (.claude/skills/issue/issue.py) and its Issue Graph (issue_graph.py) are imported by
+# their tests as `issue` and `issue_graph`.
 known-first-party = [
-    "kit", "section", "main", "selftest", "grandpiano", "model", "issue", "deps", "cad", "cad_dress", "cad_parts",
+    "kit", "section", "main", "selftest", "grandpiano", "model", "issue", "issue_graph", "cad", "cad_dress", "cad_parts",
 ]
 
 [tool.mypy]
@@ -83,7 +83,7 @@ files = [
     "cad",
     "src/grandpiano",
     ".claude/skills/issue/issue.py",
-    ".claude/skills/issue/deps.py",
+    ".claude/skills/issue/issue_graph.py",
     "tests",
 ]
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workstreams and dependencies</title>
+<title>Issue Graph</title>
 <meta name="claude:search" content="A read-only map of a repository's GitHub issues as workstream swimlanes: each lane's cards flow left to right in dependency order, and parent issues open into trees of sub-issues. Click a card to trace what it waits on and what waits on it, focus a workstream's handoffs, or highlight what's ready, the longest chain and stalled drafts. Quiet ink on stone with one accent colour, like a planning office board or a dependency graph viewer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -126,7 +126,7 @@ dl.f dt{color:var(--mut)}dl.f dd{margin:0}
 <body>
 <header>
   <div>
-    <h1>Workstreams and dependencies</h1>
+    <h1>Issue Graph</h1>
     <p class="sync" id="sync"></p>
   </div>
   <ul class="stats" id="stats"></ul>
@@ -151,7 +151,7 @@ dl.f dt{color:var(--mut)}dl.f dd{margin:0}
 const D = JSON.parse(document.getElementById('data').textContent);
 const I = new Map(D.issues.map(i => [i.number, i]));
 const STATE = {waiting: 'Waiting', ready: 'Ready', inprogress: 'In progress', done: 'Done', draft: 'Draft'};
-const KEY = 'deps-view-1';
+const KEY = 'issue-graph-view-1';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };

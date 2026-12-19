@@ -1,4 +1,4 @@
-"""The dependency report and page (.claude/skills/issue/deps.py), from a fixture of issues served by the
+"""The Issue Graph's report and page (.claude/skills/issue/issue_graph.py), from a fixture of issues served by the
 issue helper's fake GitHub (tests/issue_fake.py), across two pages."""
 
 import datetime
@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from issue_fake import FakeGitHub, issue
 
-from deps import PLACEHOLDER, TEMPLATE, Snapshot, analyse, fetch, main, page, page_data, report, run_command
 from issue import Failed, flags, to_issue
+from issue_graph import PLACEHOLDER, TEMPLATE, Snapshot, analyse, fetch, main, page, page_data, report, run_command
 
 NOW = datetime.datetime(2026, 12, 18, 9, 30, tzinfo=datetime.UTC)
 
@@ -251,13 +251,13 @@ def test_a_bad_from_file_prints_one_line_and_exits_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     for path in bad_snapshots(tmp_path).values():
-        monkeypatch.setattr(sys, "argv", ["deps.py", "--from", str(path)])
+        monkeypatch.setattr(sys, "argv", ["issue_graph.py", "--from", str(path)])
         with pytest.raises(SystemExit) as stop:
             main()
         assert stop.value.code == 1
         out, err = capsys.readouterr()
         assert out == ""
-        assert err.startswith("deps.py: ") and err.count("\n") == 1, err
+        assert err.startswith("issue_graph.py: ") and err.count("\n") == 1, err
 
 
 def test_report_has_every_section_and_says_none_when_empty() -> None:
@@ -309,7 +309,7 @@ def test_page_counts_each_section_in_what_it_lists() -> None:
         "ready": "3 ready, 1 in flight",
         "critical": "4 issues",
         "stalled": "1 Draft",
-        "checks": "10 checks",
+        "checks": "8 checks",
     }
     empty = FakeGitHub([issue(1, "Done", workstream="Repo")])
     e = snapshot(empty)
