@@ -17,8 +17,12 @@ A local web app in [issue-graph/](../../../issue-graph/CLAUDE.md) that reads the
     ```
     About 15 s for 300 issues; progress goes to stderr. It prints counts only (issues open and closed, statuses, fields, people), never titles or bodies, and writes the file only if it's valid. Quote its summary. A failure is one line (`gh` not signed in, a status or field that doesn't exist); say it and stop.
 3. **Validate:** `npm run --silent issue-graph -- validate .data/input.json` prints one line, the items and statuses counted.
-4. **Serve:** if `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5181/data/input.json` gives 200, a server is already up: reuse it, since the page reads the file on every load. Otherwise start `npm run serve` in the background (it builds, then serves on 127.0.0.1:5181) and wait until that check gives 200. If 5181 is taken by something else, Vite moves to the next free port and its output's `Local:` line says which.
-5. **Give the link:** `http://127.0.0.1:5181/`. A reload after a new fetch shows the new snapshot. The server runs until it's stopped.
+4. **Serve:** a server already up is reused only if it serves _this_ checkout's file (each worktree has its own `.data/`, and a server reads the one it was started from). Compare the `asOf` it serves with the one just written:
+    ```
+    node -e "fetch('http://127.0.0.1:5181/data/input.json').then(r=>r.json()).then(d=>console.log(d.source.asOf===require('./.data/input.json').source.asOf?'same':'other')).catch(()=>console.log('none'))"
+    ```
+    `same`: reuse it, since the page reads the file on every load. `other` or `none`: start `npm run serve` in the background (it builds, then serves on 127.0.0.1:5181) and wait for its output's `Local:` line, which gives the port: if 5181 is taken, by another checkout's server or anything else, Vite moves to the next free one.
+5. **Give the link:** `http://127.0.0.1:<port>/`, 5181 unless step 4 said otherwise. A reload after a new fetch shows the new snapshot. The server runs until it's stopped.
 
 To refresh, fetch again (step 2) and reload the page. Producing an input from another tracker: [producing-input.md](../../../issue-graph/docs/producing-input.md).
 
