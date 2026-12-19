@@ -24,7 +24,17 @@ A local web app in [issue-graph/](../../../issue-graph/CLAUDE.md) that reads the
     `same`: reuse it, since the page reads the file on every load. `other` or `none`: start `npm run serve` in the background (it builds, then serves on 127.0.0.1:5181) and wait for its output's `Local:` line, which gives the port: if 5181 is taken, by another checkout's server or anything else, Vite moves to the next free one.
 5. **Give the link:** `http://127.0.0.1:<port>/`, 5181 unless step 4 said otherwise. A reload after a new fetch shows the new snapshot. The server runs until it's stopped.
 
-To refresh, fetch again (step 2) and reload the page. Producing an input from another tracker: [producing-input.md](../../../issue-graph/docs/producing-input.md).
+To refresh, fetch again (step 2) and reload the page.
+
+## Read the page
+
+- **The graph** runs left to right, from what must finish first to what waits. It opens with the top-level issues as cards (a workstream, or a lone issue); a parent's ▸ opens it into a box of its sub-issues, ▾ closes it. Expand all, Collapse all and Reset View are in the bar; what's open is remembered in the browser, per repository.
+- **Cards:** the issue's number, its state chip (Ready, In progress, Waiting, Done, or a Draft under its own name), its title and, on a parent, a bar of its leaves' states and how many sub-issues it holds.
+- **Links:** an arrow is a blocked-by link, drawn between what's visible: a link to a sub-issue inside a closed box is drawn to the box, and several links between the same two cards merge into one with a count. A **dashed** arrow crosses parents (its two issues sit under different parents). Hover an arrow for who blocks whom.
+- **Click a card** to trace it: what it waits on outlined in the accent, what waits on it in ink, the rest faded; waits it inherits through its parents count. The panel then shows its fields, "Under: #W › #E", blockers, what it blocks, the waits it inherits, its sub-issues and its GitHub link. Escape clears it.
+- **Search** by number or title; picking a match opens its boxes and selects it. **Highlight** lights Ready, the Longest chain, or the Drafts holding work up. **Done** shows closed issues too.
+- **The panel**, with nothing selected, lists what's ready, in flight, the longest chain, the Drafts holding work up, cycles and the checks, each issue a chip that jumps to it. It floats at the right on a wide window and sits below the graph under 900px.
+- **The header** says when the snapshot was taken, warning past a day; Open file…, Paste… or a file dropped on the page loads another input. Producing an input from another tracker: [producing-input.md](../../../issue-graph/docs/producing-input.md).
 
 ## Apply a changeset
 
