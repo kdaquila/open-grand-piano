@@ -12,7 +12,7 @@ import pytest
 from issue_fake import FakeGitHub, issue
 
 from deps import PLACEHOLDER, TEMPLATE, Snapshot, analyse, fetch, main, page, page_data, report, run_command
-from issue import Failed, flags, to_issue
+from issue import STATUSES, Failed, flags, to_issue
 
 NOW = datetime.datetime(2026, 12, 18, 9, 30, tzinfo=datetime.UTC)
 
@@ -309,7 +309,7 @@ def test_page_counts_each_section_in_what_it_lists() -> None:
         "ready": "3 ready, 1 in flight",
         "critical": "4 issues",
         "stalled": "1 Draft",
-        "checks": "10 checks",
+        "checks": "8 checks",
     }
     empty = FakeGitHub([issue(1, "Done", workstream="Repo")])
     e = snapshot(empty)
@@ -364,3 +364,11 @@ def test_page_states_and_levels() -> None:
     }
     assert by_number[11]["levels"] == [{"ordered": False, "children": [12, 13, 14]}]
     assert by_number[10]["levels"] == []
+
+
+def test_page_offers_every_status_and_the_bar_has_no_show_closed() -> None:
+    snap = snapshot()
+    assert page_data(snap, analyse(snap))["statuses"] == list(STATUSES)
+    assert "Done" in STATUSES and "Not planned" in STATUSES and "Duplicate" in STATUSES
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert 'id="closed"' not in template and "V.closed" not in template.replace("delete V.closed", "")
