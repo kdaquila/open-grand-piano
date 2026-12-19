@@ -37,6 +37,12 @@ To refresh, fetch again (step 2) and reload the page.
 - **The panel**, with nothing selected, lists what's ready, in flight, the longest chain, the Drafts holding work up, cycles and the checks, each issue a chip that jumps to it. It floats at the right on a wide window and sits below the graph under 900px.
 - **The header** says when the snapshot was taken, warning past a day; Open file…, Paste… or a file dropped on the page loads another input. Producing an input from another tracker: [producing-input.md](../../../issue-graph/docs/producing-input.md).
 
+## Edit and export
+
+- **Select a card** and edit in the panel: the title (Edit, then Enter), the body (Markdown, with a Preview), the parent (Change parent, or Move to the top level) and the blockers (× to remove, the picker to add). **New item…** in the bar makes a new issue (`new:1`, …) under the selection, its body from this repository's spec template. Status and fields aren't editable.
+- **Edits are pending, not written:** the graph and the analysis show them at once ("Edited" and "New" chips, added links dotted blue with a +, removed ones faint). Undo and Redo (Ctrl+Z) step back; **Changes (n)** lists each, with its own undo, the errors that block export (a cycle, a link to an issue's own parent, past three levels, an empty title) and the warnings that don't. They're kept in the browser per repository and survive a reload.
+- **Export:** Copy changeset (or Download) in the Changes tab, then paste it into a session here and ask to apply it (below). Once it's applied and the graph refetched, **Clear exported edits**; **Discard all…** drops everything.
+
 ## Apply a changeset
 
 Follow [applying-changesets.md](../../../issue-graph/docs/applying-changesets.md): validate it, fetch each touched issue and flag what changed since, show the plan and diffs, and **write nothing before the owner's go-ahead**; then apply in its order, stop at the first failure, and refetch. In this repository, carry each op out with the [issue helper](../issue/SKILL.md), whose guards keep the three levels and GitHub's caps ([workstreams.md](../../rules/workstreams.md)), rather than raw mutations:
