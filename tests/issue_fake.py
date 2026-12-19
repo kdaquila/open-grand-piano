@@ -150,9 +150,44 @@ class FakeGitHub:
     def links(self, numbers: list[int]) -> dict[str, Any]:
         return {"totalCount": len(numbers), "nodes": [{"number": n, "state": self.issues[n].state} for n in numbers]}
 
-    def node(self, rec: Rec) -> dict[str, Any]:
-        subs = [r for r in self.issues.values() if r.parent == rec.number]
-        parent = self.issues.get(rec.parent) if rec.parent else None
+    def subs_of(self, number: int) -> list[Rec]:
+        return [r for r in self.issues.values() if r.parent == number]
+
+    def ancestor(self, number: int | None, level: int) -> dict[str, Any] | None:
+        """The parent chain as ISSUE_SELECTION reads it: the parent with its blockers and fields, the
+        grandparent with its blockers, the great-grandparent's number and state."""
+        rec = self.issues.get(number) if number else None
+        if rec is None:
+            return None
+        found: dict[str, Any] = {"number": rec.number, "state": rec.state}
+        if level < 3:
+            found["blockedBy"] = self.links(rec.blocked_by)
+            found["parent"] = self.ancestor(rec.parent, level + 1)
+        if level == 1:
+            found["issueFieldValues"] = self.values(rec)
+        return found
+
+    def sub_nodes(self, number: int, levels: int) -> dict[str, Any]:
+        """Sub-issues `levels` deep, the deepest with their count only."""
+        subs = self.subs_of(number)
+        if levels == 0:
+            return {"totalCount": len(subs)}
+        return {
+            "totalCount": len(subs),
+            "nodes": [
+                {
+                    "number": s.number,
+                    "state": s.state,
+                    "stateReason": s.reason,
+                    "status": {"name": s.status},
+                    **({"subIssues": self.sub_nodes(s.number, levels - 1)} if levels > 1 else {}),
+                }
+                for s in subs
+            ],
+        }
+
+    def node(self, rec: Rec, deep: bool = False) -> dict[str, Any]:
+        """An issue as ISSUE_SELECTION reads it, or, `deep`, as ISSUE_QUERY does (sub-issues two deep)."""
         blocking = [r.number for r in self.issues.values() if rec.number in r.blocked_by]
         return {
             "id": f"I-{rec.number}",
@@ -166,23 +201,8 @@ class FakeGitHub:
             "issueType": {"name": rec.type},
             "blockedBy": self.links(rec.blocked_by),
             "blocking": {"totalCount": len(blocking)},
-            "parent": (
-                {
-                    "number": parent.number,
-                    "state": parent.state,
-                    "blockedBy": self.links(parent.blocked_by),
-                    "issueFieldValues": self.values(parent),
-                }
-                if parent
-                else None
-            ),
-            "subIssues": {
-                "totalCount": len(subs),
-                "nodes": [
-                    {"number": s.number, "state": s.state, "stateReason": s.reason, "status": {"name": s.status}}
-                    for s in subs
-                ],
-            },
+            "parent": self.ancestor(rec.parent, 1),
+            "subIssues": self.sub_nodes(rec.number, 3 if deep else 1),
             "issueFieldValues": self.values(rec),
         }
 
@@ -202,7 +222,7 @@ class FakeGitHub:
             return {"repository": {"issues": {"pageInfo": info, "nodes": found[start:end]}}}
         if "issue(number" in query:
             rec = self.issues.get(variables["number"])
-            return {"repository": {"issue": self.node(rec) if rec else None}}
+            return {"repository": {"issue": self.node(rec, deep=True) if rec else None}}
         return self.mutate(query, variables)
 
     # --- writing ---
@@ -216,7 +236,7 @@ class FakeGitHub:
     def mutate(self, query: str, v: dict[str, Any]) -> dict[str, Any]:
         names = (
             "setIssueStatus", "setIssueFieldValue", "createIssue", "addBlockedBy", "removeBlockedBy", "addSubIssue",
-            "removeSubIssue", "updateIssueIssueType", "updateIssue",
+            "removeSubIssue", "updateIssueIssueType", "updateIssue", "reopenIssue",
         )  # fmt: skip
         name = next(m for m in names if m + "(" in query)
         self.count(name, v)
@@ -256,6 +276,8 @@ class FakeGitHub:
             rec.type = kind_of(v["type"])
         elif name == "updateIssue":
             rec.body = v["body"]
+        elif name == "reopenIssue":
+            rec.state, rec.reason = "OPEN", None
         return {name: {"issue": {"number": rec.number}}}
 
     def names(self) -> list[str]:

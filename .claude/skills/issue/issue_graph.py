@@ -9,7 +9,7 @@ GitHub, so a report and a page can be made from the same data. `--page` also wri
 (artifacts/issue-graph/index.html by default).
 
 It reads what the issue helper (issue.py) reads, the same way: the nodes, parents, derived statuses,
-effective blockers and convention flags are the helper's (.claude/rules/workstreams.md). The graph
+effective blockers are the helper's (.claude/rules/workstreams.md). The graph
 the analyses run on has the open issues as vertices, and an edge from what must finish first to what
 waits: each open blocked-by link, each sub-issue to its parent, and each of a parent's open blockers
 to each of its sub-issues. Ties are broken by issue number, so every output is the same each run.
@@ -38,12 +38,13 @@ from issue import (
     current_repo,
     derived_status,
     effective_status,
-    flags,
     gh_runner,
     take_order,
     to_issue,
     waiting_on,
-    workstream,
+)
+from issue import (
+    cycles as link_cycles,
 )
 
 ALL_ISSUES_QUERY = (
@@ -142,8 +143,33 @@ class Graph:
 
 
 def stream_of(issue: Issue) -> str | None:
-    """The issue's Workstream, a sub-issue's from its parent."""
-    return workstream(issue)[0]
+    """The issue's Workstream, a sub-issue's from its parent. The lanes read the Workstream field,
+    which the helper no longer does (#362); this page reads it until the switch-over retires it (#363)."""
+    if issue.parent is not None:
+        return issue.parent.fields.get("Workstream")
+    return issue.fields.get("Workstream")
+
+
+def lane_flags(issues: Iterable[Issue]) -> list[str]:
+    """What breaks the lanes' conventions among the open issues: an issue neither a node nor a
+    sub-issue, a parent with no Workstream, a sub-issue with a Workstream or sub-issues of its own,
+    and cycles. (The helper's own `tree` flags the three levels' conventions instead.)"""
+    found: list[str] = []
+    issues = list(issues)
+    for i in sorted(issues, key=lambda i: i.number):
+        has_stream = "Workstream" in i.fields
+        if i.parent is not None:
+            if has_stream:
+                found.append(f"#{i.number} is a sub-issue (of #{i.parent.number}) with a Workstream of its own")
+            if i.subs:
+                found.append(f"#{i.number} is a sub-issue (of #{i.parent.number}) with sub-issues: one level only")
+        elif not has_stream:
+            what = (
+                "a parent with no Workstream" if i.subs else "neither a node nor a sub-issue (no Workstream, no parent)"
+            )
+            found.append(f"#{i.number} is {what}")
+    found += [f"cycle: {' -> '.join(f'#{n}' for n in cycle)}" for cycle in link_cycles(issues)]
+    return found
 
 
 def is_node(issue: Issue) -> bool:
@@ -418,8 +444,8 @@ def stalled(graph: Graph) -> list[Stall]:
 
 
 def checks(graph: Graph) -> list[str]:
-    """`issue.py tree`'s flags, then this script's own."""
-    found = flags(graph.open.values())
+    """The lanes' convention flags, then this script's own."""
+    found = lane_flags(graph.open.values())
     nodes = {n: i for n, i in graph.open.items() if is_node(i)}
     for n, i in sorted(nodes.items()):
         name = i.fields["Workstream"]

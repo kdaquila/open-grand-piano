@@ -10,12 +10,12 @@ The constitution's **batch mode**, from the coordinator's side: this session tak
 
 ## 1. Pre-flight
 - **Permission mode:** `get_session("self")` must report `auto`: a child can't start in a higher mode than its coordinator, and a child in `default` would stop at its first prompt. If it isn't, say so and stop.
-- **Sync, then read the parent:** `issue.py sync`, then `issue.py list --parent <p>` (status, priority, and what each waits on), then each issue whole: `gh issue view <n> --comments`. A parent that is itself waiting (its blocker open) is run only if the owner said so.
+- **Sync, then read the parent:** `issue.py sync`, then `issue.py list --under <p>` (every open issue beneath it, at any depth: a workstream's epics and their issues; with status, priority, and what each waits on), then each leaf whole: `gh issue view <n> --comments`. Only leaves are built; an epic among them is a parent, never a child session's issue. A parent that is itself waiting (its own or an ancestor's blocker open) is run only if the owner said so.
 - **Buildable** = status Todo or Backlog, and every Open question is answered: by a *Settled while planning* line, or by its own recommendation (the child takes it, or says in its PR why not). Skip and list in the report: Draft issues, In progress or In review ones (someone has them), and issues with a question that has no recommendation. Never fix a spec to make it buildable; that's the owner's.
 
 ## 2. Order
 - **Find what blocks what** from the specs: "Depends on #n", one issue needing another's code or result (a step building on a step), and an Out of scope line naming another issue's work.
-- **Record it on the issues** as native links: `issue.py block <n> --by <m>` (`unblock` takes a wrong one off). A link means *needs the other's code or result*. Sharing files alone is an **overlap**, not a link: note it for the report and the merge order. Link at the level that's true ([workstreams.md](../../rules/workstreams.md)). No cycles; check with `issue.py tree --workstream <its workstream>` afterwards.
+- **Record it on the issues** as native links: `issue.py block <n> --by <m>` (`unblock` takes a wrong one off). A link means *needs the other's code or result*. Sharing files alone is an **overlap**, not a link: note it for the report and the merge order. Link at the level that's true ([workstreams.md](../../rules/workstreams.md)). Never between an issue and its own ancestor or descendant (`block` refuses it). No cycles; check with `issue.py tree` afterwards.
 - **For each buildable issue, choose and say why:**
   - **Independent:** off `main`, started now.
   - **Stacked:** needs another issue's code (its **base**). Wait until the base's PR is open, then branch from the base's branch, with the PR based on it.
