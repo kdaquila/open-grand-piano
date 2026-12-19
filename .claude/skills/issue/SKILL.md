@@ -20,6 +20,7 @@ uv run python .claude/skills/issue/issue.py status 40 Duplicate --of 39
 uv run python .claude/skills/issue/issue.py set 36 --priority High --component Model,Repo --target 2026-12-20
 uv run python .claude/skills/issue/issue.py set 36 --workstream Geometry   # a node's; refused on a sub-issue
 uv run python .claude/skills/issue/issue.py set 36 --target none            # clears a field
+uv run python .claude/skills/issue/issue.py set 36 --type Feature          # the issue type: Task, Feature or Bug
 uv run python .claude/skills/issue/issue.py sync                           # every parent's status from its sub-issues
 uv run python .claude/skills/issue/issue.py sub 320 --add 36,37            # sub-issues of 320 (--move takes them from another parent)
 uv run python .claude/skills/issue/issue.py sub 320 --remove 37
@@ -32,7 +33,7 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 ```
 
 - Every command prints the issue as it stands afterwards (`list`, `tree` and `sync` print their own); check it says what you meant.
-- `create` takes exactly one of `--workstream` (a node) and `--parent` (a sub-issue, which takes the parent's Workstream; the parent becomes an Epic), the type (Task, Feature or Bug; Task by default; Epic for a node meant to be a parent), the status (Backlog by default; Draft if it's wanted but still hazy, its spec's open questions saying what's unknown) and fields. It checks every name first, then makes the issue, sets its status and fields, adds it to its parent, and prints it. Write the body in the template's sections (Goal, Approach, Acceptance checks, Open questions, Out of scope; `.github/ISSUE_TEMPLATE/step.yml`), and follow [sources.md](../../rules/sources.md): issues are public. A node that waits on another gets `block` right after.
+- `create` takes exactly one of `--workstream` (a node) and `--parent` (a sub-issue, which takes the parent's Workstream; the parent's type is left alone), the type (Task, Feature or Bug; Task by default; a parent is any issue with sub-issues, usually a Feature), the status (Backlog by default; Draft if it's wanted but still hazy, its spec's open questions saying what's unknown) and fields. It checks every name first, then makes the issue, sets its status and fields, adds it to its parent, and prints it. Write the body in the template's sections (Goal, Approach, Acceptance checks, Open questions, Out of scope; `.github/ISSUE_TEMPLATE/step.yml`), and follow [sources.md](../../rules/sources.md): issues are public. A node that waits on another gets `block` right after.
 - Component is multi-select: give every part the issue touches. Workstream is the goal its chain works toward. Priority is High, Medium or Low.
 - `list` marks an issue that waits (its own or its parent's open blocker: "waiting: #p blocked by #m"); `--ready` leaves those out. A parent's status in `list`, `tree` and `show` is derived from its sub-issues; `sync` stores it, closing a finished parent.
 - `sub --add` refuses a second level (a parent that's a sub-issue, a child with sub-issues), a child with another parent unless `--move`, and more than 100 sub-issues; it clears the child's Workstream. `block` refuses past 50 links in either direction, and leaves links already there alone; a link means the issue needs the other's code or result, or comes after it in its chain.

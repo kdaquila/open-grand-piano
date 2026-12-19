@@ -212,7 +212,7 @@ function card(n) {
   const i = I.get(n), c = el('div', 'card s-' + i.state + (i.subs.length ? ' epic' : ''));
   c.dataset.n = n; c.tabIndex = 0; c.setAttribute('role', 'button');
   const hd = el('div', 'hd'); hd.append(el('span', 'n', '#' + n));
-  if (i.subs.length) hd.append(el('span', 'tag', i.type || 'Parent'));
+  if (i.subs.length) hd.append(el('span', 'tag', 'Parent'));
   hd.append(el('span', 'st', i.status || STATE[i.state]));
   c.append(hd, el('div', 'ti', i.title));
   nodes.set(n, c);

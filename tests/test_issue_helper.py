@@ -29,7 +29,7 @@ def spec(tmp_path: Path, text: str = "## Goal\nX\n") -> str:
 def test_load_repo_skips_field_kinds_it_doesnt_set() -> None:
     repo = load_repo(FakeGitHub([]), "o", "r")
     assert sorted(repo.fields) == ["component", "priority", "start date", "target date", "workstream"]
-    assert "epic" in repo.types
+    assert "feature" in repo.types
 
 
 def test_show_prints_status_fields_type_parent_and_subs() -> None:
@@ -48,14 +48,14 @@ def test_show_prints_status_fields_type_parent_and_subs() -> None:
 
 def test_show_gives_a_sub_issues_workstream_from_its_parent() -> None:
     gh = FakeGitHub(
-        [issue(10, workstream="CAD parts", kind="Epic"), issue(11, parent=10), issue(12, "Done", parent=10)]
+        [issue(10, workstream="CAD parts", kind="Feature"), issue(11, parent=10), issue(12, "Done", parent=10)]
     )
     sub = run(gh, "show", "11")
     assert "Workstream: CAD parts (from #10)" in sub
     assert "Parent: #10" in sub
     parent = run(gh, "show", "10")
     assert "Sub-issues: 1/2 open: #11, #12 (closed)" in parent
-    assert "Type: Epic" in parent
+    assert "Type: Feature" in parent
 
 
 def test_status_is_matched_case_insensitively() -> None:
@@ -119,6 +119,20 @@ def test_set_with_nothing_or_a_bad_date_fails() -> None:
     assert gh.mutations == []
 
 
+def test_set_type_alone_or_with_fields() -> None:
+    gh = FakeGitHub([issue(36, "Todo")])
+    run(gh, "set", "36", "--type", "feature")
+    assert gh.issues[36].type == "Feature"
+    assert gh.names() == ["updateIssueIssueType"]
+    run(gh, "set", "36", "--type", "Feature")  # already that type: nothing written
+    run(gh, "set", "36", "--type", "Bug", "--priority", "Low")
+    assert gh.issues[36].type == "Bug"
+    assert gh.names() == ["updateIssueIssueType", "setIssueFieldValue", "updateIssueIssueType"]
+    with pytest.raises(Failed, match="No issue type"):
+        run(gh, "set", "36", "--type", "Epic", "--priority", "High")
+    assert len(gh.mutations) == 3  # the bad type is caught before the fields are written
+
+
 def test_start_sets_the_start_date_only_if_empty() -> None:
     gh = FakeGitHub([issue(36, "Todo")])
     run(gh, "start", "36")
@@ -177,7 +191,7 @@ def test_list_marks_waiting_issues_by_their_own_or_their_parents_blockers() -> N
 def test_list_by_parent_and_by_workstream() -> None:
     gh = FakeGitHub(
         [
-            issue(10, workstream="CAD parts", kind="Epic"),
+            issue(10, workstream="CAD parts", kind="Feature"),
             issue(11, parent=10),
             issue(12, parent=10),
             issue(20, workstream="Repo"),
@@ -203,7 +217,7 @@ def test_list_shows_and_filters_a_parents_derived_status() -> None:
 
 def parent_with(*subs: tuple[str, bool], stored: str = "Backlog") -> FakeGitHub:
     """A parent #10 with sub-issues of the given (status, open) pairs, numbered from 11."""
-    recs = [issue(10, stored, workstream="Repo", kind="Epic")]
+    recs = [issue(10, stored, workstream="Repo", kind="Feature")]
     recs += [issue(11 + k, status, parent=10) for k, (status, _) in enumerate(subs)]
     return FakeGitHub(recs)
 
@@ -234,9 +248,9 @@ def test_an_issue_without_sub_issues_has_no_derived_status() -> None:
 def test_sync_sets_each_parents_status_and_closes_finished_ones() -> None:
     gh = FakeGitHub(
         [
-            issue(10, "Backlog", workstream="Repo", kind="Epic"),
+            issue(10, "Backlog", workstream="Repo", kind="Feature"),
             issue(11, "In progress", parent=10),
-            issue(20, "In progress", workstream="Repo", kind="Epic"),
+            issue(20, "In progress", workstream="Repo", kind="Feature"),
             issue(21, "Done", parent=20),
             issue(22, "Not planned", parent=20),
             issue(30, "Todo", workstream="Repo"),  # no sub-issues: left alone
@@ -260,15 +274,15 @@ def test_show_says_when_the_stored_status_is_stale() -> None:
 # --- sub -----------------------------------------------------------------------------------------
 
 
-def test_sub_add_links_clears_the_childs_workstream_and_makes_an_epic() -> None:
+def test_sub_add_links_and_clears_the_childs_workstream_leaving_the_parents_type() -> None:
     gh = FakeGitHub([issue(10, workstream="CAD parts"), issue(11, workstream="CAD parts"), issue(12)])
     run(gh, "sub", "10", "--add", "11,#12")
     assert gh.issues[11].parent == gh.issues[12].parent == 10
     assert "Workstream" not in gh.issues[11].fields
-    assert gh.issues[10].type == "Epic"
-    assert gh.names() == ["addSubIssue", "setIssueFieldValue", "addSubIssue", "updateIssueIssueType"]
+    assert gh.issues[10].type == "Task"
+    assert gh.names() == ["addSubIssue", "setIssueFieldValue", "addSubIssue"]
     run(gh, "sub", "10", "--add", "11")  # already there: nothing written
-    assert len(gh.mutations) == 4
+    assert len(gh.mutations) == 3
 
 
 def test_sub_add_refuses_two_levels_and_another_parent_without_move() -> None:
@@ -322,7 +336,7 @@ def test_tree_prints_chains_in_link_order_with_subs_and_cross_links() -> None:
             issue(1, "Todo", workstream="Repo", priority="Low"),
             issue(2, "Backlog", workstream="Repo", priority="High", blocked_by=(1,)),
             issue(3, "Backlog", workstream="Repo", priority="High"),
-            issue(10, "Backlog", workstream="CAD parts", kind="Epic", blocked_by=(2,)),
+            issue(10, "Backlog", workstream="CAD parts", kind="Feature", blocked_by=(2,)),
             issue(11, "In progress", parent=10),
             issue(12, "Backlog", parent=10, blocked_by=(11,)),
         ]
@@ -441,7 +455,7 @@ def test_create_a_sub_issue_adds_it_to_its_parent(tmp_path: Path) -> None:
     gh = FakeGitHub([issue(10, workstream="CAD parts")])
     out = run(gh, "create", "--title", "T", "--body-file", spec(tmp_path), "--parent", "10")
     assert gh.issues[99].parent == 10
-    assert gh.issues[10].type == "Epic"
+    assert gh.issues[10].type == "Task"  # the parent's type is left alone
     assert "Workstream: CAD parts (from #10)" in out
 
 
@@ -454,8 +468,8 @@ def test_create_needs_exactly_one_place_and_checks_names_first(tmp_path: Path) -
         run(gh, "create", "--title", "T", "--body-file", body, "--parent", "10", "--workstream", "Repo")
     with pytest.raises(Failed, match="one level only"):
         run(gh, "create", "--title", "T", "--body-file", body, "--parent", "11")
-    with pytest.raises(Failed, match="An Epic is a parent"):
-        run(gh, "create", "--title", "T", "--body-file", body, "--parent", "10", "--type", "Epic")
+    with pytest.raises(Failed, match="No issue type"):
+        run(gh, "create", "--title", "T", "--body-file", body, "--workstream", "Repo", "--type", "Epic")
     with pytest.raises(Failed, match="No Component"):
         run(gh, "create", "--title", "T", "--body-file", body, "--workstream", "Repo", "--component", "Strings")
     with pytest.raises(Failed, match="No status"):
@@ -465,10 +479,10 @@ def test_create_needs_exactly_one_place_and_checks_names_first(tmp_path: Path) -
     assert gh.mutations == []
 
 
-def test_create_an_epic_node(tmp_path: Path) -> None:
+def test_create_a_feature_node(tmp_path: Path) -> None:
     gh = FakeGitHub([])
-    run(gh, "create", "--title", "T", "--body-file", spec(tmp_path), "--workstream", "Repo", "--type", "epic")
-    assert gh.issues[99].type == "Epic"
+    run(gh, "create", "--title", "T", "--body-file", spec(tmp_path), "--workstream", "Repo", "--type", "feature")
+    assert gh.issues[99].type == "Feature"
 
 
 # --- report --------------------------------------------------------------------------------------

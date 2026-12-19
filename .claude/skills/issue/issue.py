@@ -5,7 +5,7 @@
     uv run python .claude/skills/issue/issue.py show <n>
     uv run python .claude/skills/issue/issue.py status <n> "<Status>" [--of <m>]
     uv run python .claude/skills/issue/issue.py set <n> [--priority P] [--component A,B] [--workstream W]
-        [--start D] [--target D]
+        [--start D] [--target D] [--type T]
     uv run python .claude/skills/issue/issue.py start <n>
     uv run python .claude/skills/issue/issue.py sync [<n>]
     uv run python .claude/skills/issue/issue.py sub <parent> (--add a,b [--move] | --remove c)
@@ -15,8 +15,8 @@
     uv run python .claude/skills/issue/issue.py report <parent> --body-file F
 
 The work is organised as workstreams (.claude/rules/workstreams.md): chains of nodes linked by
-blocked-by. A node is an open issue with a Workstream; it's a parent (type Epic) if it has
-sub-issues, and a sub-issue takes its parent's Workstream and waits while its parent is blocked.
+blocked-by. A node is an open issue with a Workstream; it's a parent if it has
+sub-issues (whatever its type), and a sub-issue takes its parent's Workstream and waits while its parent is blocked.
 
 `block` records that issue n can't be built until m is (a native blocked-by link); `unblock` removes
 the link. `sub` adds or removes sub-issues. `sync` derives each parent's status from its sub-issues,
@@ -51,7 +51,6 @@ DATE_FIELDS = {"start": "Start date", "target": "Target date"}
 # direction (the changelog's 50; the stricter of the figures met, see the workstreams rule).
 SUB_ISSUE_CAP = 100
 BLOCK_CAP = 50
-PARENT_TYPE = "Epic"
 STARTED = ("in progress", "in review")
 NO_DATE = datetime.date(2000, 1, 1)  # field_inputs reads its date only for `today`; clearing a field never does
 
@@ -656,7 +655,7 @@ def set_status(run: Runner, repo: Repo, issue: Issue, status: str, duplicate_of:
 def set_fields(run: Runner, issue: Issue, inputs: list[dict[str, Any]]) -> None:
     """Sets issue fields on an issue; nothing to set is an error, to catch a forgotten option."""
     if not inputs:
-        raise Failed("Nothing to set: give --priority, --component, --workstream, --start or --target.")
+        raise Failed("Nothing to set: give --priority, --component, --workstream, --start, --target or --type.")
     run(SET_FIELDS, {"issue": issue.id, "fields": inputs})
 
 
@@ -715,11 +714,10 @@ def set_type(run: Runner, repo: Repo, issue: Issue, name: str) -> None:
 
 
 def add_subs(run: Runner, repo: Repo, parent: Issue, children: list[Issue], move: bool = False) -> list[int]:
-    """Makes each child a sub-issue of the parent, clearing its Workstream, and makes the parent an
-    Epic. Every child is checked before anything is written. Returns the children added."""
+    """Makes each child a sub-issue of the parent, clearing its Workstream; the parent's type is left
+    alone. Every child is checked before anything is written. Returns the children added."""
     if parent.parent is not None:
         raise Failed(f"#{parent.number} is a sub-issue of #{parent.parent.number}: one level only.")
-    pick(repo.types, PARENT_TYPE, "issue type")
     current = {s.number for s in parent.subs}
     adding: list[Issue] = []
     for child in children:
@@ -738,8 +736,6 @@ def add_subs(run: Runner, repo: Repo, parent: Issue, children: list[Issue], move
         run(ADD_SUB, {"issue": parent.id, "sub": child.id, "replace": child.parent is not None})
         if "Workstream" in child.fields:
             run(SET_FIELDS, {"issue": child.id, "fields": field_inputs(repo, workstream="none", today=NO_DATE)})
-    if adding or parent.subs:
-        set_type(run, repo, parent, PARENT_TYPE)
     return [c.number for c in adding]
 
 
@@ -822,14 +818,11 @@ def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.da
     type_id = pick(repo.types, args.type, "issue type")
     parent = None
     if args.parent is not None:
-        if args.type.strip().lower() == PARENT_TYPE.lower():
-            raise Failed(f"An {PARENT_TYPE} is a parent: make it a node (--workstream), not a sub-issue.")
         parent = load_issue(run, repo, args.parent)
         if parent.parent is not None:
             raise Failed(f"#{parent.number} is a sub-issue of #{parent.parent.number}: one level only.")
         if len(parent.subs) + 1 > SUB_ISSUE_CAP:
             raise Failed(f"#{parent.number} has {SUB_ISSUE_CAP} sub-issues already (GitHub's cap).")
-        pick(repo.types, PARENT_TYPE, "issue type")
     status_id = pick(repo.statuses, args.status, "status")[0]
     inputs = field_inputs(
         repo,
@@ -848,7 +841,6 @@ def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.da
         run(SET_FIELDS, {"issue": created["id"], "fields": inputs})
     if parent is not None:
         run(ADD_SUB, {"issue": parent.id, "sub": created["id"], "replace": False})
-        set_type(run, repo, parent, PARENT_TYPE)
     return describe(load_issue(run, repo, created["number"]))
 
 
@@ -900,11 +892,12 @@ def parser() -> argparse.ArgumentParser:
     f = sub.add_parser("set", help="set an issue's fields")
     f.add_argument("number", type=int)
     f.add_argument("--workstream", help="a node's workstream (none clears); not on a sub-issue")
+    f.add_argument("--type", help="the issue type: Task, Feature or Bug")
     add_fields(f)
     c = sub.add_parser("create", help="create an issue with its spec, status and fields")
     c.add_argument("--title", required=True)
     c.add_argument("--body-file", required=True, help="the spec, in the template's sections")
-    c.add_argument("--type", default="Task", help="Task, Feature or Bug (default Task); Epic for a parent")
+    c.add_argument("--type", default="Task", help="Task, Feature or Bug (default Task)")
     c.add_argument("--parent", type=int, help="the parent it's a sub-issue of")
     c.add_argument("--workstream", help="the workstream it's a node of")
     c.add_argument("--status", default="Backlog", help="default Backlog; Draft if the spec is incomplete")
@@ -948,7 +941,12 @@ def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.da
             dates=chosen_dates(args),
             today=today,
         )
-        set_fields(run, issue, inputs)
+        if args.type is not None:
+            pick(repo.types, args.type, "issue type")  # checked before anything is written
+        if inputs or args.type is None:
+            set_fields(run, issue, inputs)
+        if args.type is not None:
+            set_type(run, repo, issue, args.type)
     elif args.command == "start":
         start(run, repo, issue, today)
     elif args.command == "sub":
