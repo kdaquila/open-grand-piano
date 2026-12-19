@@ -8,8 +8,14 @@ paths:
 
 # The Issue Graph
 
-`issue_graph.py` analyses the issues' dependency graph and writes the page; `/issue-graph` says how to use both. Its conventions are the workstreams' ([workstreams.md](workstreams.md)).
+`issue_graph.py` analyses the issues' dependency graph and writes the page; `/issue-graph`'s [lanes-page.md](../skills/issue-graph/lanes-page.md) says how to use both, until the switch-over (#363). Its conventions are the workstreams' ([workstreams.md](workstreams.md)).
 
+**The skill opens the new app** (`issue-graph/`, its own rules in `issue-graph/.claude/rules/`). What's this repository's own in it:
+- **This repository's fetch options live in the skill,** never in the generic script: `--not-startable Draft --max-depth 3 --sort-field Priority --new-item-body` with the step template's headings ([new-item-body.md](../skills/issue-graph/new-item-body.md), kept in step with `.github/ISSUE_TEMPLATE/step.yml`).
+- **A changeset is carried out through the issue helper,** not raw mutations, so its guards (three levels, the caps) hold; titles and bodies through `gh issue edit`, which the helper doesn't cover; `issue.py sync` after the last op. **An issue the app creates is a Draft:** it starts from the template's empty headings, so its spec is still to be written.
+- **The server is reused only if it serves this checkout's file:** before starting `npm run serve`, the skill compares the `source.asOf` served at `127.0.0.1:5181/data/input.json` with the one just fetched, since every worktree has its own `.data/` (code review, #358: a bare 200 check would show another worktree's snapshot).
+
+**The lanes page and its analysis,** until #363 retires them:
 - **Reuse the helper, never copy it.** Fetch with `issue.py`'s own issue selection (open and closed issues) and parse with `to_issue`; take derived parent statuses, the waiting test and chain order from `issue.py`. The lanes' Workstream reading and their convention flags (`stream_of`, `lane_flags`) are this script's own since the helper moved to three levels and stopped reading the field (#362), until the switch-over retires the page (#363); the report's other checks go after them.
 - **The graph is issue-level:** the open issues are vertices; edges run from what must finish first to what waits (each open blocked-by link, each sub-issue to its parent, each of a parent's open blockers to each of its sub-issues). Ties break by issue number, so every output is the same each run.
 - **One column per card:** a card's column is its depth in the node graph (links lifted from sub-issues to their parents, links in a cycle left out). No step axis is drawn; the leaf-level layout of the owner's design notes (a card spanning its leaves' steps) is not used.
@@ -41,4 +47,5 @@ paths:
 - **One-line fields with a "+n" badge** (the owner, 2026-12-18): the fields never grow; the picks are all shown in the open list. Picks first in the order they had when the list opened (the agent's call): reordering on every pick would move options under the pointer.
 - **A paused highlight shows on its chip** (the agent's call, 2026-12-18), rather than emptying the field while a selection overrides it, which would lose what comes back after Escape.
 - **A jump to a closed sub-issue shows it while it's selected** (the agent's call, 2026-12-18), rather than adding its status to the Status field, which would fade every open card.
+- **The skill's choices** (the agent's calls, #358, 2026-12-19): Draft for a created issue, over the helper's default Backlog (the spec is empty); the helper over raw mutations (its guards); the old page's instructions moved to a file beside the skill rather than kept in it (the skill's text stays about the new app, and the move is one file to delete at #363).
 - Settled on: 2026-12-18, #316; the panel, its counts, hovering and bad snapshots, #343; the view's controls, #346; the state chips, #349.
