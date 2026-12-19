@@ -6,7 +6,7 @@ argument-hint: [--only lanes|cross|cycles|ready|critical|stalled|checks]
 
 # The Issue Graph
 
-The issues' order and dependencies, not their dates: the workstreams' chains ([workstreams.md](../../rules/workstreams.md)), read from GitHub by `issue_graph.py`, which sits beside the [issue helper](../issue/SKILL.md) and uses its nodes, derived parent statuses, waiting test and convention flags. It's read-only; change issues with `/issue`.
+The issues' order and dependencies, not their dates: the workstreams' chains ([workstreams.md](../../rules/workstreams.md)), read from GitHub by `issue_graph.py`, which sits beside the [issue helper](../issue/SKILL.md) and uses its derived parent statuses and waiting test; the lanes still group by the old Workstream field, which the helper no longer reads, until the live issues move to three levels. It's read-only; change issues with `/issue`.
 
 ## Answer a question from the text
 
@@ -22,7 +22,7 @@ Each section is plain `#n [Status] title` lines under its heading ("None" when e
 - **Ready:** open lone nodes and sub-issues in Backlog or Todo that aren't waiting (neither they nor their parent has an open blocker), by workstream, in the order `issue.py list` takes them; then those in flight (In progress, In review).
 - **Critical path:** the longest chain of waiting, in issues; a parent with open sub-issues counts 0 (its sub-issues count).
 - **Stalled at a Draft:** each Draft with non-Draft work waiting downstream of it, most held up first; a Draft parent's Draft sub-issues that hold up the same are folded into its line.
-- **Convention checks:** `issue.py tree`'s flags, then more: a node with two predecessors or successors in its own workstream, a parent's open/closed state against its sub-issues', a stored status that isn't the derived one (`issue.py sync` fixes it), the 50-link cap. Warnings only.
+- **Convention checks:** the lanes' flags (an issue neither a node nor a sub-issue, a parent with no Workstream, a sub-issue with a Workstream or sub-issues, a cycle), then more: a node with two predecessors or successors in its own workstream, a parent's open/closed state against its sub-issues', a stored status that isn't the derived one (`issue.py sync` fixes it), the 50-link cap. Warnings only.
 
 "What's blocking #n" is in `issue.py show <n>` (its blockers and what it waits on); the lanes and the critical path give the wider picture.
 
