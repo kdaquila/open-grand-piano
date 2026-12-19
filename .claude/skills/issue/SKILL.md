@@ -1,7 +1,7 @@
 ---
 name: issue
-description: Read or set a GitHub issue's status (Draft, Backlog, Todo, In progress, In review, Done, Not planned, Duplicate), its issue fields (Priority, Component, Start date, Target date), its parent and sub-issues (three levels: workstream, epic, issue), and its blocked-by links; list a parent's issues or everything under a workstream or epic, print the outline of workstreams, epics and issues (tree), derive parents' status (sync), or create an issue with its spec, type, parent, status and fields. Use whenever an issue's status, fields, parent or blockers change, or a new issue is filed.
-argument-hint: list [--status S] [--parent N | --under N] [--ready] | tree | show <n> | status <n> "<Status>" | set <n> ... | start <n> | sync | sub <p> --add a,b | block <n> --by <m> | create ...
+description: "Read or set a GitHub issue's status (Draft, Backlog, Todo, In progress, In review, Done, Not planned, Duplicate), its issue fields (Priority, Component, Start date, Target date), its parent and sub-issues (three levels: workstream, epic, issue), and its blocked-by links; list a parent's issues or everything under a workstream or epic, print the outline of workstreams, epics and issues (tree), derive parents' status (sync), or create an issue with its spec, type, parent, status and fields. Use whenever an issue's status, fields, parent or blockers change, or a new issue is filed."
+argument-hint: "list [--status S] [--parent N | --under N] [--ready] | tree | show <n> | status <n> '<Status>' | set <n> ... | start <n> | sync | sub <p> --add a,b | block <n> --by <m> | create ..."
 ---
 
 # The issue helper
@@ -40,7 +40,7 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 - `report` puts a file into a parent issue's body as its batch-run block (between `<!-- batch-run -->` markers), replacing the last run's and keeping the rest: `/coordinate`'s report.
 - An assignee or title change is plain `gh issue edit`.
 
-- There's no Workstream field: a workstream is a level-1 issue with sub-issues (today's ten are #379–#388), so an issue joins one with `sub --add` or `create --parent`. While the retired field still exists on the account, `show` prints it as any other field; nothing reads or sets it.
+- There's no Workstream field: a workstream is a level-1 issue with sub-issues (today's ten are #379–#388), so an issue joins one with `sub --add` or `create --parent`. The retired field was deleted on 2026-12-19.
 - For the whole graph (what's ready, the critical path, what a Draft holds up, more convention checks) and its interactive page, use [the Issue Graph](../issue-graph/SKILL.md) (the app in `issue-graph/`, and its text report).
 
 Its tests are `tests/test_issue_helper.py`, run by `uv run piano check`.

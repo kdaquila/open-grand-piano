@@ -1,6 +1,6 @@
 ---
 name: fem-guide
-description: How to run and check the FEM study (fem-study/): its tests and their bins, the type check, the run scripts (stringing, the felt gate's drop, resuming it, its live viewer and scorecard, the press and ellipticity checks, the benchmarks), what they print and save, and where to look at the results (ParaView files, the record). Use when asked how to run, test, view or read the FEM study, or what a run or its record shows.
+description: "How to run and check the FEM study (fem-study/): its tests and their bins, the type check, the run scripts (stringing, the felt gate's drop, resuming it, its live viewer and scorecard, the press and ellipticity checks, the benchmarks), what they print and save, and where to look at the results (ParaView files, the record). Use when asked how to run, test, view or read the FEM study, or what a run or its record shows."
 ---
 
 # Using the FEM study

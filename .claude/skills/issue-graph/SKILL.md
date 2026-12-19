@@ -1,6 +1,6 @@
 ---
 name: issue-graph
-description: Open the Issue Graph, the issues' dependency graph as a local web app (issue-graph/), and carry out a changeset exported from it. Fetches this repository's issues read-only with the user's gh, serves the app on localhost and gives the link. Also answers in text from the same fetch. Use when asked to "open the issue graph", "show the issues as a graph", "show the workstreams" or "the roadmap", refresh it, "apply this changeset", or "what's the dependency order", "what can be built now", "what's the critical path", "what is a Draft holding up".
+description: "Open the Issue Graph, the issues' dependency graph as a local web app (issue-graph/), and carry out a changeset exported from it. Fetches this repository's issues read-only with the user's gh, serves the app on localhost and gives the link. Also answers in text from the same fetch. Use when asked to 'open the issue graph', 'show the issues as a graph', 'show the workstreams' or 'the roadmap', refresh it, 'apply this changeset', or 'what's the dependency order', 'what can be built now', 'what's the critical path', 'what is a Draft holding up'."
 argument-hint: "[open | apply <changeset>]"
 ---
 
@@ -39,8 +39,8 @@ To refresh, fetch again (step 2) and reload the page.
 
 ## Edit and export
 
-- **Select a card** and edit in the panel: the title (Edit, then Enter), the body (Markdown, with a Preview), the parent (Change parent, or Move to the top level) and the blockers (× to remove, the picker to add). **New item…** in the bar makes a new issue (`new:1`, …) under the selection, its body from this repository's spec template. Status and fields aren't editable.
-- **Edits are pending, not written:** the graph and the analysis show them at once ("Edited" and "New" chips, added links dotted blue with a +, removed ones faint). Undo and Redo (Ctrl+Z) step back; **Changes (n)** lists each, with its own undo, the errors that block export (a cycle, a link to an issue's own parent, past three levels, an empty title) and the warnings that don't. They're kept in the browser per repository and survive a reload.
+- **Select a card** and edit in the panel: the title (Edit, then Enter), the body (Markdown, with a Preview), the parent (Change parent, or Move to the top level) and the blockers (× to remove, the picker to add). Or **drag a link** on the graph: from the small dot on a card's right edge (it shows on hover) to the card it blocks; a link to itself, one already there or one that would make a cycle is refused, saying why. **New item…** in the bar makes a new issue (`new:1`, …) under the selection, its body from this repository's spec template. Status and fields aren't editable.
+- **Edits are pending, not written:** the graph and the analysis show them at once ("Edited" and "New" chips, added links dotted blue with a +, removed ones faint; a closed box says "n edited" when issues under it carry edits). Undo and Redo (Ctrl+Z) step back; **Changes (n)** lists each, with its own undo, the errors that block export (a cycle, a link to an issue's own parent, past three levels, an empty title) and the warnings that don't. They're kept in the browser per repository and survive a reload.
 - **Export:** Copy changeset (or Download) in the Changes tab, then paste it into a session here and ask to apply it (below). Once it's applied and the graph refetched, **Clear exported edits**; **Discard all…** drops everything.
 
 ## Apply a changeset
@@ -61,9 +61,11 @@ A `new:n` names the issue its `create` made. After the last op, `issue.py sync` 
 
 ## Answer a question in text
 
-Fetch (steps 1 to 3 of *Open the graph*), then, from `issue-graph/`:
+Fetch (steps 1 to 3 of _Open the graph_), then, from `issue-graph/`:
+
 ```
 npm run --silent issue-graph -- report .data/input.json                 # every section
 npm run --silent issue-graph -- report --only ready .data/input.json    # one: states, ready, critical, stalled, cycles, checks
 ```
+
 Each section is `#n [Status] title` lines under its heading, `(under #W › #E)` saying where an issue sits, so quote them: what's ready and in flight (by Priority), the critical path, the Drafts holding work up (most first), cycles and the checks. What each means: [analysis.md](../../../issue-graph/.claude/rules/analysis.md). "What's blocking #n" is `issue.py show <n>`.

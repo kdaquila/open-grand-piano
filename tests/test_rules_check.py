@@ -19,11 +19,15 @@ def rule(paths: list[str], body: str = "# A rule\n") -> str:
     return "---\npaths:\n" + "".join(f'  - "{p}"\n' for p in paths) + "---\n\n" + body
 
 
+def skill(body: str, frontmatter: str = 'name: guide\ndescription: "Use when: asked #n."\n') -> str:
+    return "---\n" + frontmatter + "---\n\n" + body
+
+
 GOOD = {
     ".claude/rules/constitution.md": "# How we work\n\nSee [workflow](workflow.md).\n",
     ".claude/rules/workflow.md": "# Workflow\n",
     ".claude/rules/strings.md": rule(["model/strings.py"], "See [the research](../../docs/research/strings.md#top).\n"),
-    ".claude/skills/guide/SKILL.md": "---\nname: guide\ndescription: d\n---\n\nRun [it](../../../model/strings.py).\n",
+    ".claude/skills/guide/SKILL.md": skill("Run [it](../../../model/strings.py).\n"),
     "engine/.claude/rules/cpp.md": rule(["sound-engine/**/*.{hpp,cpp}"]),
     "engine/sound-engine/a/b.cpp": "",
     "model/strings.py": "",
@@ -52,7 +56,7 @@ def test_a_dead_link_fails(tmp_path: Path) -> None:
 
 
 def test_a_dead_link_in_a_skill_fails(tmp_path: Path) -> None:
-    files = make(tmp_path, {**GOOD, ".claude/skills/guide/SKILL.md": "[x](nowhere.md)\n"})
+    files = make(tmp_path, {**GOOD, ".claude/skills/guide/SKILL.md": skill("[x](nowhere.md)\n")})
     assert [p.file for p in check(tmp_path, files)] == [".claude/skills/guide/SKILL.md"]
 
 
@@ -148,3 +152,51 @@ def test_more_frontmatter_forms() -> None:
         ("model/**", 3),
         ("model/x.py", 4),
     ]
+
+
+# A skill's frontmatter, which Claude Code must parse whole to list the skill.
+
+
+def skill_problems(tmp_path: Path, frontmatter: str) -> list[tuple[int, str]]:
+    files = make(tmp_path, {**GOOD, ".claude/skills/guide/SKILL.md": skill("# Guide\n", frontmatter)})
+    return [(p.line, p.message.split(":")[0]) for p in check(tmp_path, files)]
+
+
+def test_an_unquoted_description_fails(tmp_path: Path) -> None:
+    # Unquoted, " #" starts a YAML comment and cuts the description at "PR with".
+    assert skill_problems(tmp_path, "name: guide\ndescription: Opens the PR with `Closes #n`.\n") == [
+        (3, "description")
+    ]
+
+
+def test_an_unquoted_argument_hint_fails(tmp_path: Path) -> None:
+    frontmatter = 'name: guide\ndescription: "d"\nargument-hint: [open | apply <changeset>]\n'
+    assert skill_problems(tmp_path, frontmatter) == [(4, "argument-hint")]
+
+
+def test_a_stray_quote_inside_fails(tmp_path: Path) -> None:
+    assert skill_problems(tmp_path, 'name: guide\ndescription: "asked to "open it", or"\n') == [(3, "description")]
+
+
+def test_an_escaped_quote_passes(tmp_path: Path) -> None:
+    assert skill_problems(tmp_path, 'name: guide\ndescription: "asked to \\"open it\\""\n') == []
+
+
+def test_a_skill_named_unlike_its_folder_fails(tmp_path: Path) -> None:
+    assert skill_problems(tmp_path, 'name: guides\ndescription: "d"\n') == [(2, "name")]
+
+
+def test_a_skill_without_description_or_frontmatter_fails(tmp_path: Path) -> None:
+    assert skill_problems(tmp_path, "name: guide\n") == [(1, "no description")]
+    files = make(tmp_path, {**GOOD, ".claude/skills/guide/SKILL.md": "# Guide\n"})
+    assert [p.message.split(" (")[0] for p in check(tmp_path, files)] == ["no frontmatter"]
+
+
+def test_a_too_long_description_fails(tmp_path: Path) -> None:
+    long = "x" * 1537
+    assert skill_problems(tmp_path, f'name: guide\ndescription: "{long}"\n') == [(3, "description")]
+
+
+def test_a_skills_reference_file_is_not_a_skill(tmp_path: Path) -> None:
+    files = make(tmp_path, {**GOOD, ".claude/skills/guide/views.md": "# Every view\n"})
+    assert check(tmp_path, files) == []

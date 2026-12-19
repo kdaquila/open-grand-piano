@@ -1,6 +1,6 @@
 ---
 name: coordinate
-description: Run a parent issue's sub-issues (or a given set of issues) unattended in batch mode, taking each buildable one to an open PR through child sessions, then report the PRs and their merge order. Use when asked to "run the sub-issues of #n", "build this parent (or epic) in batch", "take these issues to PRs", "work through #n", or to coordinate several issues at once. Merges nothing.
+description: "Run a parent issue's sub-issues (or a given set of issues) unattended in batch mode, taking each buildable one to an open PR through child sessions, then report the PRs and their merge order. Use when asked to 'run the sub-issues of #n', 'build this parent (or epic) in batch', 'take these issues to PRs', 'work through #n', or to coordinate several issues at once. Merges nothing."
 argument-hint: "<parent issue number> | <issue numbers>"
 ---
 
@@ -48,7 +48,7 @@ When a child ends a turn (the app continues this session), check its result your
 - **Overlaps:** compare the open PRs' changed files (`gh pr view <n> --json files`). Watch the shared files most: the root `README.md`, any `CLAUDE.md`, the constitution and the other always-loaded rules. Two PRs changing the same file aren't wrong; they set the merge order and go in the report.
 
 ## 5. Merging stacks (the rule the report states)
-The repository deletes a branch when its PR merges, so GitHub retargets a stacked PR to `main` once its base merges. Merge a stack **base first, with a merge commit**: a squash would leave the child's branch holding the base's commits under other hashes, and it would need a rebase. Nobody merges until the owner says so.
+The repository deletes a branch when its PR merges, so GitHub retargets a stacked PR to `main` once its base merges. Merge a stack **base first, with a merge commit**: a squash would leave the child's branch holding the base's commits under other hashes, and it would need a rebase. Nobody merges until the owner says so. After merges, pull the owner's main checkout (`git pull --ff-only` there): new sessions take their skills from it ([instructions.md](../../rules/instructions.md)).
 
 ## 6. Report
 When no child is working and none can start, run `issue.py sync <p>`, then report **in the chat** and in the parent issue's body, as its batch-run block (`issue.py report <p> --body-file report.md`, which replaces the last run's block and keeps the rest; for a list of issues with no parent, in the chat only):

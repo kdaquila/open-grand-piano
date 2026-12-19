@@ -3,7 +3,10 @@
 - every link in a rule, a skill or a `CLAUDE.md` resolves to a file or folder (inline and reference-style
   links; web links and #anchors aren't checked);
 - every glob in a rule's `paths:` matches at least one file, each glob on its own;
-- every rule has `paths:`, except the always-loaded ones at the root (constitution, workflow, sources).
+- every rule has `paths:`, except the always-loaded ones at the root (constitution, workflow, sources);
+- every skill's `SKILL.md` opens with frontmatter naming it as its folder does, and gives its `description`
+  (and any `argument-hint`) as one double-quoted string, so no ` #` or `: ` inside can cut it short or
+  break the YAML.
 
 Rules are every `.md` under a `.claude/rules/` in the repository (the root's and each part's, such as `engine/`'s,
 subfolders included), their `paths:` relative to the folder holding that `.claude/`; skills are every
@@ -24,6 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ALWAYS_LOADED = {"constitution.md", "workflow.md", "sources.md"}
 RULE = re.compile(r"^(?:(.+)/)?\.claude/rules/(.+\.md)$")
 SKILL = re.compile(r"^(?:.+/)?\.claude/skills/.+\.md$")
+SKILL_FILE = re.compile(r"^(?:.+/)?\.claude/skills/([^/]+)/SKILL\.md$")
+QUOTED = re.compile(r'^"(?:[^"\\]|\\.)*"$')
+SKILL_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+DESCRIPTION_MAX = 1536  # Claude Code's skill listing cuts description and when_to_use beyond this
 INDEX = re.compile(r"^(?:.+/)?CLAUDE\.md$")
 LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 REFERENCE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?")
@@ -119,6 +126,36 @@ def unquote_yaml(value: str) -> str:
     return value
 
 
+def check_skill_frontmatter(file: str, folder: str, text: str) -> list[Problem]:
+    """A problem for each way a skill's frontmatter could fail to load whole: none at all, a `name`
+    other than its folder's, no `description`, or a `description` or `argument-hint` that isn't one
+    double-quoted string (unquoted, a ` #` starts a YAML comment and a `: ` breaks the YAML)."""
+    lines = text.splitlines()
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if not lines or lines[0].strip() != "---" or end is None:
+        return [Problem(file, 1, "no frontmatter (--- name, description ---)")]
+    values: dict[str, tuple[str, int]] = {}
+    for i in range(1, end):
+        entry = re.match(r"^([A-Za-z_-]+):\s*(.*)$", lines[i])
+        if entry:
+            values[entry[1]] = (entry[2].strip(), i + 1)
+    problems: list[Problem] = []
+    name, line = values.get("name", ("", 1))
+    if unquote_yaml(name) != folder or not SKILL_NAME.match(folder):
+        problems.append(Problem(file, line, f"name: must be the folder's, {folder} (lower case, hyphens)"))
+    if "description" not in values:
+        problems.append(Problem(file, 1, "no description: (the skill can't be matched without one)"))
+    for key in ("description", "argument-hint"):
+        if key not in values:
+            continue
+        value, line = values[key]
+        if not QUOTED.match(value):
+            problems.append(Problem(file, line, f'{key}: must be one double-quoted string, "..." on its line'))
+        elif key == "description" and len(value) - 2 > DESCRIPTION_MAX:
+            problems.append(Problem(file, line, f"description: over {DESCRIPTION_MAX} characters, cut in the listing"))
+    return problems
+
+
 def expand_braces(glob: str) -> list[str]:
     """`a/*.{h,cpp}` as `a/*.h` and `a/*.cpp`, nested braces included."""
     match = re.search(r"\{([^{}]*)\}", glob)
@@ -201,6 +238,9 @@ def check(root: Path, files: list[str]) -> list[Problem]:
         text = (root / file).read_text(encoding="utf-8")
         globs, body_line = frontmatter_paths(text)
         problems += check_links(root, file, text, body_line)
+        skill = SKILL_FILE.match(file)
+        if skill:
+            problems += check_skill_frontmatter(file, skill[1], text)
         if not rule:
             continue
         part = rule[1] or ""
@@ -226,7 +266,10 @@ def main() -> None:
     if problems:
         print(f"{len(problems)} problem(s) in the rules and skills.", file=sys.stderr)
         sys.exit(1)
-    print("Rules and skills: links resolve, every paths: glob matches, every rule is scoped.")
+    print(
+        "Rules and skills: links resolve, every paths: glob matches, every rule is scoped, "
+        "every skill's frontmatter is whole."
+    )
 
 
 if __name__ == "__main__":
