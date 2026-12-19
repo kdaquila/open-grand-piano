@@ -51,6 +51,8 @@ DATE_FIELDS = {"start": "Start date", "target": "Target date"}
 # direction (the changelog's 50; the stricter of the figures met, see the workstreams rule).
 SUB_ISSUE_CAP = 100
 BLOCK_CAP = 50
+# The repository's issue statuses, in their order: the docstring's list, for readers that show them all.
+STATUSES = ("Draft", "Backlog", "Todo", "In progress", "In review", "Done", "Not planned", "Duplicate")
 STARTED = ("in progress", "in review")
 NO_DATE = datetime.date(2000, 1, 1)  # field_inputs reads its date only for `today`; clearing a field never does
 

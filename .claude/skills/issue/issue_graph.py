@@ -30,6 +30,7 @@ from issue import (
     BLOCK_CAP,
     ISSUE_SELECTION,
     REPO_QUERY,
+    STATUSES,
     Failed,
     Issue,
     Runner,
@@ -639,6 +640,7 @@ def page_data(snapshot: Snapshot, a: Analysis) -> dict[str, Any]:
         "taken": snapshot.taken,
         "repo": snapshot.repo,
         "workstreams": list(g.streams),
+        "statuses": list(STATUSES),
         "issues": issues,
         "edges": edges,
         "lanes": [
