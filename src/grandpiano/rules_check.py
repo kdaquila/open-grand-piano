@@ -5,7 +5,7 @@
 - every glob in a rule's `paths:` matches at least one file, each glob on its own;
 - every rule has `paths:`, except the always-loaded ones at the root (constitution, workflow, sources).
 
-Rules are every `.md` under a `.claude/rules/` in the repository (the root's, `engine/`'s and `cabinet/`'s,
+Rules are every `.md` under a `.claude/rules/` in the repository (the root's and each part's, such as `engine/`'s,
 subfolders included), their `paths:` relative to the folder holding that `.claude/`; skills are every
 `.md` under a `.claude/skills/`. Files are the ones git sees (tracked, or new and not ignored), so build
 output and other worktrees don't count. Run by `uv run piano check`; on its own,
