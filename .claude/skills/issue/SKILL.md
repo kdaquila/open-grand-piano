@@ -41,6 +41,5 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 - An assignee or title change is plain `gh issue edit`.
 
 - There's no Workstream field: a workstream is a level-1 issue with sub-issues (today's ten are #379–#388), so an issue joins one with `sub --add` or `create --parent`. The retired field was deleted on 2026-12-19.
-- For the whole graph (what's ready, the critical path, what a Draft holds up, more convention checks) and its interactive page, use the Issue Graph (the plugin's skill, `/issue-graph:issue-graph`, and its text report; this repository's conventions for it are `.claude/issue-graph/project.md`, [issue-graph.md](../../rules/issue-graph.md)).
 
 Its tests are `tests/test_issue_helper.py`, run by `uv run piano check`.

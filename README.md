@@ -40,7 +40,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 ## Working on it
 
 The repository is made to be worked with through [Claude Code](https://claude.com/claude-code): open it and ask. What it knows lives where Claude loads it, once:
-- **The work** is [the issues](https://github.com/kdaquila/open-grand-piano/issues), each a step with a spec; their status, priority and dates live on the issue.
+- **The work** is [the issues](https://github.com/kdaquila/open-grand-piano/issues), each a step with a spec; their status, priority and dates live on the issue. [kdaquila/issue-graph](https://github.com/kdaquila/issue-graph), a separate project, provides a customised view of them as a graph.
 - **The decisions**, each with its reasoning and sources, are topic rules in each part's `.claude/rules/`.
 - **How to use each part** is a guide skill in [`.claude/skills/`](.claude/skills/).
 - **Sources and honesty:** every value says where it comes from (a citation, *design* or *estimate*), the piano is its own design, and drawings are original; the full rule is [.claude/rules/sources.md](.claude/rules/sources.md).

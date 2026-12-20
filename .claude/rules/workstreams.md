@@ -4,7 +4,6 @@ paths:
   - ".claude/skills/coordinate/**"
   - ".claude/skills/plan-step/**"
   - ".claude/skills/wrap-up/**"
-  - ".claude/issue-graph/**"
   - "tests/test_issue_helper.py"
   - "tests/issue_fake.py"
   - ".github/ISSUE_TEMPLATE/**"
@@ -41,7 +40,7 @@ The issues are organised in **three levels of sub-issues, ordered by blocked-by 
   - String physics, #386: an FEM ground truth for middle C, from one string to three on the board.
   - Engine sound, #387: the real-time engine is a finished instrument that sounds like a grand.
   - Engine platforms, #388: the engine installs and runs anywhere, and plugs into DAWs and AI tools.
-- **A workstream's title states its goal,** an outcome sentence of about 70 characters at most so it reads on a card in Issue Graph, and its body is a step-template spec: Goal (the end state), Approach (its epics and issues, linked, in order), Acceptance checks (how we'll know it's done), Open questions, Out of scope (naming the workstreams it leaves to). When its sub-issues change its goal, update the spec.
+- **A workstream's title states its goal,** an outcome sentence of about 70 characters at most so it reads on a card in a board or graph view, and its body is a step-template spec: Goal (the end state), Approach (its epics and issues, linked, in order), Acceptance checks (how we'll know it's done), Open questions, Out of scope (naming the workstreams it leaves to). When its sub-issues change its goal, update the spec.
 
 ## Why and sources
 - **Three levels in place of the Workstream field** (the owner, 2026-12-19, #354): a workstream as an issue carries its own goal, status and links, and groups natively, where a field had to be copied onto each node and could drift; three levels hold today's shape (a goal, a themed group, an issue) with room for one more grouping. Blocked-by anywhere bar an issue's own line of descent, crossing links allowed, and workstreams closing as derived parents are #354's settled answers 9 and 10; the chain rule (one predecessor and successor per node in a workstream) is retired with it.
@@ -53,5 +52,5 @@ The issues are organised in **three levels of sub-issues, ordered by blocked-by 
   - Blocked-by links: "up to 50 issues for each relationship type" in GitHub's changelog for issue dependencies; the docs give no number, and this repository met a refusal near 100, so the helper holds to the stricter 50.
   - Issue types and issue fields on personal accounts, defined at the account level (up to 25 of each): github.blog/changelog/2026-11-11-issue-types-and-fields-are-available-for-personal-accounts; docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-fields.
   - Native statuses are in public preview: github.blog/changelog/2026-11-23-issue-statuses-and-repository-boards-are-in-public-preview. Each status carries its open or closed state (Done closes as completed), so `sync` closes a parent by setting its status; to reopen one it calls `reopenIssue` first, then sets the status, rather than rely on a status change alone to reopen.
-- **Workstreams state their goals** (the owner, 2026-12-19, #399): the titles copied from the field read as labels for parts of the project; an outcome title and a full spec say what's being worked towards and when it's done. Titles stay near 70 characters to fit a card in Issue Graph.
+- **Workstreams state their goals** (the owner, 2026-12-19, #399): the titles copied from the field read as labels for parts of the project; an outcome title and a full spec say what's being worked towards and when it's done. Titles stay near 70 characters to fit a card in a board or graph view.
 - Settled on: 2026-12-17, 2026-12-18 and 2026-12-19, #315, #344 and #354 (built in #362; the live issues moved in #364).
