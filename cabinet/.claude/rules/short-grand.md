@@ -16,7 +16,7 @@ The front half of a baby grand, cut off short at the back: the elegance of a gra
 - **Three legs and a lyre:** tapered square legs under leg blocks that flare into the case like corbels (front and back under the arms, to the sides at the back), two under the arms and one at the back, each on a brass twin-wheel caster. The front legs stand about 15 cm behind the arm fronts. A modern, simple lyre: two straight posts, a pedal box and one brace back to the case.
 - **Speakers fire down** through fabric-covered openings in the case bottom, hidden. The speakers in the model are placeholder boxes.
 - **Inside:** the PC on its long edge against the back; the speakers, the amplifier and the interface in front of it, just behind the keyboard's body. The treble side may only bend in behind the keyboard, which the checks enforce. The speakers sit 56 cm either side of the middle.
-- **Solid wood,** as traditional pianos are built, rather than the upright's sheet plywood (the construction work, in the Cabinet build workstream, settles how).
+- **Solid wood,** as traditional pianos are built, rather than the upright's sheet plywood (the construction work, in the Cabinet build workstream (#384), settles how).
 - **The design rules are checks** in the Piano tab (margins such as "the tablet fits the music desk"); a new rule becomes a check, not a comment.
 
 ## Why and sources
