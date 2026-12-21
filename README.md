@@ -47,7 +47,7 @@ The repository is made to be worked with through [Claude Code](https://claude.co
 
 ## The model
 
-Every part of a grand, sliced along middle C (C4), the string the FEM study models, becoming CAD solids part by part (the agraffe first). Its data is `model/`; `uv run piano export` writes the CAD parts' STEP and glTF, `uv run piano render <part>` renders one in Blender (5.3 or newer), and `uv run piano report` prints what the model measures; how to use and read it is the `/model-guide` skill ([.claude/skills/model-guide/](.claude/skills/model-guide/SKILL.md)), and its decisions are the topic rules in [.claude/rules/](.claude/rules/), starting from [model.md](.claude/rules/model.md).
+Every part of a grand, sliced along middle C (C4), the string the FEM study models, becoming CAD solids part by part (the agraffe first). Its data is `model/`; `uv run piano export` writes the CAD parts' STEP and glTF, `uv run piano render <part>` renders one in Blender (5.3 or newer), `uv run piano drawing --cut "middle C"` draws an exact 2D section cut from them, and `uv run piano report` prints what the model measures; how to use and read it is the `/model-guide` skill ([.claude/skills/model-guide/](.claude/skills/model-guide/SKILL.md)), and its decisions are the topic rules in [.claude/rules/](.claude/rules/), starting from [model.md](.claude/rules/model.md).
 
 ## Checking it
 

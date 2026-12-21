@@ -1,0 +1,55 @@
+"""The named cuts: the planes the 2D sections are cut along, each named for what it cuts and placed from
+model/'s numbers, never by hand. To add one, write a function from the parameters to a Cut and list it in
+CUTS (.claude/rules/cad.md, "The 2D sections").
+
+A Cut's plane is a build123d Plane in the model's frame (mm, x towards the tail, y up, z across towards the
+treble). Its normal points at the viewer: the drawing shows the cut faces in the plane and what lies beyond
+it, on the far side. Its x and y directions are the drawing's right and up, so a point's drawing coordinates
+are plane.to_local_coords(point). Each cut puts its origin where the drawing reads in the model's own
+millimetres: "middle C" at z's zero, so the drawing's (x, y) are the model's; "across the agraffe" at x's
+place, so the drawing's (x, y) are the model's (z, y)."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from build123d import Plane
+
+from model import string_path
+
+
+@dataclass(frozen=True)
+class Cut:
+    name: str
+    plane: Plane
+    seen: str  # where it's seen from, for the drawing's caption
+    beyond: str  # the side drawn beyond the cut
+
+
+def middle_c(v: dict[str, float]) -> Cut:
+    """The vertical plane along middle C's middle string (from its agraffe hole to the bridge, where it runs
+    straight along x), seen from the treble: the keyboard on the left, the tail on the right."""
+    z = string_path.HOLES[1]
+    if z != string_path.STRINGS[1]:
+        raise ValueError("middle C's middle string doesn't run square to the keyboard: its cut needs a turned plane")
+    return Cut("middle C", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)), "the treble", "bass")
+
+
+def across_the_agraffe(v: dict[str, float]) -> Cut:
+    """The vertical plane square to the strings through the agraffe's axis, seen from the keyboard: the bass on
+    the left, the treble on the right."""
+    x = string_path.AGRAFFE_X
+    return Cut("across the agraffe", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)), "the keyboard", "tail")
+
+
+CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
+    "middle C": middle_c,
+    "across the agraffe": across_the_agraffe,
+}
+
+
+def cut(name: str, v: dict[str, float]) -> Cut:
+    """A cut by its name, case aside."""
+    for known, make in CUTS.items():
+        if known.lower() == name.strip().lower():
+            return make(v)
+    raise KeyError(f"no cut named {name!r}; the cuts: {', '.join(repr(n) for n in CUTS)}")

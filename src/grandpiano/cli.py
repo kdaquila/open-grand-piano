@@ -8,6 +8,9 @@
     uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
                                                   (see blender/cad_render.py)
     uv run piano render --selftest                every CAD part's dressing (and the test part T1's), headless
+    uv run piano drawing --cut "middle C" [options]
+                                                  a named 2D section cut from the CAD solids, as an SVG and
+                                                  a PNG (--list for the cuts; see cad/drawing/__main__.py)
     uv run piano report [--set key=value ...]     what the model measures (model/report.py)
     uv run piano snapshot <out.json>              everything the model knows, as JSON, and
     uv run piano snapshot --compare <a> <b>       what a holds that b doesn't (src/grandpiano/snapshot.py)
@@ -141,6 +144,15 @@ def render(rest: Sequence[str]) -> int:
     return subprocess.run(args, check=False).returncode
 
 
+def drawing(rest: Sequence[str]) -> int:
+    """A named 2D section (cad/drawing), run from the repository's root with --out resolved from here."""
+    options = list(rest)
+    for i in range(1, len(options)):
+        if options[i - 1] == "--out":
+            options[i] = str(Path(options[i]).resolve())
+    return subprocess.run([sys.executable, "-m", "cad.drawing", *options], cwd=ROOT, check=False).returncode
+
+
 def timed(name: str, body: Callable[[], None]) -> None:
     """Runs one stage with a header and its time; stops if it fails."""
     print(f"\n=== {name}", flush=True)
@@ -180,6 +192,7 @@ def check() -> None:
 def usage() -> str:
     return (
         "uv run piano check | format | export, uv run piano render <part> [options] | --selftest, "
+        'uv run piano drawing --cut "<name>" [options] | --list, '
         "uv run piano report [--set key=value ...], or uv run piano snapshot <out.json> | --compare <a> <b>"
     )
 
@@ -204,6 +217,8 @@ def main() -> None:
             selftest()
         elif command == "render":
             sys.exit(render(rest))
+        elif command == "drawing":
+            sys.exit(drawing(rest))
         elif command == "report":
             sys.exit(subprocess.run([sys.executable, "-m", "model.report", *rest], cwd=ROOT, check=False).returncode)
         elif command == "snapshot":
