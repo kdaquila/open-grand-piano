@@ -434,7 +434,8 @@ def under_text(issue: Issue) -> str:
 
 def derived_status(issue: Issue, changed: dict[int, Sub] | None = None) -> str | None:
     """A parent's status, from its sub-issues (the workstreams rule); None for an issue with none.
-    All closed: Done if any is Done, else Not planned. Any started or already closed: In progress.
+    All closed: Done if any is Done, else Not planned. Any started or already Done: In progress (one
+    closed as Not planned or Duplicate is no progress).
     Otherwise Draft if any open one is Draft, else Backlog; Todo stays Todo until one starts.
     `changed` holds sub-issues as `sync` has just set them, by number."""
     if not issue.subs:
@@ -443,7 +444,7 @@ def derived_status(issue: Issue, changed: dict[int, Sub] | None = None) -> str |
     still_open = [s for s in subs if s.open]
     if not still_open:
         return "Done" if any(s.done for s in subs) else "Not planned"
-    if len(still_open) < len(subs) or any((s.status or "").lower() in STARTED for s in still_open):
+    if any(s.done for s in subs) or any((s.status or "").lower() in STARTED for s in still_open):
         return "In progress"
     if (issue.status or "").lower() == "todo":
         return issue.status
