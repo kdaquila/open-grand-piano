@@ -9,10 +9,10 @@ with the key held down and with the sustain pedal, and the key through its strok
 held down; and the soft pedal again with the keyboard anchor at its lowest and highest (anchored_poses).
 The strings move with the side bearing and the bridge pins' spacing at their ends (STRING_ENDS).
 
-The exact overlap and join check on the CAD solids (#406) presses to these, moving each part by its
-body's moves (mechanism.py). `python -m model.validate` checks here that each posed part is its rest
-shapes moved rigidly with its body and slid with it across the keyboard (rigid_problems), so a solid
-posed by its body's transform is the model's pose.
+The exact overlap and join check on the CAD solids (cad/overlaps.py) presses to these, moving each part
+by its body's moves (mechanism.py, cad/posing.py). `python -m model.validate` checks here that each posed
+part is its rest shapes moved rigidly with its body and slid with it across the keyboard (rigid_problems),
+so a solid posed by its body's transform is the model's pose.
 """
 
 import math
