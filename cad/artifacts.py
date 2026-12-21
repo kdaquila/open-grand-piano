@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from build123d import Compound, Solid, export_step
 from OCP.gp import gp_Trsf
@@ -30,6 +31,9 @@ from cad import agraffe, gltf, sample
 from cad.solids import Body, own, transformed
 from model import string_path
 from model.materials import MATERIALS
+
+if TYPE_CHECKING:
+    from cad.posing import Spring
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "artifacts"
@@ -57,7 +61,9 @@ class Part:
     """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
     until Blender dresses it, its inputs (as plain data, the staleness key), how to build it (its solids, bass
     first, at the defaults), its tessellation's chord in mm (LINEAR unless its size calls for a coarser one, the
-    same for all its solids: .claude/rules/cad.md) and how many solids it has (the check counts them exactly)."""
+    same for all its solids: .claude/rules/cad.md) and how many solids it has (the check counts them exactly). A
+    spring that changes shape between poses gives its seats and how to build it between them (spring): the
+    overlap check rebuilds it in each pose (cad/posing.py); any other part is moved with its body."""
 
     number: str
     name: str
@@ -68,6 +74,7 @@ class Part:
     chord: float = LINEAR
     solids: int = 1
     test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
+    spring: "Spring | None" = None
 
     @property
     def stem(self) -> str:

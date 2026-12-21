@@ -1,31 +1,46 @@
-"""Where two parts are meant to occupy the same space: a pin driven into a rail, a screw in its part, a
-hinge's two halves on one centre pin, a key resting on its bearing. The parts have no holes drilled yet,
-so these pairs overlap or touch; any other overlap is a failure, and so is a join that no longer
-overlaps or touches. The exact check on the CAD solids (#406) reads them, at rest and in every pose
-(poses.py).
+"""Where two parts are meant to meet: a pin driven into a rail, a screw in its part, a hinge's two halves on one
+centre pin, a key resting on its bearing. Any other overlap between two parts is a failure, and so is a join
+whose parts no longer meet. The exact check on the CAD solids (cad/overlaps.py, #406) reads them, at rest and
+in every pose (poses.py), for the parts in CAD; joins with a part not yet in CAD wait for it.
 
-Each join names its two parts by number, its kind, and how they meet. The kind says how far the two may
-overlap (step 4.1a): the overlap's depth is the thinnest side of the smallest box round what the two
-share, whatever planes they're drawn in.
+Each join names its two parts by number (the same number twice: two solids of one part), its kind, and how
+they meet. The kind (FIT) says how far apart the two may stand and still meet, and how deep they may overlap:
+an overlap's depth is its mean thickness, twice its volume over its surface's area (exact for a thin slab or
+tube, as a seated pin's interference or a felt's crush makes). On exact solids every hole, recess, notch and
+slot is cut, so each kind is one of two fits:
 
-- **inserted:** a pin, screw, bolt, wire, rod or dowel (a, always the first) driven, screwed or passed
-  into or through its host (b). The host may not lie wholly inside it.
-- **inlaid:** a part (a) let into, set into or glued into a recess in its host (b): a lead, a bushing, a
-  hinge's leaf, the shank's tenon. It may lie wholly inside its host, but not the host inside it.
-- **hinged:** two parts turning on one centre pin, which isn't drawn: the fork round the pin overlaps.
-- **contact:** screwed, bolted or glued face to face, seated, clamped or resting against: they may
-  overlap by no more than CONTACT_DEPTH (the profiles' rounding and a little crush of felt).
-- **notched:** one part in a notch, slot, window or pocket of the other that the profiles don't cut
-  yet; any overlap is allowed until the part's CAD solid cuts it.
-- **drawn:** an overlap the profiles make on purpose, its reason in `how` (a string drawn straight where
-  it coils round its pin).
+- **Touching** (they meet within TOUCH, 0.01 mm, and overlap no deeper than CONTACT_DEPTH, 0.5 mm):
+  - **contact:** screwed, bolted or glued face to face, seated, clamped or resting against; the depth is a
+    felt's or cloth's crush, or a wire bearing on its round.
+  - **inlaid:** let into, set into or glued into its recess in the host: a lead, a bushing, a hinge's leaf,
+    the shank's tenon.
+- **Seated** (they meet within CLEARANCE, 1.0 mm, a clearance fit's gap, and overlap no deeper than
+  CONTACT_DEPTH, a driven pin's or a screw thread's interference):
+  - **inserted:** a pin, screw, bolt, wire, rod or dowel (a, always the first) driven, screwed or passed into
+    or through its hole in the host (b).
+  - **hinged:** two parts turning on one centre pin, which isn't a part: the fork's cheeks either side of the
+    flange, their bushings round the pin.
+  - **notched:** one part in a notch, slot, window or pocket cut in the other.
+- **drawn:** an overlap on purpose, its reason in `how` (a string drawn straight where it coils round its
+  pin): they must meet within TOUCH, and may overlap any depth.
 """
 
 from dataclasses import dataclass
 from typing import Literal
 
 Kind = Literal["inserted", "inlaid", "hinged", "contact", "notched", "drawn"]
-CONTACT_DEPTH = 0.5  # mm: how far two parts in contact may overlap (the agent's design, step 4.1a)
+CONTACT_DEPTH = 0.5  # mm: how deep a join's parts may overlap (the agent's design, step 4.1a; kept for #406)
+TOUCH = 0.01  # mm: two solids this close touch (the agent's design, #406)
+CLEARANCE = 1.0  # mm: a seated part's gap in its hole, slot or hinge, at the most (the agent's design, #406)
+# Each kind's fit: how far apart its parts may stand and still meet, and how deep they may overlap (mm).
+FIT: dict[Kind, tuple[float, float]] = {
+    "contact": (TOUCH, CONTACT_DEPTH),
+    "inlaid": (TOUCH, CONTACT_DEPTH),
+    "inserted": (CLEARANCE, CONTACT_DEPTH),
+    "hinged": (CLEARANCE, CONTACT_DEPTH),
+    "notched": (CLEARANCE, CONTACT_DEPTH),
+    "drawn": (TOUCH, float("inf")),
+}
 
 
 @dataclass(frozen=True)
@@ -191,6 +206,6 @@ JOINS: list[Join] = [
 ]
 
 
-def joined(a: str, b: str) -> bool:
-    """Whether two parts are a declared join."""
-    return any({j.a, j.b} == {a, b} for j in JOINS)
+def join_of(a: str, b: str, joins: list[Join] | None = None) -> Join | None:
+    """The join two parts (by number) are declared as, if any (of joins, JOINS if None)."""
+    return next((j for j in (JOINS if joins is None else joins) if {j.a, j.b} == {a, b}), None)
