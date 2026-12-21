@@ -4,10 +4,10 @@ import xml.etree.ElementTree as ET
 from io import BytesIO
 
 import pytest
-from build123d import Box, ExportSVG, Location, Unit
+from build123d import Box, ExportSVG, Location, Plane, Unit
 
-from cad import agraffe
-from cad.drawing import draw, picture
+from cad import agraffe, artifacts
+from cad.drawing import cuts, draw, picture
 from cad.drawing.cuts import CUTS
 from cad.drawing.svg import SVG_NS, ClosedExportSVG, open_outlines
 from model import string_path
@@ -103,3 +103,20 @@ def test_a_solid_cut_into_pieces_beyond(monkeypatch: pytest.MonkeyPatch) -> None
     assert len(d.faces("99 Test U")) == 2  # each leg's cut
     assert d.beyond == ["99 Test U"]
     assert d.visible
+
+
+def test_a_part_of_several_solids(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The test part T1 (cad/sample.py: a block and three pins), cut level across its pins and seen from above:
+    each pin's cut is drawn and labelled on its own. The block, beside them and below the plane, falls outside the
+    window round the cut pins, and comes in when the frame names the part."""
+    original = draw.bodies
+    monkeypatch.setattr(draw, "bodies", lambda: original(artifacts.TEST_PARTS))
+    plane = Plane(origin=(0, 6, 0), x_dir=(0, 0, 1), z_dir=(0, 1, 0))
+    monkeypatch.setitem(CUTS, "across the pins", lambda v: cuts.Cut("across the pins", plane, "above", "lower"))
+    d = draw.draw("across the pins")
+    assert [s.label for s in d.sections] == [f"T1 Sample [{k}]" for k in (1, 2, 3)]
+    assert all(len(s.faces) == 1 for s in d.sections)
+    assert "T1 Sample [0]" not in d.beyond
+    assert "T1 Sample [0]" in draw.draw("across the pins", ["T1"]).beyond
+    by_number, _ = draw.framed(draw.bodies(), ["T1"])
+    assert len(by_number) == 4

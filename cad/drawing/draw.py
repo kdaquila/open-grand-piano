@@ -3,7 +3,8 @@ solid near it, drawn as the cut faces filled by material, the hidden-line view o
 and the strings' centre lines. draw() gives the geometry, in the plane's own coordinates (mm), so a check can
 measure it; svg() and png() picture it.
 
-- The solids: every CAD part's (cad/artifacts.py's PARTS), at the defaults. Bounding boxes come first, so only
+- The solids: every CAD part's (cad/artifacts.py's PARTS), at the defaults, each of a part's several solids on
+  its own (labelled `<number> <name> [k]`). Bounding boxes come first, so only
   solids near the cut are cut or drawn: those the plane cuts, and those beyond it within `depth`, inside the
   frame's window.
 - The cut faces: build123d's section(), moved into the plane's frame.
@@ -32,7 +33,8 @@ MIN_MARGIN = 1.0  # mm
 
 @dataclass(frozen=True)
 class Body:
-    """One CAD solid, as it's drawn: its part, its label (`<number> <name>`) and material, and the solid."""
+    """One CAD solid, as it's drawn: its part's number, its own label (`<number> <name>`, or `<number> <name> [k]`
+    for one of a part's several solids, bass first), its part's system and material, and the solid in its place."""
 
     number: str
     label: str
@@ -41,14 +43,13 @@ class Body:
     solid: Solid
 
 
-def bodies() -> list[Body]:
-    """Every CAD part's solids, at the defaults."""
+def bodies(parts: list[artifacts.Part] | None = None) -> list[Body]:
+    """Every solid of every CAD part (by default cad/artifacts.py's PARTS), at the defaults, each drawn and
+    labelled on its own."""
     systems = {p.id: p.system for p in model_section.PARTS}
-    out = []
-    for part in artifacts.PARTS:
-        solid, _ = part.build()
-        out.append(Body(part.number, f"{part.number} {part.name}", systems.get(part.number, ""), part.material, solid))
-    return out
+    return [Body(part.number, label, systems.get(part.number, ""), part.material, body.solid)
+            for part in (artifacts.PARTS if parts is None else parts)
+            for label, body in part.bodies()]  # fmt: skip
 
 
 @dataclass(frozen=True)
