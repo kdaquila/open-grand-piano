@@ -4,7 +4,7 @@ records each part's input hash and its files' hashes: a cache key, not a record.
 
 `uv run piano export` writes them all. `uv run piano render` and the self-test call `--ensure` first, which
 re-exports when a part's inputs no longer hash to its manifest's (its parameters, its CAD code, the
-libraries' versions or the tessellation changed) or a file is missing or altered. Run as
+libraries' versions or its tessellation changed) or a file is missing or altered. Run as
 `python -m cad.artifacts [--write | --ensure]`; with no option it lists what's stale."""
 
 import hashlib
@@ -29,11 +29,13 @@ from model.materials import MATERIALS
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "artifacts"
 MANIFEST = FOLDER / "manifest.json"
-# The tessellation: chords within LINEAR of the surface, and no more than ANGULAR between neighbouring
-# normals. At 10° the agraffe's glTF is a quarter of its size at 5°; its normals are the surfaces' own, so it
-# shades smooth, and its outline is held by LINEAR (.claude/rules/cad.md).
-LINEAR = 0.01  # mm
+# The tessellation: chords within a part's chord of the surface (Part.chord, LINEAR unless the part sets its
+# own), and no more than ANGULAR between neighbouring normals. At 10° the agraffe's glTF is a quarter of its
+# size at 5°; its normals are the surfaces' own, so it shades smooth, and its outline is held by the chord.
+# A large part sets a coarser chord from its size, so its glTF stays under MESH_BUDGET (.claude/rules/cad.md).
+LINEAR = 0.01  # mm, the default chord
 ANGULAR = math.radians(10.0)
+MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
 # model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s.
 MODEL_CODE = [ROOT / "model" / "agraffe.py"]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
@@ -48,7 +50,8 @@ STEP_DATE = "2026-12-17T00:00:00"
 @dataclass(frozen=True)
 class Part:
     """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
-    until Blender dresses it, its inputs (as plain data, the staleness key) and how to build it."""
+    until Blender dresses it, its inputs (as plain data, the staleness key), how to build it, and its
+    tessellation's chord in mm (LINEAR unless its size calls for a coarser one: .claude/rules/cad.md)."""
 
     number: str
     name: str
@@ -56,6 +59,7 @@ class Part:
     color: tuple[float, float, float, float]
     key: Callable[[], dict[str, object]]
     build: Callable[[], tuple[Solid, Callable[[Face], str]]]
+    chord: float = LINEAR
 
     @property
     def stem(self) -> str:
@@ -101,14 +105,14 @@ def code_hash() -> str:
 
 
 def input_hash(part: Part) -> str:
-    """What a part's files are made from, hashed: its inputs, the CAD code, the libraries and the tessellation."""
+    """What a part's files are made from, hashed: its inputs, the CAD code, the libraries and its tessellation."""
     data = {
         "part": [part.number, part.name, part.material, list(part.color)],
         "inputs": part.key(),
         "code": code_hash(),
         "build123d": version("build123d"),
         "ocp": version("cadquery-ocp-novtk"),
-        "tessellation": [repr(LINEAR), repr(ANGULAR)],
+        "tessellation": [repr(part.chord), repr(ANGULAR)],
         "step date": STEP_DATE,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -139,8 +143,13 @@ def export(part: Part) -> Exported:
         if not export_step(upright, scratch, timestamp=STEP_DATE):
             raise RuntimeError(f"part {part.number}: the STEP export failed")
         step = scratch.read_bytes()
-    mesh = gltf.tessellate(body, name_of, LINEAR, ANGULAR)
+    mesh = gltf.tessellate(body, name_of, part.chord, ANGULAR)
     glb = gltf.glb(mesh, f"{part.number} {part.name}", part.material, part.color)
+    if len(glb) > MESH_BUDGET:
+        raise ValueError(
+            f"part {part.number} {part.name}: its glTF is {len(glb):,} bytes, over the {MESH_BUDGET:,} budget at a "
+            f"{part.chord:g} mm chord; give the part a coarser chord (Part.chord, .claude/rules/cad.md)"
+        )
     return Exported(step, glb, len(mesh.triangles), time.perf_counter() - start)
 
 
@@ -156,11 +165,13 @@ def write() -> None:
             path.write_bytes(data)
             entry[kind] = {"path": path.relative_to(FOLDER).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
                            "bytes": len(data)}  # fmt: skip
+        entry["tessellation"] = {"chord mm": part.chord, "angle degrees": round(math.degrees(ANGULAR), 6)}
         entry["triangles"] = out.triangles
         manifest[part.number] = entry
         print(f"part {part.number} {part.name}, exported in {out.seconds:.1f} s:\n"
               f"  STEP  {part.files['step']}  ({len(out.step):,} bytes)\n"
-              f"  glTF  {part.files['mesh']}  ({len(out.mesh):,} bytes, {out.triangles:,} triangles)")  # fmt: skip
+              f"  glTF  {part.files['mesh']}  ({len(out.mesh):,} bytes, {out.triangles:,} triangles, "
+              f"{part.chord:g} mm chord)")  # fmt: skip
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"manifest  {MANIFEST}")
 

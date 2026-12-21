@@ -1,5 +1,6 @@
 """The CAD parts' exports (cad/): deterministic, re-exported when stale, and tagged face by face."""
 
+import dataclasses
 import json
 import struct
 from collections import Counter
@@ -40,6 +41,24 @@ def test_a_changed_parameter_makes_the_files_stale(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(string_path, "defaults", lambda: defaults)
     (tmp_path / "mesh" / "63-agraffe.glb").write_bytes(b"altered")
     assert any("doesn't match the manifest" in f for f in artifacts.stale())
+
+
+def test_a_parts_chord_is_its_own_and_in_its_hash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The manifest records each part's chord, and a part given another chord is stale."""
+    monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
+    monkeypatch.setattr(artifacts, "MANIFEST", tmp_path / "manifest.json")
+    artifacts.write()
+    entry = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))[PART.number]
+    assert entry["tessellation"] == {"chord mm": artifacts.LINEAR, "angle degrees": 10.0}
+    monkeypatch.setattr(artifacts, "PARTS", [dataclasses.replace(PART, chord=0.05)])
+    found = artifacts.stale()
+    assert any("mesh/63-agraffe.glb is stale" in f for f in found)
+
+
+def test_a_mesh_over_budget_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(artifacts, "MESH_BUDGET", 1000)
+    with pytest.raises(ValueError, match="coarser chord"):
+        artifacts.export(PART)
 
 
 def gltf_json(glb: bytes) -> Any:
