@@ -1,7 +1,8 @@
 """The CAD parts' overlaps and joins, checked exactly on their solids, at rest and in every pose: run by
 `uv run piano check` (as `python -m cad.overlaps [--times]`; `--times` lists every pair's time).
 
-Each CAD part is one or more named solids (`Body`), and every pair of solids is taken, two of one part too.
+Each CAD part is one or more named solids (`Part.bodies()`, each a `Piece` here), and every pair of solids is
+taken, two of one part too.
 A pair is measured where their bounding boxes, posed, come within MARGIN of each other:
 `BRepExtrema_DistShapeShape` gives their distance first (fast and robust where faces touch, where booleans
 are not), and only where it's 0 (they touch or cross), or one lies wholly inside the other, a boolean
@@ -25,7 +26,7 @@ import sys
 import time
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from build123d import Solid
 from OCP.Bnd import Bnd_Box
@@ -45,6 +46,9 @@ from cad.posing import Seat, Spring, Vec3
 from model import lid, poses, section
 from model.joins import FIT, JOINS, Join, join_of
 
+if TYPE_CHECKING:
+    from cad import artifacts
+
 MARGIN = max(gap for gap, _ in FIT.values())  # mm: boxes this close make a pair to measure, the widest reach
 CROSS = 1e-6  # mm: solids this close touch or cross, and a common is taken
 VOLUME = 1e-6  # mm³: an overlap smaller than this is the boolean's rounding, solids that only touch
@@ -52,7 +56,7 @@ BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 
 
 @dataclass(frozen=True)
-class Body:
+class Piece:
     """One solid of a CAD part, at rest: its part's number (as the joins name it), its own name ("<number>
     <name>", or "<number> <name> [k]" for one of several) and, for a spring posed by rebuild, its seats."""
 
@@ -71,10 +75,10 @@ class Poser(Protocol):
 
 @dataclass(frozen=True)
 class Placed:
-    """A body as one pose stands it: its solid, its box, its transform (None if rebuilt) and what tells two
+    """A solid as one pose stands it: its solid, its box, its transform (None if rebuilt) and what tells two
     of its stands apart (rounded)."""
 
-    body: Body
+    piece: Piece
     solid: Solid
     box: Bnd_Box
     trsf: gp_Trsf | None
@@ -174,7 +178,7 @@ def measure(a: Solid, b: Solid) -> Meeting:
     return Meeting(d.Value())
 
 
-def verdict(a: Body, b: Body, m: Meeting, join: Join | None) -> str | None:
+def verdict(a: Piece, b: Piece, m: Meeting, join: Join | None) -> str | None:
     """What's wrong with how two solids meet, if anything."""
     if m.volume <= VOLUME:
         return None
@@ -191,8 +195,8 @@ def said(j: Join) -> str:
     return f"join {j.a}-{j.b} ({j.kind}, {j.how})"
 
 
-def place(b: Body, rest: Bnd_Box, poser: Poser, report: Report) -> Placed:
-    """A body as the pose stands it (rest: its box at rest): moved by its part's transform, or a spring
+def place(b: Piece, rest: Bnd_Box, poser: Poser, report: Report) -> Placed:
+    """A solid as the pose stands it (rest: its box at rest): moved by its part's transform, or a spring
     rebuilt between its seats."""
     if b.spring is not None:
         a, c = (poser.seat(s) for s in b.spring.seats)
@@ -215,7 +219,7 @@ def how_they_stand(p: Placed, q: Placed) -> Hashable:
 
 
 def check(
-    bodies: Sequence[Body], posers: Sequence[tuple[str, Poser]], joins: list[Join] | None = None,
+    solids: Sequence[Piece], posers: Sequence[tuple[str, Poser]], joins: list[Join] | None = None,
     budget: float = BUDGET,
 ) -> Report:  # fmt: skip
     """Every pair of solids, through the poses (the first is rest): what overlaps, what's deeper than its join
@@ -223,12 +227,12 @@ def check(
     joins = JOINS if joins is None else joins
     report = Report()
     start = time.perf_counter()
-    numbers = {b.part for b in bodies}
+    numbers = {b.part for b in solids}
     ours = [j for j in joins if j.a in numbers and j.b in numbers]
     measured: dict[Hashable, Meeting] = {}
     rest: dict[tuple[int, int], Meeting] = {}
     rest_stands: list[Hashable] = []
-    rest_boxes = [box(b.solid) for b in bodies]
+    rest_boxes = [box(b.solid) for b in solids]
     for k, (at, poser) in enumerate(posers):
         if time.perf_counter() - start > budget:
             report.stopped = True
@@ -237,9 +241,9 @@ def check(
                 "choose how to make it fast enough (.claude/rules/overlaps-joins.md)"
             )
             break
-        placed = [place(b, r, poser, report) for b, r in zip(bodies, rest_boxes, strict=True)]
+        placed = [place(b, r, poser, report) for b, r in zip(solids, rest_boxes, strict=True)]
         moved = {i for i, p in enumerate(placed) if k and p.stand != rest_stands[i]}
-        moved_parts = {placed[i].body.part for i in moved}
+        moved_parts = {placed[i].piece.part for i in moved}
         meetings = {pair: m for pair, m in rest.items() if not set(pair) & moved}
         for i, j in itertools.combinations(range(len(placed)), 2):
             if k and i not in moved and j not in moved:
@@ -247,7 +251,7 @@ def check(
             p, q = placed[i], placed[j]
             if p.box.Distance(q.box) > MARGIN:
                 continue
-            names = (p.body.name, q.body.name)
+            names = (p.piece.name, q.piece.name)
             stand = (names, how_they_stand(p, q))
             if stand not in measured:
                 t0 = time.perf_counter()
@@ -258,7 +262,7 @@ def check(
                 report.times.setdefault(names, []).append(time.perf_counter() - t0)
             report.pairs.add(names)
             meetings[i, j] = measured[stand]
-            wrong = verdict(p.body, q.body, measured[stand], join_of(p.body.part, q.body.part, joins))
+            wrong = verdict(p.piece, q.piece, measured[stand], join_of(p.piece.part, q.piece.part, joins))
             if wrong:
                 report.problems.append(f"{at}: {wrong}")
         if not k:
@@ -269,7 +273,7 @@ def check(
             gap, _ = FIT[jn.kind]
             near = [
                 m.distance for (i, j), m in meetings.items()
-                if {placed[i].body.part, placed[j].body.part} == {jn.a, jn.b}
+                if {placed[i].piece.part, placed[j].piece.part} == {jn.a, jn.b}
             ]  # fmt: skip
             if min(near, default=float("inf")) > gap:
                 far = f"{min(near):.3f} mm apart" if near else f"more than {MARGIN:g} mm apart"
@@ -290,14 +294,17 @@ def pose_values() -> list[dict[str, float]]:
     return [{}, *poses.poses(), *poses.lid_poses()]
 
 
-def bodies() -> list[Body]:
-    """Every CAD part's solids (cad/artifacts.py's parts)."""
+def pieces(parts: Sequence["artifacts.Part"] | None = None) -> list[Piece]:
+    """Every solid of the CAD parts (cad/artifacts.py's PARTS, unless parts are given), each part's bass first,
+    named as `Part.bodies()` names them."""
     from cad import artifacts
 
     out = []
-    for part in artifacts.PARTS:
-        solid, _ = part.build()
-        out.append(Body(part.number, f"{part.number} {part.name}", solid, part.spring))
+    for part in artifacts.PARTS if parts is None else parts:
+        named = part.bodies()
+        if part.spring is not None and len(named) != 1:
+            raise ValueError(f"part {part.label}: a spring rebuilt between its seats is one solid, not {len(named)}")
+        out += [Piece(part.number, name, body.solid, part.spring) for name, body in named]
     return out
 
 
@@ -322,7 +329,7 @@ def summary(report: Report, n: int, every: bool) -> list[str]:
 def main() -> None:
     every = "--times" in sys.argv[1:]
     start = time.perf_counter()
-    bs = bodies()
+    bs = pieces()
     report = check(bs, [(label(v), posing.Frame(v)) for v in pose_values()])
     report.seconds = time.perf_counter() - start  # with building the solids and solving the poses
     for p in report.problems:

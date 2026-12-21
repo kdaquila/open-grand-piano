@@ -3,13 +3,14 @@ test pairs and a test spring: the real parts don't make pairs yet."""
 
 import math
 import time
+from dataclasses import replace
 
 import pytest
 from build123d import Box, Circle, Cylinder, Helix, Plane, Pos, Solid, Vector, sweep
 from OCP.gp import gp_Pnt, gp_Trsf
 
-from cad import overlaps, posing
-from cad.overlaps import Body
+from cad import artifacts, overlaps, posing
+from cad.overlaps import Piece
 from cad.posing import Seat, Spring, Vec3
 from model import mechanism, poses, section
 from model.joins import CLEARANCE, CONTACT_DEPTH, TOUCH, Join
@@ -32,9 +33,9 @@ class Moves:
         return (p.X(), p.Y(), p.Z())
 
 
-def one(*bodies: Body, joins: list[Join] | None = None) -> overlaps.Report:
+def one(*pieces: Piece, joins: list[Join] | None = None) -> overlaps.Report:
     """The check at rest alone."""
-    return overlaps.check(bodies, [("at rest", Moves())], joins or [])
+    return overlaps.check(pieces, [("at rest", Moves())], joins or [])
 
 
 def only(shape: object) -> Solid:
@@ -44,8 +45,8 @@ def only(shape: object) -> Solid:
     return solid
 
 
-def body(part: str, solid: Solid, k: int | None = None) -> Body:
-    return Body(part, f"{part} Test{'' if k is None else f' [{k}]'}", solid)
+def body(part: str, solid: Solid, k: int | None = None) -> Piece:
+    return Piece(part, f"{part} Test{'' if k is None else f' [{k}]'}", solid)
 
 
 def cube(x: float = 0.0, size: float = 10.0) -> Solid:
@@ -144,16 +145,16 @@ def slid(dx: float) -> gp_Trsf:
 
 
 def test_a_pose_that_moves_a_part_into_another_fails_there() -> None:
-    bodies = [body("A", cube()), body("B", cube(12.0))]
-    report = overlaps.check(bodies, [("at rest", Moves()), ("pressed", Moves({"B": slid(-3.0)}))], [])
+    pieces = [body("A", cube()), body("B", cube(12.0))]
+    report = overlaps.check(pieces, [("at rest", Moves()), ("pressed", Moves({"B": slid(-3.0)}))], [])
     assert report.problems == ["pressed: A Test overlaps B Test (100 mm³, 1.000 mm deep), and they aren't a join"]
     assert report.poses == 2
 
 
 def test_two_solids_moved_together_are_measured_once() -> None:
-    bodies = [body("A", cube(), 0), body("A", cube(10.0), 1), body("B", cube(40.0))]
+    pieces = [body("A", cube(), 0), body("A", cube(10.0), 1), body("B", cube(40.0))]
     posers = [("at rest", Moves())] + [(f"{d}", Moves({"A": slid(d)})) for d in (1.0, 2.0, 3.0)]
-    report = overlaps.check(bodies, posers, [])
+    report = overlaps.check(pieces, posers, [])
     assert report.problems == []
     assert len(report.times[("A Test [0]", "A Test [1]")]) == 1  # at rest, then moved together
 
@@ -190,7 +191,7 @@ SPRING = Spring((Seat((COIL, 0.0, 0.0)), Seat((COIL, SEAT_Y, 0.0), body="T2")), 
 SEATED = [Join("S", "T1", "contact", "the spring on its seat"), Join("S", "T2", "contact", "the spring under its seat")]
 
 
-def seats() -> list[Body]:
+def seats() -> list[Piece]:
     lower = only(Pos(COIL, -2.0, 0) * Box(20, 4, 20))
     upper = only(Pos(COIL, SEAT_Y + 2.0, 0) * Box(20, 4, 20))
     return [body("T1", lower), body("T2", upper)]
@@ -199,7 +200,7 @@ def seats() -> list[Body]:
 def test_a_spring_rebuilt_between_its_seats_touches_both_in_every_pose() -> None:
     lifts = (0.0, -4.0, -8.0, 3.0)
     posers = [(f"the seat lifted {d:g} mm", Moves({"T2": posing.shift(dy=d)})) for d in lifts]
-    spring = Body("S", "S Spring", coil(*(Moves().seat(s) for s in SPRING.seats)), SPRING)
+    spring = Piece("S", "S Spring", coil(*(Moves().seat(s) for s in SPRING.seats)), SPRING)
     report = overlaps.check([spring, *seats()], posers, SEATED)
     assert report.problems == []
     assert len(report.rebuilds["S Spring"]) == len(lifts)
@@ -215,7 +216,7 @@ def test_a_spring_rebuilt_between_its_seats_touches_both_in_every_pose() -> None
 
 
 def test_a_spring_moved_rather_than_rebuilt_is_crushed() -> None:
-    rigid = Body("S", "S Spring", coil(*(Moves().seat(s) for s in SPRING.seats)))
+    rigid = Piece("S", "S Spring", coil(*(Moves().seat(s) for s in SPRING.seats)))
     report = overlaps.check([rigid, *seats()], [("at rest", Moves()), ("down", Moves({"T2": posing.shift(dy=-4.0)}))],
                             SEATED)  # fmt: skip
     assert len(report.problems) == 1 and report.problems[0].startswith("down: S Spring overlaps T2 Test")
@@ -278,3 +279,25 @@ def test_the_lid_turns_as_the_mechanism_carries_a_point() -> None:
         got = gp_Pnt(*pt).Transformed(frame.body(body, "keyboard"))
         want = mechanism.turned_point(body, frame.pose, pt, frame.moved)
         assert math.dist((got.X(), got.Y(), got.Z()), want) < 1e-9
+
+
+# The test part of several solids (#412's T1): its solids are taken pair by pair, within the part too.
+
+
+def test_the_test_part_s_solids_are_pieces_named_as_its_bodies() -> None:
+    (t1,) = artifacts.TEST_PARTS
+    found = overlaps.pieces([t1])
+    assert [p.name for p in found] == t1.labels() == [f"T1 Sample [{k}]" for k in range(4)]
+    assert {p.part for p in found} == {"T1"}
+    assert one(*found).problems == []  # as built, 4 to 5 mm apart: no pair within the margin
+
+
+def test_two_solids_of_the_test_part_that_overlap_fail() -> None:
+    (t1,) = artifacts.TEST_PARTS
+    block, pin1, pin2, pin3 = overlaps.pieces([t1])  # [0] the block, [1] to [3] the pins, 8 mm apart
+    nearer = replace(pin3, solid=posing.placed(pin3.solid, posing.shift(dz=-6.0)))  # into pin [2]
+    report = one(block, pin1, pin2, nearer)
+    assert report.pairs == {("T1 Sample [2]", "T1 Sample [3]")}
+    assert len(report.problems) == 1
+    assert report.problems[0].startswith("at rest: T1 Sample [2] overlaps T1 Sample [3] (")
+    assert report.problems[0].endswith("and they aren't a join")
