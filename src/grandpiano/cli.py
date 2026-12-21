@@ -7,10 +7,13 @@
                                                   render re-exports stale ones itself)
     uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
                                                   (see blender/cad_render.py)
-    uv run piano render --selftest                every CAD part's dressing (and the test part T1's), headless
+    uv run piano render --selftest                every CAD part's dressing (and the test part T1's), and the
+                                                  assembly scene, headless, checked
     uv run piano drawing --cut "middle C" [options]
                                                   a named 2D section cut from the CAD solids, as an SVG and
                                                   a PNG (--list for the cuts; see cad/drawing/__main__.py)
+    uv run piano open [--screenshot out.png]      the CAD parts' assembly in Blender's window, with the Piano
+                                                  tab's Hide/show the case button (see blender/cad_scene.py)
     uv run piano report [--set key=value ...]     what the model measures (model/report.py)
     uv run piano snapshot <out.json>              everything the model knows, as JSON, and
     uv run piano snapshot --compare <a> <b>       what a holds that b doesn't (src/grandpiano/snapshot.py)
@@ -33,7 +36,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 # Options whose value is a path, resolved against the folder the command was run from.
-PATH_OPTIONS = {"--render", "--save"}
+PATH_OPTIONS = {"--render", "--save", "--screenshot"}
 MINIMUM = (5, 3)
 
 
@@ -101,11 +104,17 @@ def selftest_run(args: Sequence[str]) -> None:
 def selftest() -> None:
     """Dresses each CAD part in Blender, headless (blender/cad_render.py --report), the test-only parts too
     (cad/sample.py's several solids), and fails on what cad_dress.problems finds in any of a part's solids:
-    an untagged polygon, an open edge, no seams or no UV map."""
+    an untagged polygon, an open edge, no seams or no UV map. Then builds the assembly scene headless
+    (blender/cad_scene.py --selftest) with the test-only parts filed in the case: every part in it, dressed
+    and in its system's collection, and the case button hiding the case systems and the floor, and nothing
+    else."""
     blender = str(find_blender())
-    for number, glb in cad_meshes().items():
+    meshes = cad_meshes()
+    for number, glb in meshes.items():
         args = [blender, "--background", "--factory-startup", *render_tail(number, glb, ["--report"])]
         timed(f"Self-test, CAD part {number} dressed in Blender", functools.partial(selftest_run, args))
+    args = [blender, "--background", "--factory-startup", *scene_tail(scene_plan(meshes, test=True), ["--selftest"])]
+    timed("Self-test, the assembly scene in Blender", functools.partial(selftest_run, args))
 
 
 def cad_meshes() -> dict[str, Path]:
@@ -119,6 +128,53 @@ def cad_meshes() -> dict[str, Path]:
         entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         meshes |= {n: folder / e["mesh"]["path"] for n, e in entries.items()}
     return meshes
+
+
+def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
+    """Writes the assembly scene's plan (artifacts/scene.json, git-ignored): the systems, in the model's
+    order, and each CAD part's number, name, system (the model's data, model/section.py) and glTF, from the
+    meshes cad_meshes() found. With test, the test-only parts too, as the self-test's stand-ins (no system:
+    it files them in the case); without, they're left out."""
+    sys.path.insert(0, str(ROOT))
+    from model import section
+
+    names: dict[str, str] = {}
+    test_numbers: set[str] = set()
+    for folder in (ROOT / "artifacts", ROOT / "artifacts" / "test"):
+        entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        names |= {n: e["name"] for n, e in entries.items()}
+        if folder.name == "test":
+            test_numbers = set(entries)
+    systems = {p.id: p.system for p in section.PARTS}
+    real = {n: glb for n, glb in meshes.items() if n not in test_numbers}
+    missing = sorted(n for n in real if n not in systems)
+    if missing:
+        raise Failed(f"CAD parts with no part in the model's data: {', '.join(missing)}.")
+    stand_ins = {n: glb for n, glb in meshes.items() if n in test_numbers} if test else {}
+    plan = {
+        "systems": [list(s) for s in section.SYSTEMS],
+        "parts": [{"number": n, "name": names[n], "system": systems[n], "glb": str(glb)} for n, glb in real.items()],
+        "stand_ins": [{"number": n, "name": names[n], "glb": str(glb)} for n, glb in stand_ins.items()],
+    }
+    path = ROOT / "artifacts" / "scene.json"
+    path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def scene_tail(plan: Path, options: Sequence[str]) -> list[str]:
+    script = str(ROOT / "blender" / "cad_scene.py")
+    return ["--python-exit-code", "1", "--python", script, "--", str(plan), *options]
+
+
+def open_scene(rest: Sequence[str]) -> int:
+    """Opens Blender's window on the assembly scene; with --screenshot, saves the window and quits."""
+    options = list(rest)
+    if options and (options[0] != "--screenshot" or len(options) != 2):
+        raise Failed("uv run piano open [--screenshot out.png]")
+    if options:
+        options[1] = str(Path(options[1]).resolve())
+    args = [str(find_blender()), "--factory-startup", *scene_tail(scene_plan(cad_meshes(), test=False), options)]
+    return subprocess.run(args, check=False).returncode
 
 
 def render_tail(number: str, glb: Path, options: Sequence[str]) -> list[str]:
@@ -193,6 +249,7 @@ def usage() -> str:
     return (
         "uv run piano check | format | export, uv run piano render <part> [options] | --selftest, "
         'uv run piano drawing --cut "<name>" [options] | --list, '
+        "uv run piano open [--screenshot out.png], "
         "uv run piano report [--set key=value ...], or uv run piano snapshot <out.json> | --compare <a> <b>"
     )
 
@@ -219,6 +276,8 @@ def main() -> None:
             sys.exit(render(rest))
         elif command == "drawing":
             sys.exit(drawing(rest))
+        elif command == "open":
+            sys.exit(open_scene(rest))
         elif command == "report":
             sys.exit(subprocess.run([sys.executable, "-m", "model.report", *rest], cwd=ROOT, check=False).returncode)
         elif command == "snapshot":

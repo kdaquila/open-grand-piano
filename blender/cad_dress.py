@@ -8,8 +8,10 @@ an underscored attribute as a mesh attribute) and the faces' feature names as th
 "faces" (from the glTF mesh's extras). A part of several solids is one glTF node, mesh and Blender object per
 solid, each named `<number> <name> [k]`, and the part's script dresses them all."""
 
+import importlib
 import json
 import math
+import os
 import struct
 from collections import defaultdict
 from collections.abc import Iterable
@@ -22,6 +24,16 @@ from mathutils import Vector
 FACE_ATTRIBUTE = "cad_face"  # each polygon's B-rep face, an index into the mesh's "faces"
 CLOSING = "cad_closing"  # 1 on each edge along a closed B-rep face's own seam
 MERGE = 1e-7  # m: vertices this close are one (each B-rep face's tessellation shares its edges' points exactly)
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def part_script(number: str) -> object:
+    """The part's own script in cad_parts/, by its number (its dress(objects) dresses its solids)."""
+    folder = os.path.join(HERE, "cad_parts")
+    names = [f[:-3] for f in os.listdir(folder) if f.startswith(f"p{number}_") and f.endswith(".py")]
+    if len(names) != 1:
+        raise SystemExit(f"part {number}: expected one script in blender/cad_parts, found {names}")
+    return importlib.import_module(f"cad_parts.{names[0]}")
 
 
 def node_names(path: str) -> list[str]:
