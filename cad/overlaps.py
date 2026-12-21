@@ -1,0 +1,333 @@
+"""The CAD parts' overlaps and joins, checked exactly on their solids, at rest and in every pose: run by
+`uv run piano check` (as `python -m cad.overlaps [--times]`; `--times` lists every pair's time).
+
+Each CAD part is one or more named solids (`Body`), and every pair of solids is taken, two of one part too.
+A pair is measured where their bounding boxes, posed, come within MARGIN of each other:
+`BRepExtrema_DistShapeShape` gives their distance first (fast and robust where faces touch, where booleans
+are not), and only where it's 0 (they touch or cross), or one lies wholly inside the other, a boolean
+`common` measures the overlap's volume and depth (model/joins.py). Then:
+
+- a pair that isn't a join fails if it overlaps by more than VOLUME;
+- a join's pair fails if it overlaps deeper than its kind allows (joins.FIT), and a join fails if none of
+  its solids' pairs meet within its kind's reach.
+
+The poses are model/poses.py's: rest first, then the key's stroke, the pedals', the sostenuto's orders, the
+soft pedal's and the lid's sticks. Each part is posed by moving it, or a spring rebuilt between its seats
+(cad/posing.py). In a pose only the pairs with a solid that has moved are measured again, and a pair is
+measured once for each way its two solids stand to each other (two solids moved together stand as at rest).
+
+Each pair's time is kept, and the check stops itself past BUDGET (the 2-minute stop rule,
+.claude/rules/overlaps-joins.md): it fails, so the owner chooses how to make it fast enough.
+"""
+
+import itertools
+import sys
+import time
+from collections.abc import Hashable, Sequence
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from build123d import Solid
+from OCP.Bnd import Bnd_Box
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+from OCP.BRepGProp import BRepGProp
+from OCP.gp import gp_Pnt, gp_Trsf
+from OCP.GProp import GProp_GProps
+from OCP.TopAbs import TopAbs_FACE, TopAbs_IN
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopoDS import TopoDS_Shape
+
+from cad import posing
+from cad.posing import Seat, Spring, Vec3
+from model import lid, poses, section
+from model.joins import FIT, JOINS, Join, join_of
+
+MARGIN = max(gap for gap, _ in FIT.values())  # mm: boxes this close make a pair to measure, the widest reach
+CROSS = 1e-6  # mm: solids this close touch or cross, and a common is taken
+VOLUME = 1e-6  # mm³: an overlap smaller than this is the boolean's rounding, solids that only touch
+BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
+
+
+@dataclass(frozen=True)
+class Body:
+    """One solid of a CAD part, at rest: its part's number (as the joins name it), its own name ("<number>
+    <name>", or "<number> <name> [k]" for one of several) and, for a spring posed by rebuild, its seats."""
+
+    part: str
+    name: str
+    solid: Solid
+    spring: Spring | None = None
+
+
+class Poser(Protocol):
+    """A pose's transforms: posing.Frame, or a test's own."""
+
+    def part(self, number: str) -> gp_Trsf: ...
+    def seat(self, s: Seat) -> Vec3: ...
+
+
+@dataclass(frozen=True)
+class Placed:
+    """A body as one pose stands it: its solid, its box, its transform (None if rebuilt) and what tells two
+    of its stands apart (rounded)."""
+
+    body: Body
+    solid: Solid
+    box: Bnd_Box
+    trsf: gp_Trsf | None
+    stand: Hashable
+
+
+@dataclass(frozen=True)
+class Meeting:
+    """How two solids meet: their distance (0 where they touch or cross), and the overlap's volume and depth."""
+
+    distance: float
+    volume: float = 0.0
+    depth: float = 0.0
+
+
+@dataclass
+class Report:
+    problems: list[str] = field(default_factory=list)
+    poses: int = 0  # how many were checked
+    pairs: set[tuple[str, str]] = field(default_factory=set)  # every pair measured
+    times: dict[tuple[str, str], list[float]] = field(default_factory=dict)  # each pair's measuring times, s
+    rebuilds: dict[str, list[float]] = field(default_factory=dict)  # each spring's rebuild times, s
+    seconds: float = 0.0
+    stopped: bool = False
+
+
+def box(solid: Solid) -> Bnd_Box:
+    b = Bnd_Box()
+    BRepBndLib.Add_s(solid.wrapped, b, True)
+    return b
+
+
+def a_point(solid: Solid) -> gp_Pnt:
+    """A point on the solid's boundary (its first vertex)."""
+    v = solid.vertices()[0]
+    return gp_Pnt(v.X, v.Y, v.Z)
+
+
+def inside(a: Solid, b: Solid) -> bool:
+    """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b)."""
+    c = BRepClass3d_SolidClassifier(b.wrapped, a_point(a), 1e-7)
+    return bool(c.State() == TopAbs_IN)
+
+
+def faces(shape: TopoDS_Shape) -> list[TopoDS_Shape]:
+    found, out = TopExp_Explorer(shape, TopAbs_FACE), []
+    while found.More():
+        out.append(found.Current())
+        found.Next()
+    return out
+
+
+def area(shape: TopoDS_Shape) -> float:
+    g = GProp_GProps()
+    BRepGProp.SurfaceProperties_s(shape, g)
+    return float(g.Mass())
+
+
+def overlap(a: Solid, b: Solid) -> Meeting:
+    """The common volume of two solids that touch or cross, and its depth (model/joins.py): its volume over
+    the smaller of the two areas that bound it, the one on a's surface alone and the one on b's (the boolean's
+    history says which face came from which; a face on both, where the two are flush, is neither). A solid
+    wholly inside the other has nothing on the other's surface: it's as deep as can be."""
+    common = BRepAlgoAPI_Common(a.wrapped, b.wrapped)
+    common.Build()
+    if not common.IsDone():
+        raise RuntimeError("OpenCascade's common failed")
+    v = GProp_GProps()
+    BRepGProp.VolumeProperties_s(common.Shape(), v)
+    volume = float(v.Mass())
+    if volume <= VOLUME:
+        return Meeting(0.0, volume)
+    result = faces(common.Shape())
+
+    def came_from(solid: Solid) -> list[bool]:
+        """Which of the result's faces came from the solid's faces."""
+        theirs: list[TopoDS_Shape] = []
+        for f in faces(solid.wrapped):
+            changed = list(common.Modified(f))
+            theirs += changed or ([] if common.IsDeleted(f) else [f])
+        return [any(r.IsSame(t) for t in theirs) for r in result]
+
+    on_a, on_b = came_from(a), came_from(b)
+    only_a = sum(area(r) for r, x, y in zip(result, on_a, on_b, strict=True) if x and not y)
+    only_b = sum(area(r) for r, x, y in zip(result, on_a, on_b, strict=True) if y and not x)
+    bound = min(only_a, only_b)
+    return Meeting(0.0, volume, volume / bound if bound > 0 else float("inf"))
+
+
+def measure(a: Solid, b: Solid) -> Meeting:
+    """How two solids meet: their distance, then (if they touch, cross or nest) their overlap."""
+    d = BRepExtrema_DistShapeShape(a.wrapped, b.wrapped)
+    if not d.IsDone():
+        raise RuntimeError("OpenCascade's distance failed")
+    if d.Value() <= CROSS or inside(a, b) or inside(b, a):
+        return overlap(a, b)
+    return Meeting(d.Value())
+
+
+def verdict(a: Body, b: Body, m: Meeting, join: Join | None) -> str | None:
+    """What's wrong with how two solids meet, if anything."""
+    if m.volume <= VOLUME:
+        return None
+    much = f"{m.volume:.3g} mm³, {m.depth:.3f} mm deep"
+    if join is None:
+        return f"{a.name} overlaps {b.name} ({much}), and they aren't a join"
+    _, depth = FIT[join.kind]
+    if m.depth > depth:
+        return f"{a.name} overlaps {b.name} ({much}), deeper than {said(join)} allows ({depth:g} mm)"
+    return None
+
+
+def said(j: Join) -> str:
+    return f"join {j.a}-{j.b} ({j.kind}, {j.how})"
+
+
+def place(b: Body, rest: Bnd_Box, poser: Poser, report: Report) -> Placed:
+    """A body as the pose stands it (rest: its box at rest): moved by its part's transform, or a spring
+    rebuilt between its seats."""
+    if b.spring is not None:
+        a, c = (poser.seat(s) for s in b.spring.seats)
+        start = time.perf_counter()
+        solid = b.spring.build(a, c)
+        report.rebuilds.setdefault(b.name, []).append(time.perf_counter() - start)
+        return Placed(b, solid, box(solid), None, ("seats", *(round(x, 9) for x in (*a, *c))))
+    t = poser.part(b.part)
+    if posing.identity(t):
+        return Placed(b, b.solid, rest, t, posing.key(t))
+    return Placed(b, posing.placed(b.solid, t), rest.Transformed(t), t, posing.key(t))
+
+
+def how_they_stand(p: Placed, q: Placed) -> Hashable:
+    """What decides how two solids meet: how one stands to the other if both are moved (a common move
+    changes nothing), else both stands."""
+    if p.trsf is not None and q.trsf is not None:
+        return ("relative", posing.key(p.trsf.Inverted().Multiplied(q.trsf)))
+    return ("each", p.stand, q.stand)
+
+
+def check(
+    bodies: Sequence[Body], posers: Sequence[tuple[str, Poser]], joins: list[Join] | None = None,
+    budget: float = BUDGET,
+) -> Report:  # fmt: skip
+    """Every pair of solids, through the poses (the first is rest): what overlaps, what's deeper than its join
+    allows, and joins that don't meet."""
+    joins = JOINS if joins is None else joins
+    report = Report()
+    start = time.perf_counter()
+    numbers = {b.part for b in bodies}
+    ours = [j for j in joins if j.a in numbers and j.b in numbers]
+    measured: dict[Hashable, Meeting] = {}
+    rest: dict[tuple[int, int], Meeting] = {}
+    rest_stands: list[Hashable] = []
+    rest_boxes = [box(b.solid) for b in bodies]
+    for k, (at, poser) in enumerate(posers):
+        if time.perf_counter() - start > budget:
+            report.stopped = True
+            report.problems.append(
+                f"the check passed its {budget:g} s budget after {k} of {len(posers)} poses, and stopped: "
+                "choose how to make it fast enough (.claude/rules/overlaps-joins.md)"
+            )
+            break
+        placed = [place(b, r, poser, report) for b, r in zip(bodies, rest_boxes, strict=True)]
+        moved = {i for i, p in enumerate(placed) if k and p.stand != rest_stands[i]}
+        moved_parts = {placed[i].body.part for i in moved}
+        meetings = {pair: m for pair, m in rest.items() if not set(pair) & moved}
+        for i, j in itertools.combinations(range(len(placed)), 2):
+            if k and i not in moved and j not in moved:
+                continue
+            p, q = placed[i], placed[j]
+            if p.box.Distance(q.box) > MARGIN:
+                continue
+            names = (p.body.name, q.body.name)
+            stand = (names, how_they_stand(p, q))
+            if stand not in measured:
+                t0 = time.perf_counter()
+                measured[stand] = measure(p.solid, q.solid)
+                report.times.setdefault(names, []).append(time.perf_counter() - t0)
+            report.pairs.add(names)
+            meetings[i, j] = measured[stand]
+            wrong = verdict(p.body, q.body, measured[stand], join_of(p.body.part, q.body.part, joins))
+            if wrong:
+                report.problems.append(f"{at}: {wrong}")
+        if not k:
+            rest, rest_stands = dict(meetings), [p.stand for p in placed]
+        for jn in ours:
+            if k and not {jn.a, jn.b} & moved_parts:
+                continue  # as at rest
+            gap, _ = FIT[jn.kind]
+            near = [
+                m.distance for (i, j), m in meetings.items()
+                if {placed[i].body.part, placed[j].body.part} == {jn.a, jn.b}
+            ]  # fmt: skip
+            if min(near, default=float("inf")) > gap:
+                far = f"{min(near):.3f} mm apart" if near else f"more than {MARGIN:g} mm apart"
+                report.problems.append(f"{at}: {said(jn)}: its parts don't meet ({far}, more than {gap:g} mm)")
+        report.poses += 1
+    report.seconds = time.perf_counter() - start
+    return report
+
+
+def label(values: dict[str, float]) -> str:
+    """A pose, in words (poses.label, and the lid)."""
+    stick = lid.stick(values.get(section.LID_POSE, 0.0))
+    return poses.label(values) if not stick else f"the lid on its {('short', 'long')[stick - 1]} stick"
+
+
+def pose_values() -> list[dict[str, float]]:
+    """Rest, then every pose: the key's, the pedals' and the sostenuto's (poses.poses), and the lid's."""
+    return [{}, *poses.poses(), *poses.lid_poses()]
+
+
+def bodies() -> list[Body]:
+    """Every CAD part's solids (cad/artifacts.py's parts)."""
+    from cad import artifacts
+
+    out = []
+    for part in artifacts.PARTS:
+        solid, _ = part.build()
+        out.append(Body(part.number, f"{part.number} {part.name}", solid, part.spring))
+    return out
+
+
+def summary(report: Report, n: int, every: bool) -> list[str]:
+    """What the check did, and its times: every pair's with every, else the slowest few."""
+    total = sum(sum(t) for t in report.times.values())
+    lines = []
+    ranked = sorted(report.times.items(), key=lambda kv: -sum(kv[1]))
+    for (a, b), ts in ranked if every else ranked[:5]:
+        lines.append(f"  {a} and {b}: measured {len(ts)} times, {sum(ts):.3f} s ({max(ts) * 1000:.0f} ms at most)")
+    for name, ts in report.rebuilds.items():
+        lines.append(f"  {name}: rebuilt {len(ts)} times, {sum(ts):.3f} s ({max(ts) * 1000:.0f} ms at most)")
+    pairs = (
+        f"{len(report.pairs)} pairs within {MARGIN:g} mm, measured {sum(map(len, report.times.values()))} "
+        f"times in {total:.1f} s" if report.pairs else f"no pairs within {MARGIN:g} mm of each other"
+    )  # fmt: skip
+    solids = f"{n} CAD solid{'s' * (n != 1)}"
+    head = f"Overlaps and joins: {solids}, {pairs}, through {report.poses} poses, in {report.seconds:.1f} s"
+    return [head, *lines]
+
+
+def main() -> None:
+    every = "--times" in sys.argv[1:]
+    start = time.perf_counter()
+    bs = bodies()
+    report = check(bs, [(label(v), posing.Frame(v)) for v in pose_values()])
+    report.seconds = time.perf_counter() - start  # with building the solids and solving the poses
+    for p in report.problems:
+        print(f"  {p}")
+    for line in summary(report, len(bs), every):
+        print(line)
+    sys.exit(1 if report.problems else 0)
+
+
+if __name__ == "__main__":
+    main()

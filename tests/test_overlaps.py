@@ -1,0 +1,280 @@
+"""The exact overlap and join check on the CAD solids (cad/overlaps.py) and their posing (cad/posing.py), on
+test pairs and a test spring: the real parts don't make pairs yet."""
+
+import math
+import time
+
+import pytest
+from build123d import Box, Circle, Cylinder, Helix, Plane, Pos, Solid, Vector, sweep
+from OCP.gp import gp_Pnt, gp_Trsf
+
+from cad import overlaps, posing
+from cad.overlaps import Body
+from cad.posing import Seat, Spring, Vec3
+from model import mechanism, poses, section
+from model.joins import CLEARANCE, CONTACT_DEPTH, TOUCH, Join
+from model.section_types import Part
+from model.shapes import Circle as ModelCircle
+from model.shapes import Line, Path, Poly, Rect, Rod, Side, outlines
+
+
+class Moves:
+    """A test's poses: each part (or seat's body, by part number) moved by its own transform."""
+
+    def __init__(self, moved: dict[str, gp_Trsf] | None = None):
+        self.moved = moved or {}
+
+    def part(self, number: str) -> gp_Trsf:
+        return self.moved.get(number, gp_Trsf())
+
+    def seat(self, s: Seat) -> Vec3:
+        p = gp_Pnt(*s.point).Transformed(self.part(s.body) if s.body else gp_Trsf())
+        return (p.X(), p.Y(), p.Z())
+
+
+def one(*bodies: Body, joins: list[Join] | None = None) -> overlaps.Report:
+    """The check at rest alone."""
+    return overlaps.check(bodies, [("at rest", Moves())], joins or [])
+
+
+def only(shape: object) -> Solid:
+    """A build123d result's one solid."""
+    (solid,) = shape.solids()  # type: ignore[attr-defined]
+    assert isinstance(solid, Solid)
+    return solid
+
+
+def body(part: str, solid: Solid, k: int | None = None) -> Body:
+    return Body(part, f"{part} Test{'' if k is None else f' [{k}]'}", solid)
+
+
+def cube(x: float = 0.0, size: float = 10.0) -> Solid:
+    return only(Pos(x, 0, 0) * Box(size, size, size))
+
+
+# Two boxes: touching, overlapping, apart.
+
+
+def test_boxes_touching_are_no_overlap() -> None:
+    assert one(body("A", cube()), body("B", cube(10.0))).problems == []
+
+
+def test_boxes_overlapping_that_arent_a_join_fail() -> None:
+    found = one(body("A", cube()), body("B", cube(9.9))).problems
+    assert found == ["at rest: A Test overlaps B Test (10 mm³, 0.100 mm deep), and they aren't a join"]
+
+
+def test_boxes_apart_make_no_pair_beyond_the_margin() -> None:
+    near = one(body("A", cube()), body("B", cube(10.3)))
+    assert near.problems == [] and near.pairs == {("A Test", "B Test")}
+    assert one(body("A", cube()), body("B", cube(15.0))).pairs == set()
+
+
+def test_a_solid_inside_another_overlaps() -> None:
+    found = one(body("A", cube()), body("B", cube(size=2.0))).problems
+    assert len(found) == 1 and "B Test (8 mm³" in found[0]
+
+
+def test_a_contact_join_touches_and_may_overlap_its_depth() -> None:
+    joins = [Join("A", "B", "contact", "screwed face to face")]
+    assert one(body("A", cube()), body("B", cube(10.0)), joins=joins).problems == []
+    assert one(body("A", cube()), body("B", cube(10.0 - CONTACT_DEPTH / 2)), joins=joins).problems == []
+    deep = one(body("A", cube()), body("B", cube(9.0)), joins=joins).problems
+    assert deep == ["at rest: A Test overlaps B Test (100 mm³, 1.000 mm deep), deeper than join A-B "
+                    "(contact, screwed face to face) allows (0.5 mm)"]  # fmt: skip
+
+
+def test_a_join_whose_parts_dont_meet_fails() -> None:
+    joins = [Join("A", "B", "contact", "screwed face to face")]
+    found = one(body("A", cube()), body("B", cube(10.5)), joins=joins).problems
+    assert found == ["at rest: join A-B (contact, screwed face to face): its parts don't meet (0.500 mm apart, "
+                     f"more than {TOUCH:g} mm)"]  # fmt: skip
+    far = one(body("A", cube()), body("B", cube(20.0)), joins=joins).problems
+    assert far and "more than 1 mm apart" in far[0]
+
+
+# A pin in a hole.
+
+
+def host() -> Solid:
+    return only(Box(20, 20, 20) - Cylinder(3.0, 30))
+
+
+def pin(radius: float) -> Solid:
+    return only(Cylinder(radius, 30))
+
+
+INSERTED = [Join("P", "H", "inserted", "the pin through its hole")]
+
+
+def test_a_pin_with_clearance_is_seated_and_no_overlap() -> None:
+    assert one(body("P", pin(2.9)), body("H", host()), joins=INSERTED).problems == []
+    assert one(body("P", pin(2.9)), body("H", host())).problems == []  # apart, if not a join
+
+
+def test_a_pin_too_loose_in_its_hole_isnt_seated() -> None:
+    found = one(body("P", pin(3.0 - CLEARANCE - 0.2)), body("H", host()), joins=INSERTED).problems
+    assert len(found) == 1 and "its parts don't meet (1.200 mm apart, more than 1 mm)" in found[0]
+
+
+def test_a_pin_driven_in_with_interference() -> None:
+    """A 0.1 mm interference: within an inserted join's depth, a failure if it isn't a join."""
+    assert one(body("P", pin(3.1)), body("H", host()), joins=INSERTED).problems == []
+    found = one(body("P", pin(3.1)), body("H", host())).problems
+    assert found == ["at rest: P Test overlaps H Test (38.3 mm³, 0.101 mm deep), and they aren't a join"]
+    deep = one(body("P", pin(3.6)), body("H", host()), joins=INSERTED).problems
+    assert len(deep) == 1 and "0.619 mm deep), deeper than join P-H (inserted" in deep[0]
+
+
+# Two solids of one part.
+
+
+def test_two_solids_of_one_part_are_a_pair() -> None:
+    found = one(body("A", cube(), 0), body("A", cube(9.0), 1)).problems
+    assert found == ["at rest: A Test [0] overlaps A Test [1] (100 mm³, 1.000 mm deep), and they aren't a join"]
+    joins = [Join("A", "A", "drawn", "on purpose")]
+    assert one(body("A", cube(), 0), body("A", cube(9.0), 1), joins=joins).problems == []
+
+
+# Poses.
+
+
+def slid(dx: float) -> gp_Trsf:
+    return posing.shift(dx=dx)
+
+
+def test_a_pose_that_moves_a_part_into_another_fails_there() -> None:
+    bodies = [body("A", cube()), body("B", cube(12.0))]
+    report = overlaps.check(bodies, [("at rest", Moves()), ("pressed", Moves({"B": slid(-3.0)}))], [])
+    assert report.problems == ["pressed: A Test overlaps B Test (100 mm³, 1.000 mm deep), and they aren't a join"]
+    assert report.poses == 2
+
+
+def test_two_solids_moved_together_are_measured_once() -> None:
+    bodies = [body("A", cube(), 0), body("A", cube(10.0), 1), body("B", cube(40.0))]
+    posers = [("at rest", Moves())] + [(f"{d}", Moves({"A": slid(d)})) for d in (1.0, 2.0, 3.0)]
+    report = overlaps.check(bodies, posers, [])
+    assert report.problems == []
+    assert len(report.times[("A Test [0]", "A Test [1]")]) == 1  # at rest, then moved together
+
+
+def test_the_check_stops_itself_past_its_budget() -> None:
+    report = overlaps.check([body("A", cube())], [("at rest", Moves())] * 3, [], budget=-1.0)
+    assert report.stopped and report.poses == 0
+    assert "budget" in report.problems[0]
+
+
+# A test spring, rebuilt between its seats.
+
+TURNS = 5
+COIL = 4.0  # the coil's radius
+WIRE = 0.5  # the wire's
+SEAT_Y = 30.0  # the moving seat's height at rest
+
+
+def coil(a: Vec3, b: Vec3) -> Solid:
+    """A helical spring of TURNS turns between two seats, each touching it at its wire's end."""
+    va, vb = Vector(*a), Vector(*b)
+    axis = (vb - va).normalized()
+    length = (vb - va).length
+    end = WIRE  # how far the wire's centre stands off each seat: r cos(its slope), solved by iteration
+    for _ in range(20):
+        slope = math.atan((length - 2 * end) / TURNS / (2 * math.pi * COIL))
+        end = WIRE * math.cos(slope)
+    path = Helix((length - 2 * end) / TURNS, length - 2 * end, COIL, center=va + axis * end, direction=axis)
+    profile = Plane(origin=path @ 0, z_dir=path % 0) * Circle(WIRE)
+    return only(sweep(profile, path=path, is_frenet=True))
+
+
+SPRING = Spring((Seat((COIL, 0.0, 0.0)), Seat((COIL, SEAT_Y, 0.0), body="T2")), coil)
+SEATED = [Join("S", "T1", "contact", "the spring on its seat"), Join("S", "T2", "contact", "the spring under its seat")]
+
+
+def seats() -> list[Body]:
+    lower = only(Pos(COIL, -2.0, 0) * Box(20, 4, 20))
+    upper = only(Pos(COIL, SEAT_Y + 2.0, 0) * Box(20, 4, 20))
+    return [body("T1", lower), body("T2", upper)]
+
+
+def test_a_spring_rebuilt_between_its_seats_touches_both_in_every_pose() -> None:
+    lifts = (0.0, -4.0, -8.0, 3.0)
+    posers = [(f"the seat lifted {d:g} mm", Moves({"T2": posing.shift(dy=d)})) for d in lifts]
+    spring = Body("S", "S Spring", coil(*(Moves().seat(s) for s in SPRING.seats)), SPRING)
+    report = overlaps.check([spring, *seats()], posers, SEATED)
+    assert report.problems == []
+    assert len(report.rebuilds["S Spring"]) == len(lifts)
+    print(f"the test spring's rebuilds: {', '.join(f'{t * 1000:.0f} ms' for t in report.rebuilds['S Spring'])}")
+    for d in lifts:  # its contacts measured, each touching
+        a, b = (Moves({"T2": posing.shift(dy=d)}).seat(s) for s in SPRING.seats)
+        solid = coil(a, b)
+        lower, upper = seats()
+        upper_moved = posing.placed(upper.solid, posing.shift(dy=d))
+        assert overlaps.measure(solid, lower.solid).distance <= TOUCH
+        assert overlaps.measure(solid, upper_moved).distance <= TOUCH
+        assert overlaps.measure(solid, upper_moved).volume <= overlaps.VOLUME
+
+
+def test_a_spring_moved_rather_than_rebuilt_is_crushed() -> None:
+    rigid = Body("S", "S Spring", coil(*(Moves().seat(s) for s in SPRING.seats)))
+    report = overlaps.check([rigid, *seats()], [("at rest", Moves()), ("down", Moves({"T2": posing.shift(dy=-4.0)}))],
+                            SEATED)  # fmt: skip
+    assert len(report.problems) == 1 and report.problems[0].startswith("down: S Spring overlaps T2 Test")
+
+
+def test_the_spring_rebuilds_in_reasonable_time() -> None:
+    start = time.perf_counter()
+    coil((0.0, 0.0, 0.0), (0.0, 25.0, 0.0))
+    assert time.perf_counter() - start < 2.0
+
+
+# The posing transforms against the model's own posed parts.
+
+
+def points(part: Part, shape: object, lift: float) -> list[Vec3]:
+    """A shape's defining points in 3D, comparable point for point after a rigid move."""
+    z0 = (getattr(shape, "z", None) or section.band_of(part))[0]
+    match shape:
+        case Rod(a, b):
+            return [(a[0], a[1] + lift, a[2]), (b[0], b[1] + lift, b[2])]
+        case Side():
+            return [(shape.x0, y + lift, z) for z, y in shape.pts]
+        case ModelCircle(cx, cy, _):
+            return [(cx, cy + lift, z0)]
+        case Rect() | Poly() | Line() | Path():
+            return [(x, y + lift, z0) for loop in outlines(shape) for x, y in loop]
+    return []
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {section.KEY_DEPTH: 5.0},
+        {section.KEY_DEPTH: 10.0, section.SUSTAIN_DEPTH: 10.0},
+        poses.played([{section.SUSTAIN_DEPTH: 1.0}])[0] | {section.SOSTENUTO_DEPTH: 5.0},
+        {section.SOFT_DEPTH: 2.5, section.KEY_DEPTH: 10.0},
+    ],
+)
+def test_posing_moves_parts_as_the_model_does(values: dict[str, float]) -> None:
+    rest = {p.id: p for p in section.PARTS}
+    frame = posing.Frame(values)
+    worst, n = 0.0, 0
+    for p in section.parts(values):
+        if p.id not in mechanism.BODY or p == rest[p.id]:
+            continue
+        lift = frame.moved[p.anchor]
+        t = frame.part(p.id)
+        for a, b in zip(rest[p.id].shapes, p.shapes, strict=True):
+            for q, r in zip(points(rest[p.id], a, lift), points(p, b, lift), strict=True):
+                g = gp_Pnt(*q).Transformed(t)
+                worst, n = max(worst, math.dist((g.X(), g.Y(), g.Z()), r)), n + 1
+    assert n > 100
+    assert worst < 1e-4  # a path's points are written to 4 places (shapes.translated)
+
+
+def test_the_lid_turns_as_the_mechanism_carries_a_point() -> None:
+    frame = posing.Frame({section.LID_POSE: 2.0})
+    pt = (1500.0, 1000.0, 300.0)
+    for body in ("lid", "flap", "prop"):
+        got = gp_Pnt(*pt).Transformed(frame.body(body, "keyboard"))
+        want = mechanism.turned_point(body, frame.pose, pt, frame.moved)
+        assert math.dist((got.X(), got.Y(), got.Z()), want) < 1e-9

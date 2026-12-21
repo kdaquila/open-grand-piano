@@ -1,7 +1,8 @@
 """The command line, run through uv from anywhere in the repository:
 
     uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
-                                                  tests, the model's data, the CAD parts' solids
+                                                  tests, the model's data, the CAD parts' solids,
+                                                  their overlaps and joins in every pose
     uv run piano format                           reformat the Python with ruff
     uv run piano export                           rebuild the CAD parts' files (artifacts/, git-ignored;
                                                   render re-exports stale ones itself)
@@ -234,8 +235,8 @@ def stage(name: str, args: Sequence[str]) -> None:
 def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
     the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
-    tests (tests/), then the model's own data and poses (model/validate.py) and the CAD parts' solids
-    as designed (cad/check.py)."""
+    tests (tests/), then the model's own data and poses (model/validate.py), the CAD parts' solids
+    as designed (cad/check.py), and their overlaps and joins, at rest and in every pose (cad/overlaps.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
@@ -243,6 +244,7 @@ def check() -> None:
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("CAD parts: solids measured", ["cad.check"])
+    stage("CAD parts: overlaps and joins, at rest and in every pose", ["cad.overlaps"])
 
 
 def usage() -> str:
