@@ -162,11 +162,11 @@ def derived() -> dict[str, Any]:
     for key, lo, hi in [(p.key, p.lo, p.hi) for p in string_path.PARAMS] + [
         (a.key, a.lo, a.hi) for a in section.ANCHORS
     ]:
-        for v in (lo, hi):
+        for end in (lo, hi):
             try:
-                ends[f"{key}={v:g}"] = changed_parts(section.parts({key: v}), rest)
+                ends[f"{key}={end:g}"] = changed_parts(section.parts({key: end}), rest)
             except ValueError as e:
-                ends[f"{key}={v:g}"] = f"fails: {e}"
+                ends[f"{key}={end:g}"] = f"fails: {e}"
     for bearing in (0.0, 4.0):
         for spacing in (4.0, 12.0):
             values = {"sideBearing": bearing, "bridgePinSpacing": spacing}
