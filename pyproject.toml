@@ -1,11 +1,12 @@
-# The reference piano's tools. Blender draws the model (blender/) with its own bundled Python (3.13
-# in Blender 5.3), so nothing here is installed into Blender. This environment holds the command
-# line (`uv run piano ...`, src/grandpiano) and the checks: formatting and linting with ruff, types
-# with mypy against stubs of Blender's Python API (fake-bpy-module), and the model's own data.
+# The reference piano's tools. Blender dresses and renders the CAD parts (blender/) with its own bundled
+# Python (3.13 in Blender 5.3), so nothing here is installed into Blender. This environment holds the
+# command line (`uv run piano ...`, src/grandpiano), the CAD parts (cad/) and the checks: formatting and
+# linting with ruff, types with mypy against stubs of Blender's Python API (fake-bpy-module), the model's
+# own data and the CAD parts' solids.
 [project]
 name = "open-grand-piano"
 version = "0.1.0"
-description = "An open, cited, parametric model of a grand piano: a 2D section first, then 3D"
+description = "An open, cited, parametric model of a grand piano, as CAD solids"
 license = "MIT AND CC-BY-4.0"
 license-files = ["LICENSE", "LICENSE-MODEL.txt"]
 requires-python = "==3.13.*"
@@ -23,16 +24,10 @@ dev = [
     # The CAD parts (cad/): solids in code on OpenCascade, exported as STEP and glTF (.claude/rules/cad.md).
     # Pinned: its version is part of each exported file's input hash (cad/artifacts.py).
     "build123d==0.14.0",
-    # The overlap check in 3D (model/overlaps.py, model/overlap_mesh.py): every solid as a closed
-    # triangle mesh and their common volume (manifold3d), the smallest box round it at any angle
-    # (trimesh, which takes its convex hulls from scipy). Nothing Blender runs imports them.
-    "manifold3d==4.0.0",
     "mypy==2.4.1",
     # The tests of the rules-and-skills check and of the issue helper (tests/), run by `piano check`.
     "pytest==9.2.0",
     "ruff==0.17.6",
-    "scipy==1.18.1",
-    "trimesh==5.2.5",
 ]
 
 [build-system]
@@ -60,22 +55,17 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 # blender/ modules import each other by bare name, as Blender runs them from their folder.
 # The issue helper (.claude/skills/issue/issue.py) is imported by its tests as `issue`.
 known-first-party = [
-    "kit", "section", "main", "selftest", "grandpiano", "model", "issue", "cad", "cad_dress", "cad_parts",
+    "grandpiano", "model", "issue", "cad", "cad_dress", "cad_parts",
 ]
 
 [tool.mypy]
 strict = true
 python_version = "3.13"
-# blender/ modules import each other by bare name (Blender runs main.py with blender/ on sys.path),
-# and import the model as the package `model` (the repository's root is on sys.path too).
+# blender/ modules import each other by bare name (Blender runs cad_render.py with blender/ on sys.path).
 # The issue helper lives in its skill's folder and is imported by its tests as `issue`.
 mypy_path = ["blender", ".claude/skills/issue"]
 files = [
     "model",
-    "blender/kit.py",
-    "blender/section.py",
-    "blender/selftest.py",
-    "blender/main.py",
     "blender/cad_dress.py",
     "blender/cad_render.py",
     "blender/cad_parts",
@@ -85,16 +75,13 @@ files = [
     "tests",
 ]
 
-# The overlap check's libraries (model/overlap_mesh.py), taken as untyped: manifold3d is one compiled
-# module whose stubs (manifold3d.pyi) sit loose in site-packages, where mypy won't read them (PEP 561
-# can't mark a single module typed); scipy ships no stubs, and only its QhullError is used. The
-# overlap check's tests (tests/test_overlaps.py) cover the calls instead.
+# OpenCascade's bindings (cad/), which ship no stubs mypy reads.
 [[tool.mypy.overrides]]
-module = ["manifold3d", "scipy", "scipy.*", "OCP", "OCP.*"]
+module = ["OCP", "OCP.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 # Only the root's tests: fem-study/ has its own environment and its own pytest run.
 testpaths = ["tests"]
-# The repository's root, for the model (tests/test_overlaps.py), and the issue helper's folder.
+# The repository's root, for the model and cad/, and the issue helper's folder.
 pythonpath = [".", ".claude/skills/issue"]
