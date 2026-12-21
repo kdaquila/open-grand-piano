@@ -174,10 +174,16 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             continue
         hi = boxes[b.label][1]
         if is_cut(b):
+            # Its box straddles the plane, but its material may not reach it: a solid is cut only if the
+            # section has faces, and only what split leaves beyond is drawn (one piece, or several).
             faces = [plane.to_local_coords(f) for f in section(b.solid, section_by=plane).faces()]
-            sections.append(Section(b.label, b.material, faces))
-            halves.append(b.solid.split(plane, keep=Keep.BOTTOM))
-            beyond.append(b.label)
+            if faces:
+                sections.append(Section(b.label, b.material, faces))
+            far = b.solid.split(plane, keep=Keep.BOTTOM)
+            pieces = [s for s in (far if isinstance(far, list) else [far]) if s is not None and not s.is_empty]
+            halves += pieces
+            if pieces:
+                beyond.append(b.label)
         elif -depth <= hi.Z <= 0:
             halves.append(b.solid)
             beyond.append(b.label)

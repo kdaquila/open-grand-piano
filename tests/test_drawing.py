@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from io import BytesIO
 
 import pytest
-from build123d import ExportSVG, Unit
+from build123d import Box, ExportSVG, Location, Unit
 
 from cad import agraffe
 from cad.drawing import draw, picture
@@ -86,3 +86,20 @@ def test_frame_names_parts_and_systems() -> None:
     assert notes == ["part 77 (Hitch pin) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):
         draw.framed(bodies, ["nonsense"])
+
+
+def test_a_solid_cut_into_pieces_beyond(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A solid whose far side falls in two pieces (a U whose legs reach beyond the plane, where split returns a
+    list) is cut, and both legs are drawn beyond it."""
+    x, y = string_path.AGRAFFE_X, 860.0
+    u = (
+        Box(10, 10, 2)
+        .moved(Location((x, y, 4)))
+        .fuse(Box(2, 10, 10).moved(Location((x - 4, y, -1))), Box(2, 10, 10).moved(Location((x + 4, y, -1))))
+    )
+    (solid,) = u.solids()
+    monkeypatch.setattr(draw, "bodies", lambda: [draw.Body("99", "99 Test U", "", "steel", solid)])
+    d = draw.draw("middle C")
+    assert len(d.faces("99 Test U")) == 2  # each leg's cut
+    assert d.beyond == ["99 Test U"]
+    assert d.visible

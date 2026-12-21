@@ -1,6 +1,6 @@
-"""What the 2D sections (cad/drawing.py) need from build123d beyond its public API, kept in one place because
-it leans on build123d 0.14.0's and svgpathtools 1.8.0's internals (both pinned: build123d in pyproject.toml,
-svgpathtools through it). tests/test_drawing.py fails if an upgrade breaks any of it.
+"""What the 2D sections (cad/drawing/draw.py, picture.py) need from build123d beyond its public API, kept in one
+place because it leans on build123d 0.14.0's and svgpathtools 1.8.0's internals (both pinned: build123d in
+pyproject.toml, svgpathtools through it). tests/test_drawing.py fails if an upgrade breaks any of it.
 
 - ClosedExportSVG: ExportSVG writes each edge's ends from its own curve, and neighbouring edges' ends differ by
   about 1e-6 mm, so a cut face's outline comes out as open subpaths and its fill breaks. This subclass takes
