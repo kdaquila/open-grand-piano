@@ -5,6 +5,7 @@ dampers', pedals' and lid's figures, and the piano's overall size, each as a [la
 and how many parts are cited and designed.
 """
 
+import io
 import sys
 
 from model import action, case, damper, lid, pedals, poses, prop, section, shift, sostenuto, string_path
@@ -85,6 +86,8 @@ def main() -> None:
     except ValueError as e:
         print(f"report: {e}", file=sys.stderr)
         sys.exit(1)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")  # the degree signs, on any console
     print(text(values))
 
 
