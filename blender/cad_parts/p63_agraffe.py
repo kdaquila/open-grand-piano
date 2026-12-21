@@ -33,8 +33,9 @@ def brass() -> bpy.types.Material:
     return mat
 
 
-def dress(obj: bpy.types.Object) -> dict[str, object]:
-    """Joins, tags, seams, unwraps and paints the agraffe; returns what it did, for the report."""
+def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
+    """Joins, tags, seams, unwraps and paints the agraffe (one solid); returns what it did, for the report."""
+    (obj,) = objs
     cad_dress.join(obj)
     names = cad_dress.feature_names(obj)
     mesh = obj.data

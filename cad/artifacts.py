@@ -5,7 +5,12 @@ records each part's input hash and its files' hashes: a cache key, not a record.
 `uv run piano export` writes them all. `uv run piano render` and the self-test call `--ensure` first, which
 re-exports when a part's inputs no longer hash to its manifest's (its parameters, its CAD code, the
 libraries' versions or its tessellation changed) or a file is missing or altered. Run as
-`python -m cad.artifacts [--write | --ensure]`; with no option it lists what's stale."""
+`python -m cad.artifacts [--write | --ensure]`; with no option it lists what's stale.
+
+A part is one or more solids (cad/solids.py's Body). One solid is named `<number> <name>`; several are each
+`<number> <name> [k]`, k from 0, bass first. The STEP holds each as its own named body, the glTF one named node
+each, and the manifest lists each with its placement. The test-only parts (TEST_PARTS, cad/sample.py) export
+the same way to artifacts/test/, with their own manifest: `--write-test`, `--ensure-test`."""
 
 import hashlib
 import json
@@ -18,11 +23,11 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from build123d import Face, Solid, export_step
-from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from build123d import Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, gltf
+from cad import agraffe, gltf, sample
+from cad.solids import Body, own, transformed
 from model import string_path
 from model.materials import MATERIALS
 
@@ -50,16 +55,19 @@ STEP_DATE = "2026-12-17T00:00:00"
 @dataclass(frozen=True)
 class Part:
     """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
-    until Blender dresses it, its inputs (as plain data, the staleness key), how to build it, and its
-    tessellation's chord in mm (LINEAR unless its size calls for a coarser one: .claude/rules/cad.md)."""
+    until Blender dresses it, its inputs (as plain data, the staleness key), how to build it (its solids, bass
+    first, at the defaults), its tessellation's chord in mm (LINEAR unless its size calls for a coarser one, the
+    same for all its solids: .claude/rules/cad.md) and how many solids it has (the check counts them exactly)."""
 
     number: str
     name: str
     material: str
     color: tuple[float, float, float, float]
     key: Callable[[], dict[str, object]]
-    build: Callable[[], tuple[Solid, Callable[[Face], str]]]
+    build: Callable[[], list[Body]]
     chord: float = LINEAR
+    solids: int = 1
+    test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
 
     @property
     def stem(self) -> str:
@@ -67,18 +75,46 @@ class Part:
 
     @property
     def files(self) -> dict[str, Path]:
-        return {"step": FOLDER / "step" / f"{self.stem}.step", "mesh": FOLDER / "mesh" / f"{self.stem}.glb"}
+        folder = artifacts_folder(self.test)
+        return {"step": folder / "step" / f"{self.stem}.step", "mesh": folder / "mesh" / f"{self.stem}.glb"}
+
+    @property
+    def label(self) -> str:
+        return f"{self.number} {self.name}"
+
+    def labels(self) -> list[str]:
+        """Each solid's name: `<number> <name>` for a part of one solid, else `<number> <name> [k]`, bass first."""
+        if self.solids == 1:
+            return [self.label]
+        return [f"{self.label} [{k}]" for k in range(self.solids)]
+
+    def bodies(self) -> list[tuple[str, Body]]:
+        """The part built, each solid with its name; fails if it built a different number of solids."""
+        built = self.build()
+        if len(built) != self.solids:
+            raise ValueError(f"part {self.label}: built {len(built)} solids, not {self.solids}")
+        return list(zip(self.labels(), built, strict=True))
 
 
 def agraffe_part() -> Part:
     def key() -> dict[str, object]:
         return agraffe.inputs(string_path.defaults()).key()
 
-    def build() -> tuple[Solid, Callable[[Face], str]]:
+    def build() -> list[Body]:
         i = agraffe.inputs(string_path.defaults())
-        return agraffe.solid(i), lambda f: agraffe.feature(f, i)
+        return [own(agraffe.solid(i), lambda f: agraffe.feature(f, i))]
 
     return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
+
+
+def sample_part() -> Part:
+    """The test-only part of several solids (cad/sample.py), never a piano part."""
+
+    def key() -> dict[str, object]:
+        return {"module": sample.NUMBER}  # its numbers are cad/sample.py's own, hashed with cad/'s code
+
+    return Part(sample.NUMBER, sample.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, sample.build,
+                solids=sample.SOLIDS, test=True)  # fmt: skip
 
 
 def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
@@ -92,6 +128,13 @@ def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
 
 
 PARTS = [agraffe_part()]
+# Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
+TEST_PARTS = [sample_part()]
+
+
+def artifacts_folder(test: bool) -> Path:
+    """Where the piano's parts' files go, or the test parts'."""
+    return FOLDER / "test" if test else FOLDER
 
 
 def code_hash() -> str:
@@ -131,61 +174,85 @@ class Exported:
 
 
 def export(part: Part) -> Exported:
-    """Builds a part and exports it, in memory: its STEP and its glTF."""
+    """Builds a part and exports it, in memory: its STEP and its glTF, each solid its own named body or node."""
     start = time.perf_counter()
-    body, name_of = part.build()
-    body.label = f"{part.number} {part.name}"
-    # Turned in its geometry (a copy), not by a location, which STEP would write as an assembly's instance.
-    upright = Solid(BRepBuilderAPI_Transform(body.wrapped, Z_UP, True).Shape())
-    upright.label = body.label
+    bodies = part.bodies()
+    # Turned in their geometry (copies), not by a location, which STEP would write as an assembly's instance.
+    # A part's copies are written out too, each its own body (cad/solids.py's transformed): a mirror can't be
+    # an instance's location, and the FEM study meshes bodies, not instances.
+    upright = []
+    for name, body in bodies:
+        solid = transformed(body.solid, Z_UP)
+        solid.label = name
+        upright.append(solid)
+    shape: Solid | Compound = upright[0] if len(upright) == 1 else Compound(children=upright, label=part.label)
     with tempfile.TemporaryDirectory() as folder:
         scratch = Path(folder) / f"{part.stem}.step"
-        if not export_step(upright, scratch, timestamp=STEP_DATE):
+        if not export_step(shape, scratch, timestamp=STEP_DATE):
             raise RuntimeError(f"part {part.number}: the STEP export failed")
         step = scratch.read_bytes()
-    mesh = gltf.tessellate(body, name_of, part.chord, ANGULAR)
-    glb = gltf.glb(mesh, f"{part.number} {part.name}", part.material, part.color)
+    meshes = [(name, gltf.tessellate(body.solid, body.faces, part.chord, ANGULAR)) for name, body in bodies]
+    glb = gltf.glb(meshes, part.material, part.color)
     if len(glb) > MESH_BUDGET:
         raise ValueError(
             f"part {part.number} {part.name}: its glTF is {len(glb):,} bytes, over the {MESH_BUDGET:,} budget at a "
             f"{part.chord:g} mm chord; give the part a coarser chord (Part.chord, .claude/rules/cad.md)"
         )
-    return Exported(step, glb, len(mesh.triangles), time.perf_counter() - start)
+    return Exported(step, glb, sum(len(m.triangles) for _, m in meshes), time.perf_counter() - start)
 
 
-def write() -> None:
-    """Exports every part and writes the manifest."""
+def solid_entries(part: Part) -> list[dict[str, object]]:
+    """The manifest's list of a part's solids: each one's name, and for a copy its shape and its placement
+    (the top three rows of its 4-by-4 matrix, in the model's frame, mm); None for a solid of its own numbers."""
+    out: list[dict[str, object]] = []
+    for name, body in part.bodies():
+        c = body.copy
+        out.append({"name": name, "shape": None if c is None else c.shape,
+                    "placement": None if c is None else [v + 0.0 for v in c.place.matrix()]})  # fmt: skip
+    return out
+
+
+def write(test: bool = False) -> None:
+    """Exports every part (or every test part, to TEST_FOLDER) and writes the manifest."""
+    folder, parts = artifacts_folder(test), (TEST_PARTS if test else PARTS)
     manifest: dict[str, object] = {}
-    for part in PARTS:
+    for part in parts:
         out = export(part)
-        entry: dict[str, object] = {"name": f"{part.number} {part.name}", "inputs": input_hash(part)}
+        entry: dict[str, object] = {"name": part.label, "inputs": input_hash(part)}
+        paths = part.files
         for kind, data in (("step", out.step), ("mesh", out.mesh)):
-            path = part.files[kind]
+            path = paths[kind]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-            entry[kind] = {"path": path.relative_to(FOLDER).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
+            entry[kind] = {"path": path.relative_to(folder).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
                            "bytes": len(data)}  # fmt: skip
         entry["tessellation"] = {"chord mm": part.chord, "angle degrees": round(math.degrees(ANGULAR), 6)}
         entry["triangles"] = out.triangles
+        entry["solids"] = solid_entries(part)
         manifest[part.number] = entry
-        print(f"part {part.number} {part.name}, exported in {out.seconds:.1f} s:\n"
-              f"  STEP  {part.files['step']}  ({len(out.step):,} bytes)\n"
-              f"  glTF  {part.files['mesh']}  ({len(out.mesh):,} bytes, {out.triangles:,} triangles, "
+        print(f"part {part.label}, {part.solids} solid{'s' if part.solids > 1 else ''}, exported in "
+              f"{out.seconds:.1f} s:\n"
+              f"  STEP  {paths['step']}  ({len(out.step):,} bytes)\n"
+              f"  glTF  {paths['mesh']}  ({len(out.mesh):,} bytes, {out.triangles:,} triangles, "
               f"{part.chord:g} mm chord)")  # fmt: skip
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(f"manifest  {MANIFEST}")
+    manifest_path = folder / "manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"manifest  {manifest_path}")
 
 
-def stale() -> list[str]:
+def stale(test: bool = False) -> list[str]:
     """What's out of date, each naming its file; quick, as nothing is built."""
-    if not MANIFEST.exists():
-        return ["artifacts/manifest.json is missing: run `uv run piano export`"]
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    folder, parts = artifacts_folder(test), (TEST_PARTS if test else PARTS)
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.exists():
+        return [f"{manifest_path.relative_to(FOLDER.parent).as_posix()} is missing: run `uv run piano export`"]
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     found = []
-    for part in PARTS:
+    for part in parts:
         entry = manifest.get(part.number)
         label = f"part {part.number} {part.name}"
-        if entry is None:
+        if entry is None or "solids" not in entry:  # not there, or written before parts had several solids
             found.append(f"{label}: not in the manifest; run `uv run piano export`")
             continue
         if entry["inputs"] != input_hash(part):
@@ -193,23 +260,25 @@ def stale() -> list[str]:
                       for k in ("step", "mesh")]  # fmt: skip
             continue
         for kind in ("step", "mesh"):
-            path = FOLDER / entry[kind]["path"]
+            path = folder / entry[kind]["path"]
             if not path.exists():
                 found.append(f"{label}: {entry[kind]['path']} is missing; run `uv run piano export`")
             elif file_hash(path) != entry[kind]["sha256"]:
                 found.append(f"{label}: {entry[kind]['path']} doesn't match the manifest; run `uv run piano export`")
-    known = {p.number for p in PARTS}
+    known = {p.number for p in parts}
     found += [f"the manifest lists part {n}, which has no CAD code" for n in manifest if n not in known]
     return found
 
 
 def main() -> None:
-    if sys.argv[1:] == ["--write"]:
-        write()
+    args = sys.argv[1:]
+    test = args[:1] in (["--write-test"], ["--ensure-test"])
+    if args in (["--write"], ["--write-test"]):
+        write(test)
         return
-    if sys.argv[1:] == ["--ensure"]:
-        if stale():
-            write()
+    if args in (["--ensure"], ["--ensure-test"]):
+        if stale(test):
+            write(test)
         return
     problems = stale()
     for p in problems:

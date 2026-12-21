@@ -2,8 +2,9 @@
 
     blender --background --factory-startup --python cad_render.py -- <part> <file.glb> [options]
 
-Imports the part's glTF (artifacts/mesh/), applies its own script (blender/cad_parts/p<number>_*.py: joins,
-tags, seams, unwraps and paints it), lights it and renders a still with Cycles. Options:
+Imports the part's glTF (artifacts/mesh/), one object per solid, applies its own script
+(blender/cad_parts/p<number>_*.py, whose dress(objects) joins, tags, seams, unwraps and paints every solid),
+lights it and renders a still with Cycles. Options:
 
     --render out.png      the still (without it, only the dressing runs, and --report says what it did)
     --samples N           Cycles' samples (default 256), denoised
@@ -79,12 +80,12 @@ def part_script(number: str) -> object:
     return importlib.import_module(f"cad_parts.{names[0]}")
 
 
-def stage(obj: bpy.types.Object, opts: Options) -> None:
+def stage(objs: list[bpy.types.Object], opts: Options) -> None:
     """A studio: a dark floor under the part, Blender's own studio light for the world (its reflections in the
     brass), a large soft key light and a camera looking down on the head's front flat from the bass side."""
     scene = bpy.context.scene
     assert scene is not None
-    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    corners = [obj.matrix_world @ Vector(c) for obj in objs for c in obj.bound_box]
     lo = Vector([min(c[k] for c in corners) for k in range(3)])
     hi = Vector([max(c[k] for c in corners) for k in range(3)])
     middle, size = (lo + hi) / 2, max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
@@ -144,18 +145,18 @@ def stage(obj: bpy.types.Object, opts: Options) -> None:
 def main() -> None:
     opts = parse(sys.argv)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obj = cad_dress.import_part(os.path.abspath(opts.glb))
+    objs = cad_dress.import_part(os.path.abspath(opts.glb))
     script = part_script(opts.part)
-    did = script.dress(obj)  # type: ignore[attr-defined]
+    did = script.dress(objs)  # type: ignore[attr-defined]
     if opts.report:
         print("CAD dress:", json.dumps(did))
-        found = cad_dress.problems(obj)
+        found = [p for obj in objs for p in cad_dress.problems(obj)]
         for p in found:
             print(f"Error: {p}")
         if found:
             raise SystemExit(1)
     if opts.render:
-        stage(obj, opts)
+        stage(objs, opts)
         scene = bpy.context.scene
         assert scene is not None
         scene.render.filepath = os.path.abspath(opts.render)
