@@ -13,10 +13,10 @@ and one generic source gives grands two), straight-style as Steve's lists for th
 mortised into the outer rim's top, the other into the lid's underside, the knuckle at the rim's outside
 face, under the lid's overhang. Its pin is the axis the lid opens about.
 
-The lid opens (step 1.4c) on the Pose folder's Lid slider: closed, on the short stick or on the long,
+The lid opens (step 1.4c) with its pose parameter (lidPose): closed, on the short stick or on the long,
 about 10° and 38° (Robjohns, for grands in general). Opened, the flap lies folded back on the lid. The
-model draws the lid closed, where the collision check checks it; the open poses are turns of rigid
-bodies (turns) that Blender's pivots make and its self-test follows, and the prop's geometry
+model draws the lid closed; the open poses are turns of rigid bodies (turns), each part posed by its
+body's transform, and the prop's geometry
 (prop.py) is worked out so each stick meets the lid square in them.
 Sources: docs/research/shell.md.
 """
@@ -196,7 +196,7 @@ def button_x() -> float:
     """Where the lid button starts along x: in the middle of the outer rim's top at the tail, across
     middle C's slice (the rim crosses it on a slant)."""
     lo, hi = placement.SLICE
-    inside = shell.offset(shell.outline(), shell.RIM)
+    inside = shell.inset(shell.RIM)
     # The band's ends and middle, and every point of either face inside it.
     zs = [lo, (lo + hi) / 2, hi, *(z for _, z in [*inside, *shell.outline()] if lo < z < hi)]
     x0 = max(shell.tail_at(z, inside) for z in zs)

@@ -7,7 +7,8 @@ smooth however coarse its triangles), and _FACE_ID, glTF's form for an applicati
 index of the B-rep face each vertex belongs to. Each face's vertices are its own (OpenCascade tessellates
 face by face), so the tag is constant over each triangle. The mesh's extras hold "faces", each face's
 feature name by its index. Axes: glTF's (metres, y up), turned from the model's so that Blender's importer
-puts the part where blender/kit.py's at3 does: glTF (x, y, z) = model (z, y, -x) / 1000."""
+puts the part in its place, z up: glTF (x, y, z) = model (z, y, -x) / 1000, and Blender's
+(x, y, z) = model (z, x, y) / 1000."""
 
 import json
 import struct

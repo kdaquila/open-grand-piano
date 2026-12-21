@@ -70,7 +70,7 @@ class Inputs:
 
 
 def inputs(v: dict[str, float]) -> Inputs:
-    """The agraffe's inputs at the string path's parameters v (as string_path.agraffe_body takes them)."""
+    """The agraffe's inputs at the string path's parameters v (its holes on the strings' paths, its rounds and arch)."""
     g, paths = string_path.geometry(v), string_path.strings_3d(v)
     holes = tuple(string_path.hole_in_plan(path) for path in paths)
     return Inputs(string_path.AGRAFFE_X, string_path.PLATE_Y, g.hole_y, g.hole_slope, holes, g.turn >= 0,

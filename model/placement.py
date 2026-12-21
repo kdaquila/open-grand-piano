@@ -114,7 +114,7 @@ def system_band(system: str) -> Band:
 def rim_inside(band: Band, depth: float = shell.RIM) -> float:
     """How far the outer rim's inside face (or the face depth in from the case's outside) comes forward
     across a band: the smallest x at which it crosses any z in the band."""
-    inner = shell.offset(shell.outline(), depth)
+    inner = shell.inset(depth)
     lo, hi = band
 
     def crossing(z: float) -> float:

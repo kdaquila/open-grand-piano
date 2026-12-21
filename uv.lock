@@ -378,24 +378,6 @@ wheels = [
 ]
 
 [[package]]
-name = "manifold3d"
-version = "4.0.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/0c/be/f2f46848bc490adc1823d843152bcc5a4f0fda78a329f68163cb9df89e53/manifold3d-4.0.0.tar.gz", hash = "sha256:376129bc33ab3dcbde27ab01b123981765014c1a6681f5a1f5975b308a168ecc", size = 413008, upload-time = "2026-12-09T05:31:47.824Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/71/f58e7fbc41a925e25d10f9a6d58d9aafc13083ffd498b6aacb6593d330e2/manifold3d-4.0.0-cp313-cp313-macosx_10_14_universal2.whl", hash = "sha256:57918055c1fac96294e6800c562de772398e0ba6eec551ff3c36eec0838f1033", size = 2114469, upload-time = "2026-12-09T05:30:44.914Z" },
-    { url = "https://files.pythonhosted.org/packages/c2/62/36a3e500d8f7c1e004b0914292fc0ffc86083b3a79004423f4e0e3767d16/manifold3d-4.0.0-cp313-cp313-macosx_10_14_x86_64.whl", hash = "sha256:6ebd5adb156937aa46f619f77aad2b4c6879f5e946b36c2de05c6a040b5e2fe1", size = 1151430, upload-time = "2026-12-09T05:30:46.337Z" },
-    { url = "https://files.pythonhosted.org/packages/8e/da/a7794f193498f04661fa191dfbd765b98065c91826e785d6db778a6d5c24/manifold3d-4.0.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:3d760809550b6c9e442abd983826ad5eeb17b13e178f76c3de7891e1e9d96ddc", size = 1010599, upload-time = "2026-12-09T05:30:47.811Z" },
-    { url = "https://files.pythonhosted.org/packages/04/9d/2f1b16b6591a3e4b80e4b5eb2189654a98f2b55c944ebda515c2987543a7/manifold3d-4.0.0-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4ff5ab24843bb16fcb575c543f44ebef9df338a569961c094de5f0d847fb37b4", size = 1455158, upload-time = "2026-12-09T05:30:49.806Z" },
-    { url = "https://files.pythonhosted.org/packages/6d/b9/5d1c20e5324118ec1ce13a4b9df296dcb482a7143942f995c4d1b2a82273/manifold3d-4.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c1e75f6692936a4a96a6f875c2d5ed230ea1327cfa9700249ccec944dc0a7a74", size = 1573331, upload-time = "2026-12-09T05:30:51.333Z" },
-    { url = "https://files.pythonhosted.org/packages/53/45/40aa35698e47ebef0711200922ec58fbe54e578e70fa2f50fbd42d890e74/manifold3d-4.0.0-cp313-cp313-win_amd64.whl", hash = "sha256:44908eea96f3e1ee6e59892c2f5e8e530ea59c7e05f6f590376cb68199f9efd7", size = 1167166, upload-time = "2026-12-09T05:30:52.824Z" },
-    { url = "https://files.pythonhosted.org/packages/5f/77/0b5254df141b73a78fd326fc8da46d010b180a2930630f0bb30b34651561/manifold3d-4.0.0-cp313-cp313-win_arm64.whl", hash = "sha256:cf75acd94a0771a8e7666f8a5ea2a922e8b9087d4e72d37c4caf4c3e18b2b925", size = 1282350, upload-time = "2026-12-09T05:30:54.388Z" },
-]
-
-[[package]]
 name = "marshmallow"
 version = "3.26.2"
 source = { registry = "https://pypi.org/simple" }
@@ -505,12 +487,9 @@ source = { editable = "." }
 dev = [
     { name = "build123d" },
     { name = "fake-bpy-module" },
-    { name = "manifold3d" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "scipy" },
-    { name = "trimesh" },
 ]
 
 [package.metadata]
@@ -519,12 +498,9 @@ dev = [
 dev = [
     { name = "build123d", specifier = "==0.14.0" },
     { name = "fake-bpy-module", specifier = "==20261031" },
-    { name = "manifold3d", specifier = "==4.0.0" },
     { name = "mypy", specifier = "==2.4.1" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "ruff", specifier = "==0.17.6" },
-    { name = "scipy", specifier = "==1.18.1" },
-    { name = "trimesh", specifier = "==5.2.5" },
 ]
 
 [[package]]
@@ -850,18 +826,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/6f/52/18f909fcc652b2a4de75a274aa3de0d567a5d592b13d57e65b76c550bdf1/trianglesolver-1.2.tar.gz", hash = "sha256:4af18aade579d5c0d64389b3e65aeaf06cff26319762ccd859e3268559a76aea", size = 4718, upload-time = "2020-04-10T18:52:31.193Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ff/8e/43d45cf3e18e3f455e4b5ab333a7c27b8e38c4e535f7346b7148ce08eb65/trianglesolver-1.2-py3-none-any.whl", hash = "sha256:aa0903c3708b4e2b496f06d490cae72c6ff6274b00d1edce420fcfa3b2b76682", size = 5377, upload-time = "2020-04-10T18:52:29.811Z" },
-]
-
-[[package]]
-name = "trimesh"
-version = "5.2.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/12/1169aba7b07f58af11dbb5b0dabb45336149d859c78cf42ad9fe71d694ca/trimesh-5.2.5.tar.gz", hash = "sha256:3be5998490fcaaae275b6b1e06bf7d46797f429f1781b7548ebf470072f586cc", size = 903905, upload-time = "2026-12-12T16:38:26.166Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ba/d3/d63f4c5f659f873ae726cfb98638f85264ab1c6f54c45e984dc5172e1129/trimesh-5.2.5-py3-none-any.whl", hash = "sha256:4e0bc8cfa393a2367d3a08a442f9f41e2de36537cb9f258ce7d7cba2d523f503", size = 758714, upload-time = "2026-12-12T16:38:24.245Z" },
 ]
 
 [[package]]

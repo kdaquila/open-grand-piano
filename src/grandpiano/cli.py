@@ -1,21 +1,21 @@
 """The command line, run through uv from anywhere in the repository:
 
-    uv run piano <model> [file.blend] [options]   open a model in Blender (see blender/main.py)
-    uv run piano <model> --selftest               test it and its Piano tab in Blender, headless
     uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
-                                                  tests, the model's data
+                                                  tests, the model's data, the CAD parts' solids
     uv run piano format                           reformat the Python with ruff
     uv run piano export                           rebuild the CAD parts' files (artifacts/, git-ignored;
-                                                  render and the self-test re-export stale ones themselves)
+                                                  render re-exports stale ones itself)
     uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
                                                   (see blender/cad_render.py)
+    uv run piano render --selftest                every CAD part's dressing, headless, checked
+    uv run piano report [--set key=value ...]     what the model measures (model/report.py)
+    uv run piano snapshot <out.json>              everything the model knows, as JSON, and
+    uv run piano snapshot --compare <a> <b>       what a holds that b doesn't (src/grandpiano/snapshot.py)
 
-A model opens in the Blender window, built by its script. With a .blend file, that file opens as it
-was saved, with the Piano tab. With --report, --render or --save, Blender runs headless
-instead. Paths are relative to the folder the command was run from.
+Paths are relative to the folder the command was run from.
 
 Blender is found through the BLENDER environment variable (the path to blender.exe), or as the
-newest "Blender x.y" folder under Program Files\\Blender Foundation; the drawing needs 5.3 or newer.
+newest "Blender x.y" folder under Program Files\\Blender Foundation; the dressing needs 5.3 or newer.
 """
 
 import functools
@@ -29,8 +29,6 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MODELS = ["section"]
-HEADLESS = {"--report", "--render", "--save"}
 # Options whose value is a path, resolved against the folder the command was run from.
 PATH_OPTIONS = {"--render", "--save"}
 MINIMUM = (5, 3)
@@ -61,43 +59,12 @@ def find_blender() -> Path:
         )
     major, minor, path = max(versions)
     if (major, minor) < MINIMUM:
-        raise Failed(f"The newest Blender found is {major}.{minor}; the drawing needs 5.3 or newer.")
+        raise Failed(f"The newest Blender found is {major}.{minor}; the dressing needs 5.3 or newer.")
     return path
 
 
-def open_model(model: str, rest: Sequence[str]) -> int:
-    """Runs Blender on a model: in the window, or headless for the headless options."""
-    file: Path | None = None
-    options: list[str] = []
-    for i, arg in enumerate(rest):
-        after_path_option = i > 0 and rest[i - 1] in PATH_OPTIONS
-        if after_path_option:
-            options.append(str(Path(arg).resolve()))
-        elif arg.endswith(".blend") and file is None:
-            file = Path(arg).resolve()
-            if not file.exists():
-                raise Failed(f"No such file: {file}")
-        else:
-            options.append(arg)
-    headless = any(o in HEADLESS for o in options)
-    args = [
-        str(find_blender()),
-        *(["--background", "--factory-startup"] if headless else []),
-        *([str(file)] if file is not None else []),
-        "--python-exit-code",
-        "1",
-        "--python",
-        str(ROOT / "blender" / "main.py"),
-        "--",
-        model,
-        *options,
-    ]
-    return subprocess.run(args, check=False).returncode
-
-
 # What Blender prints for errors it reports without stopping: Python tracebacks (from property
-# callbacks and drawing too), its own errors and warnings (such as a panel naming a property that
-# doesn't exist), and the drawing's own warnings.
+# callbacks too), its own errors and warnings, and the dressing's own warnings.
 ERRORS = [
     re.compile(r"Traceback \(most recent call last\)"),
     re.compile(r"^Error:"),
@@ -111,7 +78,7 @@ NOT_ERRORS = [re.compile(r"\| WARNING (CUEW|HIPEW) initialization failed")]
 
 
 def selftest_run(args: Sequence[str]) -> None:
-    """Runs Blender for one half of the self-test, showing its output as it comes; fails on its
+    """Runs Blender for one part of the self-test, showing its output as it comes; fails on its
     exit code or any error it printed."""
     errors: list[str] = []
     with subprocess.Popen(
@@ -128,12 +95,10 @@ def selftest_run(args: Sequence[str]) -> None:
         raise Failed(f"The self-test failed (exit code {blender.returncode}).")
 
 
-def selftest(model: str) -> None:
-    """Tests a model and its Piano tab in Blender, headless (see blender/selftest.py), then each CAD part's
-    dressing (blender/cad_render.py --report: tagged, joined closed, seamed and unwrapped)."""
+def selftest() -> None:
+    """Dresses each CAD part in Blender, headless (blender/cad_render.py --report), and fails on what
+    cad_dress.problems finds: an untagged polygon, an open edge, no seams or no UV map."""
     blender = str(find_blender())
-    tail = ["--python-exit-code", "1", "--python", str(ROOT / "blender" / "main.py"), "--", model, "--selftest"]
-    timed("Self-test, headless", lambda: selftest_run([blender, "--background", "--factory-startup", *tail]))
     for number, glb in cad_meshes().items():
         args = [blender, "--background", "--factory-startup", *render_tail(number, glb, ["--report"])]
         timed(f"Self-test, CAD part {number} dressed in Blender", functools.partial(selftest_run, args))
@@ -157,7 +122,10 @@ def render_tail(number: str, glb: Path, options: Sequence[str]) -> list[str]:
 def render(rest: Sequence[str]) -> int:
     """Runs Blender headless on a CAD part: its dressing, and with --render a beauty still."""
     if not rest:
-        raise Failed("uv run piano render <part number> [--render out.png] [--samples N] [--size WxH] [--report]")
+        raise Failed(
+            "uv run piano render <part number> [--render out.png] [--samples N] [--size WxH] [--report], "
+            "or uv run piano render --selftest"
+        )
     number, options = rest[0], list(rest[1:])
     meshes = cad_meshes()
     if number not in meshes:
@@ -194,23 +162,21 @@ def stage(name: str, args: Sequence[str]) -> None:
 def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
     the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
-    tests (tests/), then the model's own data (model/validate.py), that no two of its parts
-    overlap in 3D unless they're a declared join (model/overlaps.py, model/joins.py), and the CAD
-    parts' solids as designed (cad/check.py)."""
+    tests (tests/), then the model's own data and poses (model/validate.py) and the CAD parts' solids
+    as designed (cad/check.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
     stage("Rules and skills", ["grandpiano.rules_check"])
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
-    stage("Overlaps", ["model.overlaps"])
     stage("CAD parts: solids measured", ["cad.check"])
 
 
 def usage() -> str:
     return (
-        f"uv run piano <{'|'.join(MODELS)}> [file.blend] [options], uv run piano render <part> [options], "
-        "or uv run piano check | format | export"
+        "uv run piano check | format | export, uv run piano render <part> [options] | --selftest, "
+        "uv run piano report [--set key=value ...], or uv run piano snapshot <out.json> | --compare <a> <b>"
     )
 
 
@@ -228,14 +194,19 @@ def main() -> None:
             stage("Format (ruff)", ["ruff", "format", "."])
         elif command == "export":
             stage("Export the CAD parts", ["cad.artifacts", "--write"])
+        elif command == "render" and "--selftest" in rest:
+            if rest != ["--selftest"]:
+                raise Failed("--selftest takes no part and no other options.")
+            selftest()
         elif command == "render":
             sys.exit(render(rest))
-        elif command in MODELS and "--selftest" in rest:
-            if rest != ["--selftest"]:
-                raise Failed("--selftest takes no file and no other options.")
-            selftest(command)
-        elif command in MODELS:
-            sys.exit(open_model(command, rest))
+        elif command == "report":
+            sys.exit(subprocess.run([sys.executable, "-m", "model.report", *rest], cwd=ROOT, check=False).returncode)
+        elif command == "snapshot":
+            from grandpiano import snapshot
+
+            paths = [a if a.startswith("-") else str(Path(a).resolve()) for a in rest]
+            sys.exit(snapshot.main(paths))
         else:
             raise Failed(usage())
     except Failed as e:

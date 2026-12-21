@@ -13,8 +13,8 @@ from model.joins import CONTACT_DEPTH
 
 EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
-TOUCH = 0.01  # mm: a wire this close to its bore bears on it (as model/validate.py's)
-MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (as model/validate.py's)
+TOUCH = 0.01  # mm: a wire this close to its bore bears on it (design)
+MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (design)
 
 
 def agraffe_problems(v: dict[str, float], at: str) -> list[str]:

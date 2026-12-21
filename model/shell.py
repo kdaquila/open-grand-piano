@@ -160,6 +160,17 @@ def offset(pts: list[Point], d: float) -> list[Point]:
     return unlooped(out)
 
 
+@cache
+def inset_tuple(d: float) -> tuple[Point, ...]:
+    return tuple(offset(outline(), d))
+
+
+def inset(d: float) -> list[Point]:
+    """The case's outline moved d inwards (offset(outline(), d)), worked out once per depth: the parts ask
+    for the same few faces many times over."""
+    return list(inset_tuple(d))
+
+
 def crossing(a: Point, b: Point, c: Point, d: Point) -> Point | None:
     """Where the segments ab and cd cross each other, if they do (not at their ends)."""
     ex, ez, fx, fz = b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]

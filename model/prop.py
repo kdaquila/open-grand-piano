@@ -104,7 +104,7 @@ def quad(t0: float, t1: float, w0: float, w1: float) -> tuple[Point, ...]:
 
 def face() -> list[Point]:
     """The outer rim's inside face in plan, above the inner rim, round the bent side."""
-    return [p for p in shell.offset(shell.outline(), shell.RIM) if p[0] > X_PIN / 2]
+    return [p for p in shell.inset(shell.RIM) if p[0] > X_PIN / 2]
 
 
 def to_face(t: float, w: float) -> float:
@@ -314,8 +314,8 @@ PARENT = lid.BODY_PARENT | BODY_PARENT
 
 
 def fit(s: int) -> tuple[float, float, float]:
-    """How the stick the lid stands on in pose s meets it, posed by the bodies' turns (as Blender's
-    pivots turn them, not as worked out above): its angle off square to the lid (degrees), its end's
+    """How the stick the lid stands on in pose s meets it, posed by the bodies' turns (as a posed
+    solid turns, not as worked out above): its angle off square to the lid (degrees), its end's
     distance from the lid's underside (mm, + short of it), and from its cup's middle (mm)."""
     ts = lid.turns(s) | turns(s)
     body, length = ("prop", LONG + FELT) if s == lid.LONG else ("propShort", SHORT)

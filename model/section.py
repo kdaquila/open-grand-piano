@@ -1,10 +1,13 @@
-"""The section: a slice through the grand piano along one string, drawn flat.
+"""The piano's parts, the systems they belong to and the anchors they hang from, in the section's
+numbering and axes.
 
 The axes are in millimetres: x from the front face of the key slip towards the tail, y up from the
-floor. Most parts (section_parts.py) are still the fixed shapes ported from the first prototype;
-middle C's string path (string_path.py) is drawn from parameters. Every part hangs from one of the
-anchors below and moves with it. Later steps replace the ported parts, system by system, with
-shapes drawn from cited parameters.
+floor, z across the keyboard from middle C's plane. Most parts (section_parts.py) are still the fixed
+shapes ported from the first prototype; middle C's string path (string_path.py) and the systems made
+parametric since are drawn from parameters. Every part hangs from one of the anchors below and moves
+with it. Each part's shapes are its profiles (shapes.py), which the CAD parts (cad/) build their solids
+from; a part built wholly in cad/ from its module's numbers has none (IN_CAD). Later steps replace the
+ported parts, system by system, with shapes drawn from cited parameters.
 """
 
 from dataclasses import dataclass, replace
@@ -26,12 +29,16 @@ from model import (
 )
 from model.section_parts import PARTS as PORTED
 from model.section_types import Part
-from model.shapes import Band, Solid, slid, solids
+from model.shapes import Band, slid
 
 __all__ = [
-    "ANCHORS", "NOTE", "PARTS", "STRING_PLANE", "SYSTEMS", "Anchor", "anchor_offsets", "band_of", "board_offset",
-    "counts", "part_solids", "parts", "posed_rig",
+    "ANCHORS", "IN_CAD", "NOTE", "PARTS", "STRING_PLANE", "SYSTEMS", "Anchor", "anchor_offsets", "band_of",
+    "board_offset", "counts", "parts", "posed_rig",
 ]  # fmt: skip
+
+# The parts built wholly in cad/ from their modules' numbers (the agraffe: model/agraffe.py and the string
+# path's parameters), so they have no profiles here.
+IN_CAD = frozenset({"63"})
 
 NOTE = "C4"  # the string the section is cut along: middle C, note 40 of 88 (as the FEM studies)
 
@@ -139,7 +146,7 @@ AFTER: dict[str, tuple[str, ...]] = {
 
 
 def parts(values: dict[str, float]) -> list[Part]:
-    """Every part, in drawing order, with the string path drawn from the values (the Piano tab's
+    """Every part, in drawing order, with the string path drawn from the values (the model's
     parameters, by key; any missing take their defaults), the key pressed to the values' keyDepth (mm
     at its touch point; 0, at rest, if missing), the action following it, the sustain pedal pressed
     to their sustainDepth and the sostenuto pedal to their sostenutoDepth (mm at their fronts; 0 if
@@ -226,7 +233,7 @@ def board_offset(moved: dict[str, float]) -> float:
 
 
 KEYS = {p.key for p in string_path.PARAMS}
-KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
+KEY_DEPTH = "keyDepth"  # the pose parameters (poses.POSE_PARAMS): how far middle C's key is pressed,
 SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,
 SOSTENUTO_DEPTH = "sostenutoDepth"  # the sostenuto pedal,
 SOFT_DEPTH = "softDepth"  # the soft pedal,
@@ -257,25 +264,6 @@ PARTS: list[Part] = parts({})  # at the defaults, the key at rest
 def band_of(part: Part) -> Band:
     """A part's band across the keyboard, for its shapes that have none of their own."""
     return part.across or placement.system_band(part.system)
-
-
-def part_solids(part: Part, dy: float) -> list[Solid]:
-    """A part's solids in 3D, moved up by dy."""
-    out: list[Solid] = []
-    for shape in part.shapes:
-        for sol in solids(shape, band_of(part)):
-            if sol.plane == "xy":
-                out.append(Solid("xy", [(x, y + dy) for x, y in sol.loop], sol.lo, sol.hi, sol.m))
-            elif sol.plane == "zy":
-                out.append(Solid("zy", [(z, y + dy) for z, y in sol.loop], sol.lo, sol.hi, sol.m))
-            elif sol.mesh is not None:
-                out.append(replace(sol, mesh=sol.mesh.moved(lambda v: (v[0], v[1] + dy, v[2]))))
-            elif sol.ends is not None:  # a rod
-                (ax, ay, az), (bx, by, bz) = sol.ends
-                out.append(replace(sol, ends=((ax, ay + dy, az), (bx, by + dy, bz))))
-            else:
-                out.append(Solid("xz", sol.loop, sol.lo + dy, sol.hi + dy, sol.m))
-    return out
 
 
 def counts(ps: list[Part] = PARTS) -> tuple[int, int, int]:
