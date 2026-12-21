@@ -1,11 +1,12 @@
 """Where two parts are meant to occupy the same space: a pin driven into a rail, a screw in its part, a
-hinge's two halves on one centre pin. The solids have no holes drilled, so these pairs overlap in 3D;
-every other overlap fails the check (overlaps.py), and so does a join that no longer overlaps.
+hinge's two halves on one centre pin, a key resting on its bearing. The parts have no holes drilled yet,
+so these pairs overlap or touch; any other overlap is a failure, and so is a join that no longer
+overlaps or touches. The exact check on the CAD solids (#406) reads them, at rest and in every pose
+(poses.py).
 
 Each join names its two parts by number, its kind, and how they meet. The kind says how far the two may
-overlap (step 4.1a), which the check measures as the overlap's depth (overlap_mesh.depth: the thinnest
-side of the smallest box round what their meshes share, square to the axes or at any angle), whatever
-planes the two are drawn in, rods included (#120).
+overlap (step 4.1a): the overlap's depth is the thinnest side of the smallest box round what the two
+share, whatever planes they're drawn in.
 
 - **inserted:** a pin, screw, bolt, wire, rod or dowel (a, always the first) driven, screwed or passed
   into or through its host (b). The host may not lie wholly inside it.
@@ -13,10 +14,10 @@ planes the two are drawn in, rods included (#120).
   hinge's leaf, the shank's tenon. It may lie wholly inside its host, but not the host inside it.
 - **hinged:** two parts turning on one centre pin, which isn't drawn: the fork round the pin overlaps.
 - **contact:** screwed, bolted or glued face to face, seated, clamped or resting against: they may
-  overlap by no more than CONTACT_DEPTH (the drawing's rounding and a little crush of felt).
-- **notched:** one part in a notch, slot, window or pocket of the other that the drawing doesn't cut
-  yet; any overlap is allowed until step 4.1b cuts it (the check lists them).
-- **drawn:** an overlap the drawing makes on purpose, its reason in `how` (a string drawn straight where
+  overlap by no more than CONTACT_DEPTH (the profiles' rounding and a little crush of felt).
+- **notched:** one part in a notch, slot, window or pocket of the other that the profiles don't cut
+  yet; any overlap is allowed until the part's CAD solid cuts it.
+- **drawn:** an overlap the profiles make on purpose, its reason in `how` (a string drawn straight where
   it coils round its pin).
 """
 

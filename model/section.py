@@ -146,7 +146,7 @@ AFTER: dict[str, tuple[str, ...]] = {
 
 
 def parts(values: dict[str, float]) -> list[Part]:
-    """Every part, in drawing order, with the string path drawn from the values (the Piano tab's
+    """Every part, in drawing order, with the string path drawn from the values (the model's
     parameters, by key; any missing take their defaults), the key pressed to the values' keyDepth (mm
     at its touch point; 0, at rest, if missing), the action following it, the sustain pedal pressed
     to their sustainDepth and the sostenuto pedal to their sostenutoDepth (mm at their fronts; 0 if
@@ -233,7 +233,7 @@ def board_offset(moved: dict[str, float]) -> float:
 
 
 KEYS = {p.key for p in string_path.PARAMS}
-KEY_DEPTH = "keyDepth"  # the Pose folder's sliders: how far middle C's key is pressed,
+KEY_DEPTH = "keyDepth"  # the pose parameters (poses.POSE_PARAMS): how far middle C's key is pressed,
 SUSTAIN_DEPTH = "sustainDepth"  # how far the sustain pedal is,
 SOSTENUTO_DEPTH = "sostenutoDepth"  # the sostenuto pedal,
 SOFT_DEPTH = "softDepth"  # the soft pedal,

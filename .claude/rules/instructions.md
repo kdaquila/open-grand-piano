@@ -30,7 +30,7 @@ One decision area per file, named for it (`string-path.md`, `felt.md`). Keep `pa
 ---
 paths:
   - "model/string_path.py"
-  - "blender/section.py"
+  - "cad/string.py"
 ---
 
 # The string path
@@ -53,7 +53,7 @@ One per part (`model-guide`, `fem-guide`, `engine-guide`, `cabinet-guide`): how 
 ```markdown
 ---
 name: model-guide
-description: "How to open, view, render and read the reference piano in Blender: the Piano tab's views and sliders, the Measured report, the render and report options. Use when asked how to see, use or check the model."
+description: "How to export, render and read the reference piano: its CAD parts, the render and report commands, what the checks say. Use when asked how to see, use or check the model."
 ---
 
 # Using the reference piano

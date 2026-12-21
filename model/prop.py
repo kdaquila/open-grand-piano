@@ -314,8 +314,8 @@ PARENT = lid.BODY_PARENT | BODY_PARENT
 
 
 def fit(s: int) -> tuple[float, float, float]:
-    """How the stick the lid stands on in pose s meets it, posed by the bodies' turns (as Blender's
-    pivots turn them, not as worked out above): its angle off square to the lid (degrees), its end's
+    """How the stick the lid stands on in pose s meets it, posed by the bodies' turns (as a posed
+    solid turns, not as worked out above): its angle off square to the lid (degrees), its end's
     distance from the lid's underside (mm, + short of it), and from its cup's middle (mm)."""
     ts = lid.turns(s) | turns(s)
     body, length = ("prop", LONG + FELT) if s == lid.LONG else ("propShort", SHORT)

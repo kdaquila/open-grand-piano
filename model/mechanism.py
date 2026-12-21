@@ -4,9 +4,10 @@ whose tray and underlever turn and whose damper rises straight up; the sustain p
 (sostenuto.py), whose pedal, rocker and rod turn, whose pedal rod and dowel rise, and whose tab folds on
 the damper; and the soft pedal's (shift.py), whose pedal turns, whose rod rises, whose lever, crank and
 return spring turn across the keyboard, and whose key frame slides across it, carrying the keys and the
-action. And the lid's (lid.py, prop.py), which the Lid slider opens: the lid turns on the spine hinges,
+action. And the lid's (lid.py, prop.py), which its pose parameter opens: the lid turns on the spine hinges,
 the flap folds back on it, and the prop swivels and lifts; these turn in 3D (turns), and the model
-draws them closed. Blender's pivots and the check's rigid test both work from here."""
+draws them closed. Posing a part's solid by its body's transform and the rigid check (poses.py) both
+work from here."""
 
 from model import action, damper, lid, pedals, prop, shift, sostenuto
 from model.action import Pose, Rig
@@ -70,8 +71,8 @@ def turns(p: Pose) -> dict[str, lid.Turn]:
 
 
 def turned_point(body: str, p: Pose, pt: lid.Vec3, moved: dict[str, float]) -> lid.Vec3:
-    """A point on a body that turns in 3D, carried by its turn and its parents' as Blender's pivots
-    carry it, each pivot moved up with its anchor (moved: anchor_offsets)."""
+    """A point on a body that turns in 3D, carried by its turn and its parents', each
+    pivot moved up with its anchor (moved: anchor_offsets)."""
     ts = {b: ((x, y + moved[BODY_ANCHOR[b]], z), k, a) for b, ((x, y, z), k, a) in turns(p).items()}
     return lid.carried(pt, body, ts, BODY_PARENT)
 

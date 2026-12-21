@@ -6,13 +6,15 @@ One name for each thing, used everywhere: in the model's data, the Blender panel
 
 ## Terms of this project
 
-- **Section:** the drawing of the piano cut along one string and seen from the bass side, keyboard on the right. Its axes are in millimetres: x from the front face of the key slip towards the tail, y up from the floor.
+- **Section:** the piano cut along one string and seen from the bass side, keyboard on the right; the parts' numbering and profiles are laid out in it. Its axes are in millimetres: x from the front face of the key slip towards the tail, y up from the floor.
 - **The cut:** the string the section follows, middle C (C4, note 40 of 88), the same string the FEM studies model. Lengths along the string (speaking length, strike point, backscale) are true for this note only.
 - **Anchor:** a height that a group of parts hangs from, measured from its parent anchor (or the floor), such as the key bed above the floor. Every part moves with its anchor; a part drawn from parameters is placed relative to it (the string path, relative to the plate's flat top).
 - **Source:** where a value comes from: a citation (title, publisher, page or URL); *design* when it's chosen for this piano within what the sources allow, the reason in its note; or *estimate* when it has neither yet. A **note** gives the caveats, such as "Model M only" or "a typical range".
-- **Parameter:** a value a part is drawn from, with a slider in the Piano tab; each is *sourced* (cited) or *designed* (chosen, with its reason).
-- **Mesh:** a part's solid given vertex by vertex and face by face (`model/shapes.py`'s `Mesh`), where the older parts are an outline swept across the keyboard (a prism) or a rod; every part becomes one in Model M3.
-- **Landmark:** a named set of a mesh's vertices that something is measured from or held by (an agraffe hole's bore ring, its bearing line); the rest of the mesh is shape only.
+- **Parameter:** a value a part is drawn from, with its range; each is *sourced* (cited) or *designed* (chosen, with its reason). A **pose parameter** says how far a key or pedal is pressed, or where the lid stands.
+- **Profile:** a part's 2D outline with a material (`model/shapes.py`), drawn in the section, in plan or from the side, or a rod between two points in 3D, which its CAD script extrudes, revolves or sweeps into a solid; the part's dimensions live in its coordinates.
+- **CAD part:** a part built as an exact solid in code (`cad/`, build123d), exported as STEP and glTF.
+- **Pose:** the mechanisms at some setting of the pose parameters; every moving part rides rigidly on a **body** that turns, lifts or slides.
+- **Feature:** a named face of a CAD part's solid (an agraffe hole's bore, its countersinks), which checks measure and Blender's scripts dress by name.
 - **System:** the group a part belongs to: case, lid and desk, keys, action, dampers, strings and soundboard, pedals, legs.
 
 ## Along a string

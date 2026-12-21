@@ -16,7 +16,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 
 ## Where it stands
 
-- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, built as solids in Blender and seen in section where middle C's plane cuts them. Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
+- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, as profiles along middle C's slice, each becoming a CAD solid in its turn (the agraffe so far). Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
 - **Drawn from parameters, each sourced or designed:** middle C's string path and its hammer, the soundboard, ribs and bridge, the plate and pinblock, the shell and lid at concert size with the lid's prop, and middle C's key and action, with its damper and three pedals working as one mechanism, pressed slowly. The research behind the values is in [docs/research/](docs/research/).
 - **Next:** the owner's choice, among [the issues](https://github.com/kdaquila/open-grand-piano/issues). The plan the model was built from until 2026-12-15 is in git: [docs/plan/ at 345757d](https://github.com/kdaquila/open-grand-piano/tree/345757d15352002f42357f5eabd1bc3309902bfa/docs/plan).
 
@@ -24,9 +24,9 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 
 | Folder | What it holds | License |
 |---|---|---|
-| `model/` | The piano's definition: its parts, their shapes in millimetres, the anchors they hang from, and where each value comes from. Plain Python with no Blender, so anything can read it. | CC BY 4.0 |
+| `model/` | The piano's definition: its parts, their profiles in millimetres, the anchors they hang from, the mechanism and its poses, the joins, and where each value comes from. Plain Python with no Blender or CAD library, so anything can read it. | CC BY 4.0 |
 | `cad/` | The parts as CAD solids in code (build123d), built from `model/`'s parameters and exported by `uv run piano export` to `artifacts/` (STEP and glTF, made locally and git-ignored); the agraffe so far ([the pipeline](.claude/rules/cad.md)). | MIT |
-| `blender/` | Draws the model in Blender, with a Piano tab of sliders, and tests it; dresses and renders the CAD parts. | MIT |
+| `blender/` | Dresses and renders the CAD parts in Blender, and tests the dressing. | MIT |
 | `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
 | `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); how to run it is the `/fem-guide` skill. | MIT |
 | `engine/` | The real-time engine (piano-lab): a physically modelled piano in C++, with its audio service, web server and touch-first web UI. On hold until the model and the FEM study give it targets. Its own build and gate (`npm run check`, from `engine/`); see [its README](engine/README.md). | MIT |
@@ -47,11 +47,11 @@ The repository is made to be worked with through [Claude Code](https://claude.co
 
 ## The model
 
-A slice along middle C (C4), the string the FEM study models, growing into 3D. Open it with `uv run piano section` (Blender 5.3 or newer, and uv); how to view, render and read it is the `/model-guide` skill ([.claude/skills/model-guide/](.claude/skills/model-guide/SKILL.md)), and its decisions are the topic rules in [.claude/rules/](.claude/rules/), starting from [model.md](.claude/rules/model.md).
+Every part of a grand, sliced along middle C (C4), the string the FEM study models, becoming CAD solids part by part (the agraffe first). Its data is `model/`; `uv run piano export` writes the CAD parts' STEP and glTF, `uv run piano render <part>` renders one in Blender (5.3 or newer), and `uv run piano report` prints what the model measures; how to use and read it is the `/model-guide` skill ([.claude/skills/model-guide/](.claude/skills/model-guide/SKILL.md)), and its decisions are the topic rules in [.claude/rules/](.claude/rules/), starting from [model.md](.claude/rules/model.md).
 
 ## Checking it
 
-- The model: `uv run piano check`, the quality gate without Blender (formatting, lint, types, the rules and skills, the tests, the model's data and the CAD parts' solids), and `uv run piano section --selftest`, the drawing tested in Blender headless; what each checks is in `/model-guide`. `uv run piano format` formats the Python.
+- The model: `uv run piano check`, the quality gate without Blender (formatting, lint, types, the rules and skills, the tests, the model's data and the CAD parts' solids), and `uv run piano render --selftest`, the CAD parts' dressing tested in Blender headless; what each checks is in `/model-guide`. `uv run piano format` formats the Python.
 - The FEM study has its own checks, run from `fem-study/`: `uv run pytest` (the fast bin, about two minutes; `-m dormant` for the slow checks), `uv run pyrefly check`, and ruff, which `piano check` also runs over it.
 - The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [the engine's building guide](.claude/skills/engine-guide/building.md)).
 - The cabinet has its own gate, `uv run cabinet check`, and self-test, `uv run cabinet grand --selftest`, run from `cabinet/` (see [cabinet/README.md](cabinet/README.md)).

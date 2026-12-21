@@ -51,7 +51,7 @@ PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026
 
 @dataclass(frozen=True)
 class Param:
-    """A parameter of the string path, and its slider in the Piano tab's String path folder.
+    """A parameter of the string path.
 
     unit: "mm" for a length, "deg" for an angle. kind: sourced or designed (see the module's
     docstring); src: the citation, or for a design the sources it was chosen within.
