@@ -1,13 +1,16 @@
 """Dressing a CAD part's mesh in Blender (the CAD pipeline, .claude/rules/cad.md): what every part's own script
 (blender/cad_parts/) uses. Blender adds no geometry: it takes the glTF as cad/gltf.py wrote it, joins it into
-one connected mesh keeping its normals, tags each face with its B-rep face's feature, marks UV seams on the
+one connected mesh per solid keeping its normals, tags each face with its B-rep face's feature, marks UV seams on the
 features' boundaries and unwraps it.
 
 The glTF carries the B-rep face of each vertex as the point attribute _FACE_ID (Blender 5.3's importer keeps
 an underscored attribute as a mesh attribute) and the faces' feature names as the mesh's custom property
-"faces" (from the glTF mesh's extras)."""
+"faces" (from the glTF mesh's extras). A part of several solids is one glTF node, mesh and Blender object per
+solid, each named `<number> <name> [k]`, and the part's script dresses them all."""
 
+import json
 import math
+import struct
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import cast
@@ -21,14 +24,26 @@ CLOSING = "cad_closing"  # 1 on each edge along a closed B-rep face's own seam
 MERGE = 1e-7  # m: vertices this close are one (each B-rep face's tessellation shares its edges' points exactly)
 
 
-def import_part(path: str) -> bpy.types.Object:
-    """Imports a part's glTF, unmerged (so each B-rep face's vertices keep their own tag); returns its object."""
+def node_names(path: str) -> list[str]:
+    """The glTF's nodes' names, in order: the part's solids, bass first."""
+    with open(path, "rb") as f:
+        head = f.read(20)
+        size = struct.unpack("<I", head[12:16])[0]
+        doc = json.loads(f.read(size))
+    return [str(n["name"]) for n in doc["nodes"]]
+
+
+def import_part(path: str) -> list[bpy.types.Object]:
+    """Imports a part's glTF, unmerged (so each B-rep face's vertices keep their own tag); returns its objects,
+    one per solid, in the glTF's order (bass first). Fails unless each node came in as one mesh object of its
+    name."""
+    names = node_names(path)
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path, merge_vertices=False)
-    new = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
-    if len(new) != 1:
-        raise RuntimeError(f"{path}: expected one mesh object, found {len(new)}")
-    return new[0]
+    new = {o.name: o for o in bpy.data.objects if o not in before and o.type == "MESH"}
+    if sorted(new) != sorted(names):
+        raise RuntimeError(f"{path}: expected the mesh objects {names}, found {sorted(new)}")
+    return [new[n] for n in names]
 
 
 def feature_names(obj: bpy.types.Object) -> list[str]:

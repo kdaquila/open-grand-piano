@@ -7,7 +7,7 @@
                                                   render re-exports stale ones itself)
     uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
                                                   (see blender/cad_render.py)
-    uv run piano render --selftest                every CAD part's dressing, headless, checked
+    uv run piano render --selftest                every CAD part's dressing (and the test part T1's), headless
     uv run piano report [--set key=value ...]     what the model measures (model/report.py)
     uv run piano snapshot <out.json>              everything the model knows, as JSON, and
     uv run piano snapshot --compare <a> <b>       what a holds that b doesn't (src/grandpiano/snapshot.py)
@@ -96,8 +96,9 @@ def selftest_run(args: Sequence[str]) -> None:
 
 
 def selftest() -> None:
-    """Dresses each CAD part in Blender, headless (blender/cad_render.py --report), and fails on what
-    cad_dress.problems finds: an untagged polygon, an open edge, no seams or no UV map."""
+    """Dresses each CAD part in Blender, headless (blender/cad_render.py --report), the test-only parts too
+    (cad/sample.py's several solids), and fails on what cad_dress.problems finds in any of a part's solids:
+    an untagged polygon, an open edge, no seams or no UV map."""
     blender = str(find_blender())
     for number, glb in cad_meshes().items():
         args = [blender, "--background", "--factory-startup", *render_tail(number, glb, ["--report"])]
@@ -105,13 +106,16 @@ def selftest() -> None:
 
 
 def cad_meshes() -> dict[str, Path]:
-    """Each CAD part's glTF, by its number, as the manifest lists them (artifacts/manifest.json), after
-    re-exporting any that are stale or missing (cad/artifacts.py --ensure): the files aren't committed."""
-    if subprocess.run([sys.executable, "-m", "cad.artifacts", "--ensure"], cwd=ROOT, check=False).returncode != 0:
-        raise Failed("The CAD parts' export failed.")
-    folder = ROOT / "artifacts"
-    entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    return {n: folder / e["mesh"]["path"] for n, e in entries.items()}
+    """Each CAD part's glTF, by its number, as the manifests list them (artifacts/manifest.json, then the
+    test-only parts' artifacts/test/manifest.json), after re-exporting any that are stale or missing
+    (cad/artifacts.py --ensure, --ensure-test): the files aren't committed."""
+    meshes: dict[str, Path] = {}
+    for option, folder in (("--ensure", ROOT / "artifacts"), ("--ensure-test", ROOT / "artifacts" / "test")):
+        if subprocess.run([sys.executable, "-m", "cad.artifacts", option], cwd=ROOT, check=False).returncode != 0:
+            raise Failed("The CAD parts' export failed.")
+        entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        meshes |= {n: folder / e["mesh"]["path"] for n, e in entries.items()}
+    return meshes
 
 
 def render_tail(number: str, glb: Path, options: Sequence[str]) -> list[str]:

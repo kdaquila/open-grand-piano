@@ -1,13 +1,18 @@
-"""The CAD parts' checks, run by `uv run piano check` (as `python -m cad.check`): each solid is valid, closed
-and measures its design, at the defaults and at the ends of every parameter that changes it. Their exported
+"""The CAD parts' checks, run by `uv run piano check` (as `python -m cad.check`): every part, the test-only ones
+too, builds as many solids as it says, each valid, closed, every face named, listed bass first, and each copy
+the same shape as the others of its shape; and each part's solids measure their design, at the defaults and
+at the ends of every parameter that changes them. Their exported
 files aren't committed, so they aren't checked here; cad/artifacts.py re-exports them when stale."""
 
 import sys
 import time
+from collections import defaultdict
 
+from build123d import Solid
 from OCP.BRep import BRep_Tool
 
-from cad import agraffe
+from cad import agraffe, artifacts
+from cad.solids import Body, faces_of, unplaced
 from model import string_path
 from model.joins import CONTACT_DEPTH
 
@@ -15,6 +20,71 @@ EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
 TOUCH = 0.01  # mm: a wire this close to its bore bears on it (design)
 MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (design)
+SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
+
+
+def closed_problems(body: Solid, where: str) -> list[str]:
+    """One valid solid, one closed shell, a positive volume."""
+    found = []
+    if not body.is_valid:
+        found.append(f"{where}: not a valid solid")
+    if len(body.solids()) != 1 or len(body.shells()) != 1 or not BRep_Tool.IsClosed_s(body.shells()[0].wrapped):
+        found.append(f"{where}: not one closed solid")
+    if body.volume <= 0:
+        found.append(f"{where}: its volume is {body.volume:g} mm³")
+    return found
+
+
+def solids_problems(label: str, want: int, bodies: list[tuple[str, Body]]) -> list[str]:
+    """A part's solids, as built: `want` of them, each closed with every face named, bass first (the lowest
+    across, then the nearest the front, by their bounding boxes' middles), and the copies of each shape the same
+    shape: equal volumes, equal bounding boxes and the same faces, in the same order, once put back where the
+    shape was built (so they carry its feature names)."""
+    if len(bodies) != want:
+        return [f"part {label}: {len(bodies)} solids, not {want}"]
+    found = []
+    for name, body in bodies:
+        found += closed_problems(body.solid, f"part {label}, solid {name}")
+        n = len(faces_of(body.solid))
+        if len(body.faces) != n or not all(body.faces):
+            found.append(f"part {label}, solid {name}: {n} faces, {len([f for f in body.faces if f])} named")
+    middles = [b.solid.bounding_box().center() for _, b in bodies]
+    order = [(round(c.Z, 6), round(c.X, 6)) for c in middles]
+    if order != sorted(order):
+        found.append(f"part {label}: its solids aren't listed bass first: {[n for n, _ in bodies]}")
+    shapes: dict[str, list[tuple[str, Body]]] = defaultdict(list)
+    for name, body in bodies:
+        if body.copy is not None:
+            shapes[body.copy.shape].append((name, body))
+    for shape, group in shapes.items():
+        (first, base), rest = group[0], group[1:]
+        home = unplaced(base)
+        box, centres = home.bounding_box(), [f.center() for f in faces_of(home)]
+        for name, body in rest:
+            where = f"part {label}, solid {name} (a copy of {shape}, as {first} is)"
+            back = unplaced(body)
+            if abs(back.volume - home.volume) > SAME * max(home.volume, 1.0):
+                found.append(f"{where}: its volume is {back.volume:.9g} mm³, not {home.volume:.9g}")
+            b = back.bounding_box()
+            if max((b.min - box.min).length, (b.max - box.max).length) > SAME:
+                found.append(f"{where}: its bounding box, put back, isn't the shape's")
+            got = [f.center() for f in faces_of(back)]
+            if (
+                body.faces != base.faces
+                or len(got) != len(centres)
+                or any((g - c).length > SAME for g, c in zip(got, centres, strict=False))
+            ):
+                found.append(f"{where}: its faces, put back, aren't the shape's, in order")
+    return found
+
+
+def part_problems(part: artifacts.Part) -> list[str]:
+    """A part's solids at the defaults, as solids_problems checks them."""
+    try:
+        built = part.build()
+    except ValueError as e:
+        return [f"part {part.label}: {e}"]
+    return solids_problems(part.label, part.solids, list(zip(part.labels(), built, strict=False)))
 
 
 def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
@@ -25,13 +95,7 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
         body = agraffe.solid(i)
     except ValueError as e:
         return [f"{where}: {e}"]
-    found = []
-    if not body.is_valid:
-        found.append(f"{where}: not a valid solid")
-    if len(body.solids()) != 1 or len(body.shells()) != 1 or not BRep_Tool.IsClosed_s(body.shells()[0].wrapped):
-        found.append(f"{where}: not one closed solid")
-    if body.volume <= 0:
-        found.append(f"{where}: its volume is {body.volume:g} mm³")
+    found = closed_problems(body, where)
     try:
         m = agraffe.measure(body, i, agraffe.wires(v), string_path.geometry(v).r)
     except ValueError as e:
@@ -81,6 +145,8 @@ def settings() -> list[tuple[str, dict[str, float]]]:
 
 def problems() -> list[str]:
     found = []
+    for part in [*artifacts.PARTS, *artifacts.TEST_PARTS]:
+        found += part_problems(part)
     for at, v in settings():
         found += agraffe_problems(v, at)
     return found
@@ -92,7 +158,10 @@ def main() -> None:
     for p in found:
         print(p)
     n = len(settings())
-    print(f"CAD: {n} settings of part 63 built and measured in {time.perf_counter() - start:.1f} s")
+    parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
+    counted = ", ".join(f"{p.number} ({p.solids})" for p in parts)
+    print(f"CAD: parts {counted} built, their solids counted and checked; {n} settings of part 63 measured; "
+          f"in {time.perf_counter() - start:.1f} s")  # fmt: skip
     sys.exit(1 if found else 0)
 
 

@@ -110,3 +110,75 @@ def test_step_is_z_up(exported: artifacts.Exported, tmp_path: Path) -> None:
              (step.max.Y, model.max.X), (step.min.Z, model.min.Y), (step.max.Z, model.max.Y)]  # fmt: skip
     for got, want in pairs:
         assert abs(got - want) < 1e-6
+
+
+# A part of several solids (#412): cad/sample.py's test-only part, a block and three copies of one pin.
+SAMPLE = artifacts.TEST_PARTS[0]
+
+
+@pytest.fixture(scope="module")
+def sample_exported() -> artifacts.Exported:
+    return artifacts.export(SAMPLE)
+
+
+def test_sample_builds_four_named_solids_three_of_them_copies() -> None:
+    bodies = SAMPLE.bodies()
+    assert [n for n, _ in bodies] == [f"T1 Sample [{k}]" for k in range(4)]
+    assert [b.copy.shape if b.copy else None for _, b in bodies] == [None, "pin", "pin", "pin"]
+    assert artifacts.PARTS[0].labels() == ["63 Agraffe"]  # one solid keeps its plain name
+    assert SAMPLE not in artifacts.PARTS  # never a piano part
+
+
+def test_sample_step_has_four_named_bodies(sample_exported: artifacts.Exported, tmp_path: Path) -> None:
+    from build123d import import_step
+
+    path = tmp_path / "sample.step"
+    path.write_bytes(sample_exported.step)
+    step = import_step(path)
+    assert [c.label for c in step.children] == [f"T1 Sample [{k}]" for k in range(4)]
+    assert len(step.solids()) == 4
+    volumes = [s.volume for s in step.solids()]
+    assert volumes[1] == pytest.approx(volumes[2]) == pytest.approx(volumes[3])
+
+
+def test_sample_gltf_has_four_named_nodes(sample_exported: artifacts.Exported) -> None:
+    doc = gltf_json(sample_exported.mesh)
+    names = [f"T1 Sample [{k}]" for k in range(4)]
+    assert [n["name"] for n in doc["nodes"]] == names
+    assert doc["scenes"] == [{"nodes": [0, 1, 2, 3]}]
+    assert [m["name"] for m in doc["meshes"]] == names
+    assert doc["meshes"][0]["extras"]["faces"].count("top") == 1
+    for mesh in doc["meshes"][1:]:
+        assert sorted(mesh["extras"]["faces"]) == ["bottom", "flat", "side", "top"]
+
+
+def test_manifest_lists_each_solid(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
+    assert any("manifest.json is missing" in f for f in artifacts.stale(test=True))
+    artifacts.write(test=True)
+    assert artifacts.stale(test=True) == []
+    solids = json.loads((tmp_path / "test" / "manifest.json").read_text(encoding="utf-8"))["T1"]["solids"]
+    assert [s["name"] for s in solids] == [f"T1 Sample [{k}]" for k in range(4)]
+    assert solids[0] == {"name": "T1 Sample [0]", "shape": None, "placement": None}
+    assert solids[2]["placement"][3::4] == [0.0, 0.0, 8.0]  # the second pin, one pitch across
+    assert solids[3]["placement"][10] == -1.0  # the third, mirrored across
+
+
+def test_check_counts_the_solids_and_compares_copies() -> None:
+    from dataclasses import replace
+
+    from cad import check, sample
+    from cad.solids import transformed
+
+    bodies = SAMPLE.bodies()
+    assert check.solids_problems(SAMPLE.label, 4, bodies) == []
+    assert check.solids_problems(SAMPLE.label, 5, bodies) == ["part T1 Sample: 4 solids, not 5"]
+    # A copy that isn't its shape: the second pin 1 % larger, placed where it was, still claiming to be a copy.
+    name, pin = bodies[2]
+    assert pin.copy is not None
+    wrong = replace(pin, solid=transformed(sample.pin().scale(1.01), pin.copy.place.trsf))
+    found = check.solids_problems(SAMPLE.label, 4, [*bodies[:2], (name, wrong), bodies[3]])
+    assert any("T1 Sample [2] (a copy of pin" in f and "volume" in f for f in found)
+    # Listed out of order (the block after the pins): not bass first.
+    found = check.solids_problems(SAMPLE.label, 4, [*bodies[1:], bodies[0]])
+    assert any("bass first" in f for f in found)
