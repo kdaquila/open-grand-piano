@@ -292,8 +292,15 @@ def show(objects: list[bpy.types.Object], screenshot: str | None) -> None:
             look(objects)
         # Until the sidebar has drawn once, its tab is read-only (AttributeError) or the Piano tab isn't
         # there yet (RuntimeError).
-        except (AttributeError, RuntimeError):
-            return 0.5 if tries[0] < 20 else None
+        except (AttributeError, RuntimeError) as e:
+            if tries[0] < 20:
+                return 0.5
+            # Ten seconds on, it isn't the sidebar still drawing: say so, and never leave a screenshot's
+            # window open for good.
+            print(f"Error: the window's Piano tab couldn't be shown: {e!r}", flush=True)
+            if screenshot:
+                os._exit(1)  # quit_blender has no exit code
+            return None
         if screenshot:
             bpy.app.timers.register(lambda: shoot(screenshot), first_interval=1.5)
         return None
