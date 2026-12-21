@@ -14,7 +14,6 @@ lights it and renders a still with Cycles. Options:
     --save out.blend      save the scene (to look at it in Blender; never committed)
 """
 
-import importlib
 import json
 import os
 import sys
@@ -69,15 +68,6 @@ def parse(argv: list[str]) -> Options:
         else:
             raise SystemExit(f"Unknown option {a}")
     return opts
-
-
-def part_script(number: str) -> object:
-    """The part's own script in cad_parts/, by its number."""
-    folder = os.path.join(HERE, "cad_parts")
-    names = [f[:-3] for f in os.listdir(folder) if f.startswith(f"p{number}_") and f.endswith(".py")]
-    if len(names) != 1:
-        raise SystemExit(f"part {number}: expected one script in blender/cad_parts, found {names}")
-    return importlib.import_module(f"cad_parts.{names[0]}")
 
 
 def stage(objs: list[bpy.types.Object], opts: Options) -> None:
@@ -146,7 +136,7 @@ def main() -> None:
     opts = parse(sys.argv)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = cad_dress.import_part(os.path.abspath(opts.glb))
-    script = part_script(opts.part)
+    script = cad_dress.part_script(opts.part)
     did = script.dress(objs)  # type: ignore[attr-defined]
     if opts.report:
         print("CAD dress:", json.dumps(did))

@@ -70,6 +70,7 @@ files = [
     "model",
     "blender/cad_dress.py",
     "blender/cad_render.py",
+    "blender/cad_scene.py",
     "blender/cad_parts",
     "cad",
     "src/grandpiano",
