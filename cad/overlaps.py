@@ -140,7 +140,7 @@ def overlap(a: Solid, b: Solid) -> Meeting:
     wholly inside the other has nothing on the other's surface: it's as deep as can be."""
     common = BRepAlgoAPI_Common(a.wrapped, b.wrapped)
     common.Build()
-    if not common.IsDone():
+    if not common.IsDone():  # not done on any error (BRepAlgoAPI_BooleanOperation::Build)
         raise RuntimeError("OpenCascade's common failed")
     v = GProp_GProps()
     BRepGProp.VolumeProperties_s(common.Shape(), v)
@@ -251,7 +251,10 @@ def check(
             stand = (names, how_they_stand(p, q))
             if stand not in measured:
                 t0 = time.perf_counter()
-                measured[stand] = measure(p.solid, q.solid)
+                try:
+                    measured[stand] = measure(p.solid, q.solid)
+                except RuntimeError as e:
+                    raise RuntimeError(f"{at}: {e} on {names[0]} and {names[1]}") from e
                 report.times.setdefault(names, []).append(time.perf_counter() - t0)
             report.pairs.add(names)
             meetings[i, j] = measured[stand]
