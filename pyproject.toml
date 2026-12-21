@@ -28,6 +28,8 @@ dev = [
     # The tests of the rules-and-skills check and of the issue helper (tests/), run by `piano check`.
     "pytest==9.2.0",
     "ruff==0.17.6",
+    # The 2D sections' PNGs (cad/drawing.py): an SVG rendered without a browser or Cairo.
+    "resvg-py==0.5.0",
 ]
 
 [build-system]
