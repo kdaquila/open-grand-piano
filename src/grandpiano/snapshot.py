@@ -167,8 +167,9 @@ def derived() -> dict[str, Any]:
                 ends[f"{key}={end:g}"] = changed_parts(section.parts({key: end}), rest)
             except ValueError as e:
                 ends[f"{key}={end:g}"] = f"fails: {e}"
-    for bearing in (0.0, 4.0):
-        for spacing in (4.0, 12.0):
+    span = {p.key: (p.lo, p.hi) for p in string_path.PARAMS}
+    for bearing in span["sideBearing"]:
+        for spacing in span["bridgePinSpacing"]:
             values = {"sideBearing": bearing, "bridgePinSpacing": spacing}
             try:
                 ends[f"sideBearing={bearing:g},bridgePinSpacing={spacing:g}"] = changed_parts(
@@ -226,8 +227,32 @@ def differences(a: Any, b: Any, where: str, out: list[str]) -> None:
     elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
             differences(x, y, f"{where}[{i}]", out)
+    elif isinstance(a, list) and isinstance(b, list):
+        # Lengths differ: match the elements by a part's id or a row's label where they have one.
+        ka, kb = keyed(a), keyed(b)
+        if ka is not None and kb is not None:
+            differences(ka, kb, where, out)
+        else:
+            out.extend(f"{where}: element gone: {short(x)}" for x in a if x not in b)
+            out.extend(f"{where}: element new: {short(x)}" for x in b if x not in a)
     elif a != b:
         out.append(f"{where}: {short(a)} -> {short(b)}")
+
+
+def keyed(items: list[Any]) -> dict[str, Any] | None:
+    """A list as a dict by each element's id (a part) or label (a report row), if every element has a
+    different one; else None."""
+    keys = [
+        x["id"]
+        if isinstance(x, dict) and "id" in x
+        else x[0]
+        if isinstance(x, list) and x and isinstance(x[0], str)
+        else None
+        for x in items
+    ]
+    if any(k is None for k in keys) or len(set(keys)) != len(keys):
+        return None
+    return {f"[{k}]": x for k, x in zip(keys, items, strict=True)}
 
 
 def compare(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
@@ -261,6 +286,8 @@ def compare(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None, write: Callable[[str], None] = print) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")  # the glossary's and the texts' characters, on any console
     if len(args) == 3 and args[0] == "--compare":
         a, b = (json.loads(Path(p).read_text(encoding="utf-8")) for p in args[1:])
         found = compare(a, b)
