@@ -62,7 +62,7 @@ LAYOUT: tuple[tuple[float, str, float], ...] = (
 
 def inner_face() -> list[Point]:
     """The inner rim's inside face in plan, from the bass front corner round to the treble one."""
-    return shell.offset(shell.outline(), shell.RIM_TOTAL)
+    return shell.inset(shell.RIM_TOTAL)
 
 
 def face_at(side: str, x: float) -> Point:
@@ -97,7 +97,7 @@ def hit(p: Point, d: Point, pts: list[Point]) -> tuple[float, int]:
 def outlines() -> list[tuple[Point, ...]]:
     """Each beam in plan: its front cut square across the case at FRONT, its sides parallel, its end
     following the inner rim's face, BACK short of it."""
-    face = shell.offset(shell.outline(), shell.RIM_TOTAL + BACK)
+    face = shell.inset(shell.RIM_TOTAL + BACK)
     out: list[tuple[Point, ...]] = []
     for z0, side, x in LAYOUT:
         start = (FRONT, z0)

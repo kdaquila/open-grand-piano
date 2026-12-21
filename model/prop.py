@@ -104,7 +104,7 @@ def quad(t0: float, t1: float, w0: float, w1: float) -> tuple[Point, ...]:
 
 def face() -> list[Point]:
     """The outer rim's inside face in plan, above the inner rim, round the bent side."""
-    return [p for p in shell.offset(shell.outline(), shell.RIM) if p[0] > X_PIN / 2]
+    return [p for p in shell.inset(shell.RIM) if p[0] > X_PIN / 2]
 
 
 def to_face(t: float, w: float) -> float:

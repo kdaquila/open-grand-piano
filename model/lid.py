@@ -196,7 +196,7 @@ def button_x() -> float:
     """Where the lid button starts along x: in the middle of the outer rim's top at the tail, across
     middle C's slice (the rim crosses it on a slant)."""
     lo, hi = placement.SLICE
-    inside = shell.offset(shell.outline(), shell.RIM)
+    inside = shell.inset(shell.RIM)
     # The band's ends and middle, and every point of either face inside it.
     zs = [lo, (lo + hi) / 2, hi, *(z for _, z in [*inside, *shell.outline()] if lo < z < hi)]
     x0 = max(shell.tail_at(z, inside) for z in zs)

@@ -127,7 +127,7 @@ def changed_parts(parts: list[Any], rest: dict[str, Any]) -> dict[str, Any]:
 
 def poses_module() -> Any:
     """Where the poses the mechanisms press to are defined."""
-    return importlib.import_module("model.overlaps")
+    return importlib.import_module("model.poses")
 
 
 def derived() -> dict[str, Any]:

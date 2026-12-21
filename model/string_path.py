@@ -22,7 +22,7 @@ from model import agraffe, frame, soundboard
 from model.agraffe import AGRAFFE_HOLE
 from model.placement import NOTE_SHARE, ONE_NOTE
 from model.section_types import Part
-from model.shapes import Circle, Line, Mesh, Plan, Point, Poly, Rect, Rod, Shape, Vec3, across
+from model.shapes import Circle, Line, Plan, Point, Poly, Rect, Rod, Shape, Vec3, across
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -974,7 +974,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "63": like(
                 "63",
-                (agraffe_body(v, xA),),
+                (),  # its solid is built in cad/agraffe.py
                 f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo); the owner's "
                 "target (2026-12-16)",
                 "One turned brass body, 14 mm across (the owner's form and target): its collar seated on the "
@@ -1053,34 +1053,9 @@ def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
     return rows
 
 
-def agraffe_measured(v: dict[str, float]) -> agraffe.Measured:
-    """What part 63's head measures from its landmarks (agraffe.measure), its wires the strings' paths."""
-    g, paths = geometry(v), strings_3d(v)
-    return agraffe.measure(agraffe_body(v, AGRAFFE_X), [path[1:] for path in paths], g.r)
-
-
 def agraffe_form(v: dict[str, float]) -> agraffe.Form:
-    """The agraffe's rounds and arch, from their sliders."""
+    """The agraffe's rounds and arch, from their parameters."""
     return agraffe.Form(v["agraffeBearingRound"], v["agraffeRimRound"], v["agraffeArchRise"])
-
-
-def agraffe_body(v: dict[str, float], x: float) -> Mesh:
-    """Part 63, at x along the section, on the plate: its holes on the strings' paths, its rounds and arch."""
-    g, paths = geometry(v), strings_3d(v)
-    holes = tuple(hole_in_plan(path) for path in paths)
-    return agraffe.body(x, PLATE_Y, g.hole_y, g.hole_slope, holes, g.turn >= 0, agraffe_form(v))
-
-
-def agraffe_mesh_rows(v: dict[str, float]) -> list[list[object]]:
-    """The agraffe head's measurements, as report rows."""
-    m = agraffe_measured(v)
-    return [
-        ["Agraffe: its holes apart, at its line (smallest)", min(m.spacing), "mm"],
-        ["Agraffe: its holes' axes in the section, measured (up towards the tail; middle hole)", m.slope[1], "°"],
-        ["Agraffe: the wires' gap to their holes' bearing lines (smallest; negative: overlap)", min(m.bearing), "mm"],
-        ["Agraffe: its outer holes' walls (thinnest)", min(m.walls), "mm"],
-        ["Agraffe: its holes' bearing edges' radius, measured (smallest)", min(m.edges), "mm"],
-    ]
 
 
 def measured(v: dict[str, float]) -> list[list[object]]:
@@ -1099,7 +1074,6 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Wire's force on the agraffe hole, at RT-425's tension", TENSION * math.sin(abs(g.turn)), "N"],
         ["Agraffe hole's axis (up towards the tail)", math.degrees(g.hole_slope), "°"],
         *agraffe_rows(v),
-        *agraffe_mesh_rows(v),
         ["Unison's spacing at the agraffe", AGRAFFE_SPACING, "mm"],
         ["Unison's spacing at the strike point", unison_at(v, v["strikePoint"]), "mm"],
         ["Unison's spacing at the front bridge pin", UNISON, "mm"],
