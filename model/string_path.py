@@ -47,6 +47,11 @@ HEXAGRIP = "Steinway & Sons, The Steinway Hexagrip pinblock, steinway.com (read 
 WNG_PINBLOCK = "Wessell, Nickel & Gross, Single panel 7-ply pinblock, 1.625 in (read 2026-12-13)"
 HESS_PINBLOCK = "J. N. Hess, Steinway D 411101: fitting pinblock, Hess Piano blog, 2012 (read 2026-12-13)"
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
+DAIN_PINS = "R. J. Dain, US patent 7,884,271, 2011, background (read 2026-12-14)"
+CHUPP = "Chupp's Pianos, Piano bridge, chuppspianos.com/services/piano-bridge (read 2026-12-14)"
+PTG_PIN_ANGLE = "Piano Technicians Guild forum, bridge pin angle, 2008 (forum; read 2026-12-14)"
+TROY_D = "Troy University, Davis Theatre, Steinway & Sons concert grand Model D, technical details (read 2026-12-14)"
+YUN = "Yun's Piano Tuning & Repair, bridge notching note, yunspianoservice.com (search excerpt only, 2026-12-14)"
 
 
 @dataclass(frozen=True)
@@ -131,14 +136,26 @@ PARAMS: list[Param] = [
         "along the string; the wedge felt is 9.5 mm wide across the strings (Renner)",
     ),
     Param(
-        "bridgePinSpacing", "Bridge pins, front to back", 20, 10, 30, "mm", "sourced", POSTER, "Steinway D, C4"
+        "bridgePinSpacing", "Bridge pins, front to back", 20, 10, 24, "mm", "sourced", POSTER,
+        "Steinway D, C4; at most 24 mm, past which the side bearing sweeps the unison's strings too wide to pass "
+        "beside the cap's ribs (cell_across, CAP_RIB)",
     ),
-    Param("bridgeWidth", "Bridge width", 38, 25, 45, "mm", "sourced", f"{PIO}, p. 36", "a usual width"),
+    Param("bridgeWidth", "Bridge width", 38, 35, 45, "mm", "sourced", f"{PIO}, p. 36",
+          "a usual width, square to the bridge's line (BRIDGE_ANGLE to the strings); at least 35 mm, so the bass "
+          "front pin's hole, drifting across with its lean, stays 0.5 mm inside the cap's diagonal front"),
     Param(
-        "sideBearing", "Side bearing at the bridge pins", 13.0, 0.0, 20.0, "deg", "designed",
+        "sideBearing", "Side bearing at the bridge pins", 13.0, 6.0, 15.0, "deg", "designed",
         f"{PATENT_DAIN}; {PTG_SEATING}; {PIANO_WORLD}",
         "each string's turn at each of its two pins; the accounts give 8-15° and none is measured, so the middle "
-        "of them (13°, also a rebuilder's jig's), a design",
+        "of them (13°, also a rebuilder's jig's), a design; 6-15° keeps the unison's strings and its loaded pins' "
+        "wood inside its cell on the cap, clear of its ribs (cell_across, CAP_RIB)",
+    ),
+    Param(
+        "bridgePinSideLean", "Bridge pins' sideways lean", 20.0, 15.0, 30.0, "deg", "designed",
+        f"{PIO}, p. 477 (20-30°); {DAIN_PINS}; {CHUPP} (17°); {PTG_PIN_ANGLE} (15-20°)",
+        "each pin's top leans over the string, towards the side it bears on (the front pin's to the treble, the "
+        "rear's to the bass), seen square to the string; where Igrec's 20-30° and the technicians' 15-20° meet. "
+        "Within 6.5° of halving the 13° wrap, not turned to halve it exactly",
     ),
     Param(
         "bridgeHeight", "Bridge height", 35, 25, 45, "mm", "designed",
@@ -195,11 +212,11 @@ PARAMS: list[Param] = [
         "2 1/2 inches for the mass)",
     ),
     Param(
-        "rearLength", "Rear segment, to the hitch pin", 130, 75, 300, "mm", "designed", POSTER,
+        "rearLength", "Rear segment, to the hitch pin", 130, 110, 300, "mm", "designed", POSTER,
         "the rear bridge pin to the hitch pin: about 180 mm on a Steinway D (a tuned duplex), 110-170 mm on a "
-        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them. From 75 mm: "
-        "shorter, the rear felt's 30 mm no longer fits 0.5 mm clear of the bridge's cap and the front-row "
-        "strings' twists (#410)",
+        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them. From 110 mm: "
+        "shorter, the rear felt no longer fits 0.5 mm clear of the bridge's diagonal cap, which reaches furthest "
+        "back at the felt's bass end, and the front-row strings' twists, at every bridgeWidth (#410, #408)",
     ),
 ]  # fmt: skip
 
@@ -241,7 +258,44 @@ TENSION = 741.0  # N, middle C on a Steinway D (RT-425); only for the report's b
 BRIDGE_PIN = 2.44  # No. 8, the tenor (Igrec p. 477)
 BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm long (Igrec p. 525)
 BRIDGE_PIN_UP = 4.0  # above the cap: technicians give 3-4 mm (PTG, "Bridge pin height"; Yun's shop notes)
-BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (p. 477); sideways 20-30° in 3D
+BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle, seen in the section: Igrec's 5-10° (p. 477); the
+# sideways lean, seen square to the string, is the bridgePinSideLean parameter
+PIN_HOLE_PAST = 1.0  # each pin's hole is bored this far past the pin's end, flat bottomed (design)
+# The bridge in plan: a parallelogram, its front and rear edges along the bridge's line, which crosses middle C's
+# strings at BRIDGE_ANGLE (measured from an image: the Steinway D poster, yost.com/art/steinway, read 2026-12-22,
+# the cap's cells stepping about 27.7 px across and 48.8 px along per note round middle C, the bridge at about 28°
+# to the spine and the strings at about 3°; ±3°). bridgeWidth is its width square to that line, so along middle C's
+# string the bridge and its cap run bridgeWidth / sin(BRIDGE_ANGLE) (90 mm at the defaults; the poster reads about
+# 88 there).
+BRIDGE_ANGLE = 25.0  # degrees, between the bridge's line and middle C's strings
+# The cap is notched in cells, one per unison (the owner's hand-built prototype, 2026-12-22, its structure only;
+# Igrec p. 41: "deep", with an "almost vertical edge at the bridge pins"; Chupp's Pianos' photos of a Steinway D's
+# bridge, chuppspianos.com, read 2026-12-21). Each cell is a rectangle in plan, square to its strings and
+# BRIDGE_SHARE across (the note's share at the bridge on the poster: about 16.8 mm round middle C; the 13.9 mm at the
+# agraffes leaves no wood for the side bearing between neighbouring cells, below). Between its two pin
+# rows the cell's top is a flat land at full height, the strings' rest, ending at each row's line of pin centres. Out
+# from it, along the strings: a short steep facet NOTCH_FACET down to NOTCH_DEPTH, then a gentle slope NOTCH_SLOPE
+# out to the bridge's diagonal edge, so cut along a string the cap is a flat-topped roof. The land's edge is rounded
+# NOTCH_ROUND (an exact cylinder). Each cell sits BRIDGE_SHARE / tan(BRIDGE_ANGLE) further along the strings than its
+# treble neighbour (36.0 mm), a sawtooth along the bridge, the cells walled from each other by ribs (CAP_RIB, below).
+# Middle C's cell stands across (z) for the largest least margin of the wood beside its front bass pin's hole and its
+# rear treble pin's (the sides the side bearing pushes them) and of its strings' wires inside its sides (cell_across).
+BRIDGE_SHARE = 16.8  # mm across per note at the bridge, round middle C (the Steinway D poster)
+NOTCH_DEPTH = 2.5  # the facet's depth below the land (design: the owner's prototype, 2.53 mm; #428)
+NOTCH_FACET = 37.0  # degrees below the land (design: the prototype, 36.6-37.5°)
+NOTCH_SLOPE = 6.0  # degrees below the land, out to the bridge's edge (design: the prototype, 5.6-6.0°)
+NOTCH_ROUND = 0.5  # the land's edge; no source gives a radius; it spares the FEM a sharp contact edge (design)
+# Between neighbouring cells a rib of uncut wood runs along the strings at the land's height, so one unison's notch
+# never opens into the next: each notch is a pocket, walled on both sides (the owner's revised prototype,
+# BridgeDetail1, 2026-12-22, a strip 6 mm wide). The cell's 16.8 mm leaves 2.03 mm across between one unison's
+# strings and the next's where they pass the notches (their sweep round the staggered pins), so the rib is CAP_RIB
+# wide, centred on the cells' meeting line, taken out of the notches' width: 0.51 mm from the strings each side at
+# the defaults. Near the bridge's front and rear edges it drops away as a cell's end does, its land ending CAP_RIB_END
+# in from the edge (at the rib's middle) in the cells' facet and slope, its edge sharp (it carries no wire).
+CAP_RIB = 1.0  # mm across (design: the prototype's 6 mm doesn't fit beside the strings at a 16.8 mm share)
+CAP_RIB_END = (
+    10.0  # mm along the strings from the bridge's edge to where the rib's land ends (design: the prototype's 9-10)
+)
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
 # replacements at 0.158 in (PTG forum, "hitch pin tightness", my.ptg.org/discussion/hitch-pin-tightness, read
@@ -499,16 +553,80 @@ class SideBearing:
     after: float  # the string behind the bridge
 
 
+def pin_axis(v: dict[str, float], front: bool) -> Vec3:
+    """A bridge pin's axis, a unit vector up it: its top leans away from the bridge's middle by BRIDGE_PIN_LEAN
+    seen in the section (the front pin's towards the agraffe), and over the string by bridgePinSideLean seen
+    square to it (the front pin's towards the treble, the rear's towards the bass)."""
+    a, b = math.tan(math.radians(BRIDGE_PIN_LEAN)), math.tan(math.radians(v["bridgePinSideLean"]))
+    d = (-a, 1.0, b) if front else (a, 1.0, -b)
+    n = math.hypot(*d)
+    return (d[0] / n, d[1] / n, d[2] / n)
+
+
 def side_bearing(v: dict[str, float]) -> SideBearing:
-    """The side bearing's offsets: each pin a wire's radius plus a pin's radius (rho) from the string's
-    centre line where it touches, and the straight run between them tangent to both."""
+    """The side bearing's offsets, at the wire's centre height. Where the wire touches a pin their axes stand
+    a wire's radius plus a pin's radius (R) apart, so, seen in plan at that height, the wire's centre line is
+    tangent to an ellipse round the pin's axis: R across the pin's lean, R / cos of its whole tilt along it (the
+    leaning pin's wider section). Its support (how far it reaches along a normal n) is R·sqrt(1 + (n·h)²), h the
+    axis's run in plan per unit up; along the string's square, R / cos(bridgePinSideLean). The two pins' ellipses
+    are alike (their axes lean opposite ways), and the straight run between them is tangent to both."""
     t = math.radians(v["sideBearing"])
-    rho = v["wireDiameter"] / 2 + BRIDGE_PIN / 2
-    front = -rho
-    rear = front + 2 * rho / math.cos(t) - v["bridgePinSpacing"] * math.tan(t)
-    leave = (rho * math.sin(t), front + rho * math.cos(t))
-    reach = (-rho * math.sin(t), rear - rho * math.cos(t))
-    return SideBearing(front, rear, leave, reach, rear - rho)
+    big = v["wireDiameter"] / 2 + BRIDGE_PIN / 2
+    ax, ay, az = pin_axis(v, front=True)
+    hx, hz = ax / ay, az / ay
+
+    def support(nx: float, nz: float) -> float:
+        return big * math.sqrt(1 + (nx * hx + nz * hz) ** 2)
+
+    def touch(nx: float, nz: float) -> Point:
+        """Where the ellipse touches the line with normal n, from its centre: M·n / support(n)."""
+        s, k = support(nx, nz), nx * hx + nz * hz
+        return (big * big * (nx + k * hx) / s, big * big * (nz + k * hz) / s)
+
+    nx, nz = math.sin(t), math.cos(t)  # the run between the pins' normal, towards the treble
+    front = -support(0.0, 1.0)
+    rear = front + 2 * support(nx, nz) / math.cos(t) - v["bridgePinSpacing"] * math.tan(t)
+    dx, dz = touch(nx, nz)
+    return SideBearing(front, rear, (dx, front + dz), (-dx, rear - dz), rear - support(0.0, 1.0))
+
+
+@dataclass(frozen=True)
+class BridgePin:
+    """One of middle C's six bridge pins: its string (0 the bass), which end of the bridge, where its axis
+    passes the wire's centre height (where the wire touches it, at side_bearing's offset), its axis, and where
+    that axis crosses the cap's top (the wire's radius lower)."""
+
+    k: int
+    end: Literal["front", "rear"]
+    at: Vec3
+    axis: Vec3
+    cap: Vec3
+
+    def on(self, s: float) -> Vec3:
+        """The point s mm up its axis from where it crosses the cap's top (negative: down into the cap)."""
+        (x, y, z), (dx, dy, dz) = self.cap, self.axis
+        return (x + s * dx, y + s * dy, z + s * dz)
+
+
+def bridge_pins(v: dict[str, float]) -> list[BridgePin]:
+    """Middle C's bridge pins, string by string from the bass, each string's front pin then its rear one."""
+    g, sb = geometry(v), side_bearing(v)
+    out = []
+    ends: tuple[tuple[Literal["front", "rear"], float, float], ...] = (("front", g.F[0], sb.front),
+                                                                       ("rear", g.R[0], sb.rear))  # fmt: skip
+    for k, z in enumerate(STRINGS):
+        for end, x, dz in ends:
+            d = pin_axis(v, end == "front")
+            s = g.r / d[1]
+            out.append(BridgePin(k, end, (x, g.F[1], z + dz), d, (x - s * d[0], g.cap, z + dz - s * d[2])))
+    return out
+
+
+def pin_depth(v: dict[str, float]) -> float:
+    """How far below the cap's top a bridge pin's hole reaches at its lowest: its flat bottom's rim, the hole
+    PIN_HOLE_PAST past the pin's end along the axis, tilted (every pin tilts alike)."""
+    tilt = math.acos(pin_axis(v, True)[1])
+    return (BRIDGE_PIN_LENGTH - BRIDGE_PIN_UP + PIN_HOLE_PAST) * math.cos(tilt) + BRIDGE_PIN / 2 * math.sin(tilt)
 
 
 @dataclass(frozen=True)
@@ -627,6 +745,18 @@ def strings_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3, Vec3, Vec3], ...]
     return tuple(out)
 
 
+def strings_behind(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3, Vec3, Vec3], ...]:
+    """Middle C's three strings on from their front bridge pins (strings_3d's last point), bass first: where each
+    leaves its front pin and reaches its rear one (side_bearing, the run between them straight in plan at the
+    wire's centre height), then its rear segment (rear_3d: its rear pin's line, and its hitch pin's axis, where it
+    rests on the plate). Centre lines; the wraps round the pins are #411's."""
+    g, sb = geometry(v), side_bearing(v)
+    y = g.F[1]
+    (lx, lz), (rx, rz) = sb.leave, sb.reach
+    return tuple(((g.F[0] + lx, y, z + lz), (g.R[0] + rx, y, z + rz), *rear)
+                 for z, rear in zip(STRINGS, rear_3d(v), strict=True))  # fmt: skip
+
+
 def hole_in_plan(path: tuple[Vec3, Vec3, Vec3, Vec3]) -> tuple[float, float]:
     """A string's agraffe hole in plan: its place across, and its axis's angle (radians), halfway between
     the wire's directions in plan before and after it, as in the section (Geometry.hole_slope)."""
@@ -682,9 +812,14 @@ def rear_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3], ...]:
 
 
 def rear_felt_at(v: dict[str, float]) -> float:
-    """The rear felt's middle along the string (x): halfway between the rear bridge pin and the front row's hitch
-    pins (the outer strings', HITCH_STAGGER nearer the bridge), so it lies in every string's free run."""
-    return (geometry(v).R[0] + min(p.x for p in hitch_pins(v))) / 2
+    """The rear felt's middle along the string (x): halfway along the strings' free run behind the bridge, from the
+    cap's rear edge where the strip's bass end crosses it (the bridge runs diagonally, BRIDGE_ANGLE to the strings,
+    so its cap reaches furthest back there) to the front of the strings' twists (the front row's, the outer
+    strings', HITCH_STAGGER nearer the bridge)."""
+    z0 = ONE_NOTE[0] + side_bearing(v).after
+    cap = bridge_ends(v)[1] - z0 / math.tan(math.radians(BRIDGE_ANGLE))
+    ties = min(t.b[0] - t.rb for t in (twist(v, k) for k in range(3)))
+    return (cap + ties) / 2
 
 
 def downbearings(v: dict[str, float]) -> tuple[float, ...]:
@@ -990,15 +1125,85 @@ def hammer_profile(v: dict[str, float]) -> HammerProfile:
     return HammerProfile(R, F, centre, rear, leg)
 
 
+def bridge_along(v: dict[str, float]) -> float:
+    """The bridge's and its cap's length along middle C's string: bridgeWidth, square to the bridge's line, over the
+    sine of the angle that line makes with the strings (BRIDGE_ANGLE)."""
+    return v["bridgeWidth"] / math.sin(math.radians(BRIDGE_ANGLE))
+
+
+def bridge_ends(v: dict[str, float]) -> tuple[float, float]:
+    """The bridge's front and rear edges where middle C's middle string crosses them (x at z = 0). The bridge's
+    line runs through the middle of middle C's cell (cell_across), halfway between its pins along the strings, so
+    the cell's land sits in the bridge's middle and the holes leaning out of it keep as much wood to the bridge's
+    front as to its rear."""
+    g, cell = geometry(v), cell_across(v)
+    middle = (g.F[0] + g.R[0]) / 2 + (cell.bass + cell.treble) / 2 / math.tan(math.radians(BRIDGE_ANGLE))
+    w = bridge_along(v)
+    return middle - w / 2, middle + w / 2
+
+
+def cell_step() -> float:
+    """How much further along the strings each unison's cell on the cap sits than its treble neighbour's: the cell's
+    width over the tangent of the bridge's angle to the strings there, never a number of its own. Middle C's value
+    (36.0 mm); the bridge's angle changes along its curve (the tenor's cells step much further than the treble's),
+    so the whole keyboard (#65) takes it note by note from the bridge's local angle."""
+    return BRIDGE_SHARE / math.tan(math.radians(BRIDGE_ANGLE))
+
+
+def notch_depth(out: float) -> float:
+    """How deep a cell's notch is, out along the strings from its land's edge (its round's edge, were it sharp)."""
+    run = NOTCH_DEPTH / math.tan(math.radians(NOTCH_FACET))
+    if out <= run:
+        return out * math.tan(math.radians(NOTCH_FACET))
+    return NOTCH_DEPTH + (out - run) * math.tan(math.radians(NOTCH_SLOPE))
+
+
+@dataclass(frozen=True)
+class Cell:
+    """Middle C's cell on the cap, across (z): its bass and treble sides, and its margins there: the wood beside
+    its front bass pin's hole and beside its rear treble pin's (the sides the side bearing pushes them), and the
+    room from its strings' wires to its sides."""
+
+    bass: float
+    treble: float
+    wood: float
+    room: float
+
+
+def cell_across(v: dict[str, float]) -> Cell:
+    """Middle C's cell: BRIDGE_SHARE wide, placed so its least margin is as large as it can be. The wood is measured
+    to the cell's side down its top NOTCH_DEPTH (the facet's depth), which takes the side bearing's push; a leaning
+    hole drifts across as it goes down, and its section at a height is an ellipse, reaching sqrt(1 + lean²) pin radii
+    across. (Below that the rib's far side goes on down to the neighbour's notch, 5.9 mm deep there at the defaults;
+    at the pins' widest lean a hole may come out through it.) The ribs between the cells (CAP_RIB) stand on the
+    cell's sides, so the wires clear them by room less half a rib. The strings run on the cap from where they reach
+    it in front of their front pins to behind their rear pins, side_bearing's offsets from their places (STRINGS)."""
+    pins, sb, r = bridge_pins(v), side_bearing(v), v["wireDiameter"] / 2
+    k_hi = len(STRINGS) - 1
+    front = next(p for p in pins if p.k == 0 and p.end == "front")
+    rear = next(p for p in pins if p.k == k_hi and p.end == "rear")
+    deep = NOTCH_DEPTH  # the wood the side bearing loads: down the cell's side as deep as the facet
+    lean = abs(front.axis[2] / front.axis[1])
+    reach = BRIDGE_PIN / 2 * math.hypot(1.0, lean)
+    bass_hole = front.cap[2] - deep * lean - reach  # the front bass hole's furthest to the bass, down the wall
+    treble_hole = rear.cap[2] + deep * lean + reach  # the rear treble hole's furthest to the treble
+    offsets = (sb.leave[1], sb.reach[1], sb.after, 0.0)
+    low = STRINGS[0] + min(offsets) - r
+    high = STRINGS[-1] + max(offsets) + r
+    hi = (max(treble_hole, high) + min(bass_hole, low) + BRIDGE_SHARE) / 2
+    lo = hi - BRIDGE_SHARE
+    return Cell(lo, hi, min(bass_hole - lo, hi - treble_hole), min(low - lo, hi - high))
+
+
 def frame_at(v: dict[str, float]) -> frame.FrameAt:
     """Where the string path puts what the plate's rail, its strut and its bolts fit to (frame.py)."""
     g = geometry(v)
-    xc, w = (g.F[0] + g.R[0]) / 2, v["bridgeWidth"]
     xH = g.H[0]
     return frame.FrameAt(
         plate_y=PLATE_Y,
         web_rear=WEB_REAR,
-        bridge=(xc - w / 2, xc + w / 2),
+        bridge=bridge_ends(v),
+        bridge_run=1 / math.tan(math.radians(BRIDGE_ANGLE)),
         pins_top=g.cap + BRIDGE_PIN_UP,
         bridge_x=bridge_x(v),
         rail=(xH - WEB_BEFORE, xH + WEB_AFTER),
@@ -1084,33 +1289,21 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     at = frame_at(v)
     fr = frame.frame(at)
 
-    xc = (xF + xR) / 2
-    w = v["bridgeWidth"]
-    # Its cap is notched down past the pins, front and rear, where the string falls away from it.
-    x_front, x_rear = xc - w / 2, xc + w / 2
+    x_front, x_rear = bridge_ends(v)
     # A body of vertically laminated maple, standing on the soundboard, under a solid maple cap that holds
-    # the pins.
+    # the pins, both crossing the strings at BRIDGE_ANGLE, so cut along middle C's string they run bridge_along.
+    # The cap's profile is its block; its cells' notches (in front of the front pins and behind the rear
+    # ones, where the string leaves it), its diagonal edges and the pins' holes are cut in cad/bridge.py from the
+    # BRIDGE_, NOTCH_ and PIN_HOLE_ numbers, cell_across and the pins' axes (bridge_pins). The pins (79) are built
+    # there wholly.
     y_cap = g.cap - CAP
     bridge = Poly(
         ((x_front, soundboard_top(x_front)), (x_rear, soundboard_top(x_rear)), (x_rear, y_cap), (x_front, y_cap)),
         "maple_lam",
     )
-    bridge_cap = Poly(
-        ((x_front, y_cap), (x_rear, y_cap), (x_rear, min(g.cap, g.rear_y(x_rear) - r)), (xR, g.cap), (xF, g.cap),
-         (x_front, min(g.cap, g.speaking_y(x_front) - r))),
-        "maple",
-    )  # fmt: skip
-    # The bridge pins lean away from the bridge's middle: the front one towards the agraffe, the rear
-    # one towards the hitch pin. Their axes cross the cap where the string's termination lies.
-    # Across, each string runs between its two pins, turning round each by the side bearing (side_bearing);
-    # the pins' sideways lean waits for a later step.
+    bridge_cap = Poly(((x_front, y_cap), (x_rear, y_cap), (x_rear, g.cap), (x_front, g.cap)), "maple")
+    # Across, each string runs between its two pins, turning round each by the side bearing (side_bearing).
     sb = side_bearing(v)
-    bridge_pins = tuple(
-        across(tilted_pin(x, g.cap, BRIDGE_PIN_UP, BRIDGE_PIN_LENGTH - BRIDGE_PIN_UP, BRIDGE_PIN, lean),
-               z + dz - BRIDGE_PIN / 2, z + dz + BRIDGE_PIN / 2)
-        for z in STRINGS
-        for x, lean, dz in ((xR, -BRIDGE_PIN_LEAN, sb.rear), (xF, BRIDGE_PIN_LEAN, sb.front))
-    )  # fmt: skip
     # The string between the pins, in plan: straight from where it leaves the front pin to where it
     # reaches the rear one, carried on to the pins' centre lines so it meets the string either side.
     (u0, w0), (u1, w1) = sb.leave, sb.reach
@@ -1243,7 +1436,10 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 (bridge_cap,),
                 OVERS,
                 f"Quarter-sawn hard maple, {CAP:g} mm thick so it holds the pins (a design; Overs gives at least 20 mm "
-                "for a concert grand's new caps), notched where the string leaves it.",
+                f"for a concert grand's new caps), graphited on top ({TROY_D}). "
+                f"Notched where the string leaves it ({PIO}, p. 41; {YUN}): the notches' sizes are designs "
+                f"(NOTCH_DEPTH and the rest); each pin's hole is bored "
+                "at its lean, the pin's own diameter, 1 mm past its end (a design).",
             ),
             "77": like(
                 "77",
@@ -1306,10 +1502,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "79": like(
                 "79",
-                bridge_pins,
-                f"{PIO}, pp. 477, 525 (No. 8); {POSTER} (spacing)",
-                "Staggered across for the side bearing (the sideBearing parameter, a design). Drawn square, "
-                "leaning only along the string; their sideways lean waits for a later step.",
+                (),  # its solids are built in cad/bridge.py, on the axes bridge_pins gives
+                f"{PIO}, pp. 41, 477, 525 (No. 8); {POSTER} (spacing)",
+                "Staggered across for the side bearing (the sideBearing parameter, a design), each seated at its "
+                f"lean in a hole in the cap: {BRIDGE_PIN_LEAN:g}° away from the bridge's middle in the section, and "
+                "over the string seen square to it (the bridgePinSideLean parameter, a design). Steel, brass-plated; "
+                "the tops filed flat.",
             ),
         }
         | frame.parts(at)
@@ -1390,6 +1588,35 @@ def hitch_rows(v: dict[str, float]) -> list[list[object]]:
     return rows
 
 
+def bridge_pin_rows(v: dict[str, float]) -> list[list[object]]:
+    """Each bridge pin's lean (seen in the section and square to the string; every pin leans alike, mirrored front
+    to rear), the side bearing's push on it and how hard its lean presses the string down on the cap (and lifts
+    the pin; a frictionless estimate: the sideways push times the tangent of the lean square to the string;
+    friction is the FEM study's), and how deep its hole reaches into the cap."""
+    turn = math.radians(v["sideBearing"])
+    side = 2 * TENSION * math.sin(turn / 2)
+    lean = math.radians(v["bridgePinSideLean"])
+    rows: list[list[object]] = []
+    for p in bridge_pins(v):
+        name = f"Bridge pin, {('bass', 'middle', 'treble')[p.k]} string's {p.end}"
+        rows += [
+            [f"{name}: its lean in the section, away from the bridge's middle", BRIDGE_PIN_LEAN, "°"],
+            [f"{name}: its lean square to the string, over it", v["bridgePinSideLean"], "°"],
+            [f"{name}: the string's push on it, sideways, at RT-425's tension", side, "N"],
+            [
+                f"{name}: the string pressed down on the cap by its lean, the pin lifted as much (frictionless)",
+                side * math.tan(lean),
+                "N",
+            ],
+        ]
+    rows += [
+        ["Bridge pins: their whole tilt from upright", math.degrees(math.acos(pin_axis(v, True)[1])), "°"],
+        ["Bridge pins: their holes' deepest point, below the cap's top", pin_depth(v), "mm"],
+        ["Bridge pins: their holes' deepest point, above the cap's underside", CAP - pin_depth(v), "mm"],
+    ]
+    return rows
+
+
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
@@ -1417,6 +1644,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Side bearing: the string's turn at each bridge pin", v["sideBearing"], "°"],
         ["Side bearing: the rear pin across from the front (towards the treble)", sb.rear - sb.front, "mm"],
         ["Side bearing: the string behind the bridge, across from its speaking length", sb.after, "mm"],
+        *bridge_pin_rows(v),
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
         *hitch_rows(v),
         ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],

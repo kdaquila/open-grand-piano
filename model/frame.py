@@ -79,7 +79,10 @@ class FrameAt:
 
     plate_y: float  # the plate's flat top along the string's front
     web_rear: float  # the front web's rear face
-    bridge: tuple[float, float]  # the bridge's front and rear faces
+    bridge: tuple[
+        float, float
+    ]  # the bridge's front and rear faces, where middle C's middle string crosses them (z = 0)
+    bridge_run: float  # how far the bridge's line runs towards the keyboard (-x) per mm across towards the treble
     pins_top: float  # the bridge pins' tops
     bridge_x: float  # the bridge's middle, where a rib passes under it
     rail: tuple[float, float]  # the hitch-pin rail's front and rear faces
@@ -148,10 +151,13 @@ def frame(at: FrameAt) -> Frame:
     tail = Poly(((tx, tu), (PLATE_TAIL, tu), (PLATE_TAIL, tu + TAIL_THICK), (tx, tu + TAIL_THICK)), "iron")
 
     # The strut: level over the bridge, sloping down to the web in front and onto the rail's top behind,
-    # then tapering down onto the tail flange.
+    # then tapering down onto the tail flange. The bridge runs diagonally under it, so the level stretch reaches
+    # from its front edge at the strut's treble side (furthest towards the keyboard) to its rear edge at the bass side.
     over = at.pins_top + STRUT_OVER_PINS
-    a = at.bridge[0] - STRUT_PAST_BRIDGE
-    b = min(max(at.bridge[1], min(at.bridge[1] + STRUT_PAST_BRIDGE, x0 - STRUT_BEFORE_RAIL)), x0)
+    z0, z1 = strut_band(at)
+    front, rear = at.bridge[0] - z1 * at.bridge_run, at.bridge[1] - z0 * at.bridge_run
+    a = front - STRUT_PAST_BRIDGE
+    b = min(max(rear, min(rear + STRUT_PAST_BRIDGE, x0 - STRUT_BEFORE_RAIL)), x0)
     d = STRUT_DEPTH
     front_top = at.plate_y + STRUT_FRONT_UP
     strut_under = ((at.web_rear, front_top - d), (a, over), (b, over), (x0, top), (x1, top), (tx, tu))

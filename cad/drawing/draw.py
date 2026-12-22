@@ -10,9 +10,9 @@ measure it; svg() and png() picture it.
 - The cut faces: build123d's section(), moved into the plane's frame.
 - Beyond: each solid the plane cuts, split at the plane, keeps its far half; with the solids wholly beyond, one
   hidden-line view (drawing_view) seen square to the plane gives the visible and hidden edges.
-- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py (from its coil
-  to the front bridge pin, and its rear segment from the rear bridge pin to its hitch pin), drawn where it runs
-  within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
+- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py (strings_3d from
+  its coil to the front bridge pin, then strings_behind: round its bridge pins in plan and on to its hitch pin),
+  drawn where it runs within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
 - The plate's bank (part 73, not yet a CAD solid: #323 casts it): in a vertical plane along the strings (one with
   x along the model's x and its normal along z, as "middle C"), the plate's top from the pin field to the agraffe,
   cad/bank.py's exact curves, drawn as a line (the bank runs across every string, so any such plane meets it).
@@ -127,8 +127,8 @@ def framed(bodies: list[Body], frame: list[str] | None) -> tuple[list[Body], lis
 def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
     """The strings' centre lines where they run along the plane, and where they cross it."""
     out = []
-    for k, (path, rear) in enumerate(zip(string_path.strings_3d(v), string_path.rear_3d(v), strict=True)):
-        local = [[plane.to_local_coords(Vector(*p)) for p in run] for run in (path, rear)]
+    for k, (path, behind) in enumerate(zip(string_path.strings_3d(v), string_path.strings_behind(v), strict=True)):
+        local = [[plane.to_local_coords(Vector(*p)) for p in (*path, *behind)]]
         edges: list[Edge] = []
         crossings: list[Vector] = []
         for a, b in (ab for pts in local for ab in pairwise(pts)):
@@ -156,12 +156,13 @@ def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
 
 def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Drawing:
     """The named cut through the CAD solids at the defaults (see the module's docstring). frame: the parts or
-    systems to draw round (by default, the cut's own box if it has one, else every solid the plane cuts); the
-    window is their box, with a margin,
-    and every solid that falls in it is drawn too."""
+    systems to draw round (by default, the cut's own frame or box if it has one, else every solid the plane
+    cuts); the window is their box, with a margin, and every solid that falls in it is drawn too."""
     v = string_path.defaults()
     c = cut(name, v)
     plane = c.plane
+    if frame is None and c.frame:
+        frame = list(c.frame)
     everything = bodies()
     boxes = {b.label: local_box(plane, b.solid) for b in everything}
     strings = string_lines(plane, v)

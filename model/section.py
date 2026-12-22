@@ -37,8 +37,9 @@ __all__ = [
 ]  # fmt: skip
 
 # The parts built wholly in cad/ from their modules' numbers (the agraffe: model/agraffe.py and the string
-# path's parameters; the hitch pins: the string path's), so they have no profiles here.
-IN_CAD = frozenset({"63", "77"})
+# path's parameters; the hitch pins: the string path's; the bridge pins: its bridge_pins), so they have no
+# profiles here.
+IN_CAD = frozenset({"63", "77", "79"})
 
 NOTE = "C4"  # the string the section is cut along: middle C, note 40 of 88 (as the FEM studies)
 

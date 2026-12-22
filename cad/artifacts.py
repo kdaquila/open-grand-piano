@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, felts, gltf, hitch_pin, sample
+from cad import agraffe, bridge, felts, gltf, hitch_pin, sample
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -179,7 +179,27 @@ def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
     return (channel(hex_rgb >> 16 & 255), channel(hex_rgb >> 8 & 255), channel(hex_rgb & 255), 1.0)
 
 
-PARTS = [understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part()]
+def bridge_parts() -> list[Part]:
+    """The bridge (80), its cap (80A) and middle C's six bridge pins (79): one fit, built from one Inputs
+    (cad/bridge.py), so each part's staleness key is the whole fit's."""
+
+    def key() -> dict[str, object]:
+        return bridge.inputs(string_path.defaults()).key()
+
+    def colour(name: str) -> tuple[float, float, float, float]:
+        return linear_rgba(MATERIALS[name][0])
+
+    return [
+        Part(bridge.PINS, bridge.PINS_NAME, "steel", colour("steel"), key,
+             lambda: bridge.build_pins(string_path.defaults()), solids=bridge.PIN_COUNT),
+        Part(bridge.BRIDGE, bridge.BRIDGE_NAME, "maple_lam", colour("maple_lam"), key,
+             lambda: bridge.build_bridge(string_path.defaults())),
+        Part(bridge.CAP, bridge.CAP_NAME, "maple", colour("maple"), key,
+             lambda: bridge.build_cap(string_path.defaults())),
+    ]  # fmt: skip
+
+
+PARTS = [understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts()]
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

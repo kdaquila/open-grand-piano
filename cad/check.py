@@ -4,19 +4,19 @@ the same shape as the others of its shape; and each part's solids measure their 
 at the ends of every parameter that changes them. Their exported
 files aren't committed, so they aren't checked here; cad/artifacts.py re-exports them when stale."""
 
+import math
 import sys
 import time
 from collections import defaultdict
 from collections.abc import Callable, Hashable
 
-from build123d import Edge, Face, GeomType, Solid, Vector, Wire
+from build123d import Edge, Face, GeomType, Location, Polyline, Solid, Vector, Wire
 from OCP.BRep import BRep_Tool
 
-from cad import agraffe, artifacts, felts, hitch_pin
+from cad import agraffe, artifacts, bridge, felts, hitch_pin
 from cad.solids import Body, faces_of, own, unplaced
-from model import placement, string_path
+from model import string_path
 from model.joins import CONTACT_DEPTH
-from model.shapes import Poly, Rect
 
 EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
@@ -24,6 +24,11 @@ TOUCH = 0.01  # mm: a wire this close to its bore bears on it (design)
 MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (design)
 WOVEN = 1e-5  # mm: the rear felt is lofted through three exact sections: on its wires within 1e-7 mm
 MIN_FELT_CLEAR = 0.5  # mm: the understring felt to the agraffe, the rear felt to the cap and hitch pins (design)
+MIN_BELOW = 0.5  # mm: a pin's hole's bottom above the cap's underside, at the least (design)
+MIN_PIN_CLEAR = 0.5  # mm: a bridge pin clear of middle C's other strings, at the least (design)
+MIN_WOOD = 0.5  # mm: wood beside a bridge pin's hole where its side bearing pushes it, at the least (design)
+MIN_NOTCH_CLEAR = 0.05  # mm: a string clear of every facet, slope and rib on the cap, at the least (design)
+UP = Vector(0, 1, 0)
 SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
 
 
@@ -307,7 +312,7 @@ def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
     the middle string's rear line exact, its edges square to it, its ends its band's; woven over and under middle
     C's strings, string by string, each touching it and none cut into (its centre line the wire's radius from the
     strip, within WOVEN), the strip the right side of each and its wrap its thickness; the neighbours' strings,
-    the bridge's cap and every hitch pin (as model/ draws them, until they're CAD) clear of it."""
+    the bridge's cap and every hitch pin (CAD solids) clear of it."""
     where = f"part 62B (Rear felt), its solid{at}"
     i = felts.rear_inputs(v)
     try:
@@ -363,28 +368,226 @@ def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
 
 
 def neighbours(v: dict[str, float]) -> list[tuple[str, Solid]]:
-    """The rear felt's neighbours: the hitch pins (77, CAD solids) and the bridge's cap (80A) as model/ draws it,
-    its outline in the section stood up across its band, a stand-in until it's CAD (#408), when the overlap check
-    (cad/overlaps.py) measures the pair."""
-    parts = string_path.parts(v)
+    """The rear felt's neighbours: the hitch pins (77) and the bridge's cap (80A), CAD solids."""
     out: list[tuple[str, Solid]] = [
         (f"77 Hitch pin [{k}]", s) for k, s in enumerate(hitch_pin.solids(hitch_pin.inputs(v)))
     ]
-    for number in ("80A",):
-        part = parts[number]
-        for k, shape in enumerate(part.shapes):
-            if isinstance(shape, Poly):
-                pts, band = shape.pts, part.across or placement.SLICE
-            elif isinstance(shape, Rect):
-                pts = ((shape.x, shape.y), (shape.x + shape.w, shape.y), (shape.x + shape.w, shape.y + shape.h),
-                       (shape.x, shape.y + shape.h))  # fmt: skip
-                band = shape.z or part.across or placement.SLICE
-            else:
-                continue
-            outline = Wire.make_polygon([Vector(x, y, band[0]) for x, y in pts])
-            solid = Solid.extrude(Face(outline), Vector(0, 0, band[1] - band[0]))
-            out.append((f"{number} {part.name}" + (f" [{k}]" if len(part.shapes) > 1 else ""), solid))
+    out.append((f"{bridge.CAP} {bridge.CAP_NAME}", bridge.cap(bridge.inputs(v))))
     return out
+
+
+def string_lines(v: dict[str, float]) -> list[list[Vector]]:
+    """Each of middle C's strings' centre lines from its agraffe hole to its hitch pin (model/string_path.py):
+    the speaking length to the front pin's line, round its bridge pins in plan (where it leaves the front pin
+    and reaches the rear one), then behind the bridge, bass first."""
+    pairs = zip(string_path.strings_3d(v), string_path.strings_behind(v), strict=True)
+    return [[Vector(*p) for p in (*front[2:], *behind)] for front, behind in pairs]
+
+
+def plane_height(p: Vector, o: Vector, n: Vector) -> float:
+    """The height of the plane through o with normal n, under (or over) p."""
+    return p.Y - (p - o).dot(n) / n.Y
+
+
+def bridge_problems(v: dict[str, float], at: str) -> list[str]:
+    """Parts 80, 80A and 79 at parameters v: valid, closed, and their features as designed (frame-soundboard.md):
+    each pin on its axis (both leans), its diameter, its top up and its end down; each hole on its pin's axis, its
+    pin's diameter, its bottom past the pin's end and far enough above the cap's underside; the cap's and the
+    bridge's widths and their line's angle to the strings; each cell's facets, slopes and rounds, where its land ends
+    and its place along the strings; the ribs between the cells (width, top, ends), with wood beside the holes the
+    side bearing loads; each pin clear of middle C's other strings; and the strings on the lands, clear of every
+    notch and rib."""
+    where = f"parts 79, 80 and 80A (the bridge){at}"
+    i = bridge.inputs(v)
+    try:
+        body, cap, pins = bridge.bridge(i), bridge.cap(i), bridge.pin_bodies(i)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = closed_problems(body, f"{where}, the bridge") + closed_problems(cap, f"{where}, the cap")
+    for k, b in enumerate(pins):
+        found += closed_problems(b.solid, f"{where}, pin [{k}]")
+    if found:
+        return found
+
+    def exact(what: str, got: float, want: float, tol: float = EXACT) -> None:
+        if abs(got - want) > tol:
+            found.append(f"{where}: {what} measures {got:.9g}, not {want:.9g}")
+
+    named = list(zip([bridge.cap_feature(i, f) for f in faces_of(cap)], faces_of(cap), strict=True))
+
+    def faces(name: str) -> list[Face]:
+        out = [f for n, f in named if n == name]
+        if not out:
+            found.append(f"{where}: the cap has no face {name!r}")
+        return out
+
+    def axis_of(f: Face) -> tuple[Vector, Vector]:
+        a = f.axis_of_rotation
+        assert a is not None
+        return Vector(a.position), Vector(a.direction)
+
+    def leans(d: Vector) -> tuple[float, float]:
+        """An axis's two leans, seen in the section and square to the string (radians, up its length)."""
+        d = d if d.Y > 0 else -d
+        return math.atan2(d.X, d.Y), math.atan2(d.Z, d.Y)
+
+    def off_axis(p: Vector, a: Vector, d: Vector) -> float:
+        return ((p - a) - d * (p - a).dot(d)).length
+
+    held = i.length - i.up
+    below = Solid.make_box(400.0, 50.0, 400.0).moved(Location(Vector(i.middle - 200.0, i.top - 50.0, -200.0)))
+    lines = string_lines(v)
+    r = string_path.geometry(v).r
+    for b, p in zip(pins, bridge.pin_order(i), strict=True):
+        name = f"pin {p.k} {p.end}"
+        d, c = bridge.vec(p.axis), bridge.vec(p.cap)
+        sides = [f for f, n in zip(faces_of(b.solid), b.faces, strict=True) if n.startswith("side")]
+        for f in sides:
+            a, ad = axis_of(f)
+            for got, want, what in zip(leans(ad), leans(d), ("in the section", "square to the string"), strict=True):
+                exact(f"{name}'s lean {what} (radians)", got, want)
+            exact(f"{name}'s axis off its contact point", off_axis(bridge.vec(p.at), a, ad), 0.0)
+            exact(f"{name}'s diameter", 2 * (f.radius or 0.0), i.pin)
+        ends = {n: f for f, n in zip(faces_of(b.solid), b.faces, strict=True) if n in ("top", "end")}
+        exact(f"{name}'s top, up its axis from the cap's top", (ends["top"].center() - c).dot(d), i.up)
+        exact(f"{name}'s end, down its axis", (ends["end"].center() - c).dot(d), -held)
+        for f in faces(f"pin hole {p.k} {p.end} bore"):
+            a, ad = axis_of(f)
+            exact(f"{name}'s hole's axis against the pin's (radians)", math.acos(min(1.0, abs(ad.dot(d)))), 0.0)
+            exact(f"{name}'s hole's axis off the pin's", off_axis(c, a, ad), 0.0)
+            exact(f"{name}'s hole's diameter", 2 * (f.radius or 0.0), i.pin)
+        for f in faces(f"pin hole {p.k} {p.end} bottom"):
+            exact(f"{name}'s hole's bottom, down its axis", (f.center() - c).dot(d), -(held + i.past))
+            for u in faces("underside"):
+                if f.distance_to(u) < MIN_BELOW:
+                    found.append(f"{where}: {name}'s hole's bottom is {f.distance_to(u):.3f} mm above the cap's "
+                                 f"underside, under {MIN_BELOW:g}")  # fmt: skip
+        inside = bridge.hole_tool(i, p).intersect(below).solids()[0]
+        for side in ("front", "rear", "bass end", "treble end"):
+            for f in faces(side):
+                if inside.distance_to(f) < MIN_WOOD:
+                    found.append(f"{where}: {name}'s hole stands {inside.distance_to(f):.3f} mm inside the cap's "
+                                 f"{side}, under {MIN_WOOD:g}")  # fmt: skip
+        for k, line in enumerate(lines):
+            if k != p.k:
+                gap = b.solid.distance_to(Polyline(*line)) - r
+                if gap < MIN_PIN_CLEAR:
+                    found.append(f"{where}: {name} stands {gap:.3f} mm from string {k}, under {MIN_PIN_CLEAR:g}")
+    # Each cell's roof along its strings, at both ends: the facet from the land's edge (middle C's at its row's pin
+    # centres, each neighbour's its step along), its depth and angle, the slope's, and the round.
+    t = i.round * math.tan(i.facet / 2)
+    for place, cell in bridge.CELLS.items():
+        for end in bridge.ROWS:
+            what, x_c = f"{cell}'s {end} notch", bridge.corner(i, end, place)
+            if place == 0:
+                exact(f"{what}'s edge off its row's pin centres", x_c, i.land(end))
+            exact(f"{what}'s place along the strings, against middle C's", x_c - bridge.corner(i, end, 0),
+                  -place * i.share / math.tan(i.angle))  # fmt: skip
+            for f in faces(f"{cell} {end} facet"):
+                nf, o = f.normal_at(f.center()), f.center()
+                exact(f"{what}'s facet to the land (radians)", math.acos(abs(nf.Y)), i.facet)
+                exact(f"{what}'s facet at the land's edge", plane_height(Vector(x_c, 0, 0), o, nf), i.top)
+                foot = x_c + (-1 if end == "front" else 1) * i.depth / math.tan(i.facet)
+                for sl in faces(f"{cell} {end} slope"):
+                    ns, os_ = sl.normal_at(sl.center()), sl.center()
+                    exact(f"{what}'s slope to the land (radians)", math.acos(abs(ns.Y)), i.slope)
+                    exact(f"{what}'s depth, where the facet meets the slope",
+                          i.top - plane_height(Vector(foot, 0, 0), os_, ns), i.depth)  # fmt: skip
+                    exact(f"{what}'s facet's foot", plane_height(Vector(foot, 0, 0), o, nf),
+                          plane_height(Vector(foot, 0, 0), os_, ns))  # fmt: skip
+            for f in faces(f"{cell} {end} edge round"):
+                exact(f"{what}'s edge round", f.radius or 0.0, i.round, ROUND)
+                a, _ = axis_of(f)
+                exact(f"{what}'s edge round's axis, back from the edge", abs(a.X - x_c), t)
+    # The ribs between the cells: upright sides along the strings, CAP_RIB apart about the cells' meeting line; the
+    # top at the land's height where the pockets either side are cut; each end in the cells' facet and slope from a
+    # sharp edge i.rib_end in from the bridge's edge. Wood beside the holes the side bearing pushes the pins against
+    # (the front row's bass pin, the rear row's treble pin), down the rib's top NOTCH_DEPTH: to the rib's far side,
+    # where the neighbour's pocket begins, at least MIN_WOOD; to its near side, where the pin's own pocket begins,
+    # more than nothing (the hole never opens into the rib).
+    slab = Solid.make_box(400.0, i.depth + 10.0, 400.0).moved(
+        Location(Vector(i.middle - 200.0, i.top - i.depth, -200.0))
+    )
+    held_by = {"rib, bass": ((0, "front"), "bass"), "rib, treble": ((len(lines) - 1, "rear"), "treble")}
+    beside = {"rib, bass": (("rear", 0), ("front", -1)), "rib, treble": (("front", 0), ("rear", 1))}
+    for rib, z in bridge.ribs(i).items():
+        rib_sides = {s: faces(f"{rib}, {s} side") for s in ("bass", "treble")}
+        for s, fs in rib_sides.items():
+            for f in fs:
+                nw = f.normal_at(f.center())
+                exact(f"the {rib}'s {s} side along the strings (radians)", math.acos(min(1.0, abs(nw.Z))), 0.0)
+                exact(
+                    f"the {rib}'s {s} side's place across", f.center().Z, z + (i.rib if s == "treble" else -i.rib) / 2
+                )
+        if rib_sides["bass"] and rib_sides["treble"]:
+            exact(f"the {rib}'s width", rib_sides["treble"][0].center().Z - rib_sides["bass"][0].center().Z, i.rib)
+        (e0, n0), (e1, n1) = beside[rib]  # where the pockets either side of it lie side by side
+        x_mid = (bridge.corner(i, e0, n0) + bridge.corner(i, e1, n1)) / 2
+        probe = Solid.make_box(1.0, 10.0, i.rib / 2).moved(Location(Vector(x_mid - 0.5, i.top - 9.0, z - i.rib / 4)))
+        exact(
+            f"the {rib}'s top between the pockets, against the lands",
+            max(c.bounding_box().max.Y for c in cap.intersect(probe).solids()),
+            i.top,
+        )
+        for end in bridge.ROWS:
+            x_c = bridge.rib_corner(i, end, z)
+            for f in faces(f"{rib}, {end} facet"):
+                nf, o = f.normal_at(f.center()), f.center()
+                exact(f"the {rib}'s {end} facet to the land (radians)", math.acos(abs(nf.Y)), i.facet)
+                exact(f"the {rib}'s {end} facet at its land's edge", plane_height(Vector(x_c, 0, 0), o, nf), i.top)
+            for f in faces(f"{rib}, {end} slope"):
+                ns = f.normal_at(f.center())
+                exact(f"the {rib}'s {end} slope to the land (radians)", math.acos(abs(ns.Y)), i.slope)
+        (k_pin, e_pin), far = held_by[rib]
+        pin = next(p for p in i.pins if (p.k, p.end) == (k_pin, e_pin))
+        hole = bridge.hole_tool(i, pin).intersect(slab).solids()[0]
+        near_side = "treble" if far == "bass" else "bass"
+        if rib_sides[far]:
+            gap = min(hole.distance_to(f) for f in rib_sides[far])
+            if gap < MIN_WOOD:
+                found.append(f"{where}: pin {pin.k} {pin.end}'s hole stands {gap:.3f} mm from the {rib}'s {far} "
+                             f"side, under {MIN_WOOD:g}")  # fmt: skip
+        if rib_sides[near_side] and min(hole.distance_to(f) for f in rib_sides[near_side]) < EXACT:
+            found.append(f"{where}: pin {pin.k} {pin.end}'s hole opens into the {rib}")
+    # The strings: on the lands and nowhere else. Each may touch the cap (its centre line the wire's radius from
+    # it) but never cut in, and stands clear of every facet, slope and rib; it leaves the land where the
+    # edge round begins, so the round's own edge is the nearest it comes.
+    notch_faces = [(nm, f) for nm, f in named if any(w in nm for w in (" facet", " slope", "rib, "))]
+    rounds = [f for nm, f in named if nm.endswith("edge round")]
+    for k, line in enumerate(lines):
+        pl = Polyline(*line)
+        gap = cap.distance_to(pl) - r
+        if gap < -EXACT:
+            found.append(f"{where}: string {k} cuts {-gap:.4f} mm into the cap")
+        near, nm = min((f.distance_to(pl) - r, nm) for nm, f in notch_faces)
+        if near < MIN_NOTCH_CLEAR:
+            found.append(f"{where}: string {k} stands {near:.4f} mm from the {nm}, under {MIN_NOTCH_CLEAR:g}")
+        if rounds and min(f.distance_to(pl) for f in rounds) - r < -EXACT:
+            found.append(f"{where}: string {k} cuts into a land's edge round")
+
+    # The cap's and the bridge's sizes: its width square to its line, its line BRIDGE_ANGLE to the strings.
+    top, under = faces("top"), faces("underside")
+    if top and under:
+        exact("the cap's thickness", top[0].center().Y - under[0].center().Y, string_path.CAP)
+    en = bridge.edge_normal(i)
+    front, rear = faces("front"), faces("rear")
+    if front and rear:
+        exact("the cap's width, square to its line", (rear[0].center() - front[0].center()).dot(en), v["bridgeWidth"])
+        nf = front[0].normal_at(front[0].center())
+        exact("the cap's line to the strings (radians)", math.acos(min(1.0, abs(nf.Z))), i.angle)
+    bf = {bridge.bridge_feature(i, f): f for f in faces_of(body)}
+    exact("the bridge's width, square to its line", (bf["rear"].center() - bf["front"].center()).dot(en),
+          v["bridgeWidth"])  # fmt: skip
+    nb = bf["front"].normal_at(bf["front"].center())
+    exact("the bridge's line to the strings (radians)", math.acos(min(1.0, abs(nb.Z))), i.angle)
+    exact("the bridge's top, against the cap's underside", bf["top"].center().Y, i.underside)
+    g = string_path.geometry(v)
+    xc = (g.F[0] + g.R[0]) / 2
+    base = bf["base"]
+    n = base.normal_at(base.center())
+    under_middle = base.center().Y - (xc - base.center().X) * n.X / n.Y
+    exact("the bridge with its cap, high over the soundboard at its middle", i.top - under_middle, v["bridgeHeight"])
+    return found
 
 
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
@@ -407,7 +610,7 @@ def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, 
 
 def rear_key(v: dict[str, float]) -> Hashable:
     """The rear felt's inputs and its neighbours': what changes its measures."""
-    return felts.rear_inputs(v), string_path.parts(v)["80A"].shapes, hitch_pin.inputs(v)
+    return felts.rear_inputs(v), bridge.inputs(v), hitch_pin.inputs(v)
 
 
 # Each part's measures, and what decides which parameters' ends it's measured at.
@@ -416,6 +619,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("62B", rear_key, rear_felt_problems),
     ("63", agraffe.inputs, agraffe_problems),
     ("77", hitch_pin.inputs, hitch_pin_problems),
+    ("79, 80 and 80A", bridge.inputs, bridge_problems),
 ]
 
 
