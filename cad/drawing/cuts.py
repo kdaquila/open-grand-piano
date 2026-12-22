@@ -172,7 +172,7 @@ def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
     k = string_path.geometry(v).hammer(*string_path.knuckle_at(v["shankThickness"]))
     r = string_path.KNUCKLE
     return replace(middle_c(v), name="middle C at the knuckle",
-                   around=(k[0] - 1.6 * r, k[1] - 1.1 * r, k[0] + 1.6 * r, k[1] + 2.3 * r))  # fmt: skip
+                   around=(k[0] - 1.6 * r, k[1] - 1.1 * r, k[0] + 1.6 * r, k[1] + 3.0 * r))  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:

@@ -1627,8 +1627,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     )
 
 
-# Across the keyboard: the hammer as wide as its head, on its slightly wider shank, the agraffe as its head, middle
-# C's felts and damper one note's share. The rest of the string path takes its system's slice (placement.py).
+# Across the keyboard: the hammer as wide as its head, its shank's yoke and knuckle slightly wider, the agraffe as its
+# head, middle C's felts and damper one note's share. The rest of the string path takes its system's slice
+# (placement.py).
 ACROSS = {
     "44": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "46": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
     "44A": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "46A": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
