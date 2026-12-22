@@ -32,7 +32,7 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Action spread** (*also* spread): the distance between the hammer flange's centre pin and the wippen's, in a straight line (about 112 mm; Igrec, p. 282). The **stack** is the action's rails and parts between the key and the hammer.
 - **Touch point:** where the key's dip and leverage are measured, 13 mm in from the key's front. The **key ratio** is the balance point to the capstan over the touch point to the balance point (about 0.5).
 - **Magic line:** the line through the key's balance point and the wippen's centre pin; at half the key's travel the capstan's contact with the wippen's heel should lie on it, or the heel felt rubs (Igrec, pp. 314, 378).
-- **Bridge:** the hardwood rail on the soundboard where the speaking length ends; the string is bent sideways round its **bridge pins**.
+- **Bridge:** the hardwood rail on the soundboard where the speaking length ends; the string is bent sideways round its **bridge pins**. Here one board of solid maple, its top notched where the strings leave it; many makers glue a separate **bridge cap** on top (no part of its own here, and 80A no longer used, since #408).
 - **Rear segment** (*also* backscale, rear duplex): the string behind the bridge, up to the hitch pin. **Muted** by felt woven through it, or **tuned** by a bearing (a duplex bar or aliquot) that sets a ringing length.
 - **Hitch pin:** the pin in the plate that the string's far end is looped round or tied to.
 - **Downbearing:** how hard the strings press down on the bridge, set by the small angle they bend through over it; the **composite** downbearing adds the front and rear bends.
@@ -215,7 +215,6 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 77 | Hitch pin |  |
 | 79 | Bridge pin |  |
 | 80 | Bridge |  |
-| 80A | Bridge cap |  |
 | 81 | Soundboard |  |
 | 82 | Soundboard rib |  |
 

@@ -11,6 +11,7 @@ the model's; "across the agraffe" at x's place, so the drawing's (x, y) are the 
 pins" at y's, so the drawing's (x, y) are the model's (z, x); "across the rear felt" on the middle string, so the
 drawing's x is the model's z and its y the height above that string."""
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -28,6 +29,7 @@ class Cut:
     # What the cut is about, as a box in the plane's frame (x0, y0, x1, y1): the default window, before its
     # margin, when no --frame is given. None: every solid the plane cuts.
     around: tuple[float, float, float, float] | None = None
+    frame: tuple[str, ...] = ()  # the parts it frames unless --frame says otherwise (none: every solid it cuts)
 
 
 def middle_c(v: dict[str, float]) -> Cut:
@@ -91,6 +93,57 @@ def across_the_rear_felt(v: dict[str, float]) -> Cut:
                "the keyboard", "tail")  # fmt: skip
 
 
+def plan_at_the_bridge(v: dict[str, float]) -> Cut:
+    """The level plane through the strings' centres where they lie on the bridge's top, seen from above: the
+    bridge pins' sections, the cells' lands, notches, step walls and the ribs between the pockets beyond, and the side
+    bearing. The drawing's x is the model's x (the keyboard on the left), its y the model's -z (the bass at the top).
+    It frames the pins and the bridge: the plane also cuts the agraffe, far towards the keyboard."""
+    y = string_path.geometry(v).F[1]
+    return Cut("plan at the bridge", Plane(origin=(0, y, 0), x_dir=(1, 0, 0), z_dir=(0, 1, 0)), "above", "below",
+               frame=("79", "80"))  # fmt: skip
+
+
+def across_the_front_bridge_pins(v: dict[str, float]) -> Cut:
+    """The upright plane square to the strings through the front bridge pins' contact points (each pin's axis
+    there, at the wire's centre height), seen from the keyboard: the pins' sideways lean, the bass on the left."""
+    x = string_path.geometry(v).F[0]
+    return Cut("across the front bridge pins", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)),
+               "the keyboard", "tail")  # fmt: skip
+
+
+def across_the_front_notch(v: dict[str, float]) -> Cut:
+    """The upright plane square to the strings through middle C's front notch, where it lies beside the treble
+    neighbour's rear notch (halfway between middle C's front row and that neighbour's rear row, string_path.cell_step
+    along), seen from the keyboard: the two pockets either side of the rib between them (its sides the two rows' step
+    walls), and the bass neighbour's deeper front notch beyond the front row's bass step wall. The bass on the left."""
+    rows = {e: sum(p.cap[0] for p in string_path.bridge_pins(v) if p.end == e) / 3 for e in ("front", "rear")}
+    x = (rows["front"] + rows["rear"] - string_path.cell_step()) / 2
+    return Cut("across the front notch", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)),
+               "the keyboard", "tail", frame=("79", "80"))  # fmt: skip
+
+
+def middle_c_through_its_bridge_pins(v: dict[str, float]) -> Cut:
+    """The upright plane along the strings through both of middle C's middle string's bridge pins (halfway across
+    between where their axes cross the bridge's top), seen from the treble: the top's roof along the string, its land
+    between the pins, the facets and slopes out to the bridge's edges. The drawing's (x, y) are the model's."""
+    pins = [p for p in string_path.bridge_pins(v) if p.k == 1]
+    z = sum(p.cap[2] for p in pins) / len(pins)
+    return Cut("middle C through its bridge pins", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)),
+               "the treble", "bass", frame=("79", "80"))  # fmt: skip
+
+
+def along_the_bridge(v: dict[str, float]) -> Cut:
+    """The upright plane along the bridge's line, through the middle of middle C's land (string_path.cell_across),
+    seen from the keyboard's side: the cells' lands at full height and their notches stepping between them, the sawtooth
+    the bridge's angle to the strings makes. Its origin is that cell's middle on the floor, so the drawing's x runs
+    along the bridge towards the treble from there and its y is the model's."""
+    z = string_path.cell_across(v).middle
+    a = math.radians(string_path.BRIDGE_ANGLE)
+    x = sum(string_path.bridge_ends(v)) / 2 - z / math.tan(a)
+    plane = Plane(origin=(x, 0, z), x_dir=(-math.cos(a), 0, math.sin(a)), z_dir=(-math.sin(a), 0, -math.cos(a)))
+    return Cut("along the bridge", plane, "the keyboard's side", "tail", frame=("79", "80"))
+
+
 CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C": middle_c,
     "across the agraffe": across_the_agraffe,
@@ -98,6 +151,11 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C at the counter-bearing": middle_c_at_the_counter_bearing,
     "plan at the hitch pins": plan_at_the_hitch_pins,
     "across the rear felt": across_the_rear_felt,
+    "plan at the bridge": plan_at_the_bridge,
+    "across the front bridge pins": across_the_front_bridge_pins,
+    "middle C through its bridge pins": middle_c_through_its_bridge_pins,
+    "along the bridge": along_the_bridge,
+    "across the front notch": across_the_front_notch,
 }
 
 

@@ -9,7 +9,6 @@ MATERIALS: dict[str, tuple[int, str]] = {
     "lacquer2": (0x6F6862, "the case's finish, a second shade to set parts apart"),
     "maple": (0xE2BF8C, "hard maple"),
     "maple_x": (0xC99E6A, "hard maple, the pinblock's alternate plies (laid across the others)"),
-    "maple_lam": (0xD6B07E, "vertically laminated hard maple (the bridge's body)"),
     "maple_soft": (0xD9B07A, "soft maple"),
     "birch": (0xD1A773, "birch"),
     "spruce": (0xF2E1B0, "spruce"),
