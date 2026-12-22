@@ -131,7 +131,6 @@ def test_frame_names_parts_and_systems() -> None:
         "62B Rear felt",
         "63 Agraffe",
         "80 Bridge",
-        "80A Bridge cap",
         "79 Bridge pin [0]",
     } <= {b.label for b in by_system}
     _, notes = draw.framed(bodies, ["64"])

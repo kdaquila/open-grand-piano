@@ -1,39 +1,38 @@
-"""Part 80, the bridge's body: its dressing in Blender (the CAD pipeline, .claude/rules/cad.md). Vertically
-laminated hard maple (Steinway & Sons UK, bridges): its laminations' glue lines run along the bridge, upright,
-stacked through its width, so a wave texture along the model's x (Blender's y) draws them on its top, base and
-ends; the bass and treble ends show end grain, a little darker. UV seams on every feature's edge, then unwrapped."""
+"""Part 80, the bridge: its dressing in Blender (the CAD pipeline, .claude/rules/cad.md). One board of solid hard
+maple, plain (the owner's call, 2026-12-22, .claude/rules/frame-soundboard.md), its top graphited where the strings
+bear (Steinway's Model D: "graphite coated, drilled, and notched by hand", as Troy University's Davis Theatre
+reproduces it): the "top" faces (the cells' lands and the ribs) a dark graphite, the notches bare maple, the pin
+holes dark, the bass and treble ends' end grain a little darker. The graphite is a dressing of the top face, not a
+solid. UV seams on every feature's edge and each round face's own seam, then unwrapped."""
 
 import bpy
 
 import cad_dress
 
 NUMBER = "80"
-MAPLE = (0.67, 0.43, 0.20)  # linear RGB: maple_lam's colour, for looks only
-END_GRAIN = (0.52, 0.31, 0.13)
-LAMINATIONS = 4.0  # mm: each lamination's thickness, for looks only (a design)
+MAPLE = (0.76, 0.52, 0.26)  # linear RGB: maple's colour, for looks only
+END_GRAIN = (0.60, 0.39, 0.18)
+GRAPHITE = (0.05, 0.05, 0.055)
 
 
-def laminated(name: str, color: tuple[float, float, float]) -> bpy.types.Material:
-    """Maple, its laminations' glue lines a darker stripe every LAMINATIONS mm through the bridge's width."""
+def wood(name: str, color: tuple[float, float, float], rough: float, metallic: float = 0.0) -> bpy.types.Material:
     mat = bpy.data.materials.new(name)
     tree = mat.node_tree
     assert tree is not None
     bsdf = tree.nodes["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 0.55  # type: ignore[attr-defined]
-    coords = tree.nodes.new("ShaderNodeTexCoord")
-    wave = tree.nodes.new("ShaderNodeTexWave")
-    wave.wave_type = "BANDS"  # type: ignore[attr-defined]
-    wave.bands_direction = "Y"  # type: ignore[attr-defined]
-    wave.inputs["Scale"].default_value = 1000.0 / LAMINATIONS / 2  # type: ignore[attr-defined]
-    ramp = tree.nodes.new("ShaderNodeValToRGB")
-    elements = ramp.color_ramp.elements  # type: ignore[attr-defined]
-    elements[0].position, elements[1].position = 0.05, 0.12
-    elements[0].color = (color[0] * 0.6, color[1] * 0.6, color[2] * 0.6, 1.0)
-    elements[1].color = (*color, 1.0)
-    tree.links.new(coords.outputs["Object"], wave.inputs["Vector"])
-    tree.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
-    tree.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)  # type: ignore[attr-defined]
+    bsdf.inputs["Roughness"].default_value = rough  # type: ignore[attr-defined]
+    bsdf.inputs["Metallic"].default_value = metallic  # type: ignore[attr-defined]
     return mat
+
+
+def material_of(name: str) -> int:
+    """0 bare maple, 1 the graphited top, 2 a pin hole's inside, 3 the end grain."""
+    if name == "top":
+        return 1
+    if name.startswith("pin hole"):
+        return 2
+    return 3 if name in ("bass end", "treble end") else 0
 
 
 def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
@@ -46,8 +45,9 @@ def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
     seams = cad_dress.mark_seams(obj)
     cad_dress.unwrap(obj)
     mesh.materials.clear()
-    mesh.materials.append(laminated("laminated maple", MAPLE))
-    mesh.materials.append(laminated("laminated maple, end grain", END_GRAIN))
+    for mat in (wood("maple", MAPLE, 0.5), wood("graphite", GRAPHITE, 0.35, 0.3), wood("maple, bored", MAPLE, 0.8),
+                wood("maple, end grain", END_GRAIN, 0.6)):  # fmt: skip
+        mesh.materials.append(mat)
     for poly, name in zip(mesh.polygons, cad_dress.face_features(obj), strict=True):
-        poly.material_index = 1 if name in ("bass end", "treble end") else 0
+        poly.material_index = material_of(name)
     return {"features": len(set(names)), "faces": len(names), "seams": seams, "polygons": len(mesh.polygons)}

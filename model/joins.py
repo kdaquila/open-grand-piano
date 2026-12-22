@@ -139,8 +139,7 @@ JOINS: list[Join] = [
     Join("74", "73A", "inserted", "the nose bolt through its hole in the strut"),
     Join("74", "81", "inserted", "the nose bolt through its hole in the soundboard"),
     Join("74", "101", "inserted", "the nose bolt screwed into the beam"),
-    Join("79", "80A", "inserted", "the bridge pin seated in its hole, bored in the cap at its lean"),
-    Join("80A", "80", "contact", "the bridge cap glued on the bridge, face to face"),
+    Join("79", "80", "inserted", "the bridge pin seated in its hole, bored in the bridge's top at its lean"),
     Join("80", "81", "contact", "the bridge glued on the soundboard's top (measured once the soundboard is CAD, #324)"),
     Join(
         "62",

@@ -180,7 +180,7 @@ def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
 
 
 def bridge_parts() -> list[Part]:
-    """The bridge (80), its cap (80A) and middle C's six bridge pins (79): one fit, built from one Inputs
+    """The bridge (80) and middle C's six bridge pins (79): one fit, built from one Inputs
     (cad/bridge.py), so each part's staleness key is the whole fit's."""
 
     def key() -> dict[str, object]:
@@ -192,10 +192,8 @@ def bridge_parts() -> list[Part]:
     return [
         Part(bridge.PINS, bridge.PINS_NAME, "steel", colour("steel"), key,
              lambda: bridge.build_pins(string_path.defaults()), solids=bridge.PIN_COUNT),
-        Part(bridge.BRIDGE, bridge.BRIDGE_NAME, "maple_lam", colour("maple_lam"), key,
+        Part(bridge.BRIDGE, bridge.BRIDGE_NAME, "maple", colour("maple"), key,
              lambda: bridge.build_bridge(string_path.defaults())),
-        Part(bridge.CAP, bridge.CAP_NAME, "maple", colour("maple"), key,
-             lambda: bridge.build_cap(string_path.defaults())),
     ]  # fmt: skip
 
 

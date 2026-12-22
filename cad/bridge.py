@@ -1,22 +1,22 @@
-"""The bridge (part 80), its cap (80A) and middle C's six bridge pins (79) as CAD solids, built as one fit from
-model/string_path.py's numbers (.claude/rules/frame-soundboard.md): the bridge's and the cap's profiles swept
-across the strings' slice, the cap notched where each string leaves it and bored for each pin at its lean, and
-the pins seated in their holes. Axes and units are the model's (mm, x along the section towards the tail, y up,
-z across towards the treble), each part in its place in the piano.
+"""The bridge (part 80) and middle C's six bridge pins (79) as CAD solids, built as one fit from
+model/string_path.py's numbers (.claude/rules/frame-soundboard.md): the bridge's profile swept across the strings'
+slice, its top notched where each string leaves it and bored for each pin at its lean, and the pins seated in their
+holes. Axes and units are the model's (mm, x along the section towards the tail, y up, z across towards the treble),
+each part in its place in the piano.
 
-- The bridge: its profile (string_path.parts' "80", along middle C's middle string), from the soundboard's top up
-  to the cap's underside, carried on along the strings and met with its outline in plan, a parallelogram whose
-  front and rear edges run along the bridge's line, BRIDGE_ANGLE to the strings; every edge sharp.
-- The cap: its block (the "80A" profile) the same way; then notched cell by cell, one cell per unison (middle C's
-  and both neighbours' across the slice, the neighbours without pins or strings): each cell a band along its
-  strings, its land between its pin rows left at full height, and at each end a facet and a gentle slope cut out
-  to the bridge's edge (notch_tool), the cells, stepping along the strings as the bridge runs, meeting at step
-  walls. Where one cell's front notch lies beside its treble neighbour's rear notch, a rib of uncut wood (CAP_RIB
-  wide, centred on their meeting line) stands between the two pockets at the land's height, from the one cell's land
-  to the other's, its ends square (ribs). Then each pin's hole, the pin's diameter, bored on its axis to
-  PIN_HOLE_PAST past its end, flat bottomed. The graphite on the lands is the dressing's, not a solid.
+- The bridge, one board: its profile (string_path.parts' "80", along middle C's middle string), from the
+  soundboard's top up to where the strings bear, carried on along the strings and met with its outline in plan, a
+  parallelogram whose front and rear edges run along the bridge's line, BRIDGE_ANGLE to the strings. Then its top is
+  notched cell by cell, one cell per unison (middle C's and both neighbours' across the slice, the neighbours
+  without pins or strings): each cell a band along its strings, its land between its pin rows left at full height,
+  and at each end a facet and a gentle slope cut out to the bridge's edge (notch_tool), the cells, stepping along
+  the strings as the bridge runs, meeting at step walls. Where one cell's front notch lies beside its treble
+  neighbour's rear notch, a rib of uncut wood (BRIDGE_RIB wide, centred on their meeting line) stands between the two
+  pockets at the land's height, from the one cell's land to the other's, its ends square (ribs). Then each pin's
+  hole, the pin's diameter, bored on its axis to PIN_HOLE_PAST past its end, flat bottomed. The graphite on the
+  lands is the dressing's, not a solid. Its edges are sharp but for the lands' rounds.
 - The pins: one shape (a cylinder on the front pins' axis, its top and end square to it, every edge sharp, its
-  side split where it enters the cap's top) placed six times as copies: the front pins moved, the rear ones
+  side split where it enters the bridge's top) placed six times as copies: the front pins moved, the rear ones
   turned half round about the upright first (their lean is the front's, turned).
 
 Every face is named for its feature (the *_feature functions), so the dressing and the checks find them."""
@@ -36,20 +36,18 @@ from model.shapes import Poly
 from model.string_path import BridgePin
 
 BRIDGE, BRIDGE_NAME = "80", "Bridge"
-CAP, CAP_NAME = "80A", "Bridge cap"
 PINS, PINS_NAME = "79", "Bridge pin"
 PIN_COUNT = 6
 UP = Vector(0, 1, 0)
-HIGH = 5.0  # mm: how far above the cap's top the cutters reach
+HIGH = 5.0  # mm: how far above the bridge's top the cutters reach
 
 
 @dataclass(frozen=True)
 class Inputs:
-    """Everything the three parts are built from (mm and radians): the profiles, the slice, the pins, the bridge's
+    """Everything the two parts are built from (mm and radians): the profile, the slice, the pins, the bridge's
     line and the cells' numbers. Its hash is the artifacts' staleness key (cad/artifacts.py)."""
 
     bridge: tuple[tuple[float, float], ...]  # the bridge's profile along middle C's middle string (x, y)
-    cap: tuple[tuple[float, float], ...]  # the cap's block there (x, y)
     slice: tuple[float, float]  # across the keyboard, z
     pins: tuple[BridgePin, ...]  # bass first, each string's front then its rear
     wire: float  # the wire's radius
@@ -64,7 +62,7 @@ class Inputs:
     facet: float = math.radians(string_path.NOTCH_FACET)
     slope: float = math.radians(string_path.NOTCH_SLOPE)
     round: float = string_path.NOTCH_ROUND
-    rib: float = string_path.CAP_RIB
+    rib: float = string_path.BRIDGE_RIB
 
     def key(self) -> dict[str, object]:
         """The inputs as plain data, floats written exactly (repr), for hashing."""
@@ -72,24 +70,20 @@ class Inputs:
 
     @property
     def top(self) -> float:
-        """The cap's top."""
-        return max(y for _, y in self.cap)
-
-    @property
-    def underside(self) -> float:
-        return min(y for _, y in self.cap)
+        """The bridge's top, where the strings bear (its lands)."""
+        return max(y for _, y in self.bridge)
 
     @property
     def middle(self) -> float:
         """The bridge's middle along middle C's middle string, where its line crosses it (z = 0; string_path's
         bridge_ends)."""
-        xs = [x for x, _ in self.cap]
+        xs = [x for x, _ in self.bridge]
         return (min(xs) + max(xs)) / 2
 
     @property
     def half(self) -> float:
         """Half the bridge's length along the strings."""
-        xs = [x for x, _ in self.cap]
+        xs = [x for x, _ in self.bridge]
         return (max(xs) - min(xs)) / 2
 
     @property
@@ -102,7 +96,7 @@ class Inputs:
         return self.middle + (self.half if end == "rear" else -self.half) - z * self.run
 
     def land(self, end: str) -> float:
-        """Middle C's land's front or rear edge: its row's line of pin centres on the cap's top (one x a row)."""
+        """Middle C's land's front or rear edge: its row's line of pin centres on the bridge's top (one x a row)."""
         (x,) = {round(p.cap[0], 9) for p in self.pins if p.end == end}
         return x
 
@@ -117,7 +111,7 @@ def inputs(v: dict[str, float]) -> Inputs:
         assert isinstance(shape, Poly)
         return tuple(shape.pts)
 
-    return Inputs(outline("80"), outline("80A"), placement.SLICE, tuple(string_path.bridge_pins(v)), g.r,
+    return Inputs(outline("80"), placement.SLICE, tuple(string_path.bridge_pins(v)), g.r,
                   string_path.cell_across(v).treble)  # fmt: skip
 
 
@@ -160,14 +154,6 @@ def lengthened(profile: tuple[tuple[float, float], ...], x0: float, x1: float) -
 
     return ((x0, on(fa, ya, ra, yb, x0)), (x1, on(fa, ya, ra, yb, x1)), (x1, on(ft, yd, rt, yc, x1)),
             (x0, on(ft, yd, rt, yc, x0)))  # fmt: skip
-
-
-def bridge(i: Inputs) -> Solid:
-    """The bridge's body: its profile, carried on along the strings, met with its parallelogram in plan."""
-    x0, x1 = reach(i)
-    ys = [y for _, y in i.bridge]
-    body = prism(lengthened(i.bridge, x0, x1), *i.slice)
-    return only(body.intersect(outline(i, min(ys) - 5.0, max(ys) + 5.0)), "the bridge's outline")
 
 
 # The cells and the pins' holes.
@@ -229,8 +215,8 @@ def ribs(i: Inputs) -> dict[str, Rib]:
 
 def rib_block(i: Inputs, r: Rib) -> Solid:
     """The rib's wood, as a block the notches' cutters leave: its length and width, from below the notches' floors
-    to above the cap's top."""
-    y0 = i.underside
+    to above the bridge's top (from its base, below any notch)."""
+    y0 = min(y for _, y in i.bridge) - 1.0
     return Solid.make_box(r.rear - r.front, i.top + HIGH + 1.0 - y0, i.rib).moved(
         Location(Vector(r.front, y0, r.z - i.rib / 2))
     )
@@ -271,7 +257,7 @@ def notch_tool(i: Inputs, end: str, n: int) -> Solid:
 
 
 def hole_tool(i: Inputs, p: BridgePin) -> Solid:
-    """Pin p's hole: its diameter, on its axis, from above the cap's top down to i.past beyond its end."""
+    """Pin p's hole: its diameter, on its axis, from above the bridge's top down to i.past beyond its end."""
     d = vec(p.axis)
     deep = i.length - i.up + i.past
     start = vec(p.cap) - d * deep
@@ -285,12 +271,13 @@ def plane_along(origin: Vector, d: Vector) -> Plane:
     return Plane(origin=origin, x_dir=x.normalized(), z_dir=d)
 
 
-def cap(i: Inputs) -> Solid:
-    """The cap: its block, carried on along the strings and met with the bridge's outline in plan; each cell
+def bridge(i: Inputs) -> Solid:
+    """The bridge: its profile, carried on along the strings and met with its parallelogram in plan; each cell
     notched at both ends, then bored for the pins."""
     x0, x1 = reach(i)
-    body = only(prism(lengthened(i.cap, x0, x1), *i.slice).intersect(outline(i, i.underside - 5.0, i.top + 5.0)),
-                "the cap's outline")  # fmt: skip
+    ys = [y for _, y in i.bridge]
+    body = only(prism(lengthened(i.bridge, x0, x1), *i.slice).intersect(outline(i, min(ys) - 5.0, max(ys) + 5.0)),
+                "the bridge's outline")  # fmt: skip
     for n, cell in CELLS.items():
         for end in ROWS:
             body = only(body.cut(notch_tool(i, end, n)), f"the {cell}'s {end} notch")
@@ -300,7 +287,7 @@ def cap(i: Inputs) -> Solid:
 
 
 def pin_shape(i: Inputs) -> Solid:
-    """The pin, built on the front pins' axis through the origin (where it crosses the cap's top, y = 0): a
+    """The pin, built on the front pins' axis through the origin (where it crosses the bridge's top, y = 0): a
     cylinder from i.length - i.up below to i.up above, its ends square to it, its side split at y = 0."""
     p = next(q for q in i.pins if q.end == "front")
     d = vec(p.axis)
@@ -312,7 +299,7 @@ def pin_shape(i: Inputs) -> Solid:
 
 
 def pin_place(p: BridgePin) -> Placement:
-    """Where pin p's copy sits: the front pins moved to their place on the cap's top, the rear ones turned half
+    """Where pin p's copy sits: the front pins moved to their place on the bridge's top, the rear ones turned half
     round about the upright first (a front pin's lean, turned, is a rear pin's)."""
     t = gp_Trsf()
     if p.end == "rear":
@@ -324,7 +311,7 @@ def pin_place(p: BridgePin) -> Placement:
 
 def pin_order(i: Inputs) -> list[BridgePin]:
     """The pins as the part lists its solids: bass first, by their bounding boxes' middles across, then along
-    (cad/check.py's rule). A leaning pin's middle stands well to one side of where it meets the cap, so the
+    (cad/check.py's rule). A leaning pin's middle stands well to one side of where it meets the bridge's top, so the
     order interleaves the strings: at the defaults string 0's front, string 1's front, string 0's rear, ...."""
     i_pins = list(i.pins)
     shape = pin_shape(i)
@@ -344,23 +331,12 @@ def pin_bodies(i: Inputs) -> list[Body]:
 
 
 def pin_feature(f: Face) -> str:
-    """A pin's face, in its shape's frame (the cap's top at y = 0): its side above the top ("side, free"), below
+    """A pin's face, in its shape's frame (the bridge's top at y = 0): its side above the top ("side, free"), below
     ("side, held"), its top and its end."""
     c = f.center()
     if f.geom_type == GeomType.CYLINDER:
         return "side, free" if c.Y > 0 else "side, held"
     return "top" if c.Y > 0 else "end"
-
-
-def bridge_feature(i: Inputs, f: Face) -> str:
-    """The bridge's faces: its top (the cap's seat), its base (on the soundboard), front, rear (along its line) and
-    ends."""
-    n = f.normal_at(f.center())
-    if abs(n.Z) > 0.999:
-        return "treble end" if n.Z > 0 else "bass end"
-    if abs(n.Y) > 0.99:
-        return "top" if n.Y > 0 else "base"
-    return "rear" if n.X > 0 else "front"
 
 
 @dataclass(frozen=True)
@@ -386,17 +362,24 @@ def slope_normal(i: Inputs, end: str) -> Vector:
     return Vector(out * math.sin(i.slope), math.cos(i.slope), 0)
 
 
+def base_normal(i: Inputs) -> Vector:
+    """The bridge's base's normal (down into the soundboard's way, as a plane's, sign aside): square, in the
+    section, to the profile's base from its front corner to its rear."""
+    (fa, ya), (ra, yb) = i.bridge[0], i.bridge[1]
+    return Vector(-(yb - ya), ra - fa, 0).normalized()
+
+
 def edge_normal(i: Inputs) -> Vector:
     """The bridge's front and rear faces' normal, along x's way: square, in plan, to its line."""
     return Vector(1.0, 0.0, i.run).normalized()
 
 
-def cap_surfaces(i: Inputs) -> list[Surface]:
-    """Every feature's surface on the cap."""
+def surfaces(i: Inputs) -> list[Surface]:
+    """Every feature's surface on the bridge."""
     z0, z1 = i.slice
     out = [
         Surface("top", GeomType.PLANE, Vector(0, i.top, 0), UP),
-        Surface("underside", GeomType.PLANE, Vector(0, i.underside, 0), UP),
+        Surface("base", GeomType.PLANE, Vector(*i.bridge[0], 0), base_normal(i)),
         Surface("front", GeomType.PLANE, Vector(i.edge("front", 0.0), 0, 0), edge_normal(i)),
         Surface("rear", GeomType.PLANE, Vector(i.edge("rear", 0.0), 0, 0), edge_normal(i)),
         Surface("bass end", GeomType.PLANE, Vector(0, 0, z0), Vector(0, 0, 1)),
@@ -459,11 +442,11 @@ def on_surface(f: Face, s: Surface) -> bool:
 
 @cache
 def _surfaces(i: Inputs) -> tuple[Surface, ...]:
-    return tuple(cap_surfaces(i))
+    return tuple(surfaces(i))
 
 
-def cap_feature(i: Inputs, f: Face) -> str:
-    """A cap's face: the surface it lies on, the nearest pin's where several features share one (the front
+def feature(i: Inputs, f: Face) -> str:
+    """A bridge's face: the surface it lies on, the nearest pin's where several features share one (the front
     notches' floors lie in one plane)."""
     hits = [s for s in _surfaces(i) if on_surface(f, s)]
     if not hits:
@@ -474,12 +457,7 @@ def cap_feature(i: Inputs, f: Face) -> str:
 
 def build_bridge(v: dict[str, float]) -> list[Body]:
     i = inputs(v)
-    return [own(bridge(i), lambda f: bridge_feature(i, f))]
-
-
-def build_cap(v: dict[str, float]) -> list[Body]:
-    i = inputs(v)
-    return [own(cap(i), lambda f: cap_feature(i, f))]
+    return [own(bridge(i), lambda f: feature(i, f))]
 
 
 def build_pins(v: dict[str, float]) -> list[Body]:

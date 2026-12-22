@@ -135,7 +135,7 @@ AFTER: dict[str, tuple[str, ...]] = {
     "100A": action.BRACKET,
     "69A": (*action.DRAWN, "44", "46", "47", "48", "48A"),
     "72": (
-        "81", "82", "80", "80A", "73", "73A", "71", "75", "76", "74",
+        "81", "82", "80", "73", "73A", "71", "75", "76", "74",
         "77", "62", "62A", "62B", "63", "64", "79", *damper.DRAWN, *sostenuto.DRAWN_ROD,
     ),
     "88": (*pedals.DRAWN, *sostenuto.DRAWN_TRAPWORK, *shift.DRAWN_TRAPWORK),

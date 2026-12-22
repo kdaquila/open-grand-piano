@@ -94,13 +94,13 @@ def across_the_rear_felt(v: dict[str, float]) -> Cut:
 
 
 def plan_at_the_bridge(v: dict[str, float]) -> Cut:
-    """The level plane through the strings' centres where they lie on the bridge's cap, seen from above: the
+    """The level plane through the strings' centres where they lie on the bridge's top, seen from above: the
     bridge pins' sections, the cells' lands, notches, step walls and the ribs between the pockets beyond, and the side
     bearing. The drawing's x is the model's x (the keyboard on the left), its y the model's -z (the bass at the top).
-    It frames the pins and the cap: the plane also cuts the agraffe, far towards the keyboard."""
+    It frames the pins and the bridge: the plane also cuts the agraffe, far towards the keyboard."""
     y = string_path.geometry(v).F[1]
     return Cut("plan at the bridge", Plane(origin=(0, y, 0), x_dir=(1, 0, 0), z_dir=(0, 1, 0)), "above", "below",
-               frame=("79", "80A"))  # fmt: skip
+               frame=("79", "80"))  # fmt: skip
 
 
 def across_the_front_bridge_pins(v: dict[str, float]) -> Cut:
@@ -119,17 +119,17 @@ def across_the_front_notch(v: dict[str, float]) -> Cut:
     rows = {e: sum(p.cap[0] for p in string_path.bridge_pins(v) if p.end == e) / 3 for e in ("front", "rear")}
     x = (rows["front"] + rows["rear"] - string_path.cell_step()) / 2
     return Cut("across the front notch", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)),
-               "the keyboard", "tail", frame=("79", "80", "80A"))  # fmt: skip
+               "the keyboard", "tail", frame=("79", "80"))  # fmt: skip
 
 
 def middle_c_through_its_bridge_pins(v: dict[str, float]) -> Cut:
     """The upright plane along the strings through both of middle C's middle string's bridge pins (halfway across
-    between where their axes cross the cap's top), seen from the treble: the cap's roof along the string, its land
+    between where their axes cross the bridge's top), seen from the treble: the top's roof along the string, its land
     between the pins, the facets and slopes out to the bridge's edges. The drawing's (x, y) are the model's."""
     pins = [p for p in string_path.bridge_pins(v) if p.k == 1]
     z = sum(p.cap[2] for p in pins) / len(pins)
     return Cut("middle C through its bridge pins", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)),
-               "the treble", "bass", frame=("79", "80", "80A"))  # fmt: skip
+               "the treble", "bass", frame=("79", "80"))  # fmt: skip
 
 
 def along_the_bridge(v: dict[str, float]) -> Cut:
@@ -142,7 +142,7 @@ def along_the_bridge(v: dict[str, float]) -> Cut:
     a = math.radians(string_path.BRIDGE_ANGLE)
     x = sum(string_path.bridge_ends(v)) / 2 - z / math.tan(a)
     plane = Plane(origin=(x, 0, z), x_dir=(-math.cos(a), 0, math.sin(a)), z_dir=(-math.sin(a), 0, -math.cos(a)))
-    return Cut("along the bridge", plane, "the keyboard's side", "tail", frame=("79", "80", "80A"))
+    return Cut("along the bridge", plane, "the keyboard's side", "tail", frame=("79", "80"))
 
 
 CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
