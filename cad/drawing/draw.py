@@ -140,7 +140,8 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
 
 def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Drawing:
     """The named cut through the CAD solids at the defaults (see the module's docstring). frame: the parts or
-    systems to draw round (by default, every solid the plane cuts); the window is their box, with a margin,
+    systems to draw round (by default, the cut's own box if it has one, else every solid the plane cuts); the
+    window is their box, with a margin,
     and every solid that falls in it is drawn too."""
     v = string_path.defaults()
     c = cut(name, v)
@@ -157,6 +158,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     if frame is None or (not chosen and not notes):
         chosen = [b for b in everything if is_cut(b)]
     rects = [(boxes[b.label][0].X, boxes[b.label][0].Y, boxes[b.label][1].X, boxes[b.label][1].Y) for b in chosen]
+    if frame is None and c.around is not None:
+        rects = [c.around]  # the cut's own window: what it's about
     if "62" in notes:
         rects += [(*_xy(e.bounding_box().min), *_xy(e.bounding_box().max)) for s in strings for e in s.edges]
     if not rects:

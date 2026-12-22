@@ -1,7 +1,8 @@
 """Part 77, the hitch pins: their dressing in Blender (the CAD pipeline, .claude/rules/cad.md). Three plain steel
-pins, one per string, each its own solid: one steel material, the free side (where the string's eye wraps it)
-a little brighter and smoother than the side held in the plate and the cut ends. UV seams on every feature's
-edge and each round face's own seam, then unwrapped."""
+pins, one per string, each its own solid: one steel material over every face (the owner's call on #424: the held
+side sits in the plate, and a polished band where the eye sits isn't sourced). The side stays split into "side,
+free" and "side, held" in the solid, for the FEM study, not for the finish. UV seams on every feature's edge and
+each round face's own seam, then unwrapped."""
 
 import bpy
 
@@ -9,8 +10,6 @@ import cad_dress
 
 NUMBER = "77"
 STEEL = (0.30, 0.31, 0.33)  # linear RGB: steel (a design, for looks only)
-WORN = (0.45, 0.46, 0.48)  # the free side, polished where the eye sits
-SMOOTH = ("side, free",)
 
 
 def steel(name: str, color: tuple[float, float, float], roughness: float) -> bpy.types.Material:
@@ -26,7 +25,7 @@ def steel(name: str, color: tuple[float, float, float], roughness: float) -> bpy
 
 def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
     """Joins, tags, seams, unwraps and paints each pin; returns what it did per pin, for the report."""
-    body, free = steel("hitch pin steel", STEEL, 0.4), steel("hitch pin steel, free", WORN, 0.25)
+    body = steel("hitch pin steel", STEEL, 0.4)
     did: dict[str, object] = {}
     for obj in objs:
         cad_dress.join(obj)
@@ -36,9 +35,8 @@ def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
         cad_dress.unwrap(obj)
         mesh.materials.clear()
         mesh.materials.append(body)
-        mesh.materials.append(free)
-        for poly, name in zip(mesh.polygons, cad_dress.face_features(obj), strict=True):
-            poly.material_index = 1 if name in SMOOTH else 0
+        for poly in mesh.polygons:
+            poly.material_index = 0
         did[obj.name] = {"faces": len(cad_dress.feature_names(obj)), "seams": seams, "polygons": len(mesh.polygons),
                          "uv": mesh.uv_layers.active.name if mesh.uv_layers.active else None}  # fmt: skip
     return did

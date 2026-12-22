@@ -24,6 +24,9 @@ class Cut:
     plane: Plane
     seen: str  # where it's seen from, for the drawing's caption
     beyond: str  # the side drawn beyond the cut
+    # What the cut is about, as a box in the plane's frame (x0, y0, x1, y1): the default window, before its
+    # margin, when no --frame is given. None: every solid the plane cuts.
+    around: tuple[float, float, float, float] | None = None
 
 
 def middle_c(v: dict[str, float]) -> Cut:
@@ -40,8 +43,14 @@ def middle_c_behind_the_bridge(v: dict[str, float]) -> Cut:
     (it runs straight along x there, offset to the bass by the side bearing: side_bearing's after), seen from the
     treble: the bridge on the left, the tail on the right."""
     z = string_path.STRINGS[1] + string_path.side_bearing(v).after
+    (x0, y0, _), (x1, _, _) = string_path.rear_3d(v)[1]
+    pin = string_path.hitch_pins(v)[1]
+    # The window: the rear segment, from the bridge pin to the hitch pin, and the pin's whole height (the plane
+    # also cuts the counter-bearing, far forward, which would shrink the hitch pin to a speck).
+    around = (x0, pin.plate - string_path.HITCH_PIN_DEPTH, x1 + string_path.HITCH_PIN / 2, max(y0, pin.plate +
+              string_path.HITCH_PIN_UP))  # fmt: skip
     return Cut("middle C behind the bridge", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)), "the treble",
-               "bass")  # fmt: skip
+               "bass", around)  # fmt: skip
 
 
 def plan_at_the_hitch_pins(v: dict[str, float]) -> Cut:
