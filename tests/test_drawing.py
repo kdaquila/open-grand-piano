@@ -12,7 +12,7 @@ from cad import artifacts
 from cad.drawing import cuts, draw, picture
 from cad.drawing.cuts import CUTS
 from cad.drawing.svg import SVG_NS, ClosedExportSVG, open_outlines
-from model import string_path
+from model import string_path, wire_path
 
 # build123d pickles its shapes but not these, which a Drawing carries back from the process that drew it.
 copyreg.pickle(Vector, lambda p: (Vector, (p.X, p.Y, p.Z)))
@@ -187,3 +187,19 @@ def test_a_part_of_several_solids(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "T1 Sample [0]" in draw.draw("across the pins", ["T1"]).beyond
     by_number, _ = draw.framed(draw.bodies(), ["T1"])
     assert len(by_number) == 4
+
+
+def test_a_bend_seen_edge_on_is_drawn_straight() -> None:
+    """A plane holding a bend's middle and direction, square to the bend's own plane, sees it as a straight line."""
+    v = string_path.defaults()
+    (bend,) = wire_path.wire_path(v, 1).named("front pin bend")
+    assert isinstance(bend, wire_path.Bend)
+    lines = draw.string_lines(
+        Plane(
+            Vector(*bend.at(0.5)),
+            x_dir=bend.along(0.5),
+            z_dir=tuple(wire_path.unit(wire_path.sub(bend.at(0.5), bend.centre))),
+        ),
+        v,
+    )
+    assert lines[1].edges

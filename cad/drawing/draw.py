@@ -137,7 +137,8 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
         crossings: list[Vector] = []
         for pts in (p for p in local if all(abs(q.Z) <= BAND for q in p)):  # it runs along the plane, end to end
             flat = [Vector(q.X, q.Y) for q in (pts[0], pts[len(pts) // 2], pts[-1])]
-            edges.append(Edge.make_line(flat[0], flat[-1]) if len(pts) == 2 else Edge.make_three_point_arc(*flat))
+            straight = (flat[1] - flat[0]).cross(flat[2] - flat[0]).length < 1e-9  # a run, or a bend seen edge on
+            edges.append(Edge.make_line(flat[0], flat[-1]) if straight else Edge.make_three_point_arc(*flat))
         for a, b in (ab for pts in local if any(abs(q.Z) > BAND for q in pts) for ab in pairwise(pts)):
             if a.Z * b.Z <= 0 and a.Z != b.Z:
                 t = a.Z / (a.Z - b.Z)

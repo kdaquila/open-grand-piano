@@ -9,10 +9,10 @@ import pytest
 from build123d import Box, Circle, Cylinder, Helix, Plane, Pos, Solid, Vector, sweep
 from OCP.gp import gp_Pnt, gp_Trsf
 
-from cad import artifacts, overlaps, posing
+from cad import artifacts, overlaps, posing, string
 from cad.overlaps import Piece
 from cad.posing import Seat, Spring, Vec3
-from model import mechanism, poses, section
+from model import mechanism, poses, section, string_path
 from model.joins import CLEARANCE, CONTACT_DEPTH, TOUCH, Join
 from model.section_types import Part
 from model.shapes import Circle as ModelCircle
@@ -301,3 +301,13 @@ def test_two_solids_of_the_test_part_that_overlap_fail() -> None:
     assert len(report.problems) == 1
     assert report.problems[0].startswith("at rest: T1 Sample [2] overlaps T1 Sample [3] (")
     assert report.problems[0].endswith("and they aren't a join")
+
+
+def test_a_wound_wire_just_inside_a_block_is_an_overlap() -> None:
+    """OpenCascade's box round a spline surface may be wider than the wire, which mustn't make it look as if some of
+    it stood outside the block."""
+    wire = string.solid(string.inputs(string_path.defaults()), 1)
+    tight = wire.bounding_box()
+    size = tight.max - tight.min + Vector(0.02, 0.02, 0.02)
+    block = Solid.make_box(size.X, size.Y, size.Z, Plane(tight.min - Vector(0.01, 0.01, 0.01)))
+    assert overlaps.measure(wire, block).volume == pytest.approx(wire.volume, rel=1e-3)

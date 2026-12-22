@@ -118,12 +118,12 @@ def a_point(solid: Solid) -> gp_Pnt:
 
 
 def inside(a: Solid, b: Solid) -> bool:
-    """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b): never where some
-    of a's box is outside b's."""
-    whole = box(b)
-    if any(whole.IsOut(corner) for corner in (box(a).CornerMin(), box(a).CornerMax())):
+    """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b, and any one of
+    its points tells). A point outside b's box needs no classifier."""
+    p = a_point(a)
+    if box(b).IsOut(p):
         return False
-    c = BRepClass3d_SolidClassifier(b.wrapped, a_point(a), 1e-7)
+    c = BRepClass3d_SolidClassifier(b.wrapped, p, 1e-7)
     return bool(c.State() == TopAbs_IN)
 
 
