@@ -4,7 +4,8 @@
                                                   tests, the model's data, the CAD parts' solids,
                                                   their overlaps and joins in every pose
     uv run piano format                           reformat the Python with ruff
-    uv run piano export                           rebuild the CAD parts' files (artifacts/, git-ignored;
+    uv run piano export                           rebuild the CAD parts' files and the whole assembly's
+                                                  STEP, artifacts/step/piano.step (artifacts/, git-ignored;
                                                   render re-exports stale ones itself)
     uv run piano render <part> [options]          a CAD part in Blender: its dressing, a beauty still
                                                   (see blender/cad_render.py)
@@ -34,6 +35,7 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 # Options whose value is a path, resolved against the folder the command was run from.
@@ -118,6 +120,16 @@ def selftest() -> None:
     timed("Self-test, the assembly scene in Blender", functools.partial(selftest_run, args))
 
 
+# The manifests' entry for the whole assembly's STEP (cad/artifacts.py's ASSEMBLY): not a part, and no mesh.
+ASSEMBLY = "assembly"
+
+
+def manifest_parts(folder: Path) -> dict[str, Any]:
+    """A manifest's parts, by number: every entry but the assembly's."""
+    entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    return {n: e for n, e in entries.items() if n != ASSEMBLY}
+
+
 def cad_meshes() -> dict[str, Path]:
     """Each CAD part's glTF, by its number, as the manifests list them (artifacts/manifest.json, then the
     test-only parts' artifacts/test/manifest.json), after re-exporting any that are stale or missing
@@ -126,7 +138,7 @@ def cad_meshes() -> dict[str, Path]:
     for option, folder in (("--ensure", ROOT / "artifacts"), ("--ensure-test", ROOT / "artifacts" / "test")):
         if subprocess.run([sys.executable, "-m", "cad.artifacts", option], cwd=ROOT, check=False).returncode != 0:
             raise Failed("The CAD parts' export failed.")
-        entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        entries = manifest_parts(folder)
         meshes |= {n: folder / e["mesh"]["path"] for n, e in entries.items()}
     return meshes
 
@@ -142,7 +154,7 @@ def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
     names: dict[str, str] = {}
     test_numbers: set[str] = set()
     for folder in (ROOT / "artifacts", ROOT / "artifacts" / "test"):
-        entries = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        entries = manifest_parts(folder)
         names |= {n: e["name"] for n, e in entries.items()}
         if folder.name == "test":
             test_numbers = set(entries)

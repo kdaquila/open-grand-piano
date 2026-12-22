@@ -11,6 +11,7 @@ import pytest
 
 from cad import agraffe, artifacts
 from model import string_path
+from model.materials import MATERIALS
 
 PART = artifacts.PARTS[0]
 
@@ -182,3 +183,68 @@ def test_check_counts_the_solids_and_compares_copies() -> None:
     # Listed out of order (the block after the pins): not bass first.
     found = check.solids_problems(SAMPLE.label, 4, [*bodies[1:], bodies[0]])
     assert any("bass first" in f for f in found)
+
+
+def test_steps_are_the_same_bytes_whatever_was_exported_before() -> None:
+    """OpenCascade numbers a STEP's assembly links from a counter that runs on in the process: a part of several
+    solids exported after others must still write the same bytes (cad/artifacts.py's steady_links)."""
+    first = artifacts.export(SAMPLE).step
+    for _ in range(10):  # past the ids' first digit, where the writer would wrap the links' lines
+        artifacts.export(SAMPLE)
+    assert artifacts.export(SAMPLE).step == first
+    assert b"NEXT_ASSEMBLY_USAGE_OCCURRENCE('1','T1 Sample [0]'" in first
+
+
+# The whole assembly's STEP (#407): every part's solids, named and in place, grouped by system.
+def tree(node: Any) -> list[Any]:
+    """A STEP read back by build123d as nested [label, children...]; a solid as its label alone."""
+    return [node.label, *[tree(c) for c in node.children]] if node.children else node.label
+
+
+def leaves(node: Any) -> list[Any]:
+    return [x for c in node.children for x in leaves(c)] if node.children else [node]
+
+
+@pytest.mark.parametrize("test", [False, True], ids=["piano", "test parts"])
+def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, test: bool) -> None:
+    from build123d import import_step
+
+    monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
+    artifacts.write(test=test)
+    parts = artifacts.TEST_PARTS if test else artifacts.PARTS
+    folder = artifacts.artifacts_folder(test)
+    entry = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))[artifacts.ASSEMBLY]
+    assert entry["step"]["path"] == "step/piano.step"
+    whole = import_step(artifacts.assembly_file(test))
+    if test:
+        assert tree(whole) == ["Test parts", ["Case", ["T1 Sample", *[f"T1 Sample [{k}]" for k in range(4)]]]]
+    else:
+        assert tree(whole) == ["Piano", ["Strings and soundboard", "63 Agraffe"]]
+    placed = {s.label: s for s in leaves(whole)}
+    assert len(placed) == sum(p.solids for p in parts)
+    for part in parts:
+        own = import_step(part.files["step"])
+        for solid in leaves(own):
+            name = solid.label
+            got = placed[name]
+            assert got.volume == pytest.approx(solid.volume, rel=1e-9)
+            a, b = got.bounding_box(), solid.bounding_box()
+            assert (a.min - b.min).length < 1e-6 and (a.max - b.max).length < 1e-6
+            assert got.color is not None
+            want = MATERIALS[part.material][0]
+            assert [round(c * 255) for c in tuple(got.color)[:3]] == [want >> 16 & 255, want >> 8 & 255, want & 255]
+    assert artifacts.stale(test=test) == []
+
+
+def test_assembly_is_stale_when_a_part_changes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
+    artifacts.write()
+    first = artifacts.assembly_file().read_bytes()
+    artifacts.write()
+    assert artifacts.assembly_file().read_bytes() == first  # an unchanged piano writes the same bytes
+    defaults = string_path.defaults()
+    monkeypatch.setattr(string_path, "defaults", lambda: defaults | {"agraffeArchRise": 0.7})
+    assert any("the assembly: step/piano.step is stale" in f for f in artifacts.stale())
+    monkeypatch.setattr(string_path, "defaults", lambda: defaults)
+    artifacts.assembly_file().write_bytes(b"altered")
+    assert artifacts.stale() == ["the assembly: step/piano.step doesn't match the manifest; run `uv run piano export`"]

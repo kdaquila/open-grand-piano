@@ -7,6 +7,10 @@ re-exports when a part's inputs no longer hash to its manifest's (its parameters
 libraries' versions or its tessellation changed) or a file is missing or altered. Run as
 `python -m cad.artifacts [--write | --ensure]`; with no option it lists what's stale.
 
+Beside the parts' own files, one STEP of the whole assembly (#407), artifacts/step/piano.step, for FreeCAD or
+any CAD viewer: every solid in its place, named as in its part's STEP, in the material's colour, grouped by
+part and the parts by the model's system (Piano > system > part > solid). Its manifest entry is ASSEMBLY.
+
 A part is one or more solids (cad/solids.py's Body). One solid is named `<number> <name>`; several are each
 `<number> <name> [k]`, k from 0, bass first. The STEP holds each as its own named body, the glTF one named node
 each, and the manifest lists each with its placement. The test-only parts (TEST_PARTS, cad/sample.py) export
@@ -15,6 +19,7 @@ the same way to artifacts/test/, with their own manifest: `--write-test`, `--ens
 import hashlib
 import json
 import math
+import re
 import sys
 import tempfile
 import time
@@ -24,12 +29,12 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from build123d import Compound, Solid, export_step
+from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
 from cad import agraffe, gltf, sample
 from cad.solids import Body, own, transformed
-from model import string_path
+from model import section, string_path
 from model.materials import MATERIALS
 
 if TYPE_CHECKING:
@@ -54,6 +59,10 @@ Z_UP = gp_Trsf()
 Z_UP.SetValues(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0)
 # STEP files carry a date in their header: one fixed date keeps an unchanged part's file byte for byte.
 STEP_DATE = "2026-12-17T00:00:00"
+# The whole assembly's STEP (#407): its file's stem, its manifest key, and its top node's name.
+ASSEMBLY = "assembly"
+ASSEMBLY_STEM = "piano"
+NAUO = re.compile(rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+',([^;]*);")
 
 
 @dataclass(frozen=True)
@@ -180,24 +189,58 @@ class Exported:
     seconds: float
 
 
-def export(part: Part) -> Exported:
-    """Builds a part and exports it, in memory: its STEP and its glTF, each solid its own named body or node."""
-    start = time.perf_counter()
-    bodies = part.bodies()
-    # Turned in their geometry (copies), not by a location, which STEP would write as an assembly's instance.
-    # A part's copies are written out too, each its own body (cad/solids.py's transformed): a mirror can't be
-    # an instance's location, and the FEM study meshes bodies, not instances.
+def part_shape(part: Part, bodies: list[tuple[str, Body]], color: Color | None = None) -> Solid | Compound:
+    """A part's solids as its STEP holds them, turned Z up: one solid named `<number> <name>`, or a compound of
+    that name holding each named solid. Turned in their geometry (copies), not by a location, which STEP would
+    write as an assembly's instance. A part's copies are written out too, each its own body (cad/solids.py's
+    transformed): a mirror can't be an instance's location, the FEM study meshes bodies, not instances, and a
+    shared instance would carry one name for all its copies (FreeCAD names each by its product)."""
     upright = []
     for name, body in bodies:
         solid = transformed(body.solid, Z_UP)
         solid.label = name
+        if color is not None:
+            solid.color = color
         upright.append(solid)
-    shape: Solid | Compound = upright[0] if len(upright) == 1 else Compound(children=upright, label=part.label)
+    return upright[0] if len(upright) == 1 else Compound(children=upright, label=part.label)
+
+
+def step_bytes(shape: Solid | Compound, stem: str) -> bytes:
+    """A shape (a solid, or a tree of named compounds and solids) as an AP214 STEP, its header's date fixed."""
     with tempfile.TemporaryDirectory() as folder:
-        scratch = Path(folder) / f"{part.stem}.step"
+        scratch = Path(folder) / f"{stem}.step"
         if not export_step(shape, scratch, timestamp=STEP_DATE):
-            raise RuntimeError(f"part {part.number}: the STEP export failed")
+            raise RuntimeError(f"{stem}: the STEP export failed")
         step = scratch.read_bytes()
+    return steady_links(step)
+
+
+def steady_links(step: bytes) -> bytes:
+    """OpenCascade numbers each assembly link (a NEXT_ASSEMBLY_USAGE_OCCURRENCE's id, a label nothing refers
+    to) from a counter that runs on across exports in one process, and wraps the entity's line where the longer
+    id pushes it past its width, so the same shape exported after another would write other bytes. Each link is
+    written again on one line, numbered from 1 in the file's order. The writer breaks lines only between an
+    entity's tokens, after a newline's indent, and a name holds no line break or semicolon."""
+    count = iter(range(1, 1_000_000))
+
+    def again(m: re.Match[bytes]) -> bytes:
+        rest = re.sub(rb"\r?\n *", b"", m.group(1))
+        return b"NEXT_ASSEMBLY_USAGE_OCCURRENCE('%d',%s;" % (next(count), rest)
+
+    return NAUO.sub(again, step)
+
+
+def step_color(material: str) -> Color:
+    """A material's sRGB colour (model/materials.py), as the assembly's STEP gives its solids."""
+    return Color(f"#{MATERIALS[material][0]:06x}")
+
+
+def export(part: Part, bodies: list[tuple[str, Body]] | None = None) -> Exported:
+    """Builds a part (unless its bodies are given) and exports it, in memory: its STEP and its glTF, each solid
+    its own named body or node."""
+    start = time.perf_counter()
+    bodies = part.bodies() if bodies is None else bodies
+    step = step_bytes(part_shape(part, bodies), part.stem)
     meshes = [(name, gltf.tessellate(body.solid, body.faces, part.chord, ANGULAR)) for name, body in bodies]
     glb = gltf.glb(meshes, part.material, part.color)
     if len(glb) > MESH_BUDGET:
@@ -208,23 +251,66 @@ def export(part: Part) -> Exported:
     return Exported(step, glb, sum(len(m.triangles) for _, m in meshes), time.perf_counter() - start)
 
 
-def solid_entries(part: Part) -> list[dict[str, object]]:
+def solid_entries(bodies: list[tuple[str, Body]]) -> list[dict[str, object]]:
     """The manifest's list of a part's solids: each one's name, and for a copy its shape and its placement
     (the top three rows of its 4-by-4 matrix, in the model's frame, mm); None for a solid of its own numbers."""
     out: list[dict[str, object]] = []
-    for name, body in part.bodies():
+    for name, body in bodies:
         c = body.copy
         out.append({"name": name, "shape": None if c is None else c.shape,
                     "placement": None if c is None else [v + 0.0 for v in c.place.matrix()]})  # fmt: skip
     return out
 
 
+def system_of(part: Part) -> str:
+    """The model's system a part belongs to (model/section.py's PARTS); a test-only part goes in the case, as
+    the assembly scene files it (its stand-in there)."""
+    if part.test:
+        return "case"
+    systems = {p.id: p.system for p in section.PARTS}
+    if part.number not in systems:
+        raise ValueError(f"part {part.label} has no part in the model's data (model/section.py)")
+    return systems[part.number]
+
+
+def assembly_name(test: bool) -> str:
+    return "Test parts" if test else "Piano"
+
+
+def assembly_key(parts: list[Part], test: bool) -> dict[str, object]:
+    """What the assembly's STEP is made from: each part's input hash and its system, and the systems' names."""
+    return {"name": assembly_name(test), "systems": [list(s) for s in section.SYSTEMS],
+            "parts": [[p.number, system_of(p), input_hash(p)] for p in parts]}  # fmt: skip
+
+
+def assembly_hash(parts: list[Part], test: bool) -> str:
+    return hashlib.sha256(json.dumps(assembly_key(parts, test), sort_keys=True).encode()).hexdigest()
+
+
+def assembly(parts: list[Part], built: dict[str, list[tuple[str, Body]]], test: bool = False) -> Compound:
+    """The whole assembly (#407): a compound named Piano (or Test parts) holding a compound per system that has
+    parts, in the model's order (model/section.py's SYSTEMS) and named as it names them, each holding its parts
+    in their list's order, each as its own STEP holds it (part_shape), in its material's colour."""
+    groups = []
+    for key, label in section.SYSTEMS:
+        members = [part_shape(p, built[p.number], step_color(p.material)) for p in parts if system_of(p) == key]
+        if members:
+            groups.append(Compound(children=members, label=label))
+    return Compound(children=groups, label=assembly_name(test))
+
+
+def assembly_file(test: bool = False) -> Path:
+    return artifacts_folder(test) / "step" / f"{ASSEMBLY_STEM}.step"
+
+
 def write(test: bool = False) -> None:
     """Exports every part (or every test part, to TEST_FOLDER) and writes the manifest."""
     folder, parts = artifacts_folder(test), (TEST_PARTS if test else PARTS)
     manifest: dict[str, object] = {}
+    built: dict[str, list[tuple[str, Body]]] = {}
     for part in parts:
-        out = export(part)
+        built[part.number] = bodies = part.bodies()
+        out = export(part, bodies)
         entry: dict[str, object] = {"name": part.label, "inputs": input_hash(part)}
         paths = part.files
         for kind, data in (("step", out.step), ("mesh", out.mesh)):
@@ -235,13 +321,25 @@ def write(test: bool = False) -> None:
                            "bytes": len(data)}  # fmt: skip
         entry["tessellation"] = {"chord mm": part.chord, "angle degrees": round(math.degrees(ANGULAR), 6)}
         entry["triangles"] = out.triangles
-        entry["solids"] = solid_entries(part)
+        entry["solids"] = solid_entries(bodies)
         manifest[part.number] = entry
         print(f"part {part.label}, {part.solids} solid{'s' if part.solids > 1 else ''}, exported in "
               f"{out.seconds:.1f} s:\n"
               f"  STEP  {paths['step']}  ({len(out.step):,} bytes)\n"
               f"  glTF  {paths['mesh']}  ({len(out.mesh):,} bytes, {out.triangles:,} triangles, "
               f"{part.chord:g} mm chord)")  # fmt: skip
+    start = time.perf_counter()
+    step = step_bytes(assembly(parts, built, test), ASSEMBLY_STEM)
+    path = assembly_file(test)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(step)
+    manifest[ASSEMBLY] = {"name": assembly_name(test), "inputs": assembly_hash(parts, test),
+                          "step": {"path": path.relative_to(folder).as_posix(),
+                                   "sha256": hashlib.sha256(step).hexdigest(), "bytes": len(step)}}  # fmt: skip
+    print(
+        f"assembly {assembly_name(test)}, {len(parts)} part{'s' if len(parts) > 1 else ''}, exported in "
+        f"{time.perf_counter() - start:.1f} s:\n  STEP  {path}  ({len(step):,} bytes)"
+    )
     manifest_path = folder / "manifest.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -272,7 +370,17 @@ def stale(test: bool = False) -> list[str]:
                 found.append(f"{label}: {entry[kind]['path']} is missing; run `uv run piano export`")
             elif file_hash(path) != entry[kind]["sha256"]:
                 found.append(f"{label}: {entry[kind]['path']} doesn't match the manifest; run `uv run piano export`")
-    known = {p.number for p in parts}
+    entry = manifest.get(ASSEMBLY)
+    if entry is None:
+        found.append(f"the assembly ({ASSEMBLY_STEM}.step) is not in the manifest; run `uv run piano export`")
+    elif entry["inputs"] != assembly_hash(parts, test):
+        found.append(f"the assembly: {entry['step']['path']} is stale (a part or its system changed); "
+                     "run `uv run piano export`")  # fmt: skip
+    elif not (folder / entry["step"]["path"]).exists():
+        found.append(f"the assembly: {entry['step']['path']} is missing; run `uv run piano export`")
+    elif file_hash(folder / entry["step"]["path"]) != entry["step"]["sha256"]:
+        found.append(f"the assembly: {entry['step']['path']} doesn't match the manifest; run `uv run piano export`")
+    known = {p.number for p in parts} | {ASSEMBLY}
     found += [f"the manifest lists part {n}, which has no CAD code" for n in manifest if n not in known]
     return found
 
