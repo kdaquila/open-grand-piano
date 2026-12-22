@@ -165,7 +165,7 @@ def test_a_solid_cut_into_pieces_beyond(monkeypatch: pytest.MonkeyPatch) -> None
         .fuse(Box(2, 10, 10).moved(Location((x - 4, y, -1))), Box(2, 10, 10).moved(Location((x + 4, y, -1))))
     )
     (solid,) = u.solids()
-    monkeypatch.setattr(draw, "bodies", lambda: [draw.Body("99", "99 Test U", "", "steel", solid)])
+    monkeypatch.setattr(draw, "bodies", lambda anchor: [draw.Body("99", "99 Test U", "", "steel", solid)])
     d = draw.draw("middle C")
     assert len(d.faces("99 Test U")) == 2  # each leg's cut
     assert d.beyond == ["99 Test U"]
@@ -177,7 +177,7 @@ def test_a_part_of_several_solids(monkeypatch: pytest.MonkeyPatch) -> None:
     each pin's cut is drawn and labelled on its own. The block, beside them and below the plane, falls outside the
     window round the cut pins, and comes in when the frame names the part."""
     original = draw.bodies
-    monkeypatch.setattr(draw, "bodies", lambda: original(artifacts.TEST_PARTS))
+    monkeypatch.setattr(draw, "bodies", lambda anchor="plate": original(artifacts.TEST_PARTS, anchor))
     plane = Plane(origin=(0, 6, 0), x_dir=(0, 0, 1), z_dir=(0, 1, 0))
     monkeypatch.setitem(CUTS, "across the pins", lambda v: cuts.Cut("across the pins", plane, "above", "lower"))
     d = draw.draw("across the pins")

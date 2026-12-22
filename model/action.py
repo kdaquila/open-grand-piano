@@ -137,9 +137,7 @@ BACKCHECK_LEATHER = (
     "https://www.howardpianoindustries.com/piano-action-leather-buckskin/), or 1.0-1.5 mm (a hobbyist's advice, "
     "https://www.mmdigest.com/archives/Digests/199812/1998.12.26.09.html); all read 2026-12-22"
 )
-BACKCHECK_BELOW = (
-    16.0  # mm: the catching face, down from where the tail's path meets it at let-off (the owner's design)
-)
+BACKCHECK_BELOW = 16.0  # mm: the catching face, down from where the tail meets it at let-off (the owner's design)
 BACKCHECK_ABOVE = 2.0  # mm: and up from there (the owner's design)
 BACKCHECK_THICK = 10.0  # mm: the block and its covering together, square to the catching face (the owner's design)
 BACKCHECK_COVER = 2.5  # mm: the covering's share of it (design: 1.5 of leather over 1.0 of felt, as one piece)

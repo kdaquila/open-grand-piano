@@ -57,10 +57,10 @@ class Body:
 def bodies(parts: list[artifacts.Part] | None = None, anchor: str = "plate") -> list[Body]:
     """Every solid of every CAD part (by default cad/artifacts.py's PARTS), at the defaults, each drawn and
     labelled on its own, where it stands in the anchor's frame as drawn: a part of another anchor is lifted by the
-    difference (cad/artifacts.py's lift_of)."""
+    difference (cad/artifacts.py's lift_of); a test part hangs from none, and stays."""
     systems = {p.id: p.system for p in model_section.PARTS}
     return [Body(part.number, label, systems.get(part.number, ""), material,
-                 lifted(body.solid, artifacts.lift_of(part.number) - anchor_lift(anchor)))
+                 lifted(body.solid, 0.0 if part.test else artifacts.lift_of(part.number) - anchor_lift(anchor)))
             for part in (artifacts.PARTS if parts is None else parts)
             for (label, body), material in zip(part.bodies(), part.solid_materials(), strict=True)]  # fmt: skip
 

@@ -792,8 +792,8 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     """Parts 22 and 23's solids at parameters v: the covering, the block and the wire each valid and closed, their
     faces named once; the covering's thickness and the two together, square to the catching face; the covering flush
     on the block; the wire's diameter along every piece, its bends' radius (the model's, BACKCHECK_BEND where there's
-    room) and its ends' depth in the key and the block; the hole the wire's own size, round it and its end, with wood
-    all round; the catching face BACKCHECK_CLEAR from the hammer's tail at let-off; and through the key's stroke the
+    room) and its ends' depth in the key and the block; the hole the wire's own size, round it and its end;
+    the catching face BACKCHECK_CLEAR from the hammer's tail at let-off; and through the key's stroke the
     wire at least BACKCHECK_UNDER from the head, and the block and its covering clear of it; and all of it within one
     note's share, so clear of the neighbouring notes'."""
     where = f"parts 22 and 23 (Backcheck and its wire){at}"
