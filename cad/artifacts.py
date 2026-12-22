@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, gltf, sample
+from cad import agraffe, counter_bearing, gltf, hitch_pin, sample
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -50,8 +50,9 @@ MANIFEST = FOLDER / "manifest.json"
 LINEAR = 0.01  # mm, the default chord
 ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
-# model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s.
-MODEL_CODE = [ROOT / "model" / "agraffe.py"]
+# model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s (string_path.py's hump
+# shapes the counter-bearing's crest).
+MODEL_CODE = [ROOT / "model" / "agraffe.py", ROOT / "model" / "string_path.py"]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
 # tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
 # up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
@@ -123,6 +124,28 @@ def agraffe_part() -> Part:
     return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
 
 
+def counter_bearing_part() -> Part:
+    def key() -> dict[str, object]:
+        return counter_bearing.inputs(string_path.defaults()).key()
+
+    def build() -> list[Body]:
+        i = counter_bearing.inputs(string_path.defaults())
+        return [own(counter_bearing.solid(i), lambda f: counter_bearing.feature(f, i))]
+
+    return Part(counter_bearing.NUMBER, counter_bearing.NAME, "iron", linear_rgba(MATERIALS["iron"][0]), key, build)
+
+
+def hitch_pin_part() -> Part:
+    def key() -> dict[str, object]:
+        return hitch_pin.inputs(string_path.defaults()).key()
+
+    def build() -> list[Body]:
+        i = hitch_pin.inputs(string_path.defaults())
+        return [own(s, lambda f: hitch_pin.feature(f, i)) for s in hitch_pin.solids(i)]
+
+    return Part(hitch_pin.NUMBER, hitch_pin.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build, solids=3)
+
+
 def sample_part() -> Part:
     """The test-only part of several solids (cad/sample.py), never a piano part."""
 
@@ -143,7 +166,7 @@ def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
     return (channel(hex_rgb >> 16 & 255), channel(hex_rgb >> 8 & 255), channel(hex_rgb & 255), 1.0)
 
 
-PARTS = [agraffe_part()]
+PARTS = [agraffe_part(), counter_bearing_part(), hitch_pin_part()]
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 
@@ -155,7 +178,8 @@ def artifacts_folder(test: bool) -> Path:
 
 def code_hash() -> str:
     """The code that makes the files, hashed: every module of this package, and model/'s modules the solids
-    call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes)."""
+    call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes; string_path.py's
+    hump gives the counter-bearing's crest its points)."""
     h = hashlib.sha256()
     for path in [*sorted((ROOT / "cad").glob("*.py")), *MODEL_CODE]:
         h.update(path.relative_to(ROOT).as_posix().encode())

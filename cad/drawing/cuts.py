@@ -6,8 +6,9 @@ A Cut's plane is a build123d Plane in the model's frame (mm, x towards the tail,
 treble). Its normal points at the viewer: the drawing shows the cut faces in the plane and what lies beyond
 it, on the far side. Its x and y directions are the drawing's right and up, so a point's drawing coordinates
 are plane.to_local_coords(point). Each cut puts its origin where the drawing reads in the model's own
-millimetres: "middle C" at z's zero, so the drawing's (x, y) are the model's; "across the agraffe" at x's
-place, so the drawing's (x, y) are the model's (z, y)."""
+millimetres: "middle C" at z's zero and "middle C behind the bridge" at x's and y's, so the drawing's (x, y) are
+the model's; "across the agraffe" at x's place, so the drawing's (x, y) are the model's (z, y); "plan at the hitch
+pins" at y's, so the drawing's (x, y) are the model's (z, x)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -34,6 +35,23 @@ def middle_c(v: dict[str, float]) -> Cut:
     return Cut("middle C", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)), "the treble", "bass")
 
 
+def middle_c_behind_the_bridge(v: dict[str, float]) -> Cut:
+    """The vertical plane along middle C's middle string's rear segment, from its rear bridge pin to its hitch pin
+    (it runs straight along x there, offset to the bass by the side bearing: side_bearing's after), seen from the
+    treble: the bridge on the left, the tail on the right."""
+    z = string_path.STRINGS[1] + string_path.side_bearing(v).after
+    return Cut("middle C behind the bridge", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)), "the treble",
+               "bass")  # fmt: skip
+
+
+def plan_at_the_hitch_pins(v: dict[str, float]) -> Cut:
+    """The level plane through middle C's hitch pins halfway up their free length, seen from above: the bridge at
+    the bottom, the tail at the top, the bass on the left. The drawing's (x, y) are the model's (z, x)."""
+    p = string_path.hitch_pins(v)[1]
+    y = p.plate + string_path.HITCH_PIN_UP / 2
+    return Cut("plan at the hitch pins", Plane(origin=(0, y, 0), x_dir=(0, 0, 1), z_dir=(0, 1, 0)), "above", "below")
+
+
 def across_the_agraffe(v: dict[str, float]) -> Cut:
     """The vertical plane square to the strings through the agraffe's axis, seen from the keyboard: the bass on
     the left, the treble on the right."""
@@ -44,6 +62,8 @@ def across_the_agraffe(v: dict[str, float]) -> Cut:
 CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C": middle_c,
     "across the agraffe": across_the_agraffe,
+    "middle C behind the bridge": middle_c_behind_the_bridge,
+    "plan at the hitch pins": plan_at_the_hitch_pins,
 }
 
 

@@ -10,8 +10,9 @@ measure it; svg() and png() picture it.
 - The cut faces: build123d's section(), moved into the plane's frame.
 - Beyond: each solid the plane cuts, split at the plane, keeps its far half; with the solids wholly beyond, one
   hidden-line view (drawing_view) seen square to the plane gives the visible and hidden edges.
-- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py, drawn where
-  it runs within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it."""
+- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py (from its coil
+  to the front bridge pin, and its rear segment from the rear bridge pin to its hitch pin), drawn where it runs
+  within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it."""
 
 import math
 from dataclasses import dataclass, field
@@ -121,11 +122,11 @@ def framed(bodies: list[Body], frame: list[str] | None) -> tuple[list[Body], lis
 def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
     """The strings' centre lines where they run along the plane, and where they cross it."""
     out = []
-    for k, path in enumerate(string_path.strings_3d(v)):
-        pts = [plane.to_local_coords(Vector(*p)) for p in path]
+    for k, (path, rear) in enumerate(zip(string_path.strings_3d(v), string_path.rear_3d(v), strict=True)):
+        local = [[plane.to_local_coords(Vector(*p)) for p in run] for run in (path, rear)]
         edges: list[Edge] = []
         crossings: list[Vector] = []
-        for a, b in pairwise(pts):
+        for a, b in (ab for pts in local for ab in pairwise(pts)):
             if abs(a.Z) <= BAND and abs(b.Z) <= BAND:
                 edges.append(Edge.make_line(Vector(a.X, a.Y), Vector(b.X, b.Y)))
             elif a.Z * b.Z <= 0 and a.Z != b.Z:

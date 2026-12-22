@@ -242,9 +242,25 @@ BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm lo
 BRIDGE_PIN_UP = 4.0  # above the cap: technicians give 3-4 mm (PTG, "Bridge pin height"; Yun's shop notes)
 BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (p. 477); sideways 20-30° in 3D
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
+HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
+HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside the rail's 10 mm flange, frame.RAIL_FLANGE)
+# The two outer strings' hitch pins stand this much nearer the bridge than the middle one's, so the three eyes clear
+# each other (design, #409; accepted by the owner for the FEM study, 2026-12-21): an eye round a 3 mm pin is 5 mm
+# across and the strings 4.6 mm apart. Real plates set their hitch pins in staggered rows. The rows alternate note by
+# note across the keyboard, so a neighbour's outer string, beside one of ours, has its pin in the middle one's row.
+HITCH_STAGGER = 8.0
+# The eye: its loop wraps the pin's far side tight, its two legs meet the standing wire this far in front of the
+# pin's centre, where the twist begins (design, #409; no source gives an eye's size): the longest whole millimetre
+# that keeps every eye EYE_CLEAR from its neighbours at the thickest wire (1.3 mm; 0.61 mm clear at 10 mm, 0.10 at 15).
+EYE_LENGTH = 10.0
+EYE_CLEAR = 0.5  # mm: the least an eye stands from its neighbours' eyes and standing wires in plan (design, #409)
 FELT = 3.0  # the understring felt's thickness (estimate)
 REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
 RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
+# The counter-bearing's root below the plate's top, the hump's width: its outline closes with square corners, where
+# the hump alone would end in two knife edges (design, #409). It sits in the plate's casting (#323 decides whether
+# the counter-bearing stays its own solid on a seat there or becomes a feature of the plate).
+COUNTER_BEARING_ROOT = 2.0
 WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
 WEB_AFTER = 40.0  # and ends this far behind it (design)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
@@ -570,6 +586,169 @@ def hole_in_plan(path: tuple[Vec3, Vec3, Vec3, Vec3]) -> tuple[float, float]:
     return za, (math.atan2(za - zc, xa - xc) + math.atan2(zf - za, xf - xa)) / 2
 
 
+@dataclass(frozen=True)
+class HitchPin:
+    """A string's hitch pin: its axis in plan (x along the string, z across) and the plate's top under it (y),
+    where the string's underside rests. It stands HITCH_PIN_UP above the plate and HITCH_PIN_DEPTH into it."""
+
+    x: float
+    z: float
+    plate: float
+
+
+def front_row(s: int) -> bool:
+    """Whether string s's hitch pin stands in the front row, HITCH_STAGGER nearer the bridge (s as lane's: 0, 1 and
+    2 middle C's, the others its neighbours', three to a note): a note's outer strings', and the rows alternate
+    note by note, so a neighbour's outer string beside one of middle C's has its pin in the back row."""
+    n, k = divmod(s, 3)
+    return (k != 1) != (n % 2 == 1)
+
+
+def hitch_pin(v: dict[str, float], s: int) -> HitchPin:
+    """String s's hitch pin. Middle C's middle string's stands at g.H (rearLength behind its rear bridge pin), in
+    the back row; each string's pin stands on its line behind the bridge (side_bearing's after). The plate's top,
+    the hitch-pin rail's, is level, so a front-row string rests on it at its pin too, its rear segment shorter
+    and steeper. The neighbours' pins stand where middle C's would (their own lengths aren't modelled)."""
+    g, sb = geometry(v), side_bearing(v)
+    n, k = divmod(s, 3)
+    return HitchPin(g.H[0] - (HITCH_STAGGER if front_row(s) else 0.0), n * NOTE_SHARE + STRINGS[k] + sb.after,
+                    g.plate_hitch)  # fmt: skip
+
+
+def hitch_pins(v: dict[str, float]) -> tuple[HitchPin, ...]:
+    """Middle C's three hitch pins, bass first."""
+    return tuple(hitch_pin(v, k) for k in range(3))
+
+
+def rear_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3], ...]:
+    """Each of middle C's strings' rear segment, bass first: its centre line from its rear bridge pin's line (x at
+    the pin, on the cap) to its hitch pin's axis, where it rests on the plate."""
+    g = geometry(v)
+    return tuple(((g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)) for p in hitch_pins(v))
+
+
+def downbearings(v: dict[str, float]) -> tuple[float, ...]:
+    """Each string's composite downbearing at the bridge in degrees, bass first: the speaking length's slope less
+    its rear segment's. The middle string's is the downbearing parameter; the outer strings', their pins in the
+    front row, a little more."""
+    g = geometry(v)
+    return tuple(math.degrees(g.slope - math.atan2(b[1] - a[1], b[0] - a[0])) for a, b in rear_3d(v))
+
+
+@dataclass(frozen=True)
+class Taper:
+    """A disc swept along a segment in plan, its radius changing evenly: from radius ra about a to rb about b (x
+    along the string, z across, mm). Its outline is the two circles' convex hull: their arcs and the two lines
+    tangent to both. An eye is one, from its loop to its tip; a standing wire one of even radius."""
+
+    a: Point
+    ra: float
+    b: Point
+    rb: float
+
+    def at(self, t: float) -> tuple[float, float, float]:
+        """The swept disc's centre and radius a share t of the way from a to b."""
+        return (self.a[0] + t * (self.b[0] - self.a[0]), self.a[1] + t * (self.b[1] - self.a[1]),
+                self.ra + t * (self.rb - self.ra))  # fmt: skip
+
+    def outline(self, n: int = 48) -> list[Point]:
+        """The outline, anticlockwise in (x, z): a's arc (on its far side from b), then b's, n points each."""
+        dx, dz = self.b[0] - self.a[0], self.b[1] - self.a[1]
+        d = math.hypot(dx, dz)
+        if d <= abs(self.ra - self.rb):
+            raise ValueError("a taper's one circle lies inside the other")
+        back = math.atan2(-dz, -dx)  # from b towards a, beyond a
+        half = math.pi / 2 + math.asin((self.ra - self.rb) / d)  # a's arc spans 2·half about `back`
+        pts = [(self.a[0] + self.ra * math.cos(back + half * (2 * i / (n - 1) - 1)),
+                self.a[1] + self.ra * math.sin(back + half * (2 * i / (n - 1) - 1))) for i in range(n)]  # fmt: skip
+        rest = math.pi - half
+        turns = [back + half + 2 * rest * i / (n - 1) for i in range(n)]
+        return pts + [(self.b[0] + self.rb * math.cos(t), self.b[1] + self.rb * math.sin(t)) for t in turns]
+
+
+def golden(f: Callable[[float], float], steps: int = 60) -> float:
+    """A convex function's least value on [0, 1], by golden-section search."""
+    k = (math.sqrt(5) - 1) / 2
+    lo, hi = 0.0, 1.0
+    a, b = hi - k * (hi - lo), lo + k * (hi - lo)
+    fa, fb = f(a), f(b)
+    for _ in range(steps):
+        if fa <= fb:
+            hi, b, fb = b, a, fa
+            a = hi - k * (hi - lo)
+            fa = f(a)
+        else:
+            lo, a, fa = a, b, fb
+            b = lo + k * (hi - lo)
+            fb = f(b)
+    return min(fa, fb, f(0.0), f(1.0))
+
+
+def gap(p: Taper, q: Taper) -> float:
+    """The least distance between two tapers in plan (negative: they overlap, about that deep). Each is the union
+    of its swept discs, so the gap is the least over both sweeps of the centres' distance less the radii: a
+    convex function of the two shares, found by nested golden-section searches, exact to about 1e-9 mm."""
+
+    def at(t: float) -> float:
+        x, z, r = p.at(t)
+        return golden(lambda u: math.hypot(x - q.at(u)[0], z - q.at(u)[1]) - r - q.at(u)[2])
+
+    return golden(at)
+
+
+def eye(v: dict[str, float], s: int) -> Taper:
+    """String s's eye in plan (s as hitch_pin's): its loop wraps the far side of its hitch pin tight, a wire's
+    thickness round it (radius HITCH_PIN/2 plus the wire), and its two legs run forward, tangent to the loop, to
+    meet the standing wire EYE_LENGTH in front of the pin's centre, where the twist begins. Its footprint, the
+    outline #411 sweeps the eye within."""
+    p, w = hitch_pin(v, s), v["wireDiameter"]
+    return Taper((p.x, p.z), HITCH_PIN / 2 + w, (p.x - EYE_LENGTH, p.z), w / 2)
+
+
+def standing(v: dict[str, float], s: int) -> Taper:
+    """String s's standing wire behind the bridge in plan, from its eye's tip forward to its rear bridge pin's line."""
+    tip = eye(v, s).b
+    w = v["wireDiameter"] / 2
+    return Taper(tip, w, (geometry(v).R[0], tip[1]), w)
+
+
+def eye_clearances(v: dict[str, float]) -> tuple[float, ...]:
+    """Each of middle C's eyes' least gap in plan, bass first, to every other string's eye and standing wire:
+    middle C's own and its neighbours' beside it (B's treble string and C sharp's bass)."""
+    others = range(-1, 4)
+    return tuple(min(gap(eye(v, k), shape(v, s)) for s in others if s != k for shape in (eye, standing))
+                 for k in range(3))  # fmt: skip
+
+
+def eye_on_rail(v: dict[str, float]) -> tuple[float, float]:
+    """How far middle C's eyes stand inside the hitch-pin rail's front and rear faces, at the least (mm)."""
+    front, rear = frame_at(v).rail
+    eyes = [eye(v, k) for k in range(3)]
+    return min(e.b[0] - e.rb for e in eyes) - front, rear - max(e.a[0] + e.ra for e in eyes)
+
+
+@dataclass(frozen=True)
+class CounterBearing:
+    """The counter-bearing's hump in middle C's section: centred at x, `width` wide at the plate's top (PLATE_Y),
+    its crest `height` above it, so the string, on the understring felt where the felt reaches it, bears
+    counterBearingHeight up. Its outline is hump's, from x - width/2 to x + width/2."""
+
+    x: float
+    width: float
+    height: float
+
+    def y(self, x: float) -> float:
+        """The hump's top at x."""
+        return PLATE_Y + hump(x, self.x, self.width, self.height)
+
+
+def counter_bearing(v: dict[str, float]) -> CounterBearing:
+    """The counter-bearing's hump, from the string path's parameters."""
+    g = geometry(v)
+    on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
+    return CounterBearing(g.C[0], RIDGE, g.C[1] - g.r - (FELT if on_felt else 0.0) - PLATE_Y)
+
+
 COIL_TURNS = 3  # the coil round the tuning pin: about three turns (estimate)
 
 
@@ -702,7 +881,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     g = geometry(v)
     gh = g if swing is None else replace(g, swing=swing)
     xA = g.A[0]
-    xC, yC = g.C
+    xC = g.C[0]
     xF, xR, xH = g.F[0], g.R[0], g.H[0]
     r = g.r
 
@@ -716,16 +895,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     )  # fmt: skip
     paths = strings_3d(v)
 
-    # The counter-bearing: a rounded rib cast into the plate. The understring felt lies on the plate
-    # and over the rib, and the string bears on the felt at the rib's crest.
-    on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
-    rib_h = yC - r - (FELT if on_felt else 0.0) - PLATE_Y
-
-    def plate_top(x: float) -> float:
-        return PLATE_Y + hump(x, xC, RIDGE, rib_h)
-
-    rib_x = samples(xC - RIDGE / 2, xC + RIDGE / 2, (xC,))
-    rib = Poly(tuple((x, plate_top(x)) for x in rib_x), "iron")
+    # The counter-bearing: a rounded rib of the plate (its solid is built in cad/counter_bearing.py). The
+    # understring felt lies on the plate and over the rib, and the string bears on the felt at the rib's crest.
+    plate_top = counter_bearing(v).y
     felt_x = samples(xA - v["feltTo"], xA - v["feltFrom"], (xC,))
     felt = Poly(
         (*((x, plate_top(x)) for x in felt_x), *((x, plate_top(x) + FELT) for x in reversed(felt_x))), "felt_red"
@@ -802,10 +974,10 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     # Each string: rods from its coil over the counter-bearing to its agraffe hole and on to the front bridge
     # pin; in plan round its bridge pins; then straight to its hitch pin.
     wires: list[Shape] = []
-    for k, ((T, C, A, F), z) in enumerate(zip(paths, STRINGS, strict=True)):
+    for k, ((T, C, A, F), z, (_, H)) in enumerate(zip(paths, STRINGS, rear_3d(v), strict=True)):
         wires += [coil(T[0], pin_z(k, front, wire), T[1], wire)]
         wires += [Rod(p, q, wire, "steel") for p, q in ((T, C), (C, A), (A, F))]
-        wires += [between(z), Line((g.R, g.H), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
+        wires += [between(z), Line((g.R, H[:2]), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
 
     x_rear_felt = (xR + xH) / 2
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
@@ -912,9 +1084,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "plate",
                 "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
                 "through the understring felt.",
-                (rib,),
+                (),  # its solid is built in cad/counter_bearing.py
                 "design",
-                f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
+                f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498; "
+                f"its width ({RIDGE:g} mm) an estimate. A hump of the plate's casting across the slice, its crest "
+                f"one spline through the hump's cosine, standing on a root {COUNTER_BEARING_ROOT:g} mm into the "
+                "plate (a design, so its outline closes square).",
             ),
             "80": like(
                 "80",
@@ -932,19 +1107,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "77": like(
                 "77",
-                tuple(
-                    Rect(
-                        xH - HITCH_PIN / 2,
-                        g.plate_hitch - 6.0,
-                        HITCH_PIN,
-                        10.5,
-                        "steel",
-                        z=(z + sb.after - HITCH_PIN / 2, z + sb.after + HITCH_PIN / 2),
-                    )
-                    for z in STRINGS
-                ),
-                POSTER,
-                f"Diameter measured on the poster; the string seats on the plate ({PIO}, p. 229).",
+                (),  # its solids are built in cad/hitch_pin.py
+                f"{POSTER} (diameter); docs/research/frame-soundboard.md, P8 (height, an estimate)",
+                f"One plain upright pin per string, {HITCH_PIN:g} mm across, standing {HITCH_PIN_UP:g} mm above the "
+                f"rail's top and driven {HITCH_PIN_DEPTH:g} mm into it (a design); each string ties to its own with an "
+                f"eye ({PIO}, p. 224) and seats on the plate ({PIO}, p. 229). The outer strings' pins stand "
+                f"{HITCH_STAGGER:g} mm nearer the bridge (a design), so the eyes clear each other.",
             ),
             "62": like(
                 "62",
@@ -1058,6 +1226,22 @@ def agraffe_form(v: dict[str, float]) -> agraffe.Form:
     return agraffe.Form(v["agraffeBearingRound"], v["agraffeRimRound"], v["agraffeArchRise"])
 
 
+def hitch_rows(v: dict[str, float]) -> list[list[object]]:
+    """Each string's hitch pin, downbearing and eye, as report rows."""
+    rows: list[list[object]] = []
+    g = geometry(v)
+    for name, p, down, clear in zip(("Bass", "Middle", "Treble"), hitch_pins(v), downbearings(v), eye_clearances(v),
+                                    strict=True):  # fmt: skip
+        rows += [
+            [f"{name} string: its rear segment, rear bridge pin to hitch pin (along x)", p.x - g.R[0], "mm"],
+            [f"{name} string: its downbearing at the bridge (composite)", down, "°"],
+            [f"{name} string: its eye's least gap to any other eye or standing wire, in plan", clear, "mm"],
+        ]
+    front, rear = eye_on_rail(v)
+    rows.append(["Hitch pins' eyes, inside the rail's front and rear faces, at the least", min(front, rear), "mm"])
+    return rows
+
+
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
@@ -1086,6 +1270,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Side bearing: the rear pin across from the front (towards the treble)", sb.rear - sb.front, "mm"],
         ["Side bearing: the string behind the bridge, across from its speaking length", sb.after, "mm"],
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
+        *hitch_rows(v),
         ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],
         ["Hammer's swing, from rest up to the string", g.swing, "°"],
         ["Hammer shank's length, yoke end to the head's far face", YOKE_END + v["hammerDistance"] + hp.radius, "mm"],

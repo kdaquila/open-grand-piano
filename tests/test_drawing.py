@@ -70,9 +70,11 @@ def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
     for d in drawings.values():
         text = picture.svg(d)
         groups = {g.get("id"): g for g in ET.fromstring(text).iter(f"{SVG_NS}g") if g.get("id")}
-        assert len(list(groups["cut"].iter(f"{SVG_NS}path"))) == sum(len(s.faces) for s in d.sections)
-        assert all(p.get("fill", "none") != "none" for p in groups["cut"].iter(f"{SVG_NS}path"))
-        assert groups["hidden"].get("stroke-dasharray")
+        # A cut face is a path, or a circle where its outline is one whole circle (a pin cut across).
+        faces = [e for e in groups["cut"].iter() if e.tag in {f"{SVG_NS}{t}" for t in ("path", "circle", "ellipse")}]
+        assert len(faces) == sum(len(s.faces) for s in d.sections)
+        assert all(p.get("fill", "none") != "none" for p in faces)
+        assert not d.hidden or groups["hidden"].get("stroke-dasharray")  # the plan at the hitch pins hides nothing
         assert "strings" in groups or "crossings" in groups
         assert picture.png(text, 200).startswith(b"\x89PNG")
 
@@ -81,9 +83,10 @@ def test_frame_names_parts_and_systems() -> None:
     bodies = draw.bodies()
     by_number, _ = draw.framed(bodies, ["63"])
     by_system, _ = draw.framed(bodies, ["Strings and soundboard"])
-    assert [b.label for b in by_number] == [b.label for b in by_system] == ["63 Agraffe"]
-    _, notes = draw.framed(bodies, ["77"])
-    assert notes == ["part 77 (Hitch pin) isn't a CAD part yet: not drawn"]
+    assert [b.label for b in by_number] == ["63 Agraffe"]
+    assert "63 Agraffe" in [b.label for b in by_system]
+    _, notes = draw.framed(bodies, ["64"])
+    assert notes == ["part 64 (Tuning pin) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):
         draw.framed(bodies, ["nonsense"])
 

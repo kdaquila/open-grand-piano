@@ -248,3 +248,51 @@ def test_assembly_is_stale_when_a_part_changes(monkeypatch: pytest.MonkeyPatch, 
     monkeypatch.setattr(string_path, "defaults", lambda: defaults)
     artifacts.assembly_file().write_bytes(b"altered")
     assert artifacts.stale() == ["the assembly: step/piano.step doesn't match the manifest; run `uv run piano export`"]
+
+
+def test_the_hitch_pins_are_three_solids_bass_first() -> None:
+    (part,) = [p for p in artifacts.PARTS if p.number == "77"]
+    named = part.bodies()
+    assert [n for n, _ in named] == ["77 Hitch pin [0]", "77 Hitch pin [1]", "77 Hitch pin [2]"]
+    xs = [b.solid.center().X for _, b in named]
+    assert xs[1] - xs[0] == pytest.approx(string_path.HITCH_STAGGER)
+    assert all(sorted(b.faces) == ["end", "side, free", "side, held", "top"] for _, b in named)
+
+
+def test_the_middle_strings_downbearing_is_the_parameter() -> None:
+    v = string_path.defaults()
+    bass, middle, treble = string_path.downbearings(v)
+    assert middle == pytest.approx(v["downbearing"], abs=1e-9)
+    assert bass == treble > middle  # their pins stand nearer the bridge: a steeper rear segment
+
+
+def test_a_tapers_gap_is_its_outlines() -> None:
+    """model/'s golden-section gap between two eyes agrees with the brute-force least distance between their
+    outlines' points, finely sampled."""
+    v = string_path.defaults() | {"wireDiameter": 1.3}
+    a, b = string_path.eye(v, 0), string_path.eye(v, 1)
+
+    def to_outline(p: tuple[float, float], q: list[tuple[float, float]]) -> float:
+        """A point's least distance to a closed outline's segments."""
+        best = float("inf")
+        for (x0, z0), (x1, z1) in zip(q, q[1:] + q[:1], strict=True):
+            dx, dz = x1 - x0, z1 - z0
+            t = max(0.0, min(1.0, ((p[0] - x0) * dx + (p[1] - z0) * dz) / (dx * dx + dz * dz)))
+            best = min(best, ((p[0] - x0 - t * dx) ** 2 + (p[1] - z0 - t * dz) ** 2) ** 0.5)
+        return best
+
+    pa, pb = a.outline(200), b.outline(200)
+    brute = min(*(to_outline(p, pb) for p in pa), *(to_outline(p, pa) for p in pb))
+    assert string_path.gap(a, b) == pytest.approx(brute, abs=1e-3)
+
+
+def test_the_hump_spline_follows_the_cosine() -> None:
+    from build123d import Vertex
+
+    from cad import hump
+
+    v = string_path.defaults() | {"counterBearingHeight": 15.0, "counterBearingAt": 20.0, "feltFrom": 35.0}
+    cb, edge = string_path.counter_bearing(v), hump.hump_spline(v)
+    xs = [cb.x - cb.width / 2 + cb.width * k / 400 for k in range(401)]
+    assert max(edge.distance_to(Vertex(x, cb.y(x), 0)) for x in xs) < hump.TOLERANCE / 100
+    assert edge.start_point().Y == pytest.approx(string_path.PLATE_Y) == edge.end_point().Y
