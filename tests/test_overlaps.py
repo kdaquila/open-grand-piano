@@ -397,3 +397,10 @@ def test_the_settings_share_one_budget() -> None:
 def test_a_seat_is_lifted_by_its_anchor() -> None:
     frame = posing.Frame(section.defaults())
     assert frame.seat(Seat((1.0, 2.0, 3.0), None, "plate")) == pytest.approx((1.0, 2.0 + frame.moved["plate"], 3.0))
+
+
+def test_a_piano_part_the_model_doesn_t_list_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It has no anchor, so it can't be stood right to the others."""
+    monkeypatch.setattr(artifacts, "PARTS", [made_of("999", lambda _: cube())])
+    with pytest.raises(ValueError, match="no anchor for part 999 Test"):
+        overlaps.pieces()

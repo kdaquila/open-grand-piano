@@ -396,6 +396,9 @@ def pieces(
     one built before (kept) isn't built again."""
     from cad import artifacts
 
+    unknown = [p.label for p in artifacts.PARTS if p.number not in posing.ANCHOR] if parts is None else []
+    if unknown:
+        raise ValueError(f"no anchor for part {', '.join(unknown)}: add it to the model's parts (model/section.py)")
     values = section.defaults() if values is None else values
     kept = kept or Kept()
     out = []

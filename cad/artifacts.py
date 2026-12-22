@@ -73,7 +73,7 @@ NAUO = re.compile(rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+',([^;]*);")
 class Part:
     """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
     until Blender dresses it, its inputs at given values (as plain data, the staleness key: everything `build`
-    reads of them), how to build it at given values (its solids, bass first), its tessellation's chord in mm
+    and `spring` read of them), how to build it at given values (its solids, bass first), its tessellation's chord in mm
     (LINEAR unless its size calls for a coarser one, the same for all its solids: .claude/rules/cad.md) and angle
     in radians (likewise ANGULAR), and how many solids it has (the check counts them exactly). A
     spring that changes shape between poses gives its seats and how to build it between them, at given values
