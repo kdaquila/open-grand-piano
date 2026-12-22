@@ -1301,8 +1301,8 @@ def soft_shift() -> float:
 def note_side(v: dict[str, float]) -> float:
     """Middle C's treble side across the keyboard (z), which the plate's strut stands beyond: the soft pedal's
     hammer, shifted to centre it between middle C's left string and C sharp's where it strikes (shift.py), its
-    note's share, or its tuning pins, whichever reaches furthest."""
-    shifted = soft_shift() + HEAD_WIDTH / 2
+    shank being wider than its head, its note's share, or its tuning pins, whichever reaches furthest."""
+    shifted = soft_shift() + max(HEAD_WIDTH, SHANK_WIDTH) / 2
     pins = max(pin_z(k, v["frontLength"], v["wireDiameter"]) for k in range(3)) + TUNING_PIN / 2
     return max(shifted, NOTE_SHARE / 2, pins)
 
