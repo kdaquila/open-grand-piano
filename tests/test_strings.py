@@ -17,7 +17,7 @@ ENDS = [{}, {"wireDiameter": 0.8}, {"wireDiameter": 1.3}, {"bridgePinSpacing": 2
 def test_the_path_runs_smooth_from_coil_to_twist(setting: dict[str, float]) -> None:
     v = string_path.defaults() | setting
     for path in wire_path.wire_paths(v):
-        step, kink = wire_path.joints(path)
+        step, kink = wire_path.joints(path.segments)
         assert step < 1e-9
         assert kink < 1e-9
         assert path.segments[0].name == "coil"

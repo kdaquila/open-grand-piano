@@ -3,14 +3,16 @@ through `uv run piano open`:
 
     blender [--background] --factory-startup --python cad_scene.py -- <plan.json> [option]
 
-Imports every CAD part's glTF (artifacts/mesh/), each glTF node (a part's solid) one object, already in its
-place in the piano (the glTF's axes put it there: Blender = model (z, x, y)/1000), dresses each with its
+Imports every CAD part's glTF (artifacts/mesh/), each glTF node (a part's solid) one object, in its place
+in the piano (the glTF's axes put it where it's drawn, Blender = model (z, x, y)/1000, and the plan's lift moves it
+with its anchor), dresses each with its
 part's own script (blender/cad_parts/), and files it in its system's collection. A plain studio (Blender's
 bundled studio light for the world) and a floor at the model's floor (z = 0). The sidebar's Piano tab has
 one button, Hide/show the case, which hides or shows the systems in CASE_SYSTEMS and the floor.
 
 The plan (written by the command line from the model's data and artifacts/manifest.json) is JSON:
-{"systems": [[key, label], ...], "parts": [{"number", "name", "system", "glb"}, ...], "stand_ins": [...]}. Options:
+{"systems": [[key, label], ...], "parts": [{"number", "name", "system", "glb", "lift"}, ...],
+"stand_ins": [...]}. Options:
 
     --selftest            headless: build, file the plan's stand-ins (the test-only parts) in the case, check
                           every part is in, dressed and filed, and that the button hides and shows the right ones
@@ -44,6 +46,7 @@ class PlanPart:
     name: str
     system: str
     glb: str
+    lift: float = 0.0  # mm: how far its anchor stands above where its mesh was built
 
 
 @dataclass(frozen=True)
@@ -60,7 +63,8 @@ def read_plan(path: str) -> Plan:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     systems = [(str(k), str(v)) for k, v in data["systems"]]
-    parts = [PlanPart(str(p["number"]), str(p["name"]), str(p["system"]), str(p["glb"])) for p in data["parts"]]
+    parts = [PlanPart(str(p["number"]), str(p["name"]), str(p["system"]), str(p["glb"]), float(p["lift"]))
+             for p in data["parts"]]  # fmt: skip
     keys = {k for k, _ in systems}
     for p in parts:
         if p.system not in keys:
@@ -112,14 +116,15 @@ def build_collections(plan: Plan) -> None:
 
 def add_part(plan: Plan, part: PlanPart) -> list[bpy.types.Object]:
     """Imports one part's glTF (cad_dress.import_part: one object per solid, bass first), moves its objects into
-    its system's collection and dresses them with the part's own script; tags each with its part's number and
-    system (custom properties), for the self-test and for whoever looks."""
+    its system's collection, lifts them to where its anchor stands, and dresses them with the part's own script; tags
+    each with its part's number and system (custom properties), for the self-test and for whoever looks."""
     into = bpy.data.collections[collection_name(plan, part.system)]
     objects = cad_dress.import_part(part.glb)
     for obj in objects:
         for c in list(obj.users_collection):
             c.objects.unlink(obj)
         into.objects.link(obj)
+        obj.location.z += part.lift / 1000.0  # the model's y, in Blender's metres
     cad_dress.part_script(part.number).dress(objects)  # type: ignore[attr-defined]
     for obj in objects:
         obj["cad_part"] = part.number

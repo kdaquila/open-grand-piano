@@ -7,6 +7,8 @@ Imports the part's glTF (artifacts/mesh/), one object per solid, applies its own
 lights it and renders a still with Cycles. Options:
 
     --render out.png      the still (without it, only the dressing runs, and --report says what it did)
+    --with <part>=<file>  another part's glTF in the same picture, dressed by its own script (repeat for more;
+                          the command line takes the part's number alone and finds the file)
     --samples N           Cycles' samples (default 256), denoised
     --size WxH            the image (default 1600x1200)
     --view whole|top      the whole part (default), or a close-up of its top quarter (the agraffe's head)
@@ -38,6 +40,7 @@ class Options:
     view: str = "whole"
     report: bool = False
     save: str | None = None
+    others: tuple[tuple[str, str], ...] = ()
 
 
 def parse(argv: list[str]) -> Options:
@@ -55,6 +58,9 @@ def parse(argv: list[str]) -> Options:
             raise SystemExit(f"{a} needs a value")
         if a == "--render":
             opts.render = v
+        elif a == "--with":
+            number, _, glb = v.partition("=")
+            opts.others = (*opts.others, (number, glb))
         elif a == "--samples":
             opts.samples = int(v)
         elif a == "--size":
@@ -138,6 +144,10 @@ def main() -> None:
     objs = cad_dress.import_part(os.path.abspath(opts.glb))
     script = cad_dress.part_script(opts.part)
     did = script.dress(objs)  # type: ignore[attr-defined]
+    for number, glb in opts.others:
+        other = cad_dress.import_part(os.path.abspath(glb))
+        did = {**did, number: cad_dress.part_script(number).dress(other)}  # type: ignore[attr-defined]
+        objs = [*objs, *other]
     if opts.report:
         print("CAD dress:", json.dumps(did))
         found = [p for obj in objs for p in cad_dress.problems(obj)]

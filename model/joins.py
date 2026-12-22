@@ -92,6 +92,7 @@ JOINS: list[Join] = [
     Join("35", "34", "hinged", "the repetition lever hinged on its centre pin in the post"),
     Join("36", "35", "inserted", "the regulating screw through the repetition lever"),
     Join("23", "22", "inserted", "the backcheck on its wire"),
+    Join("22", "22", "contact", "the covering glued to the backcheck's block"),
     Join("45", "44", "inserted", "the drop screw through the hammer flange"),
     Join("46", "44", "hinged", "the shank's yoke on the flange's centre pin"),
     Join("47", "46", "inlaid", "the knuckle glued under the shank"),

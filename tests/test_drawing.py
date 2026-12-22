@@ -203,3 +203,14 @@ def test_a_bend_seen_edge_on_is_drawn_straight() -> None:
         v,
     )
     assert lines[1].edges
+
+
+def test_middle_c_at_the_backcheck_outlines_the_head_and_the_key(drawings: dict[str, draw.Drawing]) -> None:
+    d = drawings["middle C at the backcheck"]
+    assert [(s.label, s.material) for s in d.sections] == [
+        ("22 Backcheck [0]", "leather"), ("22 Backcheck [1]", "maple"), ("23 Backcheck wire", "steel")]  # fmt: skip
+    # The head's outline, lifted from the plate's frame to the keyboard's: its lowest point over the wire's knee.
+    head = [n for n in d.notes if n.startswith("part 48 ")]
+    assert head and d.outlined
+    (wire,) = d.faces("23 Backcheck wire")
+    assert min(wire.distance_to(e) for e in d.outlined if e.center().Y > 730) > 2.0

@@ -145,7 +145,8 @@ def cad_meshes() -> dict[str, Path]:
 
 def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
     """Writes the assembly scene's plan (artifacts/scene.json, git-ignored): the systems, in the model's
-    order, and each CAD part's number, name, system (the model's data, model/section.py) and glTF, from the
+    order, and each CAD part's number, name, system, lift (how far its anchor stands above where the part
+    is drawn, mm; the model's data, model/section.py) and glTF, from the
     meshes cad_meshes() found. With test, the test-only parts too, as the self-test's stand-ins (no system:
     it files them in the case); without, they're left out."""
     sys.path.insert(0, str(ROOT))
@@ -159,6 +160,8 @@ def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
         if folder.name == "test":
             test_numbers = set(entries)
     systems = {p.id: p.system for p in section.PARTS}
+    moved = section.anchor_offsets({a.key: a.value for a in section.ANCHORS})
+    lifts = {p.id: moved[p.anchor] for p in section.PARTS}  # as cad/artifacts.py's lift_of
     real = {n: glb for n, glb in meshes.items() if n not in test_numbers}
     missing = sorted(n for n in real if n not in systems)
     if missing:
@@ -166,9 +169,10 @@ def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
     stand_ins = {n: glb for n, glb in meshes.items() if n in test_numbers} if test else {}
     plan = {
         "systems": [list(s) for s in section.SYSTEMS],
-        "parts": [{"number": n, "name": names[n], "system": systems[n], "glb": str(glb)} for n, glb in real.items()],
+        "parts": [{"number": n, "name": names[n], "system": systems[n], "glb": str(glb), "lift": lifts[n]}
+                  for n, glb in real.items()],
         "stand_ins": [{"number": n, "name": names[n], "glb": str(glb)} for n, glb in stand_ins.items()],
-    }
+    }  # fmt: skip
     path = ROOT / "artifacts" / "scene.json"
     path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
@@ -199,7 +203,7 @@ def render(rest: Sequence[str]) -> int:
     """Runs Blender headless on a CAD part: its dressing, and with --render a beauty still."""
     if not rest:
         raise Failed(
-            "uv run piano render <part number> [--render out.png] [--samples N] [--size WxH] [--report], "
+            "uv run piano render <part number> [--render out.png] [--samples N] [--size WxH] [--with part] [--report], "
             "or uv run piano render --selftest"
         )
     number, options = rest[0], list(rest[1:])
@@ -209,6 +213,10 @@ def render(rest: Sequence[str]) -> int:
     for i in range(1, len(options)):
         if options[i - 1] in PATH_OPTIONS:
             options[i] = str(Path(options[i]).resolve())
+        elif options[i - 1] == "--with":
+            if options[i] not in meshes:
+                raise Failed(f"Part {options[i]} isn't a CAD part; the CAD parts: {', '.join(meshes)}.")
+            options[i] = f"{options[i]}={meshes[options[i]]}"
     args = [str(find_blender()), "--background", "--factory-startup", *render_tail(number, meshes[number], options)]
     return subprocess.run(args, check=False).returncode
 

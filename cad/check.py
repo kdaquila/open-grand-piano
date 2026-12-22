@@ -18,9 +18,11 @@ from build123d import Edge, Face, GeomType, Location, Polyline, Solid, Vector, W
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
-from cad import agraffe, artifacts, bridge, felts, hitch_pin, overlaps, string
+from cad import agraffe, artifacts, backcheck, bridge, felts, hitch_pin, overlaps, string
+from cad.posing import moves_trsf, placed
 from cad.solids import Body, faces_of, own, unplaced
-from model import string_path, wire_path
+from model import action, keys, mechanism, poses, section, string_path, wire_path
+from model.damper import WIRE_X
 from model.joins import CONTACT_DEPTH, FIT, join_of
 
 EXACT = 1e-6  # mm, or radians: an exact feature against its design value
@@ -41,6 +43,9 @@ SELF_STEP = 0.04  # mm: how finely a string's centre line is sampled for its gap
 MIN_STRINGS_APART = 0.3  # mm: middle C's strings from each other, coils too (design; the ties keep EYE_CLEAR, in plan)
 MIN_SELF_CLEAR = 0.012  # mm: between the turns of a string's coil and twist, at the least (design)
 MIN_STRING_NOTCH = 0.01  # mm: a string's solid clear of the bridge's facets, slopes and step walls, at least (design)
+MIN_UNDER_WIRE = 1.5  # mm: the key's wood left under the backcheck wire's hole, at the least (WNG's 1/16 in)
+MIN_HEAD_CLEAR = 1.0  # mm: the backcheck's block and covering from the hammer head through the stroke (design)
+LET_OFF = 1e-5  # mm: the 3 mm at let-off, the solver's rounding of where the jack trips
 UP = Vector(0, 1, 0)
 SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
 
@@ -690,7 +695,7 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
     for k, (body, path) in enumerate(zip(solids, i.paths, strict=True)):
         me = f"string {k}"
         found += closed_problems(body, f"{where}, {me}")
-        step, kink = wire_path.joints(path)
+        step, kink = wire_path.joints(path.segments)
         exact(f"{me}'s worst step between segments", step, 0.0)
         exact(f"{me}'s worst kink between segments (radians)", kink, 0.0)
         faces = [(string.feature(f, path), f) for f in faces_of(body)]
@@ -715,7 +720,7 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
                 exact(f"{me}'s {name}'s own radius", torus.MajorRadius(), s.radius)
         # Its place: the model's straight lines, but for its bends.
         lines = (*string_path.strings_3d(v)[k][1:], string_path.strings_behind(v)[k][2])
-        spine = string.spine(path)
+        spine = string.spine(path.segments)
         for name, p in zip(("counter-bearing", "agraffe", "front pin", "rear pin"), lines, strict=True):
             off = spine.distance_to(Vector(*p))
             if off > BEND_OFF:
@@ -762,21 +767,155 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
+def head_solid(rig: action.Rig, swing: float) -> Solid:
+    """The hammer head's straight part, a slab across the head's width from its rear face to its felt, swung down by
+    swing, from model/'s numbers: what the backcheck's checks measure to until the head is a CAD part (48). Its
+    corners are sharp; the head's rounds lie within them, so it stands a little nearer than the head will."""
+    v = dict(rig.v)
+    hp, d, half = string_path.hammer_profile(v), v["hammerDistance"], string_path.HEAD_WIDTH / 2
+    corners = [action.hammer_at(rig, swing, d + s * hp.radius, n)
+               for s, n in ((-1, hp.rear), (1, hp.rear), (1, hp.centre), (-1, hp.centre))]  # fmt: skip
+    return backcheck.slab((corners[0], corners[1], corners[2], corners[3]), (-half, half))
+
+
+def backcheck_key(v: dict[str, float]) -> Hashable:
+    """What the backcheck and its measures follow from: the hammer's place, turn and shape, and how high the plate
+    stands over the keys (the action is solved from these; solving it for every parameter's ends would take half a
+    minute in each process)."""
+    g, moved = string_path.geometry(v), section.anchor_offsets({a.key: v.get(a.key, a.value) for a in section.ANCHORS})
+    hp = string_path.hammer_profile(v)
+    return (g.pivot, g.swing, g.slope, g.A, g.r, hp.radius, hp.centre, hp.rear, v["strikePoint"], v["hammerDistance"],
+            v["shankThickness"], round(moved["plate"] - moved["keyboard"], 9))  # fmt: skip
+
+
+def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
+    """Parts 22 and 23's solids at parameters v: the covering, the block and the wire each valid and closed, their
+    faces named once; the covering's thickness and the two together, square to the catching face; the covering flush
+    on the block; the wire's diameter along every piece, its bends' radius (the model's, BACKCHECK_BEND where there's
+    room) and its ends' depth in the key and the block; the hole the wire's own size, round it and its end, with wood
+    all round; the catching face BACKCHECK_CLEAR from the hammer's tail at let-off; and through the key's stroke the
+    wire at least BACKCHECK_UNDER from the head, and the block and its covering clear of it; and all of it within one
+    note's share, so clear of the neighbouring notes'."""
+    where = f"parts 22 and 23 (Backcheck and its wire){at}"
+    try:
+        i = backcheck.inputs(v)
+        solids = {"covering": backcheck.cover(i), "block": backcheck.block(i), "wire": backcheck.wire(i)}
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = [p for name, s in solids.items() for p in closed_problems(s, f"{where}, the {name}")]
+
+    def exact(what: str, got: float, want: float, tol: float = EXACT) -> None:
+        if abs(got - want) > tol:
+            found.append(f"{where}: {what} measures {got:.9g}, not {want:.9g}")
+
+    def least(what: str, got: float, want: float) -> None:
+        if got < want - EXACT:
+            found.append(f"{where}: {what} is {got:.4f} mm, under {want:g}")
+
+    feature = {"covering": backcheck.cover_feature, "block": backcheck.block_feature, "wire": backcheck.wire_feature}
+    sides = {"top", "bottom", "bass side", "treble side"}
+    want = {"covering": sides | {"catching face", "glued face"},
+            "block": sides | {"glued face", "back", "wire hole", "wire hole end"},
+            "wire": {"end in the key", *(s.name for s in i.path), "end in the block"}}  # fmt: skip
+    faces: dict[str, dict[str, Face]] = {}
+    for name, body in solids.items():
+        named = [(feature[name](f, i), f) for f in faces_of(body)]
+        faces[name] = dict(named)
+        if sorted(n for n, _ in named) != sorted(want[name]):
+            return [*found, f"{where}: the {name}'s faces are {[n for n, _ in named]}"]
+
+    cover, block, wire = faces["covering"], faces["block"], faces["wire"]
+    catching = cover["catching face"]
+    n = catching.normal_at(catching.center())
+
+    def behind(f: Face) -> float:
+        """How far a face lies behind the catching face, which it must be parallel to."""
+        if abs(abs(f.normal_at(f.center()).dot(n)) - 1) > EXACT:
+            found.append(f"{where}: a face isn't parallel to the catching face")
+        return float((catching.center() - f.center()).dot(n))
+
+    exact("the covering's thickness", behind(cover["glued face"]), action.BACKCHECK_COVER)
+    exact("the block's glued face behind the catching face", behind(block["glued face"]), action.BACKCHECK_COVER)
+    exact("the block and its covering's thickness", behind(block["back"]), action.BACKCHECK_THICK)
+    exact("the glued faces' areas apart", cover["glued face"].area - block["glued face"].area, 0.0, SAME * 100)
+    exact("the covering from the block", solids["covering"].distance_to(solids["block"]), 0.0)
+    height = action.BACKCHECK_BELOW + action.BACKCHECK_ABOVE
+    exact("the catching face's area", catching.area, height * (i.band[1] - i.band[0]), SAME * 100)
+
+    r = action.BACKCHECK_WIRE / 2
+    for s in i.path:
+        f = wire[s.name]
+        if isinstance(s, wire_path.Bend):
+            torus = BRepAdaptor_Surface(f.wrapped).Torus()
+            exact(f"the wire's radius along its {s.name!r}", torus.MinorRadius(), r)
+            exact(f"the {s.name!r}'s radius", torus.MajorRadius(), s.radius)
+            if not r + EXACT < s.radius <= action.BACKCHECK_BEND:
+                found.append(f"{where}: the {s.name!r}'s radius is {s.radius:.3f} mm")
+        else:
+            exact(f"the wire's radius along {s.name!r}", agraffe.radius(f), r)
+    step, kink = wire_path.joints(i.path)
+    exact("the wire's path's steps", step, 0.0)
+    exact("the wire's path's kinks (radians)", kink, 0.0, 1e-5)
+    foot = wire["end in the key"].center()
+    exact("the wire's place along the key", foot.X, action.BACKCHECK_FOOT)
+    exact("the wire's depth in the key", action.key_top(foot.X) - foot.Y, action.BACKCHECK_IN_KEY)
+    key_floor = foot.Y - keys.underside(foot.X)
+    least("the wood under the wire in the key", key_floor, MIN_UNDER_WIRE)
+    end = wire["end in the block"].center()
+    bottom = block["bottom"]
+    exact("the wire's depth in the block", (end - bottom.center()).dot(-bottom.normal_at(bottom.center())),
+          action.BACKCHECK_IN_BLOCK)  # fmt: skip
+    exact("the wire hole's radius", agraffe.radius(block["wire hole"]), r)
+    exact("the wire hole's end from the wire's", (block["wire hole end"].center() - end).length, 0.0)
+    exact("the wire's end behind the catching face", float((catching.center() - end).dot(n)),
+          (action.BACKCHECK_COVER + action.BACKCHECK_THICK) / 2)  # fmt: skip
+
+    for name, body in solids.items():
+        box = body.bounding_box()
+        if max(i.band[0] - box.min.Z, box.max.Z - i.band[1]) > BOX:
+            found.append(f"{where}: the {name} reaches out of its note's share")
+
+    # Against the hammer head, the key pressed through its stroke: the backcheck moved with the key.
+    rig = section.posed_rig(v)[0]
+    out_of_room = max(c[0] for c in action.head_tail(rig, rig.g.swing)) > WIRE_X
+    trip = rig.escape
+
+    def pressed(p: action.Pose, name: str) -> Solid:
+        return placed(solids[name], moves_trsf(mechanism.body_moves(rig, p)["key"]))
+
+    let_off = action.pose_with(rig, trip - 1e-6, False)
+    exact("the catching face from the hammer's tail at let-off",
+          head_solid(rig, let_off.swing).distance_to(pressed(let_off, "covering")), action.BACKCHECK_CLEAR,
+          LET_OFF)  # fmt: skip
+    if out_of_room:
+        return found  # the head stands past the damper wire at rest: the action itself doesn't fit (#434)
+    for depth in sorted({0.0, *poses.STROKE, trip - 0.01, trip + 0.01}):
+        p = action.pose(rig, depth)
+        head = head_solid(rig, p.swing)
+        least(f"the wire from the hammer head, the key at {depth:.2f} mm,", head.distance_to(pressed(p, "wire")),
+              action.BACKCHECK_UNDER)  # fmt: skip
+        for name in ("covering", "block"):
+            least(f"the {name} from the hammer head, the key at {depth:.2f} mm,",
+                  head.distance_to(pressed(p, name)), MIN_HEAD_CLEAR)  # fmt: skip
+    return found
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
-    """The defaults, then each parameter's ends that change a part's inputs (once each)."""
+    """The defaults, then each parameter's ends, and each anchor's, that change a part's inputs (once each)."""
     d = string_path.defaults()
     out = [("", d)]
     seen = {inputs(d)}
-    for prm in string_path.PARAMS:
-        for val in (prm.lo, prm.hi):
-            v = d | {prm.key: val}
+    ends = [(p.key, p.lo, p.hi) for p in string_path.PARAMS] + [(a.key, a.lo, a.hi) for a in section.ANCHORS]
+    for key, lo, hi in ends:
+        for val in (lo, hi):
+            v = d | {key: val}
             try:
                 i = inputs(v)
             except ValueError:
                 continue  # the string path itself fails there; model/validate.py says so
             if i not in seen:
                 seen.add(i)
-                out.append((f" (with {prm.key}={val:g})", v))
+                out.append((f" (with {key}={val:g})", v))
     return out
 
 
@@ -787,6 +926,7 @@ def rear_key(v: dict[str, float]) -> Hashable:
 
 # Each part's measures, and what decides which parameters' ends it's measured at.
 MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict[str, float], str], list[str]]]] = [
+    ("22 and 23", backcheck_key, backcheck_problems),
     ("62", string_key, string_problems),
     ("62A", felts.under_inputs, understring_felt_problems),
     ("62B", rear_key, rear_felt_problems),

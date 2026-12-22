@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from build123d import Plane
 
-from model import string_path
+from model import action, section, string_path
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,12 @@ class Cut:
     # margin, when no --frame is given. None: every solid the plane cuts.
     around: tuple[float, float, float, float] | None = None
     frame: tuple[str, ...] = ()  # the parts it frames unless --frame says otherwise (none: every solid it cuts)
+    # Parts not in CAD yet drawn as outlines, from their profiles at rest, so the cut's parts read against them; each
+    # stops being drawn once it's a CAD part.
+    outlined: tuple[str, ...] = ()
+    # The anchor (section.ANCHORS) whose drawn frame the plane is written in; parts hanging from another are lifted
+    # to where they stand from it.
+    anchor: str = "plate"
 
 
 def middle_c(v: dict[str, float]) -> Cut:
@@ -71,6 +77,19 @@ def middle_c_at_the_counter_bearing(v: dict[str, float]) -> Cut:
     g = string_path.geometry(v)
     around = (g.T[0] - 5.0, string_path.PLATE_Y - 3.0, string_path.AGRAFFE_X + 8.0, g.T[1] + 5.0)
     return replace(middle_c(v), name="middle C at the counter-bearing", around=around)
+
+
+def middle_c_at_the_backcheck(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane, framed on the backcheck: from the key its wire stands in to the hammer head's tail, at
+    rest, over the wire's bend. The hammer head and the key are outlined from their profiles until they're CAD."""
+    rig = section.posed_rig(v)[0]
+    b = action.backcheck(rig)
+    head = action.head_tail(rig, rig.g.swing)
+    points = [*b.block, *b.cover, *head, b.path[0].at(0)[:2]]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    around = (min(xs) - 12.0, min(ys) - 4.0, max(xs) + 4.0, max(ys) + 14.0)
+    return replace(middle_c(v), name="middle C at the backcheck", around=around,
+                   outlined=("15", "48", "48A"), anchor="keyboard")  # fmt: skip
 
 
 def across_the_agraffe(v: dict[str, float]) -> Cut:
@@ -149,6 +168,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "across the agraffe": across_the_agraffe,
     "middle C behind the bridge": middle_c_behind_the_bridge,
     "middle C at the counter-bearing": middle_c_at_the_counter_bearing,
+    "middle C at the backcheck": middle_c_at_the_backcheck,
     "plan at the hitch pins": plan_at_the_hitch_pins,
     "across the rear felt": across_the_rear_felt,
     "plan at the bridge": plan_at_the_bridge,

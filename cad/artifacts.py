@@ -31,9 +31,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from build123d import Color, Compound, Solid, export_step
-from OCP.gp import gp_Trsf
+from OCP.gp import gp_Trsf, gp_Vec
 
-from cad import agraffe, bridge, felts, gltf, hitch_pin, sample, string
+from cad import agraffe, backcheck, bridge, felts, gltf, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -71,8 +71,10 @@ NAUO = re.compile(rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+',([^;]*);")
 @dataclass(frozen=True)
 class Part:
     """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
-    until Blender dresses it, its inputs (as plain data, the staleness key), how to build it (its solids, bass
-    first, at the defaults), its tessellation's chord in mm (LINEAR unless its size calls for a coarser one, the
+    until Blender dresses it (a part whose solids aren't all of one material lists each solid's in `materials`, as
+    the assembly's STEP and the drawings colour them; its glTF keeps the one), its inputs (as plain data, the
+    staleness key), how to build it (its solids, bass first, at the defaults), its tessellation's chord in mm
+    (LINEAR unless its size calls for a coarser one, the
     same for all its solids: .claude/rules/cad.md) and angle in radians (likewise ANGULAR), and how many
     solids it has (the check counts them exactly). A
     spring that changes shape between poses gives its seats and how to build it between them (spring): the
@@ -89,6 +91,7 @@ class Part:
     solids: int = 1
     test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
     spring: "Spring | None" = None
+    materials: tuple[str, ...] = ()  # each solid's material, if they differ (else every solid's is `material`)
 
     @property
     def stem(self) -> str:
@@ -108,6 +111,12 @@ class Part:
         if self.solids == 1:
             return [self.label]
         return [f"{self.label} [{k}]" for k in range(self.solids)]
+
+    def solid_materials(self) -> list[str]:
+        """Each solid's material, in the solids' order."""
+        if self.materials and len(self.materials) != self.solids:
+            raise ValueError(f"part {self.label}: {len(self.materials)} materials for {self.solids} solids")
+        return list(self.materials) or [self.material] * self.solids
 
     def bodies(self) -> list[tuple[str, Body]]:
         """The part built, each solid with its name; fails if it built a different number of solids."""
@@ -213,7 +222,24 @@ def bridge_parts() -> list[Part]:
     ]  # fmt: skip
 
 
-PARTS = [string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts()]
+def backcheck_parts() -> list[Part]:
+    """The backcheck (22: its covering and its block) and its wire (23): one fit, built from one Inputs
+    (cad/backcheck.py), so each part's staleness key is the whole fit's."""
+
+    def key() -> dict[str, object]:
+        return backcheck.inputs(string_path.defaults()).key()
+
+    maple, steel = (linear_rgba(MATERIALS[m][0]) for m in ("maple", "steel"))
+    return [
+        Part(backcheck.NUMBER, backcheck.NAME, "maple", maple, key,
+             lambda: backcheck.build_backcheck(string_path.defaults()), solids=2, materials=backcheck.MATERIALS),
+        Part(backcheck.WIRE, backcheck.WIRE_NAME, "steel", steel, key,
+             lambda: backcheck.build_wire(string_path.defaults())),
+    ]  # fmt: skip
+
+
+PARTS = [*backcheck_parts(), string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(),
+         *bridge_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 
@@ -238,6 +264,7 @@ def input_hash(part: Part) -> str:
     """What a part's files are made from, hashed: its inputs, the CAD code, the libraries and its tessellation."""
     data = {
         "part": [part.number, part.name, part.material, list(part.color)],
+        "solids' materials": part.solid_materials(),
         "inputs": part.key(),
         "code": code_hash(),
         "build123d": version("build123d"),
@@ -260,18 +287,33 @@ class Exported:
     seconds: float
 
 
-def part_shape(part: Part, bodies: list[tuple[str, Body]], color: Color | None = None) -> Solid | Compound:
+def lift_of(number: str) -> float:
+    """How far a part stands above where it's drawn, at the defaults (mm): what its anchor (model/section.py's
+    ANCHORS) has moved. Its solids are built in its anchor's frame as drawn, so whatever puts parts of different
+    anchors together (the assembly's STEP, the Blender scene, the drawings) lifts each by this. 0 for a test part."""
+    anchors = {p.id: p.anchor for p in section.PARTS}
+    moved = section.anchor_offsets({a.key: a.value for a in section.ANCHORS})
+    return moved[anchors[number]] if number in anchors else 0.0
+
+
+def part_shape(
+    part: Part, bodies: list[tuple[str, Body]], colored: bool = False, lift: float = 0.0
+) -> Solid | Compound:
     """A part's solids as its STEP holds them, turned Z up: one solid named `<number> <name>`, or a compound of
     that name holding each named solid. Turned in their geometry (copies), not by a location, which STEP would
     write as an assembly's instance. A part's copies are written out too, each its own body (cad/solids.py's
     transformed): a mirror can't be an instance's location, the FEM study meshes bodies, not instances, and a
-    shared instance would carry one name for all its copies (FreeCAD names each by its product)."""
+    shared instance would carry one name for all its copies (FreeCAD names each by its product). Colored, each
+    solid is in its material's colour; lift raises it (the assembly's, lift_of)."""
     upright = []
-    for name, body in bodies:
-        solid = transformed(body.solid, Z_UP)
+    turn = gp_Trsf()
+    turn.SetTranslation(gp_Vec(0, lift, 0))
+    turn = Z_UP.Multiplied(turn) if lift else Z_UP
+    for (name, body), material in zip(bodies, part.solid_materials(), strict=True):
+        solid = transformed(body.solid, turn)
         solid.label = name
-        if color is not None:
-            solid.color = color
+        if colored:
+            solid.color = step_color(material)
         upright.append(solid)
     return upright[0] if len(upright) == 1 else Compound(children=upright, label=part.label)
 
@@ -412,9 +454,9 @@ def assembly_name(test: bool) -> str:
 
 
 def assembly_key(parts: list[Part], test: bool) -> dict[str, object]:
-    """What the assembly's STEP is made from: each part's input hash and its system, and the systems' names."""
+    """What the assembly's STEP is made from: each part's input hash, system and lift, and the systems' names."""
     return {"name": assembly_name(test), "systems": [list(s) for s in section.SYSTEMS],
-            "parts": [[p.number, system_of(p), input_hash(p)] for p in parts]}  # fmt: skip
+            "parts": [[p.number, system_of(p), lift_of(p.number), input_hash(p)] for p in parts]}  # fmt: skip
 
 
 def assembly_hash(parts: list[Part], test: bool) -> str:
@@ -424,10 +466,13 @@ def assembly_hash(parts: list[Part], test: bool) -> str:
 def assembly(parts: list[Part], built: dict[str, list[tuple[str, Body]]], test: bool = False) -> Compound:
     """The whole assembly (#407): a compound named Piano (or Test parts) holding a compound per system that has
     parts, in the model's order (model/section.py's SYSTEMS) and named as it names them, each holding its parts
-    in their list's order, each as its own STEP holds it (part_shape), in its material's colour."""
+    in their list's order, each as its own STEP holds it (part_shape), each solid in its material's colour,
+    lifted to where its anchor stands (lift_of)."""
     groups = []
     for key, label in section.SYSTEMS:
-        members = [part_shape(p, built[p.number], step_color(p.material)) for p in parts if system_of(p) == key]
+        members = [
+            part_shape(p, built[p.number], colored=True, lift=lift_of(p.number)) for p in parts if system_of(p) == key
+        ]
         if members:
             groups.append(Compound(children=members, label=label))
     return Compound(children=groups, label=assembly_name(test))
