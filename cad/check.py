@@ -27,7 +27,9 @@ MIN_FELT_CLEAR = 0.5  # mm: the understring felt to the agraffe, the rear felt t
 MIN_BELOW = 0.5  # mm: a pin's hole's bottom above the bridge's base, at the least (design)
 MIN_PIN_CLEAR = 0.5  # mm: a bridge pin clear of middle C's other strings, at the least (design)
 MIN_WOOD = 0.5  # mm: wood beside a bridge pin's hole where its side bearing pushes it, at the least (design)
-MIN_NOTCH_CLEAR = 0.05  # mm: a string clear of every facet, slope, step wall and rib on the bridge, at least (design)
+MIN_NOTCH_CLEAR = (
+    0.05  # mm: a string clear of every facet, slope and step wall (ribs' sides) on the bridge, at least (design)
+)
 UP = Vector(0, 1, 0)
 SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
 
@@ -394,9 +396,9 @@ def bridge_problems(v: dict[str, float], at: str) -> list[str]:
     pin on its axis (both leans), its diameter, its top up and its end down; each hole on its pin's axis, its pin's
     diameter, its bottom past the pin's end and far enough above the bridge's base; the bridge's width, its line's
     angle to the strings and its height; each cell's facets, slopes and rounds, where its land ends
-    and its place along the strings; the step walls, with wood beside the holes the side bearing loads; the ribs
-    between the pockets (width, top, ends); each pin clear of middle C's other strings; and the strings on the lands,
-    clear of every notch, step wall and rib."""
+    and its place along the strings; the step walls, each straight, the rear row's BRIDGE_RIB to the treble of the
+    front's, with wood beside the holes the side bearing loads; the ribs between them (width, top, ends); each pin
+    clear of middle C's other strings; and the strings on the lands, clear of every notch and step wall."""
     where = f"parts 79 and 80 (the bridge){at}"
     i = bridge.inputs(v)
     try:
@@ -499,54 +501,54 @@ def bridge_problems(v: dict[str, float], at: str) -> list[str]:
                 exact(f"{what}'s edge round", f.radius or 0.0, i.round, ROUND)
                 a, _ = axis_of(f)
                 exact(f"{what}'s edge round's axis, back from the edge", abs(a.X - x_c), t)
-    # The step walls where the cells meet, upright along the strings: wood beside the holes the side bearing pushes
-    # the pins against (the front row's bass pin, the rear row's treble pin), down the cell's top NOTCH_DEPTH, at
-    # least MIN_WOOD. Each rib between two pockets: upright sides BRIDGE_RIB apart about the cells' meeting line, top
-    # at the land's height, its ends square, where it meets the lands either side.
+    # The step walls where the cells meet: on each side of middle C's cell the front row's and the rear row's, each
+    # one straight face upright along the strings at its place across (no jog anywhere along it), the rear row's
+    # BRIDGE_RIB to the treble of the front's. Wood beside the holes the side bearing pushes the pins against (the
+    # front row's bass pin, the rear row's treble pin), down the cell's top NOTCH_DEPTH, at least MIN_WOOD. Each rib
+    # between two pockets: its sides those two walls, their stretch between the lands; the front row's wall running
+    # from the front edge to the rib's rear end and the rear row's from the rib's front end to the rear edge (each to
+    # its land's round's setback past it); its top at the land's height all along, open at its ends into the lands.
     slab = Solid.make_box(400.0, i.depth + 10.0, 400.0).moved(
         Location(Vector(i.middle - 200.0, i.top - i.depth, -200.0))
     )
-    held_by = {"step wall, bass": (0, "front"), "step wall, treble": (len(lines) - 1, "rear")}
-    lo, hi = bridge.band(i, 0)
-    for wall, z in (("step wall, bass", lo), ("step wall, treble", hi)):
+    held_by = {"step wall, bass, front row": (0, "front"), "step wall, treble, rear row": (len(lines) - 1, "rear")}
+    for wall, z in bridge.walls(i).items():
         walls = faces(wall)
+        if len(walls) > 1:
+            found.append(f"{where}: the {wall} is {len(walls)} faces, not one straight wall")
         for f in walls:
             nw = f.normal_at(f.center())
             exact(f"the {wall} along the strings (radians)", math.acos(min(1.0, abs(nw.Z))), 0.0)
-            exact(f"the {wall}'s place across", f.center().Z, z)
-        pin = next(p for p in i.pins if (p.k, p.end) == held_by[wall])
-        hole = bridge.hole_tool(i, pin).intersect(slab).solids()[0]
-        if walls:
+            for k, p_ in enumerate(f.vertices()):
+                exact(f"the {wall}'s corner {k} across", p_.Z, z)
+        if wall in held_by and walls:
+            pin = next(p for p in i.pins if (p.k, p.end) == held_by[wall])
+            hole = bridge.hole_tool(i, pin).intersect(slab).solids()[0]
             gap = min(hole.distance_to(f) for f in walls)
             if gap < MIN_WOOD:
                 found.append(f"{where}: pin {pin.k} {pin.end}'s hole stands {gap:.3f} mm from the {wall}, under "
                              f"{MIN_WOOD:g}")  # fmt: skip
     for rib, rb in bridge.ribs(i).items():
-        rib_sides = {s: faces(f"{rib}, {s} side") for s in ("bass", "treble")}
-        for s, fs in rib_sides.items():
-            for f in fs:
-                nw = f.normal_at(f.center())
-                exact(f"the {rib}'s {s} side along the strings (radians)", math.acos(min(1.0, abs(nw.Z))), 0.0)
-                want = rb.z + (i.rib if s == "treble" else -i.rib) / 2
-                exact(f"the {rib}'s {s} side's place across", f.center().Z, want)
-        if rib_sides["bass"] and rib_sides["treble"]:
-            exact(f"the {rib}'s width", rib_sides["treble"][0].center().Z - rib_sides["bass"][0].center().Z, i.rib)
-        for end, want in (("front", rb.front), ("rear", rb.rear)):
-            for f in faces(f"{rib}, {end} end"):
-                ne = f.normal_at(f.center())
-                exact(f"the {rib}'s {end} end, square to the strings (radians)", math.acos(min(1.0, abs(ne.X))), 0.0)
-                exact(f"the {rib}'s {end} end along the strings", f.center().X, want)
-        x_mid = (rb.front + rb.rear) / 2
-        probe = Solid.make_box(1.0, 10.0, i.rib / 2).moved(Location(Vector(x_mid - 0.5, i.top - 9.0, rb.z - i.rib / 4)))
-        tops = [c.bounding_box().max.Y for c in body.intersect(probe).solids()]
-        if not tops:
-            found.append(f"{where}: no wood where the {rib} should stand")
-        else:
-            exact(f"the {rib}'s top between the pockets, against the lands", max(tops), i.top)
+        side = rib.removeprefix("rib, ")
+        front_row, rear_row = faces(f"step wall, {side}, front row"), faces(f"step wall, {side}, rear row")
+        exact(f"the {rib}'s width", rb.treble - rb.bass, i.rib)
+        for f in front_row:
+            exact(f"the {rib}'s bass side, where it opens into the land behind",
+                  max(p_.X for p_ in f.vertices()), rb.rear + t)  # fmt: skip
+        for f in rear_row:
+            exact(f"the {rib}'s treble side, where it opens into the land in front",
+                  min(p_.X for p_ in f.vertices()), rb.front - t)  # fmt: skip
+        for x in (rb.front - t, (rb.front + rb.rear) / 2, rb.rear + t):
+            probe = Solid.make_box(0.2, 10.0, i.rib - 0.2).moved(Location(Vector(x - 0.1, i.top - 9.0, rb.bass + 0.1)))
+            tops = [c.bounding_box().max.Y for c in body.intersect(probe).solids()]
+            if not tops:
+                found.append(f"{where}: no wood where the {rib} should stand, at x = {x:.3f}")
+            else:
+                exact(f"the {rib}'s top at x = {x:.3f}, against the lands", max(tops), i.top, 1e-4)
     # The strings: on the lands and nowhere else. Each may touch the bridge (its centre line the wire's radius from
     # it) but never cut in, and stands clear of every facet, slope, step wall and rib; it leaves the land where the
     # edge round begins, so the round's own edge is the nearest it comes.
-    notch_faces = [(nm, f) for nm, f in named if any(w in nm for w in (" facet", " slope", "rib, ", "step wall"))]
+    notch_faces = [(nm, f) for nm, f in named if any(w in nm for w in (" facet", " slope", "step wall"))]
     rounds = [f for nm, f in named if nm.endswith("edge round")]
     for k, line in enumerate(lines):
         pl = Polyline(*line)

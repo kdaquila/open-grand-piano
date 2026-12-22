@@ -269,29 +269,31 @@ PIN_HOLE_PAST = 1.0  # each pin's hole is bored this far past the pin's end, fla
 BRIDGE_ANGLE = 25.0  # degrees, between the bridge's line and middle C's strings
 # The bridge's top is notched in cells, one per unison (the owner's prototype, 2026-12-22, its structure; Igrec
 # p. 41: "deep", with an "almost vertical edge at the bridge pins"; Chupp's Pianos' photos of a Steinway D's bridge,
-# chuppspianos.com, read 2026-12-21). Each cell is a rectangle in plan, square to its strings and BRIDGE_SHARE across
-# (the poster's note share at the bridge is about 16.8 mm round middle C, widened to make room for the ribs, below;
-# the 13.9 mm at the agraffes leaves no wood for the side bearing between neighbouring cells). Between its two pin
-# rows the cell's top is a flat land at full height, the strings' rest, ending at each row's line of pin centres. Out
+# chuppspianos.com, read 2026-12-21). Each cell's notches are BRIDGE_SHARE across, square to its strings (the poster's
+# note share at the bridge is about 16.8 mm round middle C, widened to make room for the ribs, below; the 13.9 mm at
+# the agraffes leaves no wood for the side bearing between neighbouring cells): its front notch in the front row, its
+# rear notch in the rear row, BRIDGE_RIB to the treble of the front. Between its two pin rows the cell's top is a flat
+# land at full height, the strings' rest, ending at each row's line of pin centres and spanning both rows across. Out
 # from it, along the strings: a short steep facet NOTCH_FACET down to NOTCH_DEPTH, then a gentle slope NOTCH_SLOPE out
 # to the bridge's diagonal edge, so cut along a string the top is a flat-topped roof. The land's edge is rounded
 # NOTCH_ROUND (an exact cylinder). Each cell sits BRIDGE_SHARE / tan(BRIDGE_ANGLE) further along the strings than its
-# treble neighbour (cell_step, 40.3 mm), a sawtooth along the bridge, the cells meeting at step walls, with ribs
-# between their pockets (BRIDGE_RIB, below). Middle C's cell stands across (z) for the largest least margin of the wood
-# beside its front bass pin's hole and its rear treble pin's (the sides the side bearing pushes them) and of its
-# strings' wires inside its sides (cell_across).
+# treble neighbour (cell_step, 40.3 mm), a sawtooth along the bridge, each row's notches meeting at straight step
+# walls, the ribs between the rows' lines (BRIDGE_RIB, below). Middle C's cell stands across (z) for the largest
+# least margin of the wood beside its front bass pin's hole and its rear treble pin's (the sides the side bearing
+# pushes them) and of its strings' wires inside its notches (cell_across).
 BRIDGE_SHARE = 18.8  # mm across per note at the bridge (design: the Steinway D poster's 16.8, 2 mm more for the ribs)
 NOTCH_DEPTH = 2.5  # the facet's depth below the land (design: the owner's prototype, 2.53 mm; #428)
 NOTCH_FACET = 37.0  # degrees below the land (design: the prototype, 36.6-37.5°)
 NOTCH_SLOPE = 6.0  # degrees below the land, out to the bridge's edge (design: the prototype, 5.6-6.0°)
 NOTCH_ROUND = 0.5  # the land's edge; no source gives a radius; it spares the FEM a sharp contact edge (design)
-# Where one cell's front notch lies beside its treble neighbour's rear notch, the stretch along the strings between
-# the two cells' lands, a rib of uncut wood stands between the two pockets at the land's height, joining the one land
-# to the other, its ends square; nowhere else (the owner on #427, 2026-12-22, marking the owner's revised prototype,
-# BridgeDetail1: no rib out towards the bridge's diagonal edges, "Widen to 3 mm"). There the two unisons' strings
-# pass side by side (one's speaking length, the other's rear segment, swept round its staggered pins): BRIDGE_RIB wide,
-# centred on the cells' meeting line, it stands 0.51 mm from the strings each side at the defaults, the cells
-# widened by the rib's extra 2 mm over the 1 mm first tried so the notches keep their width.
+# The rear row of notches stands BRIDGE_RIB to the treble of the front row (the owner's drawing on #427,
+# 2026-12-22), each row tiling the bridge at BRIDGE_SHARE with no gaps, so each land is BRIDGE_SHARE + BRIDGE_RIB
+# across and two step walls run from each pair of cells' meeting: the front row's line from the front diagonal edge,
+# the rear row's to the rear one. Where one cell's front notch lies beside its treble neighbour's rear notch, the
+# stretch along the strings between the two cells' lands, the two lines run side by side and the strip between them
+# is a rib of uncut wood at the land's height, joining the one land to the other; nowhere else (no rib out towards the
+# bridge's diagonal edges, the owner on #427). There the two unisons' strings pass side by side (one's speaking length,
+# the other's rear segment, swept round its staggered pins) and stand 0.51 mm from the rib each side at the defaults.
 BRIDGE_RIB = 3.0  # mm across (the owner's number; their prototype's was 6)
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
@@ -1137,11 +1139,11 @@ def bridge_along(v: dict[str, float]) -> float:
 
 def bridge_ends(v: dict[str, float]) -> tuple[float, float]:
     """The bridge's front and rear edges where middle C's middle string crosses them (x at z = 0). The bridge's
-    line runs through the middle of middle C's cell (cell_across), halfway between its pins along the strings, so
+    line runs through the middle of middle C's land (cell_across), halfway between its pins along the strings, so
     the cell's land sits in the bridge's middle and the holes leaning out of it keep as much wood to the bridge's
     front as to its rear."""
     g, cell = geometry(v), cell_across(v)
-    middle = (g.F[0] + g.R[0]) / 2 + (cell.bass + cell.treble) / 2 / math.tan(math.radians(BRIDGE_ANGLE))
+    middle = (g.F[0] + g.R[0]) / 2 + cell.middle / math.tan(math.radians(BRIDGE_ANGLE))
     w = bridge_along(v)
     return middle - w / 2, middle + w / 2
 
@@ -1164,24 +1166,32 @@ def notch_depth(out: float) -> float:
 
 @dataclass(frozen=True)
 class Cell:
-    """Middle C's cell on the bridge, across (z): its bass and treble sides, and its margins there: the wood beside
-    its front bass pin's hole and beside its rear treble pin's (the sides the side bearing pushes them), and the
-    room from its strings' wires to its sides."""
+    """Middle C's cell on the bridge, across (z): its front notch's bass and treble sides (its rear notch's are
+    BRIDGE_RIB to the treble of them, its land spans both), and its margins there: the wood beside its front bass
+    pin's hole and beside its rear treble pin's (the sides the side bearing pushes them), and the room from its
+    strings' wires to its notches' sides."""
 
     bass: float
     treble: float
     wood: float
     room: float
 
+    @property
+    def middle(self) -> float:
+        """Its land's middle across, halfway between its two notches'."""
+        return (self.bass + self.treble + BRIDGE_RIB) / 2
+
 
 def cell_across(v: dict[str, float]) -> Cell:
-    """Middle C's cell: BRIDGE_SHARE wide, placed so its least margin is as large as it can be. The wood is measured
-    to the cell's side down its top NOTCH_DEPTH (the facet's depth), which takes the side bearing's push; a leaning
-    hole drifts across as it goes down, and its section at a height is an ellipse, reaching sqrt(1 + lean²) pin radii
-    across. (Below that the step wall goes on down to the neighbour's notch, 6.4 mm deep there at the defaults; at
-    the pins' widest lean a hole may come out through it.) The ribs between two pockets (BRIDGE_RIB) stand on the
-    cell's sides, so the wires clear them by room less half a rib. The strings run on the bridge from where they reach
-    it in front of their front pins to behind their rear pins, side_bearing's offsets from their places (STRINGS)."""
+    """Middle C's cell: its notches BRIDGE_SHARE wide, the rear one BRIDGE_RIB to the treble of the front, placed so
+    its least margin is as large as it can be. The strings run in the front notch from where they reach the bridge to
+    their front pins, on the land between the pins, and in the rear notch behind their rear pins, side_bearing's
+    offsets from their places (STRINGS): the speaking lengths' wires inside the front notch, the rear segments' inside
+    the rear one. The wood is measured to the step wall beside each loaded hole (the front row's on the bass, the rear
+    row's on the treble) down the cell's top NOTCH_DEPTH (the facet's depth), which takes the side bearing's push; a
+    leaning hole drifts across as it goes down, and its section at a height is an ellipse, reaching sqrt(1 + lean²)
+    pin radii across. (Below that the step wall goes on down to the neighbour's notch, 6.4 mm deep there at the
+    defaults; at the pins' widest lean a hole may come out through it.)"""
     pins, sb, r = bridge_pins(v), side_bearing(v), v["wireDiameter"] / 2
     k_hi = len(STRINGS) - 1
     front = next(p for p in pins if p.k == 0 and p.end == "front")
@@ -1191,12 +1201,16 @@ def cell_across(v: dict[str, float]) -> Cell:
     reach = BRIDGE_PIN / 2 * math.hypot(1.0, lean)
     bass_hole = front.cap[2] - deep * lean - reach  # the front bass hole's furthest to the bass, down the wall
     treble_hole = rear.cap[2] + deep * lean + reach  # the rear treble hole's furthest to the treble
-    offsets = (sb.leave[1], sb.reach[1], sb.after, 0.0)
-    low = STRINGS[0] + min(offsets) - r
-    high = STRINGS[-1] + max(offsets) + r
-    hi = (max(treble_hole, high) + min(bass_hole, low) + BRIDGE_SHARE) / 2
+    in_front, behind = (0.0, sb.leave[1]), (sb.reach[1], sb.after)
+    f_lo, f_hi = STRINGS[0] + min(in_front) - r, STRINGS[-1] + max(in_front) + r
+    r_lo, r_hi = STRINGS[0] + min(behind) - r, STRINGS[-1] + max(behind) + r
+    lows = (bass_hole, f_lo, r_lo - BRIDGE_RIB)  # each held above the front notch's bass side
+    highs = (treble_hole - BRIDGE_RIB, f_hi, r_hi - BRIDGE_RIB)  # each held below its treble side
+    hi = (max(highs) + min(lows) + BRIDGE_SHARE) / 2
     lo = hi - BRIDGE_SHARE
-    return Cell(lo, hi, min(bass_hole - lo, hi - treble_hole), min(low - lo, hi - high))
+    wood = min(bass_hole - lo, hi + BRIDGE_RIB - treble_hole)
+    room = min(f_lo - lo, hi - f_hi, r_lo - BRIDGE_RIB - lo, hi + BRIDGE_RIB - r_hi)
+    return Cell(lo, hi, wood, room)
 
 
 def frame_at(v: dict[str, float]) -> frame.FrameAt:

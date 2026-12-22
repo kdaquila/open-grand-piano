@@ -114,8 +114,8 @@ def across_the_front_bridge_pins(v: dict[str, float]) -> Cut:
 def across_the_front_notch(v: dict[str, float]) -> Cut:
     """The upright plane square to the strings through middle C's front notch, where it lies beside the treble
     neighbour's rear notch (halfway between middle C's front row and that neighbour's rear row, string_path.cell_step
-    along), seen from the keyboard: the two pockets either side of the rib between them, and the bass neighbour's
-    deeper front notch beyond the bass step wall. The bass on the left."""
+    along), seen from the keyboard: the two pockets either side of the rib between them (its sides the two rows' step
+    walls), and the bass neighbour's deeper front notch beyond the front row's bass step wall. The bass on the left."""
     rows = {e: sum(p.cap[0] for p in string_path.bridge_pins(v) if p.end == e) / 3 for e in ("front", "rear")}
     x = (rows["front"] + rows["rear"] - string_path.cell_step()) / 2
     return Cut("across the front notch", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)),
@@ -133,12 +133,11 @@ def middle_c_through_its_bridge_pins(v: dict[str, float]) -> Cut:
 
 
 def along_the_bridge(v: dict[str, float]) -> Cut:
-    """The upright plane along the bridge's line, through the middle of middle C's cell (string_path.cell_across),
+    """The upright plane along the bridge's line, through the middle of middle C's land (string_path.cell_across),
     seen from the keyboard's side: the cells' lands at full height and their notches stepping between them, the sawtooth
     the bridge's angle to the strings makes. Its origin is that cell's middle on the floor, so the drawing's x runs
     along the bridge towards the treble from there and its y is the model's."""
-    cell = string_path.cell_across(v)
-    z = (cell.bass + cell.treble) / 2
+    z = string_path.cell_across(v).middle
     a = math.radians(string_path.BRIDGE_ANGLE)
     x = sum(string_path.bridge_ends(v)) / 2 - z / math.tan(a)
     plane = Plane(origin=(x, 0, z), x_dir=(-math.cos(a), 0, math.sin(a)), z_dir=(-math.sin(a), 0, -math.cos(a)))

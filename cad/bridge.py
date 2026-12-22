@@ -8,11 +8,12 @@ each part in its place in the piano.
   soundboard's top up to where the strings bear, carried on along the strings and met with its outline in plan, a
   parallelogram whose front and rear edges run along the bridge's line, BRIDGE_ANGLE to the strings. Then its top is
   notched cell by cell, one cell per unison (middle C's and both neighbours' across the slice, the neighbours
-  without pins or strings): each cell a band along its strings, its land between its pin rows left at full height,
-  and at each end a facet and a gentle slope cut out to the bridge's edge (notch_tool), the cells, stepping along
-  the strings as the bridge runs, meeting at step walls. Where one cell's front notch lies beside its treble
-  neighbour's rear notch, a rib of uncut wood (BRIDGE_RIB wide, centred on their meeting line) stands between the two
-  pockets at the land's height, from the one cell's land to the other's, its ends square (ribs). Then each pin's
+  without pins or strings): each cell's land between its pin rows left at full height, and at each end a facet and a
+  gentle slope cut out to the bridge's edge (notch_tool), across the cell's band in that row: the rear row's bands
+  BRIDGE_RIB to the treble of the front row's, each row tiling the bridge, so each land spans both its bands. The
+  cells step along the strings as the bridge runs, each row's notches meeting at straight step walls; where one
+  cell's front notch lies beside its treble neighbour's rear notch the two rows' walls run side by side, and the wood
+  left between them is a rib at the land's height, open at its ends into the two lands. Then each pin's
   hole, the pin's diameter, bored on its axis to PIN_HOLE_PAST past its end, flat bottomed. The graphite on the
   lands is the dressing's, not a solid. Its edges are sharp but for the lands' rounds.
 - The pins: one shape (a cylinder on the front pins' axis, its top and end square to it, every edge sharp, its
@@ -51,7 +52,7 @@ class Inputs:
     slice: tuple[float, float]  # across the keyboard, z
     pins: tuple[BridgePin, ...]  # bass first, each string's front then its rear
     wire: float  # the wire's radius
-    cell_treble: float  # middle C's cell's treble side, z (string_path.cell_across)
+    cell_treble: float  # middle C's front notch's treble side, z (string_path.cell_across)
     angle: float = math.radians(string_path.BRIDGE_ANGLE)
     share: float = string_path.BRIDGE_SHARE
     pin: float = string_path.BRIDGE_PIN
@@ -62,7 +63,7 @@ class Inputs:
     facet: float = math.radians(string_path.NOTCH_FACET)
     slope: float = math.radians(string_path.NOTCH_SLOPE)
     round: float = string_path.NOTCH_ROUND
-    rib: float = string_path.BRIDGE_RIB
+    rib: float = string_path.BRIDGE_RIB  # the rear row's offset to the treble of the front, the ribs' width
 
     def key(self) -> dict[str, object]:
         """The inputs as plain data, floats written exactly (repr), for hashing."""
@@ -167,9 +168,11 @@ ROWS: tuple[Literal["front", "rear"], ...] = ("front", "rear")
 CELLS = {-1: "bass neighbour", 0: "middle C", 1: "treble neighbour"}  # by their place from middle C's, trebleward
 
 
-def band(i: Inputs, n: int) -> tuple[float, float]:
-    """Cell n's place across (z): middle C's (n = 0) from i.cell_treble - i.share to i.cell_treble."""
-    return i.cell_treble + (n - 1) * i.share, i.cell_treble + n * i.share
+def band(i: Inputs, n: int, end: str = "front") -> tuple[float, float]:
+    """Cell n's notch's place across (z) in one row: middle C's (n = 0) front notch from i.cell_treble - i.share to
+    i.cell_treble, each rear notch i.rib to the treble of its front one."""
+    off = i.rib if end == "rear" else 0.0
+    return i.cell_treble + (n - 1) * i.share + off, i.cell_treble + n * i.share + off
 
 
 def shift(i: Inputs, n: int) -> float:
@@ -182,19 +185,30 @@ def corner(i: Inputs, end: str, n: int) -> float:
     return i.land(end) + shift(i, n)
 
 
-def pocket(i: Inputs, n: int) -> tuple[float, float]:
-    """Cell n's notches' place across (z): its band, a mm past the slice's ends where the band reaches them."""
-    lo, hi = band(i, n)
+def pocket(i: Inputs, end: str, n: int) -> tuple[float, float]:
+    """Cell n's notch's place across (z) in one row: its band, a mm past the slice's ends where the band reaches
+    them."""
+    lo, hi = band(i, n, end)
     z0, z1 = i.slice
     return (lo if lo > z0 else z0 - 1.0), (hi if hi < z1 else z1 + 1.0)
 
 
+WALLS = {"bass": -1, "treble": 0}  # each step wall beside middle C's cell, by the cell whose treble side it is
+
+
+def walls(i: Inputs) -> dict[str, float]:
+    """The step walls beside middle C's cell, by name, and their places across (z): on each side, the front row's
+    line and the rear row's, i.rib to its treble."""
+    return {f"step wall, {side}, {end} row": band(i, n, end)[1] for side, n in WALLS.items() for end in ROWS}
+
+
 @dataclass(frozen=True)
 class Rib:
-    """A rib between two cells' pockets: its middle across (z), on their meeting line, and its ends along the
-    strings (x), where it meets the two lands."""
+    """A rib between two rows' step walls: its sides across (z, the front row's wall and the rear row's), and its
+    ends along the strings (x), where it opens into the two lands (their edges, were they sharp)."""
 
-    z: float
+    bass: float
+    treble: float
     front: float
     rear: float
 
@@ -202,33 +216,23 @@ class Rib:
 def ribs(i: Inputs) -> dict[str, Rib]:
     """The ribs beside middle C's cell, by name. Between cell n and its treble neighbour n + 1, the rib runs where
     n's front notch lies beside n + 1's rear notch: from n + 1's land (its rear edge) to n's land (its front edge),
-    each end carried past the land's edge by the round's setback, so it meets the land at full height."""
-    t = i.round * math.tan(i.facet / 2)
+    between n's front notch's treble side and n + 1's rear notch's bass side."""
     out = {}
     for name, n in (("rib, bass", -1), ("rib, treble", 0)):
-        front, rear = corner(i, "rear", n + 1) - t, corner(i, "front", n) + t
+        front, rear = corner(i, "rear", n + 1), corner(i, "front", n)
         if rear <= front:
             raise ValueError(f"the {name} has no length: the lands either side don't overlap along the strings")
-        out[name] = Rib(band(i, n)[1], front, rear)
+        out[name] = Rib(band(i, n)[1], band(i, n + 1, "rear")[0], front, rear)
     return out
 
 
-def rib_block(i: Inputs, r: Rib) -> Solid:
-    """The rib's wood, as a block the notches' cutters leave: its length and width, from below the notches' floors
-    to above the bridge's top (from its base, below any notch)."""
-    y0 = min(y for _, y in i.bridge) - 1.0
-    return Solid.make_box(r.rear - r.front, i.top + HIGH + 1.0 - y0, i.rib).moved(
-        Location(Vector(r.front, y0, r.z - i.rib / 2))
-    )
-
-
 def notch_tool(i: Inputs, end: str, n: int) -> Solid:
-    """The air above cell n's notch at one end, across its band, less the ribs: from its land's rounded edge, the
+    """The air above cell n's notch at one end, across its band in that row: from its land's rounded edge, the
     facet down to i.depth at i.facet, then the slope at i.slope out past the bridge's edge. Its profile in the
     section (an arc for the round, so the round is exactly a cylinder), extruded across the band."""
     out = -1.0 if end == "front" else 1.0  # along x, out from the land
     x_c, top, rho, th = corner(i, end, n), i.top, i.round, i.facet
-    lo, hi = pocket(i, n)
+    lo, hi = pocket(i, end, n)
     t = rho * math.tan(th / 2)
     far = (reach(i)[0] - 5.0) if end == "front" else (reach(i)[1] + 5.0)
     high = top + HIGH
@@ -250,10 +254,7 @@ def notch_tool(i: Inputs, end: str, n: int) -> Solid:
              Edge.make_line(at(*foot), at(far, far_y)),
              Edge.make_line(at(far, far_y), at(far, high)),
              Edge.make_line(at(far, high), at(centre[0], high))]  # fmt: skip
-    tool = Solid.extrude(Face(Wire(edges)), Vector(0, 0, hi - lo))
-    for r in ribs(i).values():
-        tool = only(tool.cut(rib_block(i, r)), "a notch's cutter less a rib")
-    return tool
+    return Solid.extrude(Face(Wire(edges)), Vector(0, 0, hi - lo))
 
 
 def hole_tool(i: Inputs, p: BridgePin) -> Solid:
@@ -385,15 +386,8 @@ def surfaces(i: Inputs) -> list[Surface]:
         Surface("bass end", GeomType.PLANE, Vector(0, 0, z0), Vector(0, 0, 1)),
         Surface("treble end", GeomType.PLANE, Vector(0, 0, z1), Vector(0, 0, 1)),
     ]
-    for wall, n in (("step wall, bass", -1), ("step wall, treble", 0)):
-        out.append(Surface(wall, GeomType.PLANE, Vector(0, 0, band(i, n)[1]), Vector(0, 0, 1)))
-    for rib, r in ribs(i).items():
-        out += [
-            Surface(f"{rib}, bass side", GeomType.PLANE, Vector(0, 0, r.z - i.rib / 2), Vector(0, 0, 1)),
-            Surface(f"{rib}, treble side", GeomType.PLANE, Vector(0, 0, r.z + i.rib / 2), Vector(0, 0, 1)),
-            Surface(f"{rib}, front end", GeomType.PLANE, Vector(r.front, 0, 0), Vector(1, 0, 0)),
-            Surface(f"{rib}, rear end", GeomType.PLANE, Vector(r.rear, 0, 0), Vector(1, 0, 0)),
-        ]
+    for wall, z in walls(i).items():
+        out.append(Surface(wall, GeomType.PLANE, Vector(0, 0, z), Vector(0, 0, 1)))
     t = i.round * math.tan(i.facet / 2)
     for n, cell in CELLS.items():
         for end in ROWS:
