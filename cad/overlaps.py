@@ -328,17 +328,19 @@ def pose_values() -> list[dict[str, float]]:
     return [{}, *poses.poses(), *poses.lid_poses()]
 
 
-def pieces(parts: Sequence["artifacts.Part"] | None = None) -> list[Piece]:
-    """Every solid of the CAD parts (cad/artifacts.py's PARTS, unless parts are given), each part's bass first,
-    named as `Part.bodies()` names them."""
+def pieces(parts: Sequence["artifacts.Part"] | None = None, values: section.Values | None = None) -> list[Piece]:
+    """Every solid of the CAD parts (cad/artifacts.py's PARTS, unless parts are given) built at the model's values
+    (the defaults, unless given), each part's bass first, named as `Part.bodies()` names them."""
     from cad import artifacts
 
+    values = section.defaults() if values is None else values
     out = []
     for part in artifacts.PARTS if parts is None else parts:
-        named = part.bodies()
+        named = part.bodies(values)
         if part.spring is not None and len(named) != 1:
             raise ValueError(f"part {part.label}: a spring rebuilt between its seats is one solid, not {len(named)}")
-        out += [Piece(part.number, name, body.solid, part.spring) for name, body in named]
+        spring = None if part.spring is None else part.spring(values)
+        out += [Piece(part.number, name, body.solid, spring) for name, body in named]
     return out
 
 
