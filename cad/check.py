@@ -270,17 +270,23 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     on_round = faces("underside on the counter-bearing")
     if (i.x0 < round_ends[1] and i.x1 > round_ends[0]) != (len(on_round) == 1):
         found.append(f"{where}: {len(on_round)} faces on the counter-bearing, where its span and the round's overlap")
-    over = [t for t in tops if t.geom_type == GeomType.CYLINDER]
-    for what, fs, want in (("its underside on the counter-bearing", on_round, b.radius),
-                           ("its top over the counter-bearing", over, b.radius + i.thickness)):  # fmt: skip
+    rounds = [t for t in tops if t.geom_type == GeomType.CYLINDER]
+    over = [t for t in rounds if b.breaks(i.thickness)[1] + EXACT > t.center().X]
+    fx, fy = b.fillet_centre
+    for what, fs, want, (ax, ay) in (
+        ("its underside on the counter-bearing", on_round, b.radius, (b.cx, b.cy)),
+        ("its top over the counter-bearing", over, b.radius + i.thickness, (b.cx, b.cy)),
+        ("its underside on the bank's fillet", faces("underside on the bank's fillet"), b.fillet, (fx, fy)),
+        ("its top over the bank's fillet", [t for t in rounds if t not in over], b.fillet - i.thickness, (fx, fy)),
+    ):
         for f in fs:
             a = f.axis_of_rotation
             if a is None or f.radius is None:
                 found.append(f"{where}: {what} isn't a cylinder")
                 continue
             exact(f"{what}'s radius", f.radius, want)
-            exact(f"{what}'s axis along the string", a.position.X, b.cx)
-            exact(f"{what}'s axis's height", a.position.Y, b.cy)
+            exact(f"{what}'s axis along the string", a.position.X, ax)
+            exact(f"{what}'s axis's height", a.position.Y, ay)
     if i.on_felt:
         g = string_path.geometry(v)
         wrap = string_path.bearing(v, g.T, g.A)

@@ -315,6 +315,10 @@ def test_the_bank_curves_follow_the_model() -> None:
             arc = bank.counter_bearing(b, d)
             assert arc.radius == pytest.approx(b.radius + d)
             assert pytest.approx(b.cx) == arc.arc_center.X and pytest.approx(b.cy) == arc.arc_center.Y
+            foot = bank.fillet(b, d)
+            assert foot.radius == pytest.approx(b.fillet - d)
+            assert pytest.approx(b.fillet_centre[0]) == foot.arc_center.X
+            assert pytest.approx(b.fillet_centre[1]) == foot.arc_center.Y
 
 
 def test_the_string_bears_on_the_round() -> None:

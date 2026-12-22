@@ -290,10 +290,17 @@ REAR_FELT_PAD = 2.0  # how far the rear felt reaches beyond the wire, above and 
 # counter-bearing: the understring felt lies over it, and the string bears on the felt where it wraps the edge
 # (Igrec's "raised flange in ... the plate", PIO p. 498). Its sizes are designs (no source gives them): BANK lifts
 # the string at the edge enough that it comes down into the agraffe and bears on its hole's top (a turn of about
-# 6.4° at the defaults), BANK_SLOPE as steep as the figure draws it, BANK_ROUND a cast edge the felt wraps.
+# 6.4° at the defaults), BANK_SLOPE as steep as the figure draws it. The bank is one smooth S, as cast plates sweep
+# (the owner's reading of photos of Steinway plates, 2026-12-21, #410: E. J. Buck Piano's Steinway B plate,
+# ejbuckpiano.com/Charlie/Plate/Plate.html, and Chupp's Pianos' team photo, chuppspianos.com, both read
+# 2026-12-21): a broad convex round at the top (BANK_ROUND, the counter-bearing the felt wraps), tangent into the
+# face, and a concave fillet at its foot (BANK_FILLET) blending into the low level. Their sum is as large as the bank
+# allows: at counterBearingAt's 30 mm the foot stays 0.86 mm clear of the agraffe's 14 mm collar; the fillet is
+# larger than the felt is thick, so the felt's top over it (offset FELT) is still a concave arc.
 BANK = 10.0  # the raised flat above the low level
 BANK_SLOPE = 30.0  # degrees: the bank's face, falling towards the agraffe
-BANK_ROUND = 3.0  # the bank's top edge's round, where the felt and the string bear: the counter-bearing
+BANK_ROUND = 8.0  # the bank's top edge's round, where the felt and the string bear: the counter-bearing
+BANK_FILLET = 10.0  # the concave fillet where the bank's face meets the low level
 PIN_PLATE = PLATE_Y + BANK  # the plate's top under the pin field, where the tuning pins stand
 WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
 WEB_AFTER = 40.0  # and ends this far behind it (design)
@@ -794,9 +801,10 @@ def eye_on_rail(v: dict[str, float]) -> tuple[float, float]:
 @dataclass(frozen=True)
 class Bank:
     """The plate's top along middle C's string, from the agraffe forward to the pin field, in middle C's plane (x
-    along the string, towards the tail; y up; mm): the low level the agraffe stands on, the bank's face rising
-    towards the tuning pins at `slope`, its top edge a round (the counter-bearing, centre (cx, cy), `radius`),
-    tangent to the face and to the raised flat (`top`) that runs forward under the pin field."""
+    along the string, towards the tail; y up; mm): the low level the agraffe stands on, a concave fillet (`fillet`)
+    rising from it into the bank's face, which climbs towards the tuning pins at `slope`, and its top edge a convex
+    round (the counter-bearing, centre (cx, cy), `radius`), tangent to the face and to the raised flat (`top`) that
+    runs forward under the pin field: one smooth S, every piece tangent to the next."""
 
     cx: float
     cy: float
@@ -804,43 +812,48 @@ class Bank:
     slope: float  # radians
     low: float
     top: float
+    fillet: float
 
     @property
-    def face_top(self) -> Point:
-        """Where the round meets the face."""
-        return (self.cx + self.radius * math.sin(self.slope), self.cy + self.radius * math.cos(self.slope))
+    def fillet_centre(self) -> Point:
+        """The fillet's centre, `fillet` above the low level and off the face's line: the same for every offset."""
+        c = self.slope
+        x1, y1 = self.cx + self.radius * math.sin(c), self.cy + self.radius * math.cos(c)  # the round meets the face
+        y = self.low + self.fillet
+        return (x1 + (self.fillet - math.cos(c) * (y - y1)) / math.sin(c), y)
 
     @property
     def foot(self) -> float:
-        """Where the face meets the low level (x)."""
-        x, y = self.face_top
-        return x + (y - self.low) / math.tan(self.slope)
+        """Where the fillet meets the low level (x): the bank's foot."""
+        return self.fillet_centre[0]
 
     def y(self, x: float, d: float = 0.0) -> float:
         """The plate's top at x, or the curve d off it along its normal (the felt's top, d its thickness): flat,
-        round, face, low level, front to rear."""
-        r = self.radius + d
-        x_face = self.cx + r * math.sin(self.slope)
+        round, face, fillet, low level, front to rear."""
+        c, r, f = self.slope, self.radius + d, self.fillet - d
+        fx, fy = self.fillet_centre
+        x_face, y_face = self.cx + r * math.sin(c), self.cy + r * math.cos(c)
         if x <= self.cx:
             return self.top + d
         if x <= x_face:
             return self.cy + math.sqrt(max(r * r - (x - self.cx) ** 2, 0.0))
-        face = self.cy + r * math.cos(self.slope) - (x - x_face) * math.tan(self.slope)
-        return max(face, self.low + d)
+        if x <= fx - f * math.sin(c):
+            return y_face - (x - x_face) * math.tan(c)
+        if x <= fx:
+            return fy - math.sqrt(max(f * f - (x - fx) ** 2, 0.0))
+        return self.low + d
 
     def breaks(self, d: float = 0.0) -> tuple[float, ...]:
-        """The x where y(x, d)'s pieces meet: the round's ends, and the face's foot."""
-        r = self.radius + d
-        x_face = self.cx + r * math.sin(self.slope)
-        y_face = self.cy + r * math.cos(self.slope)
-        return self.cx, x_face, x_face + (y_face - self.low - d) / math.tan(self.slope)
+        """The x where y(x, d)'s pieces meet: the round's ends, the fillet's start and the foot."""
+        c, fx = self.slope, self.foot
+        return self.cx, self.cx + (self.radius + d) * math.sin(c), fx - (self.fillet - d) * math.sin(c), fx
 
 
 def bank(v: dict[str, float]) -> Bank:
     """The plate's bank in front of the agraffe, its round's centre counterBearingAt in front of it."""
     top = PIN_PLATE
     return Bank(AGRAFFE_X - v["counterBearingAt"], top - BANK_ROUND, BANK_ROUND, math.radians(BANK_SLOPE), PLATE_Y,
-                top)  # fmt: skip
+                top, BANK_FILLET)  # fmt: skip
 
 
 @dataclass(frozen=True)

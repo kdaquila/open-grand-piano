@@ -6,7 +6,7 @@ every number is model/string_path.py's.
 
 - **Understring felt:** its profile, extruded across one note's share. Its underside is the plate's top over the
   bank (cad/bank.py's exact curves: the raised flat, the round of its top edge, the counter-bearing, the bank's
-  face and the low level), so the two touch exactly; its top is that curve FELT off it along its normal, as
+  face, its fillet and the low level), so the two touch exactly; its top is that curve FELT off it along its normal, as
   model/ draws it, so over the round it's a true arc the string wraps (string_path.bearing). Its ends square,
   every edge sharp.
 - **Rear felt:** a block REAR_FELT long along the middle string's rear segment, square to it in the section,
@@ -29,7 +29,8 @@ from model.shapes import Vec3
 UNDER_NUMBER, UNDER_NAME = "62A", "Understring felt"
 REAR_NUMBER, REAR_NAME = "62B", "Rear felt"
 FACES_62A = ("top", "underside on the raised flat", "underside on the counter-bearing", "underside on the bank's face",
-             "underside on the low level", "front", "rear", "bass side", "treble side")  # fmt: skip
+             "underside on the bank's fillet", "underside on the low level", "front", "rear", "bass side",
+             "treble side")  # fmt: skip
 FACES_62B = ("top", "underside", "front", "rear", "bass side", "treble side")  # and "bore k", k from 0, bass first
 REACH = 1.0  # mm: how far the understring felt's profile runs past its ends before they're cut square
 
@@ -63,7 +64,7 @@ def under_solid(i: UnderInputs) -> Solid:
     from REACH in front of whichever comes first, its front end or the round's centre, to REACH behind whichever
     comes last, its rear end or the felt's top's foot, extruded across its band and cut square at its ends."""
     b, t = i.bank, i.thickness
-    lo, hi = min(i.x0, b.cx) - REACH, max(i.x1, b.breaks(t)[2]) + REACH
+    lo, hi = min(i.x0, b.cx) - REACH, max(i.x1, b.foot) + REACH
     under, over = bank.edges(b, lo, hi), bank.edges(b, lo, hi, t)
     outline = Wire([*under, Edge.make_line((hi, b.low, 0), (hi, b.low + t, 0)), *reversed(over),
                     Edge.make_line((lo, b.top + t, 0), (lo, b.top, 0))])  # fmt: skip
@@ -78,8 +79,8 @@ def under_solid(i: UnderInputs) -> Solid:
 
 def under_feature(f: Face, i: UnderInputs) -> str:
     """A face of the understring felt: its top, its underside on the bank's raised flat, on the counter-bearing (the
-    round of the bank's top edge), on the bank's face or on the low level, its ends front and rear and its bass and
-    treble sides."""
+    round of the bank's top edge), on the bank's face, on its fillet or on the low level, its ends front and rear
+    and its bass and treble sides."""
     p = f.center()
     n = f.normal_at(p)
     if abs(n.Z) > 0.99:
@@ -88,8 +89,8 @@ def under_feature(f: Face, i: UnderInputs) -> str:
         return "front" if n.X < 0 else "rear"
     if n.Y > 0:
         return "top"
-    if f.geom_type != GeomType.PLANE:
-        return "underside on the counter-bearing"
+    if f.geom_type != GeomType.PLANE:  # a round: the counter-bearing in front of the face, the fillet behind it
+        return "underside on the counter-bearing" if i.bank.breaks()[1] > p.X else "underside on the bank's fillet"
     if abs(n.Y) < 0.99:
         return "underside on the bank's face"
     return "underside on the raised flat" if (i.bank.low + i.bank.top) / 2 < p.Y else "underside on the low level"
