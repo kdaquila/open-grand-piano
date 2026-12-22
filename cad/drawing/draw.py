@@ -10,8 +10,8 @@ measure it; svg() and png() picture it.
 - The cut faces: build123d's section(), moved into the plane's frame.
 - Beyond: each solid the plane cuts, split at the plane, keeps its far half; with the solids wholly beyond, one
   hidden-line view (drawing_view) seen square to the plane gives the visible and hidden edges.
-- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py (strings_3d from
-  its coil to the front bridge pin, then strings_behind: round its bridge pins in plan and on to its hitch pin),
+- The strings (part 62) are CAD solids, cut like any other; over them each one's centre line (model/wire_path.py's
+  straight runs and bends), so a 1 mm wire reads in a metre's drawing:
   drawn where it runs within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
 - The plate's bank (part 73, not yet a CAD solid: #323 casts it): in a vertical plane along the strings (one with
   x along the model's x and its normal along z, as "middle C"), the plate's top from the pin field to the agraffe,
@@ -28,12 +28,14 @@ from cad import artifacts, bank
 from cad.drawing import svg as svgfix
 from cad.drawing.cuts import Cut, cut
 from model import section as model_section
-from model import string_path
+from model import string_path, wire_path
 
 DEPTH = 25.0  # mm: how far beyond the plane a solid not cut is still drawn (about a key's width)
 BAND = string_path.AGRAFFE_SPACING / 2  # mm: a string within this of the plane, end to end, runs along it
+BEND_STEPS = 8  # chords along each bend of a string's centre line, to find where it crosses the plane
 MARGIN = 0.15  # the window's margin round its frame, a share of its larger side
 MIN_MARGIN = 1.0  # mm
+VIEW_PAST = 1.0  # mm past the window that the solids beyond the plane are kept
 
 
 @dataclass(frozen=True)
@@ -102,7 +104,7 @@ def local_box(plane: Plane, solid: Solid) -> tuple[Vector, Vector]:
 
 def framed(bodies: list[Body], frame: list[str] | None) -> tuple[list[Body], list[str]]:
     """The bodies a frame names, by part number, label or system (its key or name), and the frame's entries that
-    name a part not yet in CAD (the strings, 62, are drawn as lines and so count as framed)."""
+    name a part not yet in CAD."""
     if not frame:
         return [], []
     names = {key.lower(): key for key, _ in model_section.SYSTEMS} | {
@@ -115,8 +117,6 @@ def framed(bodies: list[Body], frame: list[str] | None) -> tuple[list[Body], lis
         hit = [b for b in bodies if token in (b.number, b.label) or names.get(token.lower()) == b.system]
         if hit:
             chosen += [b for b in hit if b not in chosen]
-        elif token == "62":
-            notes.append("62")
         elif token in known:
             notes.append(f"part {token} ({known[token]}) isn't a CAD part yet: not drawn")
         else:
@@ -125,16 +125,22 @@ def framed(bodies: list[Body], frame: list[str] | None) -> tuple[list[Body], lis
 
 
 def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
-    """The strings' centre lines where they run along the plane, and where they cross it."""
+    """The strings' centre lines where they run along the plane, and where they cross it: their straight runs and
+    bends (their coils, eyes and twists show as the solids they are)."""
     out = []
-    for k, (path, behind) in enumerate(zip(string_path.strings_3d(v), string_path.strings_behind(v), strict=True)):
-        local = [[plane.to_local_coords(Vector(*p)) for p in (*path, *behind)]]
+    for k, path in enumerate(wire_path.wire_paths(v)):
+        open_ = [s for s in path.segments if not isinstance(s, wire_path.Wind)]
+        steps = [(0.0, 1.0) if isinstance(s, wire_path.Run) else [j / BEND_STEPS for j in range(BEND_STEPS + 1)]
+                 for s in open_]  # fmt: skip
+        local = [[plane.to_local_coords(Vector(*s.at(t))) for t in ts] for s, ts in zip(open_, steps, strict=True)]
         edges: list[Edge] = []
         crossings: list[Vector] = []
-        for a, b in (ab for pts in local for ab in pairwise(pts)):
-            if abs(a.Z) <= BAND and abs(b.Z) <= BAND:
-                edges.append(Edge.make_line(Vector(a.X, a.Y), Vector(b.X, b.Y)))
-            elif a.Z * b.Z <= 0 and a.Z != b.Z:
+        for pts in (p for p in local if all(abs(q.Z) <= BAND for q in p)):  # it runs along the plane, end to end
+            flat = [Vector(q.X, q.Y) for q in (pts[0], pts[len(pts) // 2], pts[-1])]
+            straight = (flat[1] - flat[0]).cross(flat[2] - flat[0]).length < 1e-9  # a run, or a bend seen edge on
+            edges.append(Edge.make_line(flat[0], flat[-1]) if straight else Edge.make_three_point_arc(*flat))
+        for a, b in (ab for pts in local if any(abs(q.Z) > BAND for q in pts) for ab in pairwise(pts)):
+            if a.Z * b.Z <= 0 and a.Z != b.Z:
                 t = a.Z / (a.Z - b.Z)
                 p = a + (b - a) * t
                 if not any((p - q).length < 1e-9 for q in crossings):
@@ -152,6 +158,23 @@ def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
     front = string_path.AGRAFFE_X - string_path.lane(1, v["frontLength"]).front
     near = string_path.AGRAFFE_X - string_path.AGRAFFE_SPACING
     return [plane.to_local_coords(e) for e in bank.edges(b, front, near)]
+
+
+def in_view(
+    solid: Solid, plane: Plane, window: tuple[float, float, float, float], depth: float = math.inf
+) -> list[Solid]:
+    """A solid's pieces that fall in the window, cut off square VIEW_PAST beyond it (so the cuts' own edges are out of
+    the picture), and no more than `depth` beyond the plane: the hidden-line view's time goes with what it's given,
+    and a string is 1 m long."""
+    lo, hi = local_box(plane, solid)
+    x0, y0, x1, y1 = window[0] - VIEW_PAST, window[1] - VIEW_PAST, window[2] + VIEW_PAST, window[3] + VIEW_PAST
+    z0 = max(lo.Z - 1.0, -depth)
+    if all((x0 <= lo.X, y0 <= lo.Y, x1 >= hi.X, y1 >= hi.Y, z0 <= lo.Z)):
+        return [solid]
+    keep = Solid.make_box(x1 - x0, y1 - y0, hi.Z - z0 + 1.0, Plane(plane.from_local_coords(Vector(x0, y0, z0)),
+                                                                   plane.x_dir, plane.z_dir))  # fmt: skip
+    left = solid.intersect(keep)
+    return [s for piece in left or [] for s in piece.solids()]
 
 
 def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Drawing:
@@ -177,8 +200,6 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     rects = [(boxes[b.label][0].X, boxes[b.label][0].Y, boxes[b.label][1].X, boxes[b.label][1].Y) for b in chosen]
     if frame is None and c.around is not None:
         rects = [c.around]  # the cut's own window: what it's about
-    if "62" in notes:
-        rects += [(*_xy(e.bounding_box().min), *_xy(e.bounding_box().max)) for s in strings for e in s.edges]
     if not rects:
         raise ValueError(f"the cut {c.name!r} meets no CAD part, and its frame names none")
     x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
@@ -202,12 +223,14 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             if faces:
                 sections.append(Section(b.label, b.material, faces))
             far = b.solid.split(plane, keep=Keep.BOTTOM)
-            pieces = [s for s in (far if isinstance(far, list) else [far]) if s is not None and not s.is_empty]
+            whole = [s for s in (far if isinstance(far, list) else [far]) if s is not None and not s.is_empty]
+            reach = depth if b.number == "62" else math.inf  # a string runs on for a metre; the rest are drawn whole
+            pieces = [q for s in whole for q in in_view(s, plane, window, reach)]
             halves += pieces
             if pieces:
                 beyond.append(b.label)
         elif -depth <= hi.Z <= 0:
-            halves.append(b.solid)
+            halves += in_view(b.solid, plane, window)
             beyond.append(b.label)
     visible: list[Edge] = []
     hidden: list[Edge] = []
@@ -217,12 +240,7 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
         visible, hidden = list(view.visible), list(view.hidden)
     wire = 2 * string_path.geometry(v).r
     plate = bank_lines(plane, v)
-    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond,
-                   [n for n in notes if n != "62"])  # fmt: skip
-
-
-def _xy(p: Vector) -> tuple[float, float]:
-    return p.X, p.Y
+    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes)
 
 
 def scale_bar(span: float) -> float:

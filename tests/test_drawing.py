@@ -1,75 +1,91 @@
 """The 2D sections (cad/drawing): exact enough to measure from, and every cut face's outline closed."""
 
+import copyreg
 import xml.etree.ElementTree as ET
+from concurrent.futures import ProcessPoolExecutor
 from io import BytesIO
 
 import pytest
 from build123d import Box, ExportSVG, Location, Plane, Unit, Vector
 
-from cad import agraffe, artifacts
+from cad import artifacts
 from cad.drawing import cuts, draw, picture
 from cad.drawing.cuts import CUTS
 from cad.drawing.svg import SVG_NS, ClosedExportSVG, open_outlines
-from model import string_path
+from model import string_path, wire_path
+
+# build123d pickles its shapes but not these, which a Drawing carries back from the process that drew it.
+copyreg.pickle(Vector, lambda p: (Vector, (p.X, p.Y, p.Z)))
+copyreg.pickle(Plane, lambda p: (Plane, (p.origin, p.x_dir, p.z_dir)))
+
+
+def drawn(name: str) -> draw.Drawing:
+    """One cut, in a process that has read this module, and so knows how to send it back."""
+    return draw.draw(name)
+
+
+# mm: how far the bent string may stand from the rear felt, which is woven round model/'s straight lines
+# (string_path.rear_3d); the bends at the rear bridge pins move the strings up to 0.004 mm off them.
+CONTACT = 0.005
 
 
 @pytest.fixture(scope="module")
 def drawings() -> dict[str, draw.Drawing]:
-    return {name: draw.draw(name) for name in CUTS}
+    """Every named cut, drawn in processes of their own: the long views of the strings' coils take half a minute."""
+    with ProcessPoolExecutor(5) as pool:
+        return dict(zip(CUTS, pool.map(drawn, CUTS), strict=True))
 
 
-def test_middle_string_clearance_matches_the_check(drawings: dict[str, draw.Drawing]) -> None:
-    """The middle string's clearance to its hole, measured in the middle C cut (its centre line to the agraffe's
-    cut faces, less the wire's radius), is cad/check.py's figure for its bore: the plane holds that string from
-    its hole on. The cut sees the bearing rounds too: the wire's legs, bent 6.4° at the hole's middle, rise
-    towards its top at both ends and meet the rear round just past the bore (0.26 µm nearer at the defaults,
-    #409), so the cut's figure is at most the bore's and within a micron of it."""
+def test_middle_string_bears_on_its_hole(drawings: dict[str, draw.Drawing]) -> None:
+    """The middle string's centre line, bent through its hole, measured in the middle C cut to the agraffe's cut faces,
+    stands the wire's radius from them: it bears on its hole's top. Its bend's middle touches the bore, so its legs,
+    rising to both ends, press a few microns into the bearing rounds."""
     d = drawings["middle C"]
     faces = d.faces("63 Agraffe")
     line = d.strings[1]
     assert faces and line.edges
     in_cut = min(f.distance_to(e) for f in faces for e in line.edges) - d.wire / 2
-    v = string_path.defaults()
-    i = agraffe.inputs(v)
-    m = agraffe.measure(agraffe.solid(i), i, agraffe.wires(v), string_path.geometry(v).r)
-    assert m.bearing[1] - 1e-3 < in_cut <= m.bearing[1] + 1e-6
+    assert -0.01 < in_cut <= 1e-6
 
 
 def test_across_the_agraffe_crosses_each_string_in_its_hole(drawings: dict[str, draw.Drawing]) -> None:
     """Square to the strings, each string crosses the plane once, at its hole's place across (the drawing's x
     is the model's z) and inside the agraffe's cut, which has a hole for each."""
     d = drawings["across the agraffe"]
-    ((face,),) = [s.faces for s in d.sections]
+    (face,) = d.faces("63 Agraffe")
     assert len(face.inner_wires()) == 3
     for line, z in zip(d.strings, string_path.HOLES, strict=True):
         (p,) = line.crossings
-        assert abs(p.X - z) < 1e-9
+        assert abs(p.X - z) < 1e-3  # the wire bears a little to one side of its hole's axis
         assert face.distance_to(p) > 0  # in the hole, not in the brass
+        (wire,) = d.faces(f"62 String [{line.k}]")
+        assert wire.distance_to(p) < 1e-9  # the swept wire, cut there
 
 
 def test_middle_c_behind_the_bridge_runs_the_rear_felt_under_the_middle_string(
     drawings: dict[str, draw.Drawing],
 ) -> None:
     """Along the middle string's rear segment the plane runs down the rear felt's wrap under that string: one cut
-    face, below the string, its centre line the wire's radius from it (touching, not cut into)."""
+    face, below the string, its centre line the wire's radius from it, within CONTACT."""
     d = drawings["middle C behind the bridge"]
     (face,) = d.faces("62B Rear felt")
     line = d.strings[1]
     assert line.edges
     gap = min(face.distance_to(e) for e in line.edges)
-    assert abs(gap - d.wire / 2) < 1e-6
-    assert min(e.center().Y for e in line.edges) > face.center().Y
+    assert abs(gap - d.wire / 2) < CONTACT
+    over = min(line.edges, key=face.distance_to)
+    assert over.center().Y > face.center().Y
 
 
 def test_across_the_rear_felt_weaves_over_and_under_the_strings(drawings: dict[str, draw.Drawing]) -> None:
     """Square to the strings through the rear felt: one strip, each string crossing the plane the wire's radius
-    from it (touching every wire, cutting none), over the outer two and under the middle one."""
+    from it (touching every wire, within CONTACT), over the outer two and under the middle one."""
     d = drawings["across the rear felt"]
     (face,) = d.faces("62B Rear felt")
     assert len(d.strings) == 3
     for k, line in enumerate(d.strings):
         (p,) = line.crossings
-        assert abs(face.distance_to(p) - d.wire / 2) < 1e-5
+        assert abs(face.distance_to(p) - d.wire / 2) < CONTACT
         above = Vector(p.X, p.Y + d.wire / 2 + 0.5, 0)
         below = Vector(p.X, p.Y - d.wire / 2 - 0.5, 0)
         assert face.distance_to(above if k != 1 else below) < 1e-9  # the strip on that side of it
@@ -79,8 +95,8 @@ def test_middle_c_shows_the_string_wrapping_the_felt_over_the_counter_bearing(
     drawings: dict[str, draw.Drawing],
 ) -> None:
     """In the middle C cut the middle string wraps the understring felt over the counter-bearing (the bank's round):
-    its straight runs either side touch the felt's arc, so its centre line stands the wire's radius from the felt's
-    cut face, exactly."""
+    its elastic bend touches the felt's tighter arc at its middle, so its centre line stands the wire's radius from
+    the felt's cut face, exactly."""
     d = drawings["middle C"]
     (face,) = d.faces("62A Understring felt")
     gap = min(face.distance_to(e) for e in d.strings[1].edges)
@@ -171,3 +187,19 @@ def test_a_part_of_several_solids(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "T1 Sample [0]" in draw.draw("across the pins", ["T1"]).beyond
     by_number, _ = draw.framed(draw.bodies(), ["T1"])
     assert len(by_number) == 4
+
+
+def test_a_bend_seen_edge_on_is_drawn_straight() -> None:
+    """A plane holding a bend's middle and direction, square to the bend's own plane, sees it as a straight line."""
+    v = string_path.defaults()
+    (bend,) = wire_path.wire_path(v, 1).named("front pin bend")
+    assert isinstance(bend, wire_path.Bend)
+    lines = draw.string_lines(
+        Plane(
+            Vector(*bend.at(0.5)),
+            x_dir=bend.along(0.5),
+            z_dir=tuple(wire_path.unit(wire_path.sub(bend.at(0.5), bend.centre))),
+        ),
+        v,
+    )
+    assert lines[1].edges

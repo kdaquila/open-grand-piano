@@ -16,7 +16,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 
 ## Where it stands
 
-- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, as profiles along middle C's slice, each becoming a CAD solid in its turn (the agraffe so far). Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
+- **The section:** the parts of a grand piano, from the key slip to the tail and from the floor to the lid, as profiles along middle C's slice, each becoming a CAD solid in its turn (middle C's strings and what they bear on so far). Most still come from a first prototype, laid out like the Steinway Model M section in Mario Igrec's *Pianos Inside Out*, and are estimates.
 - **Drawn from parameters, each sourced or designed:** middle C's string path and its hammer, the soundboard, ribs and bridge, the plate and pinblock, the shell and lid at concert size with the lid's prop, and middle C's key and action, with its damper and three pedals working as one mechanism, pressed slowly. The research behind the values is in [docs/research/](docs/research/).
 - **Next:** the owner's choice, among [the issues](https://github.com/kdaquila/open-grand-piano/issues). The plan the model was built from until 2026-12-15 is in git: [docs/plan/ at 345757d](https://github.com/kdaquila/open-grand-piano/tree/345757d15352002f42357f5eabd1bc3309902bfa/docs/plan).
 
@@ -25,7 +25,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 | Folder | What it holds | License |
 |---|---|---|
 | `model/` | The piano's definition: its parts, their profiles in millimetres, the anchors they hang from, the mechanism and its poses, the joins, and where each value comes from. Plain Python with no Blender or CAD library, so anything can read it. | CC BY 4.0 |
-| `cad/` | The parts as CAD solids in code (build123d), built from `model/`'s parameters and exported by `uv run piano export` to `artifacts/` (STEP and glTF, made locally and git-ignored); the agraffe so far ([the pipeline](.claude/rules/cad.md)). | MIT |
+| `cad/` | The parts as CAD solids in code (build123d), built from `model/`'s parameters and exported by `uv run piano export` to `artifacts/` (STEP and glTF, made locally and git-ignored); middle C's strings, agraffe, bridge, pins and felts so far ([the pipeline](.claude/rules/cad.md)). | MIT |
 | `blender/` | Dresses and renders the CAD parts in Blender, and tests the dressing. | MIT |
 | `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
 | `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); how to run it is the `/fem-guide` skill. | MIT |
