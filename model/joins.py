@@ -104,7 +104,7 @@ JOINS: list[Join] = [
     Join("46", "48", "inlaid", "the shank's round tenon in the head's bore"),
     Join("48B", "48", "inserted", "the head pin through the hammer head"),
     Join("48B", "46", "inserted", "the head pin through the shank's tenon"),
-    Join("48A", "48", "contact", "the hammer felt glued round the head's point"),
+    Join("48A", "48", "contact", "the hammer felt glued round the head's end"),
     # The dampers.
     Join("53A", "53", "inlaid", "the lead set into the underlever"),
     Join("52", "53", "hinged", "the underlever hinged on its centre pin in the flange"),

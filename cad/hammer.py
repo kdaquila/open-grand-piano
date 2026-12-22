@@ -1,6 +1,6 @@
 """The moving hammer as CAD solids (#431): the shank (part 46) with its forked yoke, its two bushings (46A), the
 knuckle under it (its core 47A, covering 47B and strip 47C), the head on its tenon (48) with the pin across them (48B),
-and the felt round the head's point (48A). One fit, built from one Inputs: each hole, slot, bore and groove is cut from
+and the felt round the head's end (48A). One fit, built from one Inputs: each hole, slot, bore and groove is cut from
 the numbers of the part that sits in it, so mating faces are the same exact surface. The owner's design
 (.claude/rules/string-path.md).
 

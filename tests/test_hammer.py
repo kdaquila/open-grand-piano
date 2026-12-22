@@ -64,7 +64,8 @@ def test_the_owners_proportions() -> None:
     v = string_path.defaults()
     core = string_path.hammer_core(v)
     assert v["hammerDistance"] / v["shankThickness"] == pytest.approx(24, rel=0.01)
-    assert (core.tip - core.tail) / v["coreThickness"] == pytest.approx(11, rel=0.01)
+    assert v["bore"] - core.tip == pytest.approx(9.5)  # the felt over the core's half-round end
+    assert core.under_felt()[1] == hammer_shape.Arc("tip round", (0.0, core.tip - 2.75), 2.75, 0.0, math.pi)
 
 
 def test_the_hinge_adds_up_across() -> None:
@@ -105,7 +106,7 @@ def test_a_part_built_wrong_is_found(field: str, by: float, part: str, says: str
 
 
 @pytest.mark.parametrize(("change", "says"), [
-    ({"bore": 51.0}, "shoulder"), ({"feltHeight": 44.0}, "shoulder"), ({"headLength": 70.0}, "cove")])  # fmt: skip
+    ({"bore": 51.0}, "shoulder"), ({"feltHeight": 44.0}, "shoulder")])  # fmt: skip
 def test_a_head_with_no_room_is_refused(change: dict[str, float], says: str) -> None:
     with pytest.raises(ValueError, match=says):
         string_path.hammer_core(string_path.defaults() | change)

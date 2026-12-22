@@ -205,13 +205,14 @@ PARAMS: list[Param] = [
         "yoke. Soft maple. From 5 mm: thinner, the bushings' holes run into the yoke's rounded edges",
     ),
     Param(
-        "headLength", "Hammer head, crown to tail", 75, 72, 85, "mm", "sourced", f"{RENNER_2025}, p. 21",
-        "75 mm in the treble sets for the Steinway C and D, 85 mm in the bass. From 72 mm: shorter, no room is left "
-        "for the cove under the shank",
+        "headLength", "Hammer head, crown to tail", 75, 65, 85, "mm", "sourced", f"{RENNER_2025}, p. 21",
+        "75 mm in the treble sets for the Steinway C and D, 85 mm in the bass. From 65 mm (a "
+        "design): shorter, little tail is left under the shank for the backcheck",
     ),
     Param(
         "coreThickness", "Hammer head's wooden core, thickness in the felt", 5.5, 4.5, 7, "mm", "designed",
-        OWNER_HAMMER, "1/11 of the core's 60.5 mm, the owner's ratio",
+        OWNER_HAMMER, "the owner's, from about 1/11 of the core's length (65.5 mm, so 1/12); its end in the felt is a "
+        "half-round of half this",
     ),
     Param(
         "feltWidth", "Hammer felt, its widest across the side view", 28, 22, 30, "mm", "designed", OWNER_HAMMER,
@@ -380,20 +381,14 @@ WEB_AFTER = 40.0  # and ends this far behind it (design)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
 # The hammer (the owner's design, 2026-12-22, replacing their square one of 2026-12-11): a straight, slender soft-maple
 # shank whose front end widens, across the strings only, into a yoke on the centre pin; a shaped soft-maple core on its
-# tenon, pinned across; the felt round the core's upper part. Its curves are model/hammer_shape.py's. "Scaled": measured
-# off RENNER_2025's drawings, so an estimate.
+# tenon, half-round at its end, pinned across; the felt round the core's upper part. Its curves are
+# model/hammer_shape.py's. "Scaled": measured off RENNER_2025's drawings, so an estimate.
 SHANK_ROUND = 1.0  # the shank's long edges rounded over (design: the bushings' holes stay clear of it)
 CROSS_PIN = 1.6  # the steel pin across the tenon, its diameter (1/16 inch; estimate)
 HEAD_THICK = 8.4  # the core where the shank goes through, and down to its tail (scaled, p. 20)
-CORE_TIP_DOWN = 14.5  # its point, below the crown (design: the core is 60.5 mm long, 11 times its thickness)
-CORE_TIP_LONG = 6.0  # its two facets' length along the core (design, near the scaled drawing's)
-CORE_TIP_ROUND = 0.5  # the point's radius (design)
+CORE_TIP_DOWN = 9.5  # its half-round end's top, below the crown: the felt's thickness there (the owner, 2026-12-22)
 SHOULDER = (1.0, 7.0)  # where it widens, below the felt's end: two equal arcs, clear of the felt (design)
 SHOULDER_CLEAR = 1.0  # the shoulder's end above the shank, at the least (design)
-COVE_DEEP = 3.0  # the hollow in its front, below the shank (about; scaled, p. 20)
-COVE_LIP = 2.0  # the radius easing into and out of it (design)
-COVE_AT = (2.0, 4.0)  # it starts this far under the shank and ends this far over the tail (design)
-MIN_COVE = 8.0  # its length, at the least: shorter, its sides turn too steep (design)
 TAIL_CHAMFER = 1.0  # at the tail's front and rear corners (about; scaled, p. 20)
 # The head's width and the densities give the head and felt's mass (in the report):
 MAPLE_DENSITY = 0.60  # g/cm³, red (soft) maple at 12% moisture: SG 0.54 x 1.12 (USDA Wood Handbook, Table 5-3a)
@@ -514,12 +509,12 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     ),
     "48": (
         "Hammer head", "", "action",
-        "Shaped soft-maple core: thin and pointed inside the felt, wider round the shank's tenon, with a cove above "
+        "Shaped soft-maple core: thin and half-round at its end inside the felt, wider from the shank's tenon to "
         "its tail.",
     ),
     "48A": (
         "Hammer felt", "", "action",
-        "Thick pear-shaped wool felt pressed and glued round the head's point; strikes the strings."
+        "Thick pear-shaped wool felt pressed and glued round the head's end; strikes the strings."
     ),
 }  # fmt: skip
 
@@ -1189,14 +1184,10 @@ def hammer_core(v: dict[str, float]) -> hammer_shape.Core:
     bore, half = v["bore"], v["shankThickness"] / 2
     felt_end, tail = bore - v["feltHeight"], bore - v["headLength"]
     shoulder = felt_end - SHOULDER[0], felt_end - SHOULDER[1]
-    cove = -half - COVE_AT[0], tail + COVE_AT[1]
     if shoulder[1] < half + SHOULDER_CLEAR - 1e-9:
         raise ValueError("the hammer head's shoulder comes down onto the shank")
-    if cove[0] - cove[1] < MIN_COVE - 1e-9:
-        raise ValueError("the hammer head's tail is too short for its cove")
     return hammer_shape.Core(
-        bore - CORE_TIP_DOWN, felt_end, tail, v["coreThickness"] / 2, HEAD_THICK / 2, shoulder, cove, COVE_DEEP,
-        COVE_LIP, CORE_TIP_LONG, CORE_TIP_ROUND, TAIL_CHAMFER,
+        bore - CORE_TIP_DOWN, felt_end, tail, v["coreThickness"] / 2, HEAD_THICK / 2, shoulder, TAIL_CHAMFER,
     )  # fmt: skip
 
 
@@ -1501,9 +1492,10 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "48",
                 (head,),
                 "design",
-                f"{OWNER_HAMMER}: a thin core in the felt, wider where the shank goes through, a cove below that and a "
-                f"chamfered tail, as the hammers in {RENNER_2025}, pp. 20-21, are shaped. Drawn at rest, swung down "
-                "from the strike, where it stands square to the string.",
+                f"{OWNER_HAMMER}: a thin core, half-round at its end in the felt, wider where the shank goes through "
+                "and plain from there to its chamfered tail. Its thickness there is scaled off the hammers in "
+                f"{RENNER_2025}, p. 20, which also have a pointed end and a cove; the owner chose neither. Drawn at "
+                "rest, swung down from the strike, where it stands square to the string.",
                 "46",
             ),
             "48B": like(
@@ -1519,7 +1511,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 (felt_shape,),
                 "design",
                 f"{OWNER_HAMMER}: one pear-shaped felt, no underfelt, to the owner's own drawing, its two sides evened "
-                "out; its inside is the core's point exactly.",
+                "out; its inside is the core's end exactly.",
                 "46",
             ),
             "73": like(
@@ -1776,9 +1768,9 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ],
         ["Hammer shank, its distance to the head over its thickness", v["hammerDistance"] / v["shankThickness"], ""],
         ["Hammer shank's centre, above the head's tail", -core.tail, "mm"],
-        ["Hammer head's core, point to tail", core.tip - core.tail, "mm"],
+        ["Hammer head's core, its end in the felt to its tail", core.tip - core.tail, "mm"],
         ["Hammer head's core, its length over its thickness", (core.tip - core.tail) / v["coreThickness"], ""],
-        ["Hammer felt at the crown, over the core's point", CORE_TIP_DOWN, "mm"],
+        ["Hammer felt at the crown, over the core's end", CORE_TIP_DOWN, "mm"],
         [
             "Hammer crown's radius (the felt's outside)",
             hammer_shape.crown_radius(v["feltWidth"], v["feltHeight"]),

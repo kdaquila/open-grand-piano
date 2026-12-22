@@ -172,46 +172,30 @@ def felt_outside(bore: float, width: float, height: float) -> Outline:
 class Core:
     """The wooden core's outline: heights (y) above the shank's axis, and half thicknesses."""
 
-    tip: float  # its pointed end's top
+    tip: float  # its half-round end's top
     felt_end: float  # where the felt's legs end
     tail: float
     half: float  # under the felt
     tail_half: float  # where the shank goes through, and to the tail
     shoulder: tuple[float, float]  # the ease from one to the other: its start and end
-    cove: tuple[float, float]  # the hollow in its front: its start and end
-    cove_deep: float
-    cove_lip: float  # the round at each end of it
-    tip_long: float
-    tip_round: float
     chamfer: float  # at the tail's front and rear corners
 
     def under_felt(self) -> Outline:
-        """From the felt's end up the rear, over the tip and down the front."""
-        base, c = (self.half, self.tip - self.tip_long), (0.0, self.tip - self.tip_round)
-        d = math.dist(base, c)
-        # The facet runs from its base tangent to the tip's round.
-        a = math.atan2(base[1] - c[1], base[0] - c[0]) + math.acos(self.tip_round / d)
-        touch = c[0] + self.tip_round * math.cos(a), c[1] + self.tip_round * math.sin(a)
-        rear = (Line("felt seat rear", (self.half, self.felt_end), base), Line("tip rear", base, touch))
-        return *rear, Arc("tip round", c, self.tip_round, a, math.pi - a), *mirrored(rear, "rear", "front")
+        """From the felt's end up the rear, over the half-round tip and down the front."""
+        t, centre = self.half, self.tip - self.half
+        return (
+            Line("felt seat rear", (t, self.felt_end), (t, centre)),
+            Arc("tip round", (0.0, centre), t, 0.0, math.pi),
+            Line("felt seat front", (-t, centre), (-t, self.felt_end)),
+        )
 
     def below(self) -> Outline:
         """From the felt's end down the front, round the tail and up the rear."""
-        t, w, (s0, s1), (c0, c1), k = self.half, self.tail_half, self.shoulder, self.cove, self.chamfer
-        reach = (c0 - c1) / 2
-        big = (reach**2 + self.cove_deep**2) / (2 * self.cove_deep) - self.cove_lip  # the hollow's radius
-        mid = (c0 + c1) / 2
-        centre = (-w + self.cove_deep - big, mid)
-        a = math.atan2(reach, big + self.cove_lip - self.cove_deep)
-        lips = (-w + self.cove_lip, c0), (-w + self.cove_lip, c1)
+        t, w, (s0, s1), k = self.half, self.tail_half, self.shoulder, self.chamfer
         return (
             Line("neck front", (-t, self.felt_end), (-t, s0)),
             *ease("shoulder front", (-t, s0), (-w, s1)),
-            Line("front", (-w, s1), (-w, c0)),
-            Arc("cove", lips[0], self.cove_lip, math.pi, math.pi + a),
-            Arc("cove", centre, big, a, -a),
-            Arc("cove", lips[1], self.cove_lip, math.pi - a, math.pi),
-            Line("foot", (-w, c1), (-w, self.tail + k)),
+            Line("front", (-w, s1), (-w, self.tail + k)),
             Line("chamfer front", (-w, self.tail + k), (-w + k, self.tail)),
             Line("tail", (-w + k, self.tail), (w - k, self.tail)),
             Line("chamfer rear", (w - k, self.tail), (w, self.tail + k)),

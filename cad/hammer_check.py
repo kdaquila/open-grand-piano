@@ -6,7 +6,7 @@ numbers put there by string_path.Geometry.hammer, not by the transform that plac
   knuckle's core and covering at the knuckle distance, the covering's round tangent to the shank's underside; the
   tenon, its bore, the head pin and its holes) and every flat's place;
 - every face of the head and the felt on its segment of model/hammer_shape.py's outlines, and the sizes across them: the
-  core's thicknesses and its length, the cove's depth, the felt's width and height, the whole hammer crown to tail;
+  core's thicknesses and its length, the felt over its end, the felt's width and height, the whole hammer crown to tail;
 - the crown the bore from the shank's axis, the blow distance under the middle string at rest and LET_OFF under it
   where the jack trips;
 - the head and felt's mass: hammer_mass, the tenon and the pin's hole counted as head;
@@ -211,7 +211,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     exact("the shank's thickness", between(SHANK, "top", "underside"), s)
     exact("the head's core in the felt", between(HEAD, "felt seat front", "felt seat rear"), v["coreThickness"])
     exact("the head at the shank", between(HEAD, "front", "rear"), string_path.HEAD_THICK)
-    exact("the head behind its cove", between(HEAD, "cove", "rear"), string_path.HEAD_THICK - string_path.COVE_DEEP)
+    exact("the felt over the core's end", spans(FELT, HEAD)[1] - spans(HEAD)[1], string_path.CORE_TIP_DOWN, BOX)
     exact("the core's length", spans(HEAD)[1], v["headLength"] - string_path.CORE_TIP_DOWN, BOX)
     exact("the felt's width", spans(FELT)[0], v["feltWidth"], BOX)
     exact("the felt's height", spans(FELT)[1], v["feltHeight"], BOX)
