@@ -35,8 +35,9 @@ from OCP.gp import gp_Trsf, gp_Vec
 
 from cad import agraffe, backcheck, bridge, felts, gltf, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
-from model import section, string_path
+from model import section
 from model.materials import MATERIALS
+from model.section import Values
 
 if TYPE_CHECKING:
     from cad.posing import Spring
@@ -70,27 +71,32 @@ NAUO = re.compile(rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+',([^;]*);")
 
 @dataclass(frozen=True)
 class Part:
-    """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
-    until Blender dresses it (a part whose solids aren't all of one material lists each solid's in `materials`, as
-    the assembly's STEP and the drawings colour them; its glTF keeps the one), its inputs (as plain data, the
-    staleness key), how to build it (its solids, bass first, at the defaults), its tessellation's chord in mm
-    (LINEAR unless its size calls for a coarser one, the
-    same for all its solids: .claude/rules/cad.md) and angle in radians (likewise ANGULAR), and how many
-    solids it has (the check counts them exactly). A
-    spring that changes shape between poses gives its seats and how to build it between them (spring): the
-    overlap check rebuilds it in each pose (cad/posing.py); any other part is moved with its body."""
+    """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries until
+    Blender dresses it (a part whose solids aren't all of one material lists each solid's in `materials`, as the
+    assembly's STEP and the drawings colour them; its glTF keeps the one), its inputs at given values (as plain
+    data, the staleness key: everything `build` and `spring` read of them), how to build it at given values (its
+    solids, bass first), its tessellation's chord in mm (LINEAR unless its size calls for a coarser one, the same
+    for all its solids: .claude/rules/cad.md) and angle in radians (likewise ANGULAR), and how many solids it has
+    (the check counts them exactly). A spring that changes shape between poses gives its seats and how to build it
+    between them, at given values (spring): the overlap check rebuilds it in each pose (cad/posing.py); any other
+    part is moved with its body.
+
+    `key`, `build` and `spring` take the model's values, whole (model/section.py's `defaults()`, some changed: the
+    string path's parameters and the anchors' heights, by key), and read nothing else that varies. A solid is built
+    where its profiles are drawn, in its anchor's drawn frame, and lifted by its anchor wherever parts are put
+    together (model/section.py's `lifts`)."""
 
     number: str
     name: str
     material: str
     color: tuple[float, float, float, float]
-    key: Callable[[], dict[str, object]]
-    build: Callable[[], list[Body]]
+    key: Callable[[Values], dict[str, object]]
+    build: Callable[[Values], list[Body]]
     chord: float = LINEAR
     angle: float = ANGULAR
     solids: int = 1
     test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
-    spring: "Spring | None" = None
+    spring: "Callable[[Values], Spring] | None" = None
     materials: tuple[str, ...] = ()  # each solid's material, if they differ (else every solid's is `material`)
 
     @property
@@ -118,31 +124,32 @@ class Part:
             raise ValueError(f"part {self.label}: {len(self.materials)} materials for {self.solids} solids")
         return list(self.materials) or [self.material] * self.solids
 
-    def bodies(self) -> list[tuple[str, Body]]:
-        """The part built, each solid with its name; fails if it built a different number of solids."""
-        built = self.build()
+    def bodies(self, values: Values | None = None) -> list[tuple[str, Body]]:
+        """The part built at the model's values (the defaults, unless given), each solid with its name; fails if it
+        built a different number of solids."""
+        built = self.build(section.defaults() if values is None else values)
         if len(built) != self.solids:
             raise ValueError(f"part {self.label}: built {len(built)} solids, not {self.solids}")
         return list(zip(self.labels(), built, strict=True))
 
 
 def agraffe_part() -> Part:
-    def key() -> dict[str, object]:
-        return agraffe.inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return agraffe.inputs(v).key()
 
-    def build() -> list[Body]:
-        i = agraffe.inputs(string_path.defaults())
+    def build(v: Values) -> list[Body]:
+        i = agraffe.inputs(v)
         return [own(agraffe.solid(i), lambda f: agraffe.feature(f, i))]
 
     return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
 
 
 def string_part() -> Part:
-    def key() -> dict[str, object]:
-        return string.inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return string.inputs(v).key()
 
-    def build() -> list[Body]:
-        i = string.inputs(string_path.defaults())
+    def build(v: Values) -> list[Body]:
+        i = string.inputs(v)
         return [own(s, partial(string.feature, path=p)) for s, p in zip(string.solids(i), i.paths, strict=True)]
 
     return Part(string.NUMBER, string.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build,
@@ -150,11 +157,11 @@ def string_part() -> Part:
 
 
 def understring_felt_part() -> Part:
-    def key() -> dict[str, object]:
-        return felts.under_inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return felts.under_inputs(v).key()
 
-    def build() -> list[Body]:
-        i = felts.under_inputs(string_path.defaults())
+    def build(v: Values) -> list[Body]:
+        i = felts.under_inputs(v)
         return [own(felts.under_solid(i), lambda f: felts.under_feature(f, i))]
 
     color = linear_rgba(MATERIALS["felt_red"][0])
@@ -162,11 +169,11 @@ def understring_felt_part() -> Part:
 
 
 def rear_felt_part() -> Part:
-    def key() -> dict[str, object]:
-        return felts.rear_inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return felts.rear_inputs(v).key()
 
-    def build() -> list[Body]:
-        i = felts.rear_inputs(string_path.defaults())
+    def build(v: Values) -> list[Body]:
+        i = felts.rear_inputs(v)
         return [own(felts.rear_solid(i), lambda f: felts.rear_feature(f, i))]
 
     color = linear_rgba(MATERIALS["felt_red"][0])
@@ -174,11 +181,11 @@ def rear_felt_part() -> Part:
 
 
 def hitch_pin_part() -> Part:
-    def key() -> dict[str, object]:
-        return hitch_pin.inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return hitch_pin.inputs(v).key()
 
-    def build() -> list[Body]:
-        i = hitch_pin.inputs(string_path.defaults())
+    def build(v: Values) -> list[Body]:
+        i = hitch_pin.inputs(v)
         return [own(s, lambda f: hitch_pin.feature(f, i)) for s in hitch_pin.solids(i)]
 
     return Part(hitch_pin.NUMBER, hitch_pin.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build, solids=3)
@@ -187,7 +194,7 @@ def hitch_pin_part() -> Part:
 def sample_part() -> Part:
     """The test-only part of several solids (cad/sample.py), never a piano part."""
 
-    def key() -> dict[str, object]:
+    def key(_v: Values) -> dict[str, object]:
         return {"module": sample.NUMBER}  # its numbers are cad/sample.py's own, hashed with cad/'s code
 
     return Part(sample.NUMBER, sample.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, sample.build,
@@ -208,17 +215,17 @@ def bridge_parts() -> list[Part]:
     """The bridge (80) and middle C's six bridge pins (79): one fit, built from one Inputs
     (cad/bridge.py), so each part's staleness key is the whole fit's."""
 
-    def key() -> dict[str, object]:
-        return bridge.inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return bridge.inputs(v).key()
 
     def colour(name: str) -> tuple[float, float, float, float]:
         return linear_rgba(MATERIALS[name][0])
 
     return [
         Part(bridge.PINS, bridge.PINS_NAME, "steel", colour("steel"), key,
-             lambda: bridge.build_pins(string_path.defaults()), solids=bridge.PIN_COUNT),
+             bridge.build_pins, solids=bridge.PIN_COUNT),
         Part(bridge.BRIDGE, bridge.BRIDGE_NAME, "maple", colour("maple"), key,
-             lambda: bridge.build_bridge(string_path.defaults())),
+             bridge.build_bridge),
     ]  # fmt: skip
 
 
@@ -226,15 +233,14 @@ def backcheck_parts() -> list[Part]:
     """The backcheck (22: its covering and its block) and its wire (23): one fit, built from one Inputs
     (cad/backcheck.py), so each part's staleness key is the whole fit's."""
 
-    def key() -> dict[str, object]:
-        return backcheck.inputs(string_path.defaults()).key()
+    def key(v: Values) -> dict[str, object]:
+        return backcheck.inputs(v).key()
 
     maple, steel = (linear_rgba(MATERIALS[m][0]) for m in ("maple", "steel"))
     return [
         Part(backcheck.NUMBER, backcheck.NAME, "maple", maple, key,
-             lambda: backcheck.build_backcheck(string_path.defaults()), solids=2, materials=backcheck.MATERIALS),
-        Part(backcheck.WIRE, backcheck.WIRE_NAME, "steel", steel, key,
-             lambda: backcheck.build_wire(string_path.defaults())),
+             backcheck.build_backcheck, solids=2, materials=backcheck.MATERIALS),
+        Part(backcheck.WIRE, backcheck.WIRE_NAME, "steel", steel, key, backcheck.build_wire),
     ]  # fmt: skip
 
 
@@ -265,7 +271,7 @@ def input_hash(part: Part) -> str:
     data = {
         "part": [part.number, part.name, part.material, list(part.color)],
         "solids' materials": part.solid_materials(),
-        "inputs": part.key(),
+        "inputs": part.key(section.defaults()),
         "code": code_hash(),
         "build123d": version("build123d"),
         "ocp": version("cadquery-ocp-novtk"),
@@ -288,12 +294,9 @@ class Exported:
 
 
 def lift_of(number: str) -> float:
-    """How far a part stands above where it's drawn, at the defaults (mm): what its anchor (model/section.py's
-    ANCHORS) has moved. Its solids are built in its anchor's frame as drawn, so whatever puts parts of different
-    anchors together (the assembly's STEP, the Blender scene, the drawings) lifts each by this. 0 for a test part."""
-    anchors = {p.id: p.anchor for p in section.PARTS}
-    moved = section.anchor_offsets({a.key: a.value for a in section.ANCHORS})
-    return moved[anchors[number]] if number in anchors else 0.0
+    """How far a part stands above where it's built, at the defaults (mm): model/section.py's `lifts`, as the
+    assembly's STEP, the Blender scene and the drawings raise it. 0 for a test part, which has no anchor."""
+    return section.lifts(section.defaults()).get(number, 0.0)
 
 
 def part_shape(

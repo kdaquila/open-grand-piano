@@ -160,8 +160,7 @@ def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
         if folder.name == "test":
             test_numbers = set(entries)
     systems = {p.id: p.system for p in section.PARTS}
-    moved = section.anchor_offsets({a.key: a.value for a in section.ANCHORS})
-    lifts = {p.id: moved[p.anchor] for p in section.PARTS}  # as cad/artifacts.py's lift_of
+    lifts = section.lifts(section.defaults())
     real = {n: glb for n, glb in meshes.items() if n not in test_numbers}
     missing = sorted(n for n in real if n not in systems)
     if missing:
@@ -256,7 +255,8 @@ def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
     the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
     tests (tests/), then the model's own data and poses (model/validate.py), the CAD parts' solids
-    as designed (cad/check.py), and their overlaps and joins, at rest and in every pose (cad/overlaps.py)."""
+    as designed (cad/check.py), and their overlaps and joins, at rest and in every pose, and at the
+    strings' and the keyboard anchor's ends (cad/overlaps.py)."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
@@ -264,7 +264,7 @@ def check() -> None:
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("CAD parts: solids measured", ["cad.check"])
-    stage("CAD parts: overlaps and joins, at rest and in every pose", ["cad.overlaps"])
+    stage("CAD parts: overlaps and joins, in every pose and at the parameters' ends", ["cad.overlaps"])
 
 
 def usage() -> str:

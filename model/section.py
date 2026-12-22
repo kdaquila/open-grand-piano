@@ -32,8 +32,8 @@ from model.section_types import Part
 from model.shapes import Band, slid
 
 __all__ = [
-    "ANCHORS", "IN_CAD", "NOTE", "PARTS", "STRING_PLANE", "SYSTEMS", "Anchor", "anchor_offsets", "band_of",
-    "board_offset", "counts", "parts", "posed_rig",
+    "ANCHORS", "IN_CAD", "NOTE", "PARTS", "STRING_PLANE", "SYSTEMS", "Anchor", "Values", "anchor_offsets", "band_of",
+    "board_offset", "counts", "defaults", "lifts", "parts", "posed_rig",
 ]  # fmt: skip
 
 # The parts built wholly in cad/ from their modules' numbers (the agraffe: model/agraffe.py and the string
@@ -144,6 +144,14 @@ AFTER: dict[str, tuple[str, ...]] = {
         "102", "102C", "102A", "102B", "102D", "102E", "108D", "103", "103A", "103B", "108", "108A", "108B", "108C",
     ),
 }  # fmt: skip
+
+
+Values = dict[str, float]  # the model's values, by key: the string path's parameters and the anchors' heights
+
+
+def defaults() -> Values:
+    """Every one of the model's values at its default: the string path's parameters and the anchors."""
+    return string_path.defaults() | {a.key: float(a.value) for a in ANCHORS}
 
 
 def parts(values: dict[str, float]) -> list[Part]:
@@ -260,6 +268,14 @@ def anchor_offsets(values: dict[str, float]) -> dict[str, float]:
 
 
 PARTS: list[Part] = parts({})  # at the defaults, the key at rest
+
+
+def lifts(values: dict[str, float]) -> dict[str, float]:
+    """How far each part stands above where it's drawn (mm), by its number, at the values (any anchor missing at its
+    default): what its anchor has moved. The CAD solids are built where they're drawn, so whatever puts parts of
+    different anchors together (the overlap check, the assembly's STEP, the scene, the drawings) raises each by this."""
+    moved = anchor_offsets({a.key: values.get(a.key, a.value) for a in ANCHORS})
+    return {p.id: moved[p.anchor] for p in PARTS}
 
 
 def band_of(part: Part) -> Band:

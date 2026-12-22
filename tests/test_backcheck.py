@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from cad import artifacts, backcheck, check
-from cad.posing import moves_trsf, placed
+from cad.posing import Frame, moves_trsf, placed
 from model import action, mechanism, section, string_path, wire_path
 
 
@@ -66,3 +66,12 @@ def test_each_solid_has_its_own_material_and_the_assembly_lifts_each_part_with_i
     assert artifacts.lift_of("22") == 0.0  # the keyboard stands where it's drawn
     assert artifacts.lift_of("62") == pytest.approx(-23.2)  # the plate, 188.3 above the key bed, drawn at 211.5
     assert artifacts.lift_of("T1") == 0.0
+
+
+def test_the_overlap_check_the_scene_and_the_exports_lift_a_part_alike() -> None:
+    at_rest = Frame(section.defaults())
+    for part in artifacts.PARTS:
+        t = at_rest.stand(part.number).TranslationPart()
+        assert (t.X(), t.Y(), t.Z()) == pytest.approx((0.0, artifacts.lift_of(part.number), 0.0))
+    raised = section.lifts(section.defaults() | {"keyboard": 65.0})
+    assert raised["22"] == raised["23"] > 0.0

@@ -108,7 +108,7 @@ def solids_problems(label: str, want: int, bodies: list[tuple[str, Body]]) -> li
 def part_problems(part: artifacts.Part) -> list[str]:
     """A part's solids at the defaults, as solids_problems checks them."""
     try:
-        built = part.build()
+        built = part.build(section.defaults())
     except ValueError as e:
         return [f"part {part.label}: {e}"]
     return solids_problems(part.label, part.solids, list(zip(part.labels(), built, strict=False)))
