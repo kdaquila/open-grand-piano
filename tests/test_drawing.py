@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from io import BytesIO
 
 import pytest
-from build123d import Box, ExportSVG, Location, Plane, Unit
+from build123d import Box, ExportSVG, Location, Plane, Unit, Vector
 
 from cad import agraffe, artifacts
 from cad.drawing import cuts, draw, picture
@@ -47,16 +47,32 @@ def test_across_the_agraffe_crosses_each_string_in_its_hole(drawings: dict[str, 
         assert face.distance_to(p) > 0  # in the hole, not in the brass
 
 
-def test_middle_c_behind_the_bridge_holds_the_string_in_the_rear_felts_bore(drawings: dict[str, draw.Drawing]) -> None:
-    """Along the middle string's rear segment the plane runs down the rear felt's middle bore: the felt is cut in
-    two strips, above and below the string, and the string's centre line stands the wire's radius from each."""
+def test_middle_c_behind_the_bridge_runs_the_rear_felt_under_the_middle_string(
+    drawings: dict[str, draw.Drawing],
+) -> None:
+    """Along the middle string's rear segment the plane runs down the rear felt's wrap under that string: one cut
+    face, below the string, its centre line the wire's radius from it (touching, not cut into)."""
     d = drawings["middle C behind the bridge"]
-    faces = d.faces("62B Rear felt")
+    (face,) = d.faces("62B Rear felt")
     line = d.strings[1]
-    assert len(faces) == 2 and line.edges
-    for f in faces:
-        gap = min(f.distance_to(e) for e in line.edges)
-        assert abs(gap - d.wire / 2) < 1e-6
+    assert line.edges
+    gap = min(face.distance_to(e) for e in line.edges)
+    assert abs(gap - d.wire / 2) < 1e-6
+    assert min(e.center().Y for e in line.edges) > face.center().Y
+
+
+def test_across_the_rear_felt_weaves_over_and_under_the_strings(drawings: dict[str, draw.Drawing]) -> None:
+    """Square to the strings through the rear felt: one strip, each string crossing the plane the wire's radius
+    from it (touching every wire, cutting none), over the outer two and under the middle one."""
+    d = drawings["across the rear felt"]
+    (face,) = d.faces("62B Rear felt")
+    assert len(d.strings) == 3
+    for k, line in enumerate(d.strings):
+        (p,) = line.crossings
+        assert abs(face.distance_to(p) - d.wire / 2) < 1e-5
+        above = Vector(p.X, p.Y + d.wire / 2 + 0.5, 0)
+        below = Vector(p.X, p.Y - d.wire / 2 - 0.5, 0)
+        assert face.distance_to(above if k != 1 else below) < 1e-9  # the strip on that side of it
 
 
 def test_middle_c_shows_the_string_wrapping_the_felt_over_the_counter_bearing(

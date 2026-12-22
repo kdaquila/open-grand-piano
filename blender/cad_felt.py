@@ -1,6 +1,6 @@
 """Red woven felt, the string felts' dressing (parts 62A and 62B), shared by their scripts: one material on every
-face, rough and soft-edged (a sheen), its colour model/materials.py's felt_red made linear. The weave is left out
-of the solid and of the shader alike (#410). Each solid is joined, tagged, seamed on its features' edges and
+face, rough and soft-edged (a sheen), its colour model/materials.py's felt_red made linear. The felt's texture is
+left out of the solid and of the shader alike (#410). Each solid is joined, tagged, seamed on its features' edges and
 unwrapped, as every part's is."""
 
 import bpy

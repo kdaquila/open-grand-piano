@@ -1,6 +1,6 @@
-"""Part 62B, the rear felt: its dressing in Blender (the CAD pipeline, .claude/rules/cad.md). Red woven felt
-(blender/cad_felt.py), its bores as the rest: one material on every face, the weave left out of the solid and the
-shader alike. UV seams on every feature's edge and each bore's own seam, then unwrapped."""
+"""Part 62B, the rear felt: its dressing in Blender (the CAD pipeline, .claude/rules/cad.md). A red felt strip woven
+over and under the strings (blender/cad_felt.py): one material on every face, the felt's texture left out of the
+solid and the shader alike. UV seams on every feature's edge (its wraps and runs), then unwrapped."""
 
 import bpy
 

@@ -22,7 +22,7 @@ EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
 TOUCH = 0.01  # mm: a wire this close to its bore bears on it (design)
 MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (design)
-MIN_FELT_WALL = 0.5  # mm: a rear felt bore's wall to the felt's faces, at the least (design)
+WOVEN = 1e-5  # mm: the rear felt is lofted through three exact sections: on its wires within 1e-7 mm
 MIN_FELT_CLEAR = 0.5  # mm: the understring felt to the agraffe, the rear felt to the cap and hitch pins (design)
 SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
 
@@ -303,10 +303,11 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
 
 
 def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 62B's solid at parameters v: valid, one closed solid, every face named; its length and place along
-    the middle string's rear line exact, each bore's axis on its string's rear line and its radius the wire's;
-    each bore's wall to the felt's faces, and the felt to the bridge's cap and every hitch pin (as model/ draws
-    them, until they're CAD), at least their minimums."""
+    """Part 62B's solid at parameters v: valid, one closed solid, every face named once; its width and place along
+    the middle string's rear line exact, its edges square to it, its ends its band's; woven over and under middle
+    C's strings, string by string, each touching it and none cut into (its centre line the wire's radius from the
+    strip, within WOVEN), the strip the right side of each and its wrap its thickness; the neighbours' strings,
+    the bridge's cap and every hitch pin (as model/ draws them, until they're CAD) clear of it."""
     where = f"part 62B (Rear felt), its solid{at}"
     i = felts.rear_inputs(v)
     try:
@@ -315,13 +316,10 @@ def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
         return [f"{where}: {e}"]
     found = closed_problems(body, where)
     named = list(zip(own(body, lambda f: felts.rear_feature(f, i)).faces, faces_of(body), strict=True))
-
-    def one(name: str) -> Face | None:
-        fs = [f for n, f in named if n == name]
-        if len(fs) != 1:
-            found.append(f"{where}: {len(fs)} faces named {name!r}, not 1")
-            return None
-        return fs[0]
+    if sorted(n for n, _ in named) != sorted(felts.FACES_62B):
+        found.append(f"{where}: its faces are named {sorted(n for n, _ in named)}, not each of FACES_62B once")
+        return found
+    face = dict(named)
 
     def exact(what: str, got: float, want: float, tol: float = EXACT) -> None:
         if abs(got - want) > tol:
@@ -329,33 +327,29 @@ def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
 
     t, c = i.axis, i.centre
     for name, sign in (("front", -1.0), ("rear", 1.0)):
-        f = one(name)
-        if f is not None:
-            exact(f"its {name} end along the middle string, from its middle", (f.center() - c).dot(t),
-                  sign * i.length / 2)  # fmt: skip
-            exact(f"its {name} end, square to the string (radians)", felts.angle(f.normal_at(f.center()), t), 0.0)
-    for name, want in (("bass side", i.z0), ("treble side", i.z1)):
-        f = one(name)
-        if f is not None:
-            exact(f"its {name}", f.center().Z, want)
-    walls = [f for n, f in named if n in ("top", "underside", "bass side", "treble side")]  # the ends it runs through
-    for k, line in enumerate(i.lines):
-        f = one(f"bore {k}")
-        if f is None:
-            continue
-        a, rad = f.axis_of_rotation, f.radius
-        if a is None or rad is None:
-            found.append(f"{where}: bore {k} isn't a cylinder")
-            continue
-        d = Vector(*line[1]) - Vector(*line[0])
-        exact(f"bore {k}'s axis against its string's rear line (radians)", felts.angle(a.direction, d), 0.0)
-        off = a.position - Vector(*line[0])
-        exact(f"bore {k}'s axis, from its string's rear line", (off - d.normalized() * off.dot(d.normalized())).length,
-              0.0)  # fmt: skip
-        exact(f"bore {k}'s radius", rad, i.r)
-        wall = min(f.distance_to(w) for w in walls)
-        if wall < MIN_FELT_WALL:
-            found.append(f"{where}: bore {k}'s wall is {wall:.3f} mm, under {MIN_FELT_WALL:g}")
+        f = face[name]
+        exact(f"its {name} edge along the middle string, from its middle", (f.center() - c).dot(t), sign * i.width / 2)
+        exact(f"its {name} edge, square to the string (radians)", felts.angle(f.normal_at(f.center()), t), 0.0)
+    for name, want in (("bass end", i.z0), ("treble end", i.z1)):
+        f = face[name]
+        exact(f"its {name}", f.center().Z, want)
+        exact(f"its {name}, square across (radians)", felts.angle(f.normal_at(f.center()), Vector(0, 0, 1)), 0.0)
+    for k, line in enumerate(i.strings):
+        wire = Edge.make_line(line[0], line[1])
+        exact(f"string {k}'s centre line from the strip (touching, not cut into)", wire.distance_to(body), i.r, WOVEN)
+        side = 1.0 if felts.over(k) else -1.0
+        mid = felts.on_line(line, i.x)
+        if not body.is_inside(mid + i.up * side * (i.r + i.thickness / 2)):
+            found.append(f"{where}: the strip doesn't run {'over' if side > 0 else 'under'} string {k}")
+        # Its thickness, the wrap's inner face to its outer: square to the outer strings' slant it's thinner by
+        # 1 - cos of the slant (both faces are rounds in the planes square to the middle string).
+        cos = abs((Vector(*line[1]) - Vector(*line[0])).normalized().dot(t))
+        thick = face[f"on string {k}"].distance_to(face[f"round string {k}"])
+        exact(f"its wrap round string {k}, inner face to outer", thick, i.thickness, i.thickness * (1 - cos) + WOVEN)
+    for s, line in (("the bass neighbour's", i.lines[0]), ("the treble neighbour's", i.lines[4])):
+        gap = Edge.make_line(line[0], line[1]).distance_to(body) - i.r
+        if gap < MIN_FELT_CLEAR:
+            found.append(f"{where}: {gap:.3f} mm from {s} string, under {MIN_FELT_CLEAR:g}")
     for name, solid in neighbours(v):
         gap = body.distance_to(solid)
         if gap < MIN_FELT_CLEAR:

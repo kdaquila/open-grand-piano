@@ -282,8 +282,12 @@ TWIST_PITCH = 1.0  # wire diameters per turn
 TWIST_ACROSS = 3.0  # wire diameters
 EYE_CLEAR = 0.5  # mm: the least an eye or twist stands from its neighbours' eyes, twists and standing wires in plan
 FELT = 3.0  # the understring felt's thickness (estimate)
-REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
-REAR_FELT_PAD = 2.0  # how far the rear felt reaches beyond the wire, above and below it (estimate)
+# The rear felt (#410): a strip woven over and under the strings in their rear segment, alternating string by string,
+# as stringing braid is woven "between the strings in the rear duplex section" (Schaff Piano Supply's cotton
+# stringing braid, 5/8 or 3/4 in wide, Howard Piano Industries' listing, howardpianoindustries.com/cotton-piano-
+# stringing-braid, read 2026-12-21; a seller's page, which gives no thickness and no pattern). Here felt, red.
+REAR_FELT = 15.875  # its width along the string: 5/8 in, the braid's narrower width (sourced, above)
+REAR_FELT_THICK = 1.5  # its thickness (estimate: no source gives one; under 3.3 mm, so it passes between wires)
 # The plate's top along the string's front (the owner's reading of Igrec's cross-section of a Steinway M, PIO p. 23,
 # 2026-12-21; #409): the agraffe stands on the low level (PLATE_Y); towards the tuning pins the plate rises in a
 # sloped bank to a raised flat under the pin field, over the pinblock. The bank's top edge, rounded, is the
@@ -664,11 +668,17 @@ def hitch_pins(v: dict[str, float]) -> tuple[HitchPin, ...]:
     return tuple(hitch_pin(v, k) for k in range(3))
 
 
+def rear_line(v: dict[str, float], s: int) -> tuple[Vec3, Vec3]:
+    """String s's rear segment (s as lane's: 0, 1 and 2 middle C's, -1 and 3 its neighbours'): its centre line
+    from its rear bridge pin's line (x at the pin, on the cap) to its hitch pin's axis, where it rests on the plate.
+    The neighbours' bridge pins stand where middle C's do (their own lengths aren't modelled)."""
+    g, p = geometry(v), hitch_pin(v, s)
+    return (g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)
+
+
 def rear_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3], ...]:
-    """Each of middle C's strings' rear segment, bass first: its centre line from its rear bridge pin's line (x at
-    the pin, on the cap) to its hitch pin's axis, where it rests on the plate."""
-    g = geometry(v)
-    return tuple(((g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)) for p in hitch_pins(v))
+    """Each of middle C's strings' rear segment, bass first (rear_line)."""
+    return tuple(rear_line(v, k) for k in range(3))
 
 
 def rear_felt_at(v: dict[str, float]) -> float:
@@ -1124,7 +1134,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         wires += [between(z), Line((g.R, H[:2]), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
 
     x_rear_felt = rear_felt_at(v)
-    pad = r + REAR_FELT_PAD
+    pad = r + REAR_FELT_THICK  # the woven strip's reach above and below the wires, in the section
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], pad, pad, "felt_red")
 
     # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
@@ -1266,10 +1276,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "",
                 "strings",
                 "plate",
-                "Felt woven through the strings behind the bridge to mute the rear segment.",
+                "A felt strip woven over and under the strings behind the bridge to mute the rear segment.",
                 (rear_felt,),
-                "design",
-                "Muted rear segment (the owner's choice); its size is an estimate.",
+                "Howard Piano Industries, Schaff cotton stringing braid listing (read 2026-12-21)",
+                "Muted rear segment (the owner's choice): a strip woven string by string, 5/8 in wide as the braid "
+                f"is; its thickness ({REAR_FELT_THICK:g} mm) is an estimate. Drawn here as its reach above and below "
+                "the wires.",
                 across=(ONE_NOTE[0] + sb.after, ONE_NOTE[1] + sb.after),
             ),
             "63": like(
