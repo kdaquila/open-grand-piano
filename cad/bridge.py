@@ -10,11 +10,11 @@ z across towards the treble), each part in its place in the piano.
 - The cap: its block (the "80A" profile) the same way; then notched cell by cell, one cell per unison (middle C's
   and both neighbours' across the slice, the neighbours without pins or strings): each cell a band along its
   strings, its land between its pin rows left at full height, and at each end a facet and a gentle slope cut out
-  to the bridge's edge (notch_tool), each notch a pocket as wide as the cell less a rib. Between neighbouring cells
-  a rib of uncut wood (CAP_RIB wide) runs along the strings at the land's height, dropping at its ends near the
-  bridge's edges in the same facet and slope (rib_tool), so the cells, stepping along the strings as the bridge
-  runs, never open into each other. Then each pin's hole, the pin's diameter, bored on its axis to PIN_HOLE_PAST past
-  its end, flat bottomed. The graphite on the lands is the dressing's, not a solid.
+  to the bridge's edge (notch_tool), the cells, stepping along the strings as the bridge runs, meeting at step
+  walls. Where one cell's front notch lies beside its treble neighbour's rear notch, a rib of uncut wood (CAP_RIB
+  wide, centred on their meeting line) stands between the two pockets at the land's height, from the one cell's land
+  to the other's, its ends square (ribs). Then each pin's hole, the pin's diameter, bored on its axis to
+  PIN_HOLE_PAST past its end, flat bottomed. The graphite on the lands is the dressing's, not a solid.
 - The pins: one shape (a cylinder on the front pins' axis, its top and end square to it, every edge sharp, its
   side split where it enters the cap's top) placed six times as copies: the front pins moved, the rear ones
   turned half round about the upright first (their lean is the front's, turned).
@@ -65,7 +65,6 @@ class Inputs:
     slope: float = math.radians(string_path.NOTCH_SLOPE)
     round: float = string_path.NOTCH_ROUND
     rib: float = string_path.CAP_RIB
-    rib_end: float = string_path.CAP_RIB_END
 
     def key(self) -> dict[str, object]:
         """The inputs as plain data, floats written exactly (repr), for hashing."""
@@ -198,32 +197,52 @@ def corner(i: Inputs, end: str, n: int) -> float:
 
 
 def pocket(i: Inputs, n: int) -> tuple[float, float]:
-    """Cell n's notches' place across (z): its band less half a rib at each side, a mm past the slice's ends where
-    the band reaches them."""
+    """Cell n's notches' place across (z): its band, a mm past the slice's ends where the band reaches them."""
     lo, hi = band(i, n)
     z0, z1 = i.slice
-    lo, hi = lo + i.rib / 2, hi - i.rib / 2
     return (lo if lo > z0 else z0 - 1.0), (hi if hi < z1 else z1 + 1.0)
 
 
-def ribs(i: Inputs) -> dict[str, float]:
-    """The ribs inside the slice, by name: their middles across (z), on the lines where middle C's cell meets its
-    neighbours'."""
-    lo, hi = band(i, 0)
-    return {"rib, bass": lo, "rib, treble": hi}
+@dataclass(frozen=True)
+class Rib:
+    """A rib between two cells' pockets: its middle across (z), on their meeting line, and its ends along the
+    strings (x), where it meets the two lands."""
+
+    z: float
+    front: float
+    rear: float
 
 
-def rib_corner(i: Inputs, end: str, z: float) -> float:
-    """Where a rib's land meets its facet at one end, x: i.rib_end in from the bridge's edge at the rib's middle."""
-    return i.edge(end, z) + (i.rib_end if end == "front" else -i.rib_end)
+def ribs(i: Inputs) -> dict[str, Rib]:
+    """The ribs beside middle C's cell, by name. Between cell n and its treble neighbour n + 1, the rib runs where
+    n's front notch lies beside n + 1's rear notch: from n + 1's land (its rear edge) to n's land (its front edge),
+    each end carried past the land's edge by the round's setback, so it meets the land at full height."""
+    t = i.round * math.tan(i.facet / 2)
+    out = {}
+    for name, n in (("rib, bass", -1), ("rib, treble", 0)):
+        front, rear = corner(i, "rear", n + 1) - t, corner(i, "front", n) + t
+        if rear <= front:
+            raise ValueError(f"the {name} has no length: the lands either side don't overlap along the strings")
+        out[name] = Rib(band(i, n)[1], front, rear)
+    return out
 
 
-def roof_tool(i: Inputs, end: str, x_c: float, lo: float, hi: float, rounded: bool) -> Solid:
-    """The air out beyond a land's edge at x_c at one end, from lo to hi across: the facet down to i.depth at
-    i.facet, then the slope at i.slope out past the bridge's edge. Its profile in the section (an arc for the round
-    where it's rounded, so the round is exactly a cylinder), extruded across."""
+def rib_block(i: Inputs, r: Rib) -> Solid:
+    """The rib's wood, as a block the notches' cutters leave: its length and width, from below the notches' floors
+    to above the cap's top."""
+    y0 = i.underside
+    return Solid.make_box(r.rear - r.front, i.top + HIGH + 1.0 - y0, i.rib).moved(
+        Location(Vector(r.front, y0, r.z - i.rib / 2))
+    )
+
+
+def notch_tool(i: Inputs, end: str, n: int) -> Solid:
+    """The air above cell n's notch at one end, across its band, less the ribs: from its land's rounded edge, the
+    facet down to i.depth at i.facet, then the slope at i.slope out past the bridge's edge. Its profile in the
+    section (an arc for the round, so the round is exactly a cylinder), extruded across the band."""
     out = -1.0 if end == "front" else 1.0  # along x, out from the land
-    top, rho, th = i.top, (i.round if rounded else 0.0), i.facet
+    x_c, top, rho, th = corner(i, end, n), i.top, i.round, i.facet
+    lo, hi = pocket(i, n)
     t = rho * math.tan(th / 2)
     far = (reach(i)[0] - 5.0) if end == "front" else (reach(i)[1] + 5.0)
     high = top + HIGH
@@ -234,36 +253,21 @@ def roof_tool(i: Inputs, end: str, x_c: float, lo: float, hi: float, rounded: bo
     u_bottom = i.depth / math.tan(th)  # the facet's run out, to its foot
     foot = (x_c + out * u_bottom, top - i.depth)
     far_y = foot[1] - abs(far - foot[0]) * math.tan(i.slope)
-    if rounded:
-        centre = (x_c - out * t, top - rho)
-        nx, ny = out * math.sin(th), math.cos(th)  # the facet's normal, out of the wood
-        k = math.hypot(nx, 1 + ny)
-        mid = (centre[0] + rho * nx / k, centre[1] + rho * (1 + ny) / k)
-        on_facet = (x_c + out * t * math.cos(th), top - t * math.sin(th))
-        start = [Edge.make_line(at(centre[0], high), at(centre[0], top)),
-                 Edge.make_three_point_arc(at(centre[0], top), at(*mid), at(*on_facet))]  # fmt: skip
-        x_hi = centre[0]
-    else:
-        on_facet = (x_c, top)
-        start = [Edge.make_line(at(x_c, high), at(x_c, top))]
-        x_hi = x_c
-    edges = [*start,
+    centre = (x_c - out * t, top - rho)
+    nx, ny = out * math.sin(th), math.cos(th)  # the facet's normal, out of the wood
+    k = math.hypot(nx, 1 + ny)
+    mid = (centre[0] + rho * nx / k, centre[1] + rho * (1 + ny) / k)
+    on_facet = (x_c + out * t * math.cos(th), top - t * math.sin(th))
+    edges = [Edge.make_line(at(centre[0], high), at(centre[0], top)),
+             Edge.make_three_point_arc(at(centre[0], top), at(*mid), at(*on_facet)),
              Edge.make_line(at(*on_facet), at(*foot)),
              Edge.make_line(at(*foot), at(far, far_y)),
              Edge.make_line(at(far, far_y), at(far, high)),
-             Edge.make_line(at(far, high), at(x_hi, high))]  # fmt: skip
-    return Solid.extrude(Face(Wire(edges)), Vector(0, 0, hi - lo))
-
-
-def notch_tool(i: Inputs, end: str, n: int) -> Solid:
-    """The air above cell n's notch at one end: a pocket across its band less the ribs, from its land's rounded
-    edge out past the bridge's edge."""
-    return roof_tool(i, end, corner(i, end, n), *pocket(i, n), rounded=True)
-
-
-def rib_tool(i: Inputs, end: str, z: float) -> Solid:
-    """The air beyond a rib's end: the cells' facet and slope from its land's sharp edge, across the rib."""
-    return roof_tool(i, end, rib_corner(i, end, z), z - i.rib / 2, z + i.rib / 2, rounded=False)
+             Edge.make_line(at(far, high), at(centre[0], high))]  # fmt: skip
+    tool = Solid.extrude(Face(Wire(edges)), Vector(0, 0, hi - lo))
+    for r in ribs(i).values():
+        tool = only(tool.cut(rib_block(i, r)), "a notch's cutter less a rib")
+    return tool
 
 
 def hole_tool(i: Inputs, p: BridgePin) -> Solid:
@@ -290,9 +294,6 @@ def cap(i: Inputs) -> Solid:
     for n, cell in CELLS.items():
         for end in ROWS:
             body = only(body.cut(notch_tool(i, end, n)), f"the {cell}'s {end} notch")
-    for rib, z in ribs(i).items():
-        for end in ROWS:
-            body = only(body.cut(rib_tool(i, end, z)), f"the {rib}'s {end} end")
     for p in i.pins:
         body = only(body.cut(hole_tool(i, p)), f"pin hole {p.k} {p.end}")
     return body
@@ -401,18 +402,15 @@ def cap_surfaces(i: Inputs) -> list[Surface]:
         Surface("bass end", GeomType.PLANE, Vector(0, 0, z0), Vector(0, 0, 1)),
         Surface("treble end", GeomType.PLANE, Vector(0, 0, z1), Vector(0, 0, 1)),
     ]
-    for rib, z in ribs(i).items():
+    for wall, n in (("step wall, bass", -1), ("step wall, treble", 0)):
+        out.append(Surface(wall, GeomType.PLANE, Vector(0, 0, band(i, n)[1]), Vector(0, 0, 1)))
+    for rib, r in ribs(i).items():
         out += [
-            Surface(f"{rib}, bass side", GeomType.PLANE, Vector(0, 0, z - i.rib / 2), Vector(0, 0, 1)),
-            Surface(f"{rib}, treble side", GeomType.PLANE, Vector(0, 0, z + i.rib / 2), Vector(0, 0, 1)),
+            Surface(f"{rib}, bass side", GeomType.PLANE, Vector(0, 0, r.z - i.rib / 2), Vector(0, 0, 1)),
+            Surface(f"{rib}, treble side", GeomType.PLANE, Vector(0, 0, r.z + i.rib / 2), Vector(0, 0, 1)),
+            Surface(f"{rib}, front end", GeomType.PLANE, Vector(r.front, 0, 0), Vector(1, 0, 0)),
+            Surface(f"{rib}, rear end", GeomType.PLANE, Vector(r.rear, 0, 0), Vector(1, 0, 0)),
         ]
-        for end in ROWS:
-            c = Vector(rib_corner(i, end, z), i.top, 0)
-            foot = c + Vector((-1.0 if end == "front" else 1.0) * i.depth / math.tan(i.facet), -i.depth, 0)
-            out += [
-                Surface(f"{rib}, {end} facet", GeomType.PLANE, c, facet_normal(i, end)),
-                Surface(f"{rib}, {end} slope", GeomType.PLANE, foot, slope_normal(i, end)),
-            ]
     t = i.round * math.tan(i.facet / 2)
     for n, cell in CELLS.items():
         for end in ROWS:

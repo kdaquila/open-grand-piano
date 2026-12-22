@@ -268,34 +268,32 @@ PIN_HOLE_PAST = 1.0  # each pin's hole is bored this far past the pin's end, fla
 # string the bridge and its cap run bridgeWidth / sin(BRIDGE_ANGLE) (90 mm at the defaults; the poster reads about
 # 88 there).
 BRIDGE_ANGLE = 25.0  # degrees, between the bridge's line and middle C's strings
-# The cap is notched in cells, one per unison (the owner's hand-built prototype, 2026-12-22, its structure only;
-# Igrec p. 41: "deep", with an "almost vertical edge at the bridge pins"; Chupp's Pianos' photos of a Steinway D's
-# bridge, chuppspianos.com, read 2026-12-21). Each cell is a rectangle in plan, square to its strings and
-# BRIDGE_SHARE across (the note's share at the bridge on the poster: about 16.8 mm round middle C; the 13.9 mm at the
-# agraffes leaves no wood for the side bearing between neighbouring cells, below). Between its two pin
+# The cap is notched in cells, one per unison (the owner's hand-built prototype, 2026-12-22, its structure only; Igrec
+# p. 41: "deep", with an "almost vertical edge at the bridge pins"; Chupp's Pianos' photos of a Steinway D's bridge,
+# chuppspianos.com, read 2026-12-21). Each cell is a rectangle in plan, square to its strings and BRIDGE_SHARE across
+# (the poster's note share at the bridge is about 16.8 mm round middle C, widened to make room for the ribs, below;
+# the 13.9 mm at the agraffes leaves no wood for the side bearing between neighbouring cells). Between its two pin
 # rows the cell's top is a flat land at full height, the strings' rest, ending at each row's line of pin centres. Out
-# from it, along the strings: a short steep facet NOTCH_FACET down to NOTCH_DEPTH, then a gentle slope NOTCH_SLOPE
-# out to the bridge's diagonal edge, so cut along a string the cap is a flat-topped roof. The land's edge is rounded
+# from it, along the strings: a short steep facet NOTCH_FACET down to NOTCH_DEPTH, then a gentle slope NOTCH_SLOPE out
+# to the bridge's diagonal edge, so cut along a string the cap is a flat-topped roof. The land's edge is rounded
 # NOTCH_ROUND (an exact cylinder). Each cell sits BRIDGE_SHARE / tan(BRIDGE_ANGLE) further along the strings than its
-# treble neighbour (36.0 mm), a sawtooth along the bridge, the cells walled from each other by ribs (CAP_RIB, below).
-# Middle C's cell stands across (z) for the largest least margin of the wood beside its front bass pin's hole and its
-# rear treble pin's (the sides the side bearing pushes them) and of its strings' wires inside its sides (cell_across).
-BRIDGE_SHARE = 16.8  # mm across per note at the bridge, round middle C (the Steinway D poster)
+# treble neighbour (cell_step, 40.3 mm), a sawtooth along the bridge, the cells meeting at step walls, with ribs
+# between their pockets (CAP_RIB, below). Middle C's cell stands across (z) for the largest least margin of the wood
+# beside its front bass pin's hole and its rear treble pin's (the sides the side bearing pushes them) and of its
+# strings' wires inside its sides (cell_across).
+BRIDGE_SHARE = 18.8  # mm across per note at the bridge (design: the Steinway D poster's 16.8, 2 mm more for the ribs)
 NOTCH_DEPTH = 2.5  # the facet's depth below the land (design: the owner's prototype, 2.53 mm; #428)
 NOTCH_FACET = 37.0  # degrees below the land (design: the prototype, 36.6-37.5°)
 NOTCH_SLOPE = 6.0  # degrees below the land, out to the bridge's edge (design: the prototype, 5.6-6.0°)
 NOTCH_ROUND = 0.5  # the land's edge; no source gives a radius; it spares the FEM a sharp contact edge (design)
-# Between neighbouring cells a rib of uncut wood runs along the strings at the land's height, so one unison's notch
-# never opens into the next: each notch is a pocket, walled on both sides (the owner's revised prototype,
-# BridgeDetail1, 2026-12-22, a strip 6 mm wide). The cell's 16.8 mm leaves 2.03 mm across between one unison's
-# strings and the next's where they pass the notches (their sweep round the staggered pins), so the rib is CAP_RIB
-# wide, centred on the cells' meeting line, taken out of the notches' width: 0.51 mm from the strings each side at
-# the defaults. Near the bridge's front and rear edges it drops away as a cell's end does, its land ending CAP_RIB_END
-# in from the edge (at the rib's middle) in the cells' facet and slope, its edge sharp (it carries no wire).
-CAP_RIB = 1.0  # mm across (design: the prototype's 6 mm doesn't fit beside the strings at a 16.8 mm share)
-CAP_RIB_END = (
-    10.0  # mm along the strings from the bridge's edge to where the rib's land ends (design: the prototype's 9-10)
-)
+# Where one cell's front notch lies beside its treble neighbour's rear notch, the stretch along the strings between
+# the two cells' lands, a rib of uncut wood stands between the two pockets at the land's height, joining the one land
+# to the other, its ends square; nowhere else (the owner on #427, 2026-12-22, marking the owner's revised prototype,
+# BridgeDetail1: no rib out towards the bridge's diagonal edges, "Widen to 3 mm"). There the two unisons' strings
+# pass side by side (one's speaking length, the other's rear segment, swept round its staggered pins): CAP_RIB wide,
+# centred on the cells' meeting line, it stands 0.51 mm from the strings each side at the defaults, the cells
+# widened by the rib's extra 2 mm over the 1 mm first tried so the notches keep their width.
+CAP_RIB = 3.0  # mm across (the owner's number; their prototype's was 6)
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
 # replacements at 0.158 in (PTG forum, "hitch pin tightness", my.ptg.org/discussion/hitch-pin-tightness, read
@@ -1145,7 +1143,7 @@ def bridge_ends(v: dict[str, float]) -> tuple[float, float]:
 def cell_step() -> float:
     """How much further along the strings each unison's cell on the cap sits than its treble neighbour's: the cell's
     width over the tangent of the bridge's angle to the strings there, never a number of its own. Middle C's value
-    (36.0 mm); the bridge's angle changes along its curve (the tenor's cells step much further than the treble's),
+    (40.3 mm); the bridge's angle changes along its curve (the tenor's cells step much further than the treble's),
     so the whole keyboard (#65) takes it note by note from the bridge's local angle."""
     return BRIDGE_SHARE / math.tan(math.radians(BRIDGE_ANGLE))
 
@@ -1174,8 +1172,8 @@ def cell_across(v: dict[str, float]) -> Cell:
     """Middle C's cell: BRIDGE_SHARE wide, placed so its least margin is as large as it can be. The wood is measured
     to the cell's side down its top NOTCH_DEPTH (the facet's depth), which takes the side bearing's push; a leaning
     hole drifts across as it goes down, and its section at a height is an ellipse, reaching sqrt(1 + lean²) pin radii
-    across. (Below that the rib's far side goes on down to the neighbour's notch, 5.9 mm deep there at the defaults;
-    at the pins' widest lean a hole may come out through it.) The ribs between the cells (CAP_RIB) stand on the
+    across. (Below that the step wall goes on down to the neighbour's notch, 6.4 mm deep there at the defaults; at
+    the pins' widest lean a hole may come out through it.) The ribs between two pockets (CAP_RIB) stand on the
     cell's sides, so the wires clear them by room less half a rib. The strings run on the cap from where they reach
     it in front of their front pins to behind their rear pins, side_bearing's offsets from their places (STRINGS)."""
     pins, sb, r = bridge_pins(v), side_bearing(v), v["wireDiameter"] / 2

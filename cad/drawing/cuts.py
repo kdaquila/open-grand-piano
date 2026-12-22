@@ -95,9 +95,9 @@ def across_the_rear_felt(v: dict[str, float]) -> Cut:
 
 def plan_at_the_bridge(v: dict[str, float]) -> Cut:
     """The level plane through the strings' centres where they lie on the bridge's cap, seen from above: the
-    bridge pins' sections, the cells' lands, notches and the ribs between them beyond, and the side bearing. The
-    drawing's x is the model's x (the keyboard on the left), its y the model's -z (the bass at the top). It frames
-    the pins and the cap: the plane also cuts the agraffe, far towards the keyboard."""
+    bridge pins' sections, the cells' lands, notches, step walls and the ribs between the pockets beyond, and the side
+    bearing. The drawing's x is the model's x (the keyboard on the left), its y the model's -z (the bass at the top).
+    It frames the pins and the cap: the plane also cuts the agraffe, far towards the keyboard."""
     y = string_path.geometry(v).F[1]
     return Cut("plan at the bridge", Plane(origin=(0, y, 0), x_dir=(1, 0, 0), z_dir=(0, 1, 0)), "above", "below",
                frame=("79", "80A"))  # fmt: skip
@@ -115,7 +115,7 @@ def across_the_front_notch(v: dict[str, float]) -> Cut:
     """The upright plane square to the strings through middle C's front notch, where it lies beside the treble
     neighbour's rear notch (halfway between middle C's front row and that neighbour's rear row, string_path.cell_step
     along), seen from the keyboard: the two pockets either side of the rib between them, and the bass neighbour's
-    deeper front notch beyond the bass rib. The bass on the left."""
+    deeper front notch beyond the bass step wall. The bass on the left."""
     rows = {e: sum(p.cap[0] for p in string_path.bridge_pins(v) if p.end == e) / 3 for e in ("front", "rear")}
     x = (rows["front"] + rows["rear"] - string_path.cell_step()) / 2
     return Cut("across the front notch", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)),
