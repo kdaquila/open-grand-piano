@@ -225,7 +225,70 @@ def step_bytes(shape: Solid | Compound, stem: str) -> bytes:
         if not export_step(shape, scratch, timestamp=STEP_DATE):
             raise RuntimeError(f"{stem}: the STEP export failed")
         step = scratch.read_bytes()
-    return steady_links(step)
+    return steady_styles(steady_links(step))
+
+
+ENTITY = re.compile(rb"#(\d+) = (.*?);\r?\n", re.S)
+REF = re.compile(rb"#(\d+)")
+STYLES = b"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION"
+
+
+def steady_styles(step: bytes) -> bytes:
+    """OpenCascade writes the solids' colours last, one presentation block per styled solid, in an order that
+    varies from one export to the next (it walks a map keyed by the shapes' addresses), and a colour several
+    blocks share is defined in whichever comes first. So the same assembly could write other bytes (#409: the
+    hitch pins, three solids of one colour). The tail from the first block to ENDSEC is written again in one
+    order: the blocks sorted by what they style (the entities before the tail they point at), each entity
+    written once, depth first from its block, on one line, numbered on from the tail's first number. A file
+    with no colours, or whose tail isn't only those blocks, is left as it is."""
+    head_end = step.find(STYLES)
+    end = step.find(b"ENDSEC;", head_end)
+    if head_end < 0 or end < 0:
+        return step
+    start = step.rfind(b"\n", 0, head_end) + 1
+    tail = step[start:end]
+    entities = {int(m.group(1)): re.sub(rb"\r?\n *", b"", m.group(2)) for m in ENTITY.finditer(tail)}
+    if b"".join(m.group(0) for m in ENTITY.finditer(tail)) != tail or not entities:
+        return step
+    first = min(entities)
+    if any(int(r) in entities for r in REF.findall(step[:start])):
+        return step  # something before the tail points into it: leave the file alone
+
+    def outside(n: int, seen: set[int]) -> list[int]:
+        """What block n points at before the tail, depth first."""
+        out: list[int] = []
+        for r in (int(x) for x in REF.findall(entities[n])):
+            if r in entities:
+                if r not in seen:
+                    seen.add(r)
+                    out += outside(r, seen)
+            else:
+                out.append(r)
+        return out
+
+    roots = [n for n, text in entities.items() if text.startswith(STYLES)]
+    roots.sort(key=lambda n: outside(n, {n}))
+    order: list[int] = []
+    placed: set[int] = set()
+
+    def visit(n: int) -> None:
+        placed.add(n)
+        order.append(n)
+        for r in (int(x) for x in REF.findall(entities[n])):
+            if r in entities and r not in placed:
+                visit(r)
+
+    for n in roots:
+        visit(n)
+    if len(order) != len(entities):
+        return step  # an entity no block reaches: leave the file alone
+    new = {old: first + i for i, old in enumerate(order)}
+
+    def renumber(text: bytes) -> bytes:
+        return REF.sub(lambda m: b"#%d" % new.get(int(m.group(1)), int(m.group(1))), text)
+
+    lines = b"".join(b"#%d = %s;\n" % (new[n], renumber(entities[n])) for n in order)
+    return step[:start] + lines + step[end:]
 
 
 def steady_links(step: bytes) -> bytes:
