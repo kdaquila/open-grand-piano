@@ -149,8 +149,12 @@ def ease(name: str, a: Point, b: Point) -> Outline:
 # 57.5 (0.24 mm on 28); drawn here as mirror images about the crown.
 FELT_HALF, FELT_TALL = 28.75, 107.75
 FELT_WIDEST = 35.5  # how far down it's widest
-FELT_CROWN_PULL, FELT_UPPER_PULL, FELT_LOWER_PULL = 24.0, 23.0, 48.0  # its curves' control points: out, down and down
+FELT_UPPER_PULL, FELT_LOWER_PULL = 14.75, 48.0  # its curves' control points over and under there, how far down
 FELT_FOOT = 12.5  # half its width at its lower end
+# Above the widest point the drawing is replaced by a tighter crown (the owner, 2026-12-22: 11 to 14 mm in radius; the
+# drawing's own, widened, is 23.4). Its radius in mm, at any width and height. With FELT_UPPER_PULL the crown is the
+# tightest place at the defaults, and the curve eases to no more than 15.1 mm before the widest point.
+FELT_CROWN = 12.5
 
 
 def felt_outside(bore: float, width: float, height: float) -> Outline:
@@ -161,9 +165,10 @@ def felt_outside(bore: float, width: float, height: float) -> Outline:
         return x * kx, bore - down * ky
 
     widest, foot = p(FELT_HALF, FELT_WIDEST), p(FELT_FOOT, FELT_TALL)
+    out = math.sqrt(2 * FELT_CROWN * FELT_UPPER_PULL * ky / 3)  # a cubic's radius at its end: 3 out² / (2 down)
     rear = (
         Cubic("flank rear", (foot, foot, p(FELT_HALF, FELT_LOWER_PULL), widest)),
-        Cubic("crown rear", (widest, p(FELT_HALF, FELT_UPPER_PULL), p(FELT_CROWN_PULL, 0), p(0, 0))),
+        Cubic("crown rear", (widest, p(FELT_HALF, FELT_UPPER_PULL), (out, bore), (0.0, bore))),
     )
     return *rear, *mirrored(rear, "rear", "front")
 
@@ -218,12 +223,6 @@ def felt(core: Core, bore: float, width: float, height: float) -> Outline:
         *inside,
         Line("leg end rear", inside[-1].at(1), outside[0].at(0)),
     )
-
-
-def crown_radius(width: float, height: float) -> float:
-    """The felt's radius at the very crown: a cubic's at its end."""
-    out, down = FELT_CROWN_PULL * width / 2 / FELT_HALF, FELT_UPPER_PULL * height / FELT_TALL
-    return 3 * out**2 / (2 * down)
 
 
 def shank_side(front: float, neck: tuple[float, float], end: float, yoke: float, shank: float) -> Outline:

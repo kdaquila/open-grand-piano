@@ -3,6 +3,7 @@
 import math
 from collections import Counter
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 
@@ -58,6 +59,50 @@ def test_the_felt_is_the_owners_profile() -> None:
     assert max(n for _, n in pts) == pytest.approx(54.0)
     assert outside[0].at(0) == pytest.approx((14 * 12.5 / 28.75, 13.0))  # its foot, half as wide as drawn
     assert outside[0].at(1) == pytest.approx((14.0, 54 - 41 * 35.5 / 107.75))  # its widest
+
+
+def radius(c: hammer_shape.Cubic, t: float) -> float:
+    """A cubic's signed radius: positive where it turns to the left."""
+    (ax, ay), (bx, by), (cx, cy) = [(q[0] - p[0], q[1] - p[1]) for p, q in pairwise(c.p)]
+    s = 1 - t
+    dx, dy = (3 * (s * s * a + 2 * s * t * b + t * t * k) for a, b, k in ((ax, bx, cx), (ay, by, cy)))
+    ex, ey = (6 * (s * (b - a) + t * (k - b)) for a, b, k in ((ax, bx, cx), (ay, by, cy)))
+    turn = dx * ey - dy * ex
+    return math.hypot(dx, dy) ** 3 / turn if turn else math.inf
+
+
+@pytest.mark.parametrize("width", [22, 28, 30])
+@pytest.mark.parametrize("height", [36, 41, 43])
+def test_the_crown_is_tight_smooth_and_convex(width: float, height: float) -> None:
+    """The owner's 11 to 14 mm at the top (2026-12-22), with no kink, hollow or flat where it meets the sides."""
+    outside = hammer_shape.felt_outside(54.0, width, height)
+    flank, crown, *_ = outside
+    assert isinstance(flank, hammer_shape.Cubic)
+    assert isinstance(crown, hammer_shape.Cubic)
+    assert radius(crown, 1) == pytest.approx(hammer_shape.FELT_CROWN)
+    assert 11 <= hammer_shape.FELT_CROWN <= 14
+    assert flank.p[2][0] == flank.p[3][0] == crown.p[0][0] == crown.p[1][0]  # upright where they meet
+    assert all(0 < radius(crown, k / 50) < 30 for k in range(51))
+    assert all(radius(flank, k / 50) > 0 for k in range(1, 51))
+    if (width, height) == (28, 41):
+        assert all(12.49 < radius(crown, k / 50) < 15.1 for k in range(51))
+
+
+def test_a_blunt_crown_is_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The outline itself gone blunt, so the solids still lie on it: only the crown's radius tells."""
+    tight = hammer_shape.felt_outside
+
+    def blunt(bore: float, width: float, height: float) -> hammer_shape.Outline:
+        flank, crown, *_ = tight(bore, width, height)
+        assert isinstance(crown, hammer_shape.Cubic)
+        a, b, c, d = crown.p
+        rear = flank, replace(crown, p=(a, b, (c[0] * 1.3, c[1]), d))
+        return *rear, *hammer_shape.mirrored(rear, "rear", "front")
+
+    monkeypatch.setattr(hammer_shape, "felt_outside", blunt)
+    v = string_path.defaults()
+    found = hammer_check.problems(v, hammer_check.build(v))
+    assert sum("radius at the top" in p for p in found) == 2, found
 
 
 def test_the_owners_proportions() -> None:

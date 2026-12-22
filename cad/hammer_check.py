@@ -7,8 +7,8 @@ numbers put there by string_path.Geometry.hammer, not by the transform that plac
   tenon, its bore, the head pin and its holes) and every flat's place;
 - every face of the head and the felt on its segment of model/hammer_shape.py's outlines, and the sizes across them: the
   core's thicknesses and its length, the felt over its end, the felt's width and height, the whole hammer crown to tail;
-- the crown the bore from the shank's axis, the blow distance under the middle string at rest and LET_OFF under it
-  where the jack trips;
+- the crown's radius, off the felt's own surface; the crown the bore from the shank's axis, the blow distance under the
+  middle string at rest and LET_OFF under it where the jack trips;
 - the head and felt's mass: hammer_mass, the tenon and the pin's hole counted as head;
 - the wood: MIN_SLOT_WOOD between the slot and the strip's groove, MIN_STRIP_WOOD over that groove, MIN_FORK_WOOD round
   the bushings' holes and MIN_HOLE_RIM of flat round their mouths; and each join's parts meeting without cutting into
@@ -20,7 +20,10 @@ from collections.abc import Hashable
 from dataclasses import dataclass
 
 from build123d import Axis, Edge, Face, GeomType, Shape, Vector
+from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.BRepLProp import BRepLProp_SLProps
+from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
 
 from cad import hammer, overlaps
 from cad.hammer import BUSHING, CORE, COVERING, FELT, HEAD, NUMBERS, PIN, SHANK, STRIP
@@ -65,6 +68,16 @@ def crossing(a: float, b: float) -> float:
     steps = 2000
     thetas = (math.pi * ((k + 0.5) / steps - 0.5) for k in range(steps))
     return sum(4 * math.sqrt(a**2 - (b * math.sin(t)) ** 2) * (b * math.cos(t)) ** 2 for t in thetas) * math.pi / steps
+
+
+def bend(f: Face, at: Vector) -> float:
+    """A face's tightest radius at a point on it, off its own surface; infinite where it's flat."""
+    u, v = GeomAPI_ProjectPointOnSurf(at.to_pnt(), BRep_Tool.Surface_s(f.wrapped)).LowerDistanceParameters()
+    props = BRepLProp_SLProps(BRepAdaptor_Surface(f.wrapped), u, v, 2, 1e-9)
+    if not props.IsCurvatureDefined():  # and works it out
+        return math.inf
+    most = max(abs(props.MaxCurvature()), abs(props.MinCurvature()))
+    return 1 / most if most else math.inf
 
 
 def own_axes(solid: Shape, g: string_path.Geometry) -> Shape:
@@ -233,6 +246,8 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     top = max((e.center() for f in faces[FELT, 0, "crown front"] for e in f.edges()), key=lambda p: (p - pivot).dot(up))
     crown = Vector(top.X, top.Y, 0)
     exact("the bore, crown to the shank's axis", (crown - pivot).dot(up), v["bore"])
+    for name in ("crown front", "crown rear"):
+        exact(f"the felt's {name}'s radius at the top", bend(faces[FELT, 0, name][0], top), hammer_shape.FELT_CROWN)
     exact("the crown, on the head's axis", (crown - pivot).dot(along), d)
     exact("the crown's middle, on the felt", built.parts[FELT][0].solid.distance_to(crown), 0.0)
 

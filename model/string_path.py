@@ -216,8 +216,8 @@ PARAMS: list[Param] = [
     ),
     Param(
         "feltWidth", "Hammer felt, its widest across the side view", 28, 22, 30, "mm", "designed", OWNER_HAMMER,
-        "the owner's own profile (model/hammer_shape.py), widened to about what Renner's hammer 44 measures "
-        f"(scaled off the drawing in {RENNER_2025}, p. 20)",
+        "the owner's own profile (model/hammer_shape.py), its crown tightened, widened to about what "
+        f"Renner's hammer 44 measures (scaled off the drawing in {RENNER_2025}, p. 20)",
     ),
     Param(
         "feltHeight", "Hammer felt, crown to its lower end", 41, 36, 43, "mm", "designed", OWNER_HAMMER,
@@ -1773,7 +1773,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer felt at the crown, over the core's end", CORE_TIP_DOWN, "mm"],
         [
             "Hammer crown's radius (the felt's outside)",
-            hammer_shape.crown_radius(v["feltWidth"], v["feltHeight"]),
+            hammer_shape.FELT_CROWN,
             "mm",
         ],
         ["Hammer head and felt, mass", hammer_mass(v), "g"],
