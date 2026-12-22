@@ -24,6 +24,9 @@ from model.wire_path import Bend, Run, Segment, Wind, WirePath
 NUMBER, NAME = "62", "String"
 STRINGS = 3
 CHORD = 0.05  # mm: the glTF's, for a part about 1 m long (.claude/rules/cad.md)
+# The glTF's angle between normals, not the 10° the other parts use: a winding's surface is a B-spline, which
+# OpenCascade meshes about four times as finely as a torus, so at 10° the coils and twists alone pass the 4 MB budget.
+ANGLE = math.radians(12.0)
 STEP = math.radians(5.0)  # how far apart round its axis a winding's spline is held
 
 

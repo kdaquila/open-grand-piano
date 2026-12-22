@@ -45,9 +45,10 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "artifacts"
 MANIFEST = FOLDER / "manifest.json"
 # The tessellation: chords within a part's chord of the surface (Part.chord, LINEAR unless the part sets its
-# own), and no more than ANGULAR between neighbouring normals. At 10° the agraffe's glTF is a quarter of its
-# size at 5°; its normals are the surfaces' own, so it shades smooth, and its outline is held by the chord.
-# A large part sets a coarser chord from its size, so its glTF stays under MESH_BUDGET (.claude/rules/cad.md).
+# own), and no more than ANGULAR between neighbouring normals (Part.angle, where a part sets its own). At 10° the
+# agraffe's glTF is a quarter of its size at 5°; its normals are the surfaces' own, so it shades smooth, and its
+# outline is held by the chord. A large part sets a coarser chord from its size, so its glTF stays under MESH_BUDGET
+# (.claude/rules/cad.md).
 LINEAR = 0.01  # mm, the default chord
 ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
@@ -72,7 +73,8 @@ class Part:
     """One CAD part: its number and name (as the glossary's), its material and the colour its glTF carries
     until Blender dresses it, its inputs (as plain data, the staleness key), how to build it (its solids, bass
     first, at the defaults), its tessellation's chord in mm (LINEAR unless its size calls for a coarser one, the
-    same for all its solids: .claude/rules/cad.md) and how many solids it has (the check counts them exactly). A
+    same for all its solids: .claude/rules/cad.md) and angle in radians (likewise ANGULAR), and how many
+    solids it has (the check counts them exactly). A
     spring that changes shape between poses gives its seats and how to build it between them (spring): the
     overlap check rebuilds it in each pose (cad/posing.py); any other part is moved with its body."""
 
@@ -83,6 +85,7 @@ class Part:
     key: Callable[[], dict[str, object]]
     build: Callable[[], list[Body]]
     chord: float = LINEAR
+    angle: float = ANGULAR
     solids: int = 1
     test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
     spring: "Spring | None" = None
@@ -134,7 +137,7 @@ def string_part() -> Part:
         return [own(s, partial(string.feature, path=p)) for s, p in zip(string.solids(i), i.paths, strict=True)]
 
     return Part(string.NUMBER, string.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build,
-                chord=string.CHORD, solids=string.STRINGS)  # fmt: skip
+                chord=string.CHORD, angle=string.ANGLE, solids=string.STRINGS)  # fmt: skip
 
 
 def understring_felt_part() -> Part:
@@ -239,7 +242,7 @@ def input_hash(part: Part) -> str:
         "code": code_hash(),
         "build123d": version("build123d"),
         "ocp": version("cadquery-ocp-novtk"),
-        "tessellation": [repr(part.chord), repr(ANGULAR)],
+        "tessellation": [repr(part.chord), repr(part.angle)],
         "step date": STEP_DATE,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -372,7 +375,7 @@ def export(part: Part, bodies: list[tuple[str, Body]] | None = None) -> Exported
     start = time.perf_counter()
     bodies = part.bodies() if bodies is None else bodies
     step = step_bytes(part_shape(part, bodies), part.stem)
-    meshes = [(name, gltf.tessellate(body.solid, body.faces, part.chord, ANGULAR)) for name, body in bodies]
+    meshes = [(name, gltf.tessellate(body.solid, body.faces, part.chord, part.angle)) for name, body in bodies]
     glb = gltf.glb(meshes, part.material, part.color)
     if len(glb) > MESH_BUDGET:
         raise ValueError(
@@ -450,7 +453,7 @@ def write(test: bool = False) -> None:
             path.write_bytes(data)
             entry[kind] = {"path": path.relative_to(folder).as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
                            "bytes": len(data)}  # fmt: skip
-        entry["tessellation"] = {"chord mm": part.chord, "angle degrees": round(math.degrees(ANGULAR), 6)}
+        entry["tessellation"] = {"chord mm": part.chord, "angle degrees": round(math.degrees(part.angle), 6)}
         entry["triangles"] = out.triangles
         entry["solids"] = solid_entries(bodies)
         manifest[part.number] = entry

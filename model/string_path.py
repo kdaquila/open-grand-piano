@@ -469,9 +469,9 @@ class Geometry:
     pin's axis where it meets the plate, at the coil's height; the pin field is in `lane`), C at
     the counter-bearing (the corner of the string's two straight lines either side of the bank's rounded edge,
     which it wraps through the felt: bank and bearing), A at the agraffe, F and R at the front and rear bridge
-    pins, H where its line behind the bridge meets the hitch pin's axis (the wire turns down onto the plate
-    in front of it, at the eye: model/wire_path.py). plate_hitch: the plate's top under the hitch pin; cap: the bridge's top; soundboard: the
-    soundboard's top under the bridge's middle.
+    pins, H where its line behind the bridge meets the hitch pin's axis (the wire turns down onto the plate in
+    front of it, at the eye: model/wire_path.py). plate_hitch: the plate's top under the hitch pin; cap: the
+    bridge's top; soundboard: the soundboard's top under the bridge's middle.
     """
 
     T: Point
