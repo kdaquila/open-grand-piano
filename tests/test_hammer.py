@@ -8,7 +8,7 @@ import pytest
 
 from cad import artifacts, gltf, hammer, hammer_check
 from cad.hammer import BUSHING, FELT, HEAD, KNUCKLE, PIN, SHANK
-from model import string_path
+from model import section, string_path
 
 
 def test_the_parts_are_solids_with_every_face_named() -> None:
@@ -71,3 +71,14 @@ def test_no_triangle_is_without_area() -> None:
         mesh = gltf.tessellate(body.solid, body.faces, artifacts.LINEAR, math.radians(10))
         for t in mesh.triangles:
             assert len({mesh.positions[k] for k in t}) == 3
+
+
+@pytest.mark.parametrize("number", hammer.NUMBERS)
+def test_a_part_is_built_at_the_values_given(number: str) -> None:
+    """Not at the defaults: its key and its solids follow the model's values (cad/artifacts.py's Part)."""
+    (part,) = [p for p in artifacts.PARTS if p.number == number]
+    d = section.defaults()
+    lower = d | {"blowDistance": d["blowDistance"] + 1.0}
+    assert part.key(lower) != part.key(d)
+    at, there = (part.build(v)[0].solid.center() for v in (d, lower))
+    assert (at - there).length > 0.01

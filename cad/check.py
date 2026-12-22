@@ -20,7 +20,7 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 from cad import agraffe, artifacts, bridge, felts, hammer_check, hitch_pin, overlaps, string
 from cad.solids import Body, faces_of, own, unplaced
-from model import string_path, wire_path
+from model import section, string_path, wire_path
 from model.joins import CONTACT_DEPTH, FIT, join_of
 
 EXACT = 1e-6  # mm, or radians: an exact feature against its design value
@@ -103,7 +103,7 @@ def solids_problems(label: str, want: int, bodies: list[tuple[str, Body]]) -> li
 def part_problems(part: artifacts.Part) -> list[str]:
     """A part's solids at the defaults, as solids_problems checks them."""
     try:
-        built = part.build()
+        built = part.build(section.defaults())
     except ValueError as e:
         return [f"part {part.label}: {e}"]
     return solids_problems(part.label, part.solids, list(zip(part.labels(), built, strict=False)))

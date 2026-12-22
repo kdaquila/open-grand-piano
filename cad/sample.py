@@ -10,6 +10,7 @@ for the test, not dimensions of the piano."""
 from build123d import Align, Box, Cylinder, Face, GeomType, Location, Plane, Solid
 
 from cad.solids import Body, Placement, copies, own
+from model.section import Values
 
 NUMBER, NAME = "T1", "Sample"
 SOLIDS = 4  # the block and three pins
@@ -49,8 +50,8 @@ def block_feature(f: Face) -> str:
     return "side"
 
 
-def build() -> list[Body]:
-    """The four solids, bass first."""
+def build(_values: Values) -> list[Body]:
+    """The four solids, bass first: the same at any of the model's values."""
     places = [Placement(Location((0, 0, k * PITCH))) for k in range(2)]
     # The third pin mirrored across its own middle plane (z = 0), then placed: its flat faces the bass.
     places.append(Placement(Location((0, 0, 2 * PITCH)), mirror=Plane.XY))
