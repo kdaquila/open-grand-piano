@@ -1,8 +1,8 @@
 """Part 77, the hitch pins: their dressing in Blender (the CAD pipeline, .claude/rules/cad.md). Three plain steel
-pins, one per string, each its own solid: one steel material over every face (the owner's call on #424: the held
-side sits in the plate, and a polished band where the eye sits isn't sourced). The side stays split into "side,
-free" and "side, held" in the solid, for the FEM study, not for the finish. UV seams on every feature's edge and
-each round face's own seam, then unwrapped."""
+pins, one per string, each its own solid: one steel material over every face (the owner's call on #424; hitch
+pins are plain pins driven into drilled holes in the plate). The side stays split into "side, free" and "side,
+held" in the solid, for the FEM study, not for the finish. UV seams on every feature's edge and each round face's
+own seam, then unwrapped."""
 
 import bpy
 
