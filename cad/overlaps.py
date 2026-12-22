@@ -4,9 +4,9 @@
 Each CAD part is one or more named solids (`Part.bodies()`, each a `Piece` here), and every pair of solids is
 taken, two of one part too.
 A pair is measured where their bounding boxes, posed, come within MARGIN of each other:
-`BRepExtrema_DistShapeShape` gives their distance first (fast and robust where faces touch, where booleans
-are not), and only where it's 0 (they touch or cross), or one lies wholly inside the other, a boolean
-`common` measures the overlap's volume and depth (model/joins.py). Then:
+`BRepExtrema_DistShapeShape` gives their distance first, face by face, nearest boxes first (`distance`: fast, and
+robust where faces touch, where booleans are not), and only where it's 0 (they touch or cross), or one lies
+wholly inside the other, a boolean `common` measures the overlap's volume and depth (model/joins.py). Then:
 
 - a pair that isn't a join fails if it overlaps by more than VOLUME;
 - a join's pair fails if it overlaps deeper than its kind allows (joins.FIT), and a join fails if none of
@@ -118,7 +118,11 @@ def a_point(solid: Solid) -> gp_Pnt:
 
 
 def inside(a: Solid, b: Solid) -> bool:
-    """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b)."""
+    """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b): never where some
+    of a's box is outside b's."""
+    whole = box(b)
+    if any(whole.IsOut(corner) for corner in (box(a).CornerMin(), box(a).CornerMax())):
+        return False
     c = BRepClass3d_SolidClassifier(b.wrapped, a_point(a), 1e-7)
     return bool(c.State() == TopAbs_IN)
 
@@ -168,14 +172,44 @@ def overlap(a: Solid, b: Solid) -> Meeting:
     return Meeting(0.0, volume, volume / bound if bound > 0 else float("inf"))
 
 
+def shapes_apart(a: TopoDS_Shape, b: TopoDS_Shape, enough: float = float("inf")) -> float:
+    """The least distance between two shapes' surfaces (solids or faces): the least over every pair of their faces,
+    taken nearest boxes first and stopped at the first pair whose boxes stand further apart than the least found, so
+    it's exact without measuring every pair (OpenCascade's own, over two whole solids, takes 12 s on a string and the
+    bridge, this 0.01 s). It stops too where the solids touch or cross. Shapes at least `enough` apart may give any
+    figure from `enough` up: for a caller who only asks whether they are."""
+    boxed = [[(f, face_box(f)) for f in faces(s)] for s in (a, b)]
+    pairs = sorted(((p.Distance(q), i, j) for i, (_, p) in enumerate(boxed[0]) for j, (_, q) in enumerate(boxed[1])))
+    least = enough
+    for apart, i, j in pairs:
+        if apart >= least or least <= CROSS:
+            break
+        d = BRepExtrema_DistShapeShape(boxed[0][i][0], boxed[1][j][0])
+        if not d.IsDone():
+            raise RuntimeError("OpenCascade's distance failed")
+        least = min(least, d.Value())
+    return least
+
+
+def distance(a: Solid, b: Solid, enough: float = float("inf")) -> float:
+    """The least distance between two solids' boundaries (0 where they cross; not where one lies inside the other);
+    `enough` as shapes_apart's."""
+    return shapes_apart(a.wrapped, b.wrapped, enough)
+
+
+def face_box(face: TopoDS_Shape) -> Bnd_Box:
+    """A box holding the whole face (Add_s's own is never smaller than the shape)."""
+    b = Bnd_Box()
+    BRepBndLib.Add_s(face, b, False)
+    return b
+
+
 def measure(a: Solid, b: Solid) -> Meeting:
     """How two solids meet: their distance, then (if they touch, cross or nest) their overlap."""
-    d = BRepExtrema_DistShapeShape(a.wrapped, b.wrapped)
-    if not d.IsDone():
-        raise RuntimeError("OpenCascade's distance failed")
-    if d.Value() <= CROSS or inside(a, b) or inside(b, a):
+    d = distance(a, b)
+    if d <= CROSS or inside(a, b) or inside(b, a):
         return overlap(a, b)
-    return Meeting(d.Value())
+    return Meeting(d)
 
 
 def verdict(a: Piece, b: Piece, m: Meeting, join: Join | None) -> str | None:

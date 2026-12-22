@@ -25,6 +25,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -32,7 +33,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, bridge, felts, gltf, hitch_pin, sample
+from cad import agraffe, bridge, felts, gltf, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -52,7 +53,7 @@ ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
 # model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s (string_path.py's ties
 # and the plate's bank, which cad/bank.py's curves follow).
-MODEL_CODE = [ROOT / "model" / "agraffe.py", ROOT / "model" / "string_path.py"]
+MODEL_CODE = [ROOT / "model" / f"{name}.py" for name in ("agraffe", "string_path", "wire_path")]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
 # tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
 # up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
@@ -122,6 +123,18 @@ def agraffe_part() -> Part:
         return [own(agraffe.solid(i), lambda f: agraffe.feature(f, i))]
 
     return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
+
+
+def string_part() -> Part:
+    def key() -> dict[str, object]:
+        return string.inputs(string_path.defaults()).key()
+
+    def build() -> list[Body]:
+        i = string.inputs(string_path.defaults())
+        return [own(s, partial(string.feature, path=p)) for s, p in zip(string.solids(i), i.paths, strict=True)]
+
+    return Part(string.NUMBER, string.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build,
+                chord=string.CHORD, solids=string.STRINGS)  # fmt: skip
 
 
 def understring_felt_part() -> Part:
@@ -197,7 +210,7 @@ def bridge_parts() -> list[Part]:
     ]  # fmt: skip
 
 
-PARTS = [understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts()]
+PARTS = [string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts()]
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 
@@ -210,7 +223,7 @@ def artifacts_folder(test: bool) -> Path:
 def code_hash() -> str:
     """The code that makes the files, hashed: every module of this package, and model/'s modules the solids
     call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes; string_path.py
-    gives the hitch pins' ties and the plate's bank)."""
+    gives the hitch pins' ties and the plate's bank, wire_path.py the strings' paths)."""
     h = hashlib.sha256()
     for path in [*sorted((ROOT / "cad").glob("*.py")), *MODEL_CODE]:
         h.update(path.relative_to(ROOT).as_posix().encode())

@@ -5,18 +5,23 @@ at the ends of every parameter that changes them. Their exported
 files aren't committed, so they aren't checked here; cad/artifacts.py re-exports them when stale."""
 
 import math
+import os
 import sys
 import time
 from collections import defaultdict
 from collections.abc import Callable, Hashable
+from concurrent.futures import ProcessPoolExecutor
+from functools import cache
 
+import numpy as np
 from build123d import Edge, Face, GeomType, Location, Polyline, Solid, Vector, Wire
 from OCP.BRep import BRep_Tool
+from OCP.BRepAdaptor import BRepAdaptor_Surface
 
-from cad import agraffe, artifacts, bridge, felts, hitch_pin
+from cad import agraffe, artifacts, bridge, felts, hitch_pin, overlaps, string
 from cad.solids import Body, faces_of, own, unplaced
-from model import string_path
-from model.joins import CONTACT_DEPTH
+from model import string_path, wire_path
+from model.joins import CONTACT_DEPTH, FIT, join_of
 
 EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
@@ -30,6 +35,12 @@ MIN_WOOD = 0.5  # mm: wood beside a bridge pin's hole where its side bearing pus
 MIN_NOTCH_CLEAR = (
     0.05  # mm: a string clear of every facet, slope and step wall (ribs' sides) on the bridge, at least (design)
 )
+BEND_OFF = 0.1  # mm: how far a string's bends may stand from the model's straight lines' corners, at most (design)
+SWEPT = 1e-4  # mm: a winding's swept surface (OpenCascade's B-spline) against its cylinder
+SELF_STEP = 0.04  # mm: how finely a string's centre line is sampled for its gap to itself
+MIN_STRINGS_APART = 0.3  # mm: middle C's strings from each other, coils too (design; the ties keep EYE_CLEAR, in plan)
+MIN_SELF_CLEAR = 0.012  # mm: between the turns of a string's coil and twist, at the least (design)
+MIN_STRING_NOTCH = 0.01  # mm: a string's solid clear of the bridge's facets, slopes and step walls, at least (design)
 UP = Vector(0, 1, 0)
 SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
 
@@ -361,7 +372,7 @@ def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
         gap = body.distance_to(solid)
         if gap < MIN_FELT_CLEAR:
             found.append(f"{where}: {gap:.3f} mm from {name}, under {MIN_FELT_CLEAR:g}")
-    # The ties (eye and twist, not yet CAD: #411) reach forward from each pin; the felt ends in front of them all.
+    # The ties (eye and twist) reach forward from each pin; the felt ends in front of them all.
     tie_front = min(t.b[0] - t.rb for t in (string_path.twist(v, k) for k in range(3)))
     gap = tie_front - body.bounding_box().max.X
     if gap < MIN_FELT_CLEAR:
@@ -579,6 +590,178 @@ def bridge_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
+@cache
+def supports(
+    fit: bridge.Inputs, holes: agraffe.Inputs, pins: hitch_pin.Inputs, under: felts.UnderInputs, rear: felts.RearInputs
+) -> list[tuple[str, str, Solid]]:
+    """What the strings touch: each solid with its part's number and its name. Kept, as most of the parameters'
+    ends change only some of them."""
+    return [
+        *(("79", f"pin {p.k} {p.end}", b.solid) for p, b in zip(bridge.pin_order(fit), bridge.pin_bodies(fit),
+                                                                 strict=True)),
+        (bridge.BRIDGE, "the bridge", bridge.bridge(fit)),
+        (agraffe.NUMBER, "the agraffe", agraffe.solid(holes)),
+        *((hitch_pin.NUMBER, f"hitch pin {k}", s) for k, s in enumerate(hitch_pin.solids(pins))),
+        (felts.UNDER_NUMBER, "the understring felt", felts.under_solid(under)),
+        (felts.REAR_NUMBER, "the rear felt", felts.rear_solid(rear)),
+    ]  # fmt: skip
+
+
+def support_inputs(
+    v: dict[str, float],
+) -> tuple[bridge.Inputs, agraffe.Inputs, hitch_pin.Inputs, felts.UnderInputs, felts.RearInputs]:
+    return bridge.inputs(v), agraffe.inputs(v), hitch_pin.inputs(v), felts.under_inputs(v), felts.rear_inputs(v)
+
+
+def string_key(v: dict[str, float]) -> Hashable:
+    """The strings' inputs and their supports': what changes their measures."""
+    return string.inputs(v), *support_inputs(v)
+
+
+def own_clearance(path: wire_path.WirePath, wire: float) -> float:
+    """The least gap (mm) between two lengths of one string that pass each other (its coil's turns, its eye's sides, its
+    twist round the standing wire): its centre line in points SELF_STEP apart, those nearer than two and a half
+    diameters along the wire left out. At most 2e-4 mm over the true gap, as the nearest points may miss the nearest
+    places by half a step."""
+    ends = [s for s in path.segments if s.name in ("coil", "inside the twist", "onto the plate", "eye", "twist")]
+    ends += path.named("to the counter-bearing")[:1]
+    points, places = [], []
+    for s in ends:
+        n = math.ceil(min(s.length, 10.0) / SELF_STEP)  # the run leaving the coil: only its start passes the coil
+        before = sum(q.length for q in path.segments[: path.segments.index(s)])
+        for j in range(n):
+            t = j * SELF_STEP / s.length
+            if t < 1:
+                points.append(s.at(t))
+                places.append(before + t * s.length)
+    p, at = np.array(points), np.array(places)
+    least = math.inf
+    for j in range(len(p)):
+        far = at > at[j] + 2.5 * wire
+        if far.any():
+            least = min(least, float(np.sqrt(((p[far] - p[j]) ** 2).sum(axis=1).min())))
+    return least - wire
+
+
+def tie_outside(path: wire_path.WirePath, tie: tuple[string_path.Taper, ...], r: float) -> float:
+    """How far (mm) a string's eye and twist reach, in plan, outside model/'s footprint for them, whose clearances to
+    every other tie, the neighbour notes' too, eye_problems measures (0 or less: inside)."""
+    worst = -math.inf
+    for s in path.segments:
+        if s.name not in ("onto the plate", "eye", "twist"):
+            continue
+        for x, _, z in (s.at(j / 40) for j in range(41)):
+
+            def off(f: string_path.Taper, x: float = x, z: float = z) -> float:
+                return string_path.golden(lambda t: math.dist((x, z), f.at(t)[:2]) - f.at(t)[2])
+
+            worst = max(worst, min(off(f) for f in tie) + r)
+    return worst
+
+
+def string_problems(v: dict[str, float], at: str) -> list[str]:
+    """Part 62's three solids at parameters v: each valid and closed, its faces named, its path smooth and the wire
+    round it exact (each run's cylinder and each bend's torus the wire's radius, each bend its path's); its bends no
+    further than BEND_OFF from the straight lines' corners in model/ (strings_3d and strings_behind); its coil on its
+    tuning pin, and its eye and twist on the plate; touching each thing it bears on (its two pins, the bridge, its
+    agraffe hole, both felts, its hitch pin) and nothing else, clear of the bridge's notches and step walls, of the
+    other strings and pins, and of itself."""
+    where = f"part 62 (String), its solid{at}"
+    try:
+        i = string.inputs(v)
+        solids = string.solids(i)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found: list[str] = []
+    near = supports(*support_inputs(v))
+    wire, g = v["wireDiameter"], string_path.geometry(v)
+    fit = bridge.inputs(v)
+    notches = [(n, f) for f in faces_of(next(s for part, _, s in near if part == bridge.BRIDGE))
+               if any(w in (n := bridge.feature(fit, f)) for w in (" facet", " slope", "step wall"))]  # fmt: skip
+
+    def exact(what: str, got: float, want: float, tol: float = EXACT) -> None:
+        if abs(got - want) > tol:
+            found.append(f"{where}: {what} measures {got:.9g}, not {want:.9g}")
+
+    def clear(what: str, gap: float, least: float) -> None:
+        if gap < least:
+            found.append(f"{where}: {what} is {gap:.4f} mm, under {least:g}")
+
+    for k, (body, path) in enumerate(zip(solids, i.paths, strict=True)):
+        me = f"string {k}"
+        found += closed_problems(body, f"{where}, {me}")
+        step, kink = wire_path.joints(path)
+        exact(f"{me}'s worst step between segments", step, 0.0)
+        exact(f"{me}'s worst kink between segments (radians)", kink, 0.0)
+        faces = [(string.feature(f, path), f) for f in faces_of(body)]
+        want = sorted([*(s.name for s in path.segments), "coil end", "twist end"])
+        if sorted(n for n, _ in faces) != want:
+            found.append(f"{where}, {me}: its faces are {sorted(n for n, _ in faces)}, not {want}")
+        for name, f in faces:
+            if f.geom_type == GeomType.PLANE:
+                continue
+            s = string.segment_of(f, path)
+            round_wire = 2 * math.pi * i.r * s.length
+            exact(f"{me}'s {name}'s area", f.area, round_wire, 1e-5 * round_wire)
+            if isinstance(s, wire_path.Wind):
+                line = string.edge(s)
+                for u, w in ((u / 12 + 0.04, w / 5) for u in range(12) for w in range(5)):
+                    exact(f"{me}'s {name}'s wire's radius", line.distance_to(f.position_at(u, w)), i.r, SWEPT)
+            if isinstance(s, wire_path.Run):
+                exact(f"{me}'s {name}'s radius", f.radius or 0.0, i.r)
+            elif isinstance(s, wire_path.Bend):
+                torus = BRepAdaptor_Surface(f.wrapped).Torus()
+                exact(f"{me}'s {name}'s wire's radius", torus.MinorRadius(), i.r)
+                exact(f"{me}'s {name}'s own radius", torus.MajorRadius(), s.radius)
+        # Its place: the model's straight lines, but for its bends.
+        lines = (*string_path.strings_3d(v)[k][1:], string_path.strings_behind(v)[k][2])
+        spine = string.spine(path)
+        for name, p in zip(("counter-bearing", "agraffe", "front pin", "rear pin"), lines, strict=True):
+            off = spine.distance_to(Vector(*p))
+            if off > BEND_OFF:
+                found.append(f"{where}: {me} passes {off:.4f} mm from model/'s point at the {name}, over {BEND_OFF:g}")
+        # Its coil on its tuning pin (not yet CAD), its tie on the plate (the same).
+        coil = path.segments[0]
+        assert isinstance(coil, wire_path.Wind)
+        o, a = Vector(*coil.origin), Vector(*coil.axis)
+        axis = Edge.make_line(o - a * 20.0, o + a * 20.0)
+        for name, f in faces:
+            if name == "coil":
+                exact(f"{me}'s coil, from its tuning pin's axis", f.distance_to(axis),
+                      string_path.TUNING_PIN / 2 + wire_path.WRAP_GAP, SWEPT)  # fmt: skip
+        tie = [f for name, f in faces if name in ("eye", "twist", "onto the plate", "inside the twist")]
+        low = min(f.bounding_box().min.Y for f in tie)
+        exact(f"{me}'s eye and twist's lowest point, over the plate", low - g.plate_hitch, 0.0, SWEPT)
+        clear(f"{me}'s gap to itself (its coil, eye and twist)", own_clearance(path, wire), MIN_SELF_CLEAR)
+        out = tie_outside(path, string_path.tie(v, k), i.r)
+        if out > wire_path.WRAP_GAP + SWEPT:
+            found.append(f"{where}: {me}'s eye and twist reach {out:.4f} mm outside their footprint (string_path.tie)")
+        # What it touches, and what it doesn't.
+        for part, name, other in near:
+            if part in ("77", "79") and name not in (f"pin {k} front", f"pin {k} rear", f"hitch pin {k}"):
+                clear(f"{me}'s gap to {name}", overlaps.distance(body, other, MIN_PIN_CLEAR), MIN_PIN_CLEAR)
+                continue
+            if part == felts.UNDER_NUMBER and not felts.under_inputs(v).on_felt:
+                continue
+            join = join_of("62", part)
+            assert join is not None
+            reach, depth = FIT[join.kind]
+            m = overlaps.measure(body, other)
+            if m.distance > reach or m.depth > depth:
+                found.append(
+                    f"{where}: {me} and {name} don't just touch: {m.distance:.4f} mm apart, {m.depth:.4f} deep"
+                )
+        for name, f in notches:
+            clear(
+                f"{me}'s gap to the bridge's {name}",
+                overlaps.shapes_apart(body.wrapped, f.wrapped, MIN_STRING_NOTCH),
+                MIN_STRING_NOTCH,
+            )
+        for j in range(k):
+            clear(f"{me}'s gap to string {j}", overlaps.distance(body, solids[j], MIN_STRINGS_APART), MIN_STRINGS_APART)
+    return found
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
     """The defaults, then each parameter's ends that change a part's inputs (once each)."""
     d = string_path.defaults()
@@ -604,6 +787,7 @@ def rear_key(v: dict[str, float]) -> Hashable:
 
 # Each part's measures, and what decides which parameters' ends it's measured at.
 MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict[str, float], str], list[str]]]] = [
+    ("62", string_key, string_problems),
     ("62A", felts.under_inputs, understring_felt_problems),
     ("62B", rear_key, rear_felt_problems),
     ("63", agraffe.inputs, agraffe_problems),
@@ -612,14 +796,37 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
 ]
 
 
-def problems() -> list[str]:
-    found = []
-    for part in [*artifacts.PARTS, *artifacts.TEST_PARTS]:
-        found += part_problems(part)
-    for _, inputs, measure in MEASURES:
-        for at, v in settings(inputs):
-            found += measure(v, at)
-    return found
+WORKERS = 6  # processes the settings are measured in, at the most (about 300 MB each), and half the computer's cores
+
+
+@cache
+def settings_of(m: int) -> list[tuple[str, dict[str, float]]]:
+    """The settings MEASURES' entry m is measured at."""
+    return settings(MEASURES[m][1])
+
+
+def measured(job: tuple[int, int, int]) -> list[tuple[int, int, list[str]]]:
+    """One share of the measures: MEASURES' entry m at its settings from `start`, every `step`-th."""
+    m, start, step = job
+    return [(m, n, MEASURES[m][2](v, at)) for n, (at, v) in list(enumerate(settings_of(m)))[start::step]]
+
+
+def problems(workers: int | None = None) -> list[str]:
+    """Every part's problems, in the parts' and the settings' order. The settings are shared out among processes, as
+    no setting's measures need another's (`workers` 1: all in this one)."""
+    workers = workers or max(1, min(WORKERS, (os.cpu_count() or 2) // 2))
+    shares = 2 * workers  # more shares than workers, so none waits long on the last
+    jobs = [(m, k, shares) for m in range(len(MEASURES)) for k in range(shares)]
+    parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
+    if workers == 1:
+        found = [p for part in parts for p in part_problems(part)]
+        done = [r for job in jobs for r in measured(job)]
+    else:
+        with ProcessPoolExecutor(workers) as pool:
+            results = pool.map(measured, jobs)
+            found = [p for part in parts for p in part_problems(part)]
+            done = [r for rs in results for r in rs]
+    return found + [p for _, _, there in sorted(done, key=lambda r: r[:2]) for p in there]
 
 
 def main() -> None:
@@ -627,10 +834,10 @@ def main() -> None:
     found = problems()
     for p in found:
         print(p)
-    measured = ", ".join(f"{len(settings(inputs))} of part {number}" for number, inputs, _ in MEASURES)
+    counts = ", ".join(f"{len(settings_of(m))} of part {number}" for m, (number, _, _) in enumerate(MEASURES))
     parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
     counted = ", ".join(f"{p.number} ({p.solids})" for p in parts)
-    print(f"CAD: parts {counted} built, their solids counted and checked; settings measured: {measured}; "
+    print(f"CAD: parts {counted} built, their solids counted and checked; settings measured: {counts}; "
           f"in {time.perf_counter() - start:.1f} s")  # fmt: skip
     sys.exit(1 if found else 0)
 
