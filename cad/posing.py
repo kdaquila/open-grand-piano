@@ -34,8 +34,9 @@ Vec3 = tuple[float, float, float]
 
 @dataclass(frozen=True)
 class Seat:
-    """Where a spring sits: a point (mm, the model's frame, at rest) on a body (mechanism's, or None for a
-    part that doesn't move), with the part the body carries there (anchor: section.ANCHORS's key)."""
+    """Where a spring sits: a point (mm, at rest, in its anchor's drawn frame, as the parts are built) on a body
+    (mechanism's, or None for a part that doesn't move), with the anchor of the part the body carries there
+    (section.ANCHORS's key)."""
 
     point: Vec3
     body: str | None = None
@@ -129,11 +130,17 @@ class Frame:
         )
 
     def part(self, number: str) -> gp_Trsf:
-        """A part's transform from rest: its body's (mechanism.BODY), in its anchor's frame."""
+        """A part's transform from rest, in 3D: its body's (mechanism.BODY), in its anchor's frame."""
         return self.body(mechanism.BODY.get(number), ANCHOR.get(number, "keyboard"))
 
+    def stand(self, number: str) -> gp_Trsf:
+        """A part's transform from where its solids are built, in its anchor's drawn frame, to where the pose
+        stands them in 3D: lifted by its anchor, then moved."""
+        return then(shift(dy=self.moved[ANCHOR.get(number, "keyboard")]), self.part(number))
+
     def seat(self, s: Seat) -> Vec3:
-        p = gp_Pnt(*s.point).Transformed(self.body(s.body, s.anchor))
+        """A seat's point in 3D, as the pose stands it."""
+        p = gp_Pnt(*s.point).Transformed(then(shift(dy=self.moved[s.anchor]), self.body(s.body, s.anchor)))
         return (p.X(), p.Y(), p.Z())
 
 
