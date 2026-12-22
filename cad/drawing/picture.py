@@ -1,9 +1,10 @@
 """A Drawing (draw.py) as an SVG and a PNG. Layers, drawn in this order: "visible" (what lies beyond, in
 sight: black), "cut" (the cut faces, each filled with its material's colour from model/materials.py, outlined in
 black), "hidden" (beyond, out of sight: grey, dashed, drawn over the cut faces so what's behind them shows),
-"strings" (centre lines dash-dot, crossings as circles the
-wire's size) and the caption with a scale bar. Line weights and text scale with the window, so a drawing of the
-agraffe and one of the whole piano read alike at the PNG's width. The SVG's viewBox is the window, so whatever
+"plate" and "felt" (the plate's top over its bank and the understring felt's, not yet CAD solids: solid lines,
+iron grey and felt red), "strings" (centre lines dash-dot, crossings as circles the wire's size) and the caption
+with a scale bar. Line weights and text scale with the window, so a drawing of the agraffe and one of the whole
+piano read alike at the PNG's width. The SVG's viewBox is the window, so whatever
 reaches beyond it is cropped."""
 
 import xml.etree.ElementTree as ET
@@ -19,6 +20,8 @@ from model.materials import MATERIALS
 INK = (0.0, 0.0, 0.0)
 HIDDEN = (0.45, 0.45, 0.45)
 STRING = (0.12, 0.3, 0.62)
+PLATE = (0.3, 0.29, 0.28)
+FELT = (0.75, 0.15, 0.15)
 # Line weights, a share of the window's larger side: at a 1600-pixel PNG, about 4, 3, 2 and 2.5 pixels.
 WEIGHTS = {"cut": 0.0025, "visible": 0.0018, "hidden": 0.0011, "strings": 0.0015}
 WIDTH = 1600  # px: the PNG's width
@@ -32,6 +35,8 @@ def svg(d: Drawing) -> str:
     out.add_layer("visible", line_color=INK, line_weight=WEIGHTS["visible"] * span)
     out.add_layer("cut", line_color=INK, line_weight=WEIGHTS["cut"] * span)
     out.add_layer("hidden", line_color=HIDDEN, line_weight=WEIGHTS["hidden"] * span, line_type=LineType.HIDDEN)
+    out.add_layer("plate", line_color=PLATE, line_weight=WEIGHTS["visible"] * span)
+    out.add_layer("felt", line_color=FELT, line_weight=WEIGHTS["visible"] * span)
     out.add_layer("strings", line_color=STRING, line_weight=WEIGHTS["strings"] * span, line_type=LineType.DASHDOT)
     out.add_layer("crossings", line_color=STRING, line_weight=WEIGHTS["strings"] * span)
     if not (d.hidden or d.visible or d.sections or any(s.edges or s.crossings for s in d.strings)):
@@ -44,6 +49,10 @@ def svg(d: Drawing) -> str:
         for f in s.faces:
             f.color = Color(MATERIALS[s.material][0])
             out.add_shape(f, layer="cut")
+    if d.plate:
+        out.add_shape(d.plate, layer="plate")
+    if d.felt:
+        out.add_shape(d.felt, layer="felt")
     for line in d.strings:
         if line.edges:
             out.add_shape(line.edges, layer="strings")

@@ -7,11 +7,12 @@ files aren't committed, so they aren't checked here; cad/artifacts.py re-exports
 import sys
 import time
 from collections import defaultdict
+from collections.abc import Callable, Hashable
 
-from build123d import Solid
+from build123d import Edge, Face, Solid, Vector, Wire
 from OCP.BRep import BRep_Tool
 
-from cad import agraffe, artifacts
+from cad import agraffe, artifacts, hitch_pin
 from cad.solids import Body, faces_of, unplaced
 from model import string_path
 from model.joins import CONTACT_DEPTH
@@ -125,16 +126,114 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
-def settings() -> list[tuple[str, dict[str, float]]]:
-    """The defaults, then each parameter's ends that change the agraffe's inputs (once each)."""
+def hitch_pin_problems(v: dict[str, float], at: str) -> list[str]:
+    """Part 77's three solids at parameters v: each valid and closed, on its string's line, upright, its diameter,
+    height above the plate and depth in it as designed, its side split at the plate's top; the outer two
+    HITCH_STAGGER nearer the bridge; its top's flat and round as designed, the full cylinder PIN_ABOVE_EYE above the
+    eye's wire; and each string's eye (model/'s footprint, built here as an exact face) at
+    least EYE_CLEAR from every other eye and standing wire, as model/ reports it, and on the rail."""
+    where = f"part 77 (Hitch pin){at}"
+    i = hitch_pin.inputs(v)
+    found = []
+
+    def exact(what: str, got: float, wanted: float, tol: float = EXACT) -> None:
+        if abs(got - wanted) > tol:
+            found.append(f"{where}: {what} measures {got:.9g}, not {wanted:.9g}")
+
+    lines = string_path.rear_3d(v)
+    xs = []
+    for k in range(len(i.axes)):
+        try:
+            body = hitch_pin.solid(i, k)
+        except ValueError as e:
+            found.append(f"{where}: {e}")
+            continue
+        found += closed_problems(body, f"{where}, pin {k}")
+        named = [(hitch_pin.feature(f, i), f) for f in faces_of(body)]
+        if sorted(n for n, _ in named) != sorted(["side, free", "side, held", "top", "top round", "end"]):
+            found.append(f"{where}, pin {k}: its faces are {[n for n, _ in named]}")
+            continue
+        face = dict(named)
+        for side, (lo, hi) in (("side, free", (i.plate_y, i.plate_y + i.up - i.round)),
+                               ("side, held", (i.plate_y - i.depth, i.plate_y))):  # fmt: skip
+            f = face[side]
+            axis = agraffe.turned_axis(f)
+            if abs(abs(axis.direction.Y) - 1) > EXACT:
+                found.append(f"{where}, pin {k}: its {side} isn't upright")
+            exact(f"pin {k}'s {side}'s diameter", 2 * agraffe.radius(f), i.diameter)
+            exact(f"pin {k}'s axis along the string", axis.position.X, i.axes[k][0])
+            exact(f"pin {k}'s axis across", axis.position.Z, lines[k][1][2])
+            box = f.bounding_box()
+            exact(f"pin {k}'s {side}'s bottom", box.min.Y, lo, BOX)
+            exact(f"pin {k}'s {side}'s top", box.max.Y, hi, BOX)
+        exact(f"pin {k}'s top above the plate", face["top"].center().Y - i.plate_y, i.up)
+        top = face["top"].bounding_box()
+        exact(f"pin {k}'s flat top's diameter", top.max.X - top.min.X, i.diameter - 2 * i.round, BOX)
+        exact(f"pin {k}'s top round's radius", agraffe.min_radius(face["top round"]), i.round)
+        # The full cylinder stands clear above the eye's wire, which rests on the plate.
+        above = i.up - i.round - v["wireDiameter"]
+        if above < string_path.PIN_ABOVE_EYE:
+            found.append(f"{where}, pin {k}: its full cylinder stands {above:.3f} mm above the eye's wire, under "
+                         f"{string_path.PIN_ABOVE_EYE:g}")  # fmt: skip
+        exact(f"pin {k}'s depth in the plate", i.plate_y - face["end"].center().Y, i.depth)
+        xs.append(face["top"].center().X)
+    if len(xs) == 3:
+        exact("the bass pin's stagger", xs[1] - xs[0], string_path.HITCH_STAGGER)
+        exact("the treble pin's stagger", xs[1] - xs[2], string_path.HITCH_STAGGER)
+    found += eye_problems(v, where)
+    return found
+
+
+BOX = 1e-6  # mm: a bounding box's slack (build123d's boxes are within 1e-7 of a cylinder's ends)
+
+
+def taper_face(t: string_path.Taper) -> Face:
+    """A taper (model/'s eye, twist or standing wire) as an exact face in plan, in the plane y = 0 (model x and z): its
+    two circles' outer arcs and the two lines tangent to both."""
+    pts = t.outline(3)  # each arc's ends and middle
+
+    def p(q: tuple[float, float]) -> Vector:
+        return Vector(q[0], 0.0, q[1])
+
+    a0, a1, a2, b0, b1, b2 = (p(q) for q in pts)
+    edges = [Edge.make_three_point_arc(a0, a1, a2), Edge.make_line(a2, b0), Edge.make_three_point_arc(b0, b1, b2),
+             Edge.make_line(b2, a0)]  # fmt: skip
+    return Face(Wire(edges))
+
+
+def eye_problems(v: dict[str, float], where: str) -> list[str]:
+    """Each of middle C's ties (eye and twist), as exact faces in plan: at least EYE_CLEAR from every other
+    string's eye, twist and standing wire (its neighbours' too), equal to model/'s gap (string_path.eye_clearances)
+    within GAP; and inside the hitch-pin rail."""
+    found = []
+    ties = {s: [taper_face(t) for t in string_path.tie(v, s)] for s in range(-1, 4)}
+    others = {s: [*ties[s], taper_face(string_path.standing(v, s))] for s in range(-1, 4)}
+    model_gaps = string_path.eye_clearances(v)
+    for k in range(3):
+        got = min(mine.distance_to(f) for mine in ties[k] for s, fs in others.items() if s != k for f in fs)
+        if got < string_path.EYE_CLEAR:
+            found.append(f"{where}: string {k}'s tie stands {got:.4f} mm from its neighbours, under "
+                         f"{string_path.EYE_CLEAR:g}")  # fmt: skip
+        if abs(got - model_gaps[k]) > GAP:
+            found.append(f"{where}: string {k}'s tie's gap measures {got:.9g}, model/ gives {model_gaps[k]:.9g}")
+    if min(string_path.eye_on_rail(v)) < 0:
+        found.append(f"{where}: a tie runs off the hitch-pin rail")
+    return found
+
+
+GAP = 1e-6  # mm: a tie's gap, measured on exact faces, against model/'s golden-section search
+
+
+def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
+    """The defaults, then each parameter's ends that change a part's inputs (once each)."""
     d = string_path.defaults()
     out = [("", d)]
-    seen = {agraffe.inputs(d)}
+    seen = {inputs(d)}
     for prm in string_path.PARAMS:
         for val in (prm.lo, prm.hi):
             v = d | {prm.key: val}
             try:
-                i = agraffe.inputs(v)
+                i = inputs(v)
             except ValueError:
                 continue  # the string path itself fails there; model/validate.py says so
             if i not in seen:
@@ -143,12 +242,20 @@ def settings() -> list[tuple[str, dict[str, float]]]:
     return out
 
 
+# Each part's own measures, and the inputs whose changes call for them.
+MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict[str, float], str], list[str]]]] = [
+    ("63", agraffe.inputs, agraffe_problems),
+    ("77", hitch_pin.inputs, hitch_pin_problems),
+]
+
+
 def problems() -> list[str]:
     found = []
     for part in [*artifacts.PARTS, *artifacts.TEST_PARTS]:
         found += part_problems(part)
-    for at, v in settings():
-        found += agraffe_problems(v, at)
+    for _, inputs, measure in MEASURES:
+        for at, v in settings(inputs):
+            found += measure(v, at)
     return found
 
 
@@ -157,10 +264,10 @@ def main() -> None:
     found = problems()
     for p in found:
         print(p)
-    n = len(settings())
+    measured = ", ".join(f"{len(settings(inputs))} of part {number}" for number, inputs, _ in MEASURES)
     parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
     counted = ", ".join(f"{p.number} ({p.solids})" for p in parts)
-    print(f"CAD: parts {counted} built, their solids counted and checked; {n} settings of part 63 measured; "
+    print(f"CAD: parts {counted} built, their solids counted and checked; settings measured: {measured}; "
           f"in {time.perf_counter() - start:.1f} s")  # fmt: skip
     sys.exit(1 if found else 0)
 

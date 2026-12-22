@@ -125,6 +125,12 @@ JOINS: list[Join] = [
     Join("62", "77", "drawn", "the string tied round its hitch pin"),
     Join("62", "62B", "inserted", "the rear felt woven through the strings"),
     Join("77", "73", "inserted", "the hitch pin driven into the plate"),
+    Join(
+        "62A",
+        "73",
+        "contact",
+        "the understring felt lying on the plate's bank, over its rounded top edge (the counter-bearing)",
+    ),
     Join("75", "73", "inserted", "the plate bolt through the plate's tail flange"),
     Join("75", "76", "inserted", "the plate bolt down the support dowel's bore"),
     Join("75", "81", "inserted", "the plate bolt through the soundboard, inside the dowel's hole"),

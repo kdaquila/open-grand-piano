@@ -10,8 +10,13 @@ measure it; svg() and png() picture it.
 - The cut faces: build123d's section(), moved into the plane's frame.
 - Beyond: each solid the plane cuts, split at the plane, keeps its far half; with the solids wholly beyond, one
   hidden-line view (drawing_view) seen square to the plane gives the visible and hidden edges.
-- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py, drawn where
-  it runs within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it."""
+- The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py (from its coil
+  to the front bridge pin, and its rear segment from the rear bridge pin to its hitch pin), drawn where it runs
+  within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
+- The plate's bank (part 73, not yet a CAD solid: #323 casts it) and the understring felt over it (62A, #410):
+  in a vertical plane along the strings (one with x along the model's x and its normal along z, as "middle C"),
+  the plate's top from the pin field to the agraffe and the felt's top, cad/bank.py's exact curves, drawn as
+  lines (the bank runs across every string, so any such plane meets it)."""
 
 import math
 from dataclasses import dataclass, field
@@ -19,7 +24,7 @@ from itertools import pairwise
 
 from build123d import Compound, Edge, Face, Keep, Plane, Solid, Vector, section
 
-from cad import artifacts
+from cad import artifacts, bank
 from cad.drawing import svg as svgfix
 from cad.drawing.cuts import Cut, cut
 from model import section as model_section
@@ -80,6 +85,8 @@ class Drawing:
     hidden: list[Edge]
     strings: list[StringLine]
     wire: float  # the strings' wire's diameter
+    plate: list[Edge] = field(default_factory=list)  # the plate's top over the bank, in the plane's frame
+    felt: list[Edge] = field(default_factory=list)  # the understring felt's top over it
     beyond: list[str] = field(default_factory=list)  # the labels of what's drawn beyond the cut
     notes: list[str] = field(default_factory=list)  # the frame's parts not yet in CAD
 
@@ -121,11 +128,11 @@ def framed(bodies: list[Body], frame: list[str] | None) -> tuple[list[Body], lis
 def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
     """The strings' centre lines where they run along the plane, and where they cross it."""
     out = []
-    for k, path in enumerate(string_path.strings_3d(v)):
-        pts = [plane.to_local_coords(Vector(*p)) for p in path]
+    for k, (path, rear) in enumerate(zip(string_path.strings_3d(v), string_path.rear_3d(v), strict=True)):
+        local = [[plane.to_local_coords(Vector(*p)) for p in run] for run in (path, rear)]
         edges: list[Edge] = []
         crossings: list[Vector] = []
-        for a, b in pairwise(pts):
+        for a, b in (ab for pts in local for ab in pairwise(pts)):
             if abs(a.Z) <= BAND and abs(b.Z) <= BAND:
                 edges.append(Edge.make_line(Vector(a.X, a.Y), Vector(b.X, b.Y)))
             elif a.Z * b.Z <= 0 and a.Z != b.Z:
@@ -137,9 +144,50 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
     return out
 
 
+def bank_lines(plane: Plane, v: dict[str, float]) -> tuple[list[Edge], list[Edge]]:
+    """The plate's top over its bank, from the pin field's front to the agraffe, and the understring felt's top
+    over its length, in the plane's frame: in a vertical plane along x (else none)."""
+    if abs(abs(plane.z_dir.Z) - 1) > 1e-9 or abs(plane.x_dir.X - 1) > 1e-9:
+        return [], []
+    b = string_path.bank(v)
+    front = string_path.AGRAFFE_X - string_path.lane(1, v["frontLength"]).front
+    near = string_path.AGRAFFE_X - string_path.AGRAFFE_SPACING
+    felt = (string_path.AGRAFFE_X - v["feltTo"], string_path.AGRAFFE_X - v["feltFrom"])
+
+    def local(edges: list[Edge]) -> list[Edge]:
+        return [plane.to_local_coords(e) for e in edges]
+
+    top = local(bank.edges(b, front, near))
+    on = [e for e in bank.edges(b, felt[0], max(felt[1], b.foot + string_path.FELT + 1), string_path.FELT)]
+    trimmed = [t for e in on if (t := _between(e, *felt)) is not None]
+    return top, local(trimmed)
+
+
+def _between(e: Edge, x0: float, x1: float) -> Edge | None:
+    """The edge's part with x from x0 to x1 (an edge along x, front to rear), or None if it has none."""
+    a, b = e.start_point().X, e.end_point().X
+    if b <= x0 or a >= x1:
+        return None
+    if a >= x0 and b <= x1:
+        return e
+    t0 = 0.0 if a >= x0 else _param_at_x(e, x0)
+    t1 = 1.0 if b <= x1 else _param_at_x(e, x1)
+    return e.trim(t0, t1)
+
+
+def _param_at_x(e: Edge, x: float) -> float:
+    """The edge's parameter (0 to 1) where its x is x (x rising along it)."""
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if x > e.position_at(mid).X else (lo, mid)
+    return (lo + hi) / 2
+
+
 def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Drawing:
     """The named cut through the CAD solids at the defaults (see the module's docstring). frame: the parts or
-    systems to draw round (by default, every solid the plane cuts); the window is their box, with a margin,
+    systems to draw round (by default, the cut's own box if it has one, else every solid the plane cuts); the
+    window is their box, with a margin,
     and every solid that falls in it is drawn too."""
     v = string_path.defaults()
     c = cut(name, v)
@@ -156,6 +204,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     if frame is None or (not chosen and not notes):
         chosen = [b for b in everything if is_cut(b)]
     rects = [(boxes[b.label][0].X, boxes[b.label][0].Y, boxes[b.label][1].X, boxes[b.label][1].Y) for b in chosen]
+    if frame is None and c.around is not None:
+        rects = [c.around]  # the cut's own window: what it's about
     if "62" in notes:
         rects += [(*_xy(e.bounding_box().min), *_xy(e.bounding_box().max)) for s in strings for e in s.edges]
     if not rects:
@@ -195,7 +245,9 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             view = Compound(halves).drawing_view(plane.origin + plane.z_dir * 1000.0, plane.y_dir, plane.origin)
         visible, hidden = list(view.visible), list(view.hidden)
     wire = 2 * string_path.geometry(v).r
-    return Drawing(c, window, sections, visible, hidden, strings, wire, beyond, [n for n in notes if n != "62"])
+    plate, felt = bank_lines(plane, v)
+    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, felt, beyond,
+                   [n for n in notes if n != "62"])  # fmt: skip
 
 
 def _xy(p: Vector) -> tuple[float, float]:

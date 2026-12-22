@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, gltf, sample
+from cad import agraffe, gltf, hitch_pin, sample
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -50,8 +50,9 @@ MANIFEST = FOLDER / "manifest.json"
 LINEAR = 0.01  # mm, the default chord
 ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
-# model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s.
-MODEL_CODE = [ROOT / "model" / "agraffe.py"]
+# model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s (string_path.py's ties
+# and the plate's bank, which cad/bank.py's curves follow).
+MODEL_CODE = [ROOT / "model" / "agraffe.py", ROOT / "model" / "string_path.py"]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
 # tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
 # up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
@@ -123,6 +124,17 @@ def agraffe_part() -> Part:
     return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
 
 
+def hitch_pin_part() -> Part:
+    def key() -> dict[str, object]:
+        return hitch_pin.inputs(string_path.defaults()).key()
+
+    def build() -> list[Body]:
+        i = hitch_pin.inputs(string_path.defaults())
+        return [own(s, lambda f: hitch_pin.feature(f, i)) for s in hitch_pin.solids(i)]
+
+    return Part(hitch_pin.NUMBER, hitch_pin.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build, solids=3)
+
+
 def sample_part() -> Part:
     """The test-only part of several solids (cad/sample.py), never a piano part."""
 
@@ -143,7 +155,7 @@ def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
     return (channel(hex_rgb >> 16 & 255), channel(hex_rgb >> 8 & 255), channel(hex_rgb & 255), 1.0)
 
 
-PARTS = [agraffe_part()]
+PARTS = [agraffe_part(), hitch_pin_part()]
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 
@@ -155,7 +167,8 @@ def artifacts_folder(test: bool) -> Path:
 
 def code_hash() -> str:
     """The code that makes the files, hashed: every module of this package, and model/'s modules the solids
-    call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes)."""
+    call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes; string_path.py
+    gives the hitch pins' ties and the plate's bank)."""
     h = hashlib.sha256()
     for path in [*sorted((ROOT / "cad").glob("*.py")), *MODEL_CODE]:
         h.update(path.relative_to(ROOT).as_posix().encode())
@@ -212,7 +225,70 @@ def step_bytes(shape: Solid | Compound, stem: str) -> bytes:
         if not export_step(shape, scratch, timestamp=STEP_DATE):
             raise RuntimeError(f"{stem}: the STEP export failed")
         step = scratch.read_bytes()
-    return steady_links(step)
+    return steady_styles(steady_links(step))
+
+
+ENTITY = re.compile(rb"#(\d+) = (.*?);\r?\n", re.S)
+REF = re.compile(rb"#(\d+)")
+STYLES = b"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION"
+
+
+def steady_styles(step: bytes) -> bytes:
+    """OpenCascade writes the solids' colours last, one presentation block per styled solid, in an order that
+    varies from one export to the next (it walks a map keyed by the shapes' addresses), and a colour several
+    blocks share is defined in whichever comes first. So the same assembly could write other bytes (#409: the
+    hitch pins, three solids of one colour). The tail from the first block to ENDSEC is written again in one
+    order: the blocks sorted by what they style (the entities before the tail they point at), each entity
+    written once, depth first from its block, on one line, numbered on from the tail's first number. A file
+    with no colours, or whose tail isn't only those blocks, is left as it is."""
+    head_end = step.find(STYLES)
+    end = step.find(b"ENDSEC;", head_end)
+    if head_end < 0 or end < 0:
+        return step
+    start = step.rfind(b"\n", 0, head_end) + 1
+    tail = step[start:end]
+    entities = {int(m.group(1)): re.sub(rb"\r?\n *", b"", m.group(2)) for m in ENTITY.finditer(tail)}
+    if b"".join(m.group(0) for m in ENTITY.finditer(tail)) != tail or not entities:
+        return step
+    first = min(entities)
+    if any(int(r) in entities for r in REF.findall(step[:start])):
+        return step  # something before the tail points into it: leave the file alone
+
+    def outside(n: int, seen: set[int]) -> list[int]:
+        """What block n points at before the tail, depth first."""
+        out: list[int] = []
+        for r in (int(x) for x in REF.findall(entities[n])):
+            if r in entities:
+                if r not in seen:
+                    seen.add(r)
+                    out += outside(r, seen)
+            else:
+                out.append(r)
+        return out
+
+    roots = [n for n, text in entities.items() if text.startswith(STYLES)]
+    roots.sort(key=lambda n: outside(n, {n}))
+    order: list[int] = []
+    placed: set[int] = set()
+
+    def visit(n: int) -> None:
+        placed.add(n)
+        order.append(n)
+        for r in (int(x) for x in REF.findall(entities[n])):
+            if r in entities and r not in placed:
+                visit(r)
+
+    for n in roots:
+        visit(n)
+    if len(order) != len(entities):
+        return step  # an entity no block reaches: leave the file alone
+    new = {old: first + i for i, old in enumerate(order)}
+
+    def renumber(text: bytes) -> bytes:
+        return REF.sub(lambda m: b"#%d" % new.get(int(m.group(1)), int(m.group(1))), text)
+
+    lines = b"".join(b"#%d = %s;\n" % (new[n], renumber(entities[n])) for n in order)
+    return step[:start] + lines + step[end:]
 
 
 def steady_links(step: bytes) -> bytes:

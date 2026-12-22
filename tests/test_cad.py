@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import math
 import struct
 from collections import Counter
 from pathlib import Path
@@ -219,7 +220,8 @@ def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch
     if test:
         assert tree(whole) == ["Test parts", ["Case", ["T1 Sample", *[f"T1 Sample [{k}]" for k in range(4)]]]]
     else:
-        assert tree(whole) == ["Piano", ["Strings and soundboard", "63 Agraffe"]]
+        pins = ["77 Hitch pin", *[f"77 Hitch pin [{k}]" for k in range(3)]]
+        assert tree(whole) == ["Piano", ["Strings and soundboard", "63 Agraffe", pins]]
     placed = {s.label: s for s in leaves(whole)}
     assert len(placed) == sum(p.solids for p in parts)
     for part in parts:
@@ -248,3 +250,84 @@ def test_assembly_is_stale_when_a_part_changes(monkeypatch: pytest.MonkeyPatch, 
     monkeypatch.setattr(string_path, "defaults", lambda: defaults)
     artifacts.assembly_file().write_bytes(b"altered")
     assert artifacts.stale() == ["the assembly: step/piano.step doesn't match the manifest; run `uv run piano export`"]
+
+
+def test_the_hitch_pins_are_three_solids_bass_first() -> None:
+    (part,) = [p for p in artifacts.PARTS if p.number == "77"]
+    named = part.bodies()
+    assert [n for n, _ in named] == ["77 Hitch pin [0]", "77 Hitch pin [1]", "77 Hitch pin [2]"]
+    xs = [b.solid.center().X for _, b in named]
+    assert xs[1] - xs[0] == pytest.approx(string_path.HITCH_STAGGER)
+    assert all(sorted(b.faces) == ["end", "side, free", "side, held", "top", "top round"] for _, b in named)
+
+
+def test_the_middle_strings_downbearing_is_the_parameter() -> None:
+    v = string_path.defaults()
+    bass, middle, treble = string_path.downbearings(v)
+    assert middle == pytest.approx(v["downbearing"], abs=1e-9)
+    assert bass == treble > middle  # their pins stand nearer the bridge: a steeper rear segment
+
+
+def test_the_tie_runs_from_the_pin_to_the_twists_end() -> None:
+    """The eye's tip is where the twist begins; the standing wire starts where the twist ends, its turns at its
+    pitch along, and the twist is three wires across."""
+    v = string_path.defaults()
+    e, t = string_path.tie(v, 1)
+    w = v["wireDiameter"]
+    assert t.a == e.b
+    assert t.a[0] - t.b[0] == pytest.approx(string_path.TWIST_TURNS * string_path.TWIST_PITCH * w)
+    assert t.ra == t.rb == pytest.approx(string_path.TWIST_ACROSS * w / 2)
+    assert string_path.standing(v, 1).a == t.b
+
+
+def test_a_tapers_gap_is_its_outlines() -> None:
+    """model/'s golden-section gap between two eyes agrees with the brute-force least distance between their
+    outlines' points, finely sampled."""
+    v = string_path.defaults() | {"wireDiameter": 1.3}
+    a, b = string_path.twist(v, 1), string_path.eye(v, 0)
+
+    def to_outline(p: tuple[float, float], q: list[tuple[float, float]]) -> float:
+        """A point's least distance to a closed outline's segments."""
+        best = float("inf")
+        for (x0, z0), (x1, z1) in zip(q, q[1:] + q[:1], strict=True):
+            dx, dz = x1 - x0, z1 - z0
+            t = max(0.0, min(1.0, ((p[0] - x0) * dx + (p[1] - z0) * dz) / (dx * dx + dz * dz)))
+            best = min(best, ((p[0] - x0 - t * dx) ** 2 + (p[1] - z0 - t * dz) ** 2) ** 0.5)
+        return best
+
+    pa, pb = a.outline(200), b.outline(200)
+    brute = min(*(to_outline(p, pb) for p in pa), *(to_outline(p, pa) for p in pb))
+    assert string_path.gap(a, b) == pytest.approx(brute, abs=1e-3)
+
+
+def test_the_bank_curves_follow_the_model() -> None:
+    from build123d import Vertex
+
+    from cad import bank
+
+    for v in (string_path.defaults(), string_path.defaults() | {"counterBearingAt": 60.0, "wireDiameter": 1.3}):
+        b = string_path.bank(v)
+        for d in (0.0, string_path.FELT):
+            edges = bank.edges(b, b.cx - 30, b.foot + 10, d)
+            xs = [b.cx - 30 + k * 0.05 for k in range(int((b.foot + 40 - b.cx) / 0.05))]
+            assert max(min(e.distance_to(Vertex(x, b.y(x, d), 0)) for e in edges) for x in xs) < 1e-9
+            arc = bank.counter_bearing(b, d)
+            assert arc.radius == pytest.approx(b.radius + d)
+            assert pytest.approx(b.cx) == arc.arc_center.X and pytest.approx(b.cy) == arc.arc_center.Y
+
+
+def test_the_string_bears_on_the_round() -> None:
+    v = string_path.defaults()
+    g = string_path.geometry(v)
+    be = string_path.bearing(v, g.T, g.A)
+    # Both tangent points sit rho from the round's centre, between its top and the face, and C lies just above.
+    for p in (be.front, be.rear):
+        assert math.dist(p, be.centre) == pytest.approx(be.rho)
+    assert be.centre[0] <= be.front[0] < be.rear[0]
+    assert 0 < math.dist(g.C, be.centre) - be.rho < 0.05
+    assert g.turn > 0  # it comes down into the agraffe, pressing up onto the hole's top
+    # The turn's sign is the tension's: the pulls towards C and towards F, summed, point up when it's positive.
+    ux, uy = (sum((q[n] - g.A[n]) / math.dist(q, g.A) for q in (g.C, g.F)) for n in (0, 1))
+    assert uy > 0 and math.hypot(ux, uy) == pytest.approx(2 * math.sin(g.turn / 2))
+    with pytest.raises(ValueError):
+        string_path.geometry(v | {"counterBearingAt": 70.0})

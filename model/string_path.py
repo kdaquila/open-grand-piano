@@ -78,8 +78,9 @@ PARAMS: list[Param] = [
         "behind the understring felt at its farthest",
     ),
     Param(
-        "coilHeight", "Coil above the plate", 5, 2, 10, "mm", "sourced", f"{PIO}, p. 427",
-        "the restringing target, 4-6 mm: its middle",
+        "coilHeight", "Coil above the plate", 5, 4, 10, "mm", "sourced", f"{PIO}, p. 427",
+        "the restringing target, 4-6 mm: its middle; above the plate's raised flat under the pin field (BANK). From "
+        "4 mm, the source's least: lower, the string would lie on the understring felt on the flat",
     ),
     Param(
         "agraffeHeight", "String above the plate at the agraffe", 8, 5, 12, "mm", "designed",
@@ -108,16 +109,11 @@ PARAMS: list[Param] = [
         "keyboard. Up to 0.9 mm: a steeper arch's last facets make slivers on the sides, for the FEM's triangles",
     ),
     Param(
-        "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 20, 70, "mm", "designed",
+        "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 30, 60, "mm", "designed",
         f"{PIO}, pp. 452, 498",
-        "under the understring felt, between the agraffe and the tuning pin, where Igrec places it",
-    ),
-    Param(
-        "counterBearingHeight", "String above the plate at the counter-bearing", 8, 5, 15, "mm", "designed",
-        f"{PIO}, pp. 439, 452",
-        "level with the agraffe's hole and above the coil: the wire climbs to it from the pin (as Igrec "
-        "describes), then bears on the hole's top; about 1 mm above the agraffe's height it would bear on the "
-        "bottom. Raised with the agraffe (2026-12-16), so the wire's turn there stays about 1.5°",
+        "the plate bank's rounded top edge (its round's centre), which the string bears on through the "
+        "understring felt, between the agraffe and the tuning pin, where Igrec places it. From 30 mm: nearer, the "
+        "bank's foot would reach the agraffe; to 60, where the felt still wraps the edge",
     ),
     Param("feltFrom", "Understring felt, from", 15, 5, 35, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
@@ -242,9 +238,57 @@ BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm lo
 BRIDGE_PIN_UP = 4.0  # above the cap: technicians give 3-4 mm (PTG, "Bridge pin height"; Yun's shop notes)
 BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (p. 477); sideways 20-30° in 3D
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
+# A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
+# replacements at 0.158 in (PTG forum, "hitch pin tightness", my.ptg.org/discussion/hitch-pin-tightness, read
+# 2026-12-21; forum, one unnamed piano). At 4.06 mm, with the stagger and eye below and the twist, the eyes would
+# clear by 1.06 mm at the defaults but by only 0.11 mm at the 1.3 mm wire, under EYE_CLEAR; a 17 mm stagger would
+# keep 0.62 mm there (computed 2026-12-21, #409).
+HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
+HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside the rail's 10 mm flange, frame.RAIL_FLANGE)
+# The pin's top: a flat striking face with its edge rounded (design, #409, 2026-12-21: the owner sees slightly domed
+# tops in most photos of grands; the pin is driven in with a mallet or punch, so the flat takes the blow). The round
+# leaves a flat 60% of the diameter across (1.8 mm of 3.0) and keeps the side a full cylinder to HITCH_PIN_UP less
+# the round, well above the eye's wire (PIN_ABOVE_EYE).
+HITCH_PIN_ROUND = 0.6
+PIN_ABOVE_EYE = 1.0  # mm: the least the pin's full cylinder stands above its eye's wire, at the thickest (design)
+# The two outer strings' hitch pins stand this much nearer the bridge than the middle one's, so the three ties (eye
+# and twist) clear each other (design, #409): an eye round a 3 mm pin is 5 mm across, a twist 3 mm, and the strings
+# 4.6 mm apart, so each string's twist must lie clear of the next row's loops, along the string. Real plates set
+# their hitch pins in staggered rows. The rows alternate note by note across the keyboard, so a neighbour's outer
+# string, beside one of ours, has its pin in the middle one's row. 8 mm (the owner's, for the FEM study) until the
+# twist was modelled (the owner's call, 2026-12-21); 16 mm is the least whole millimetre, with the 8 mm eye, that
+# keeps EYE_CLEAR at the 1.3 mm wire (0.64 mm; 15 mm leaves 0.19).
+HITCH_STAGGER = 16.0
+# The eye: its loop wraps the pin's far side tight, its two legs meet the standing wire this far in front of the
+# pin's centre, where the twist begins (design, #409; no source gives an eye's size). With the twist, a shorter eye
+# needs less stagger (the stagger must be about EYE_LENGTH + 8 mm at the 1.3 mm wire): 8 mm, the legs closing at
+# about 15° to the string at the defaults; 10 mm would need an 18 mm stagger.
+EYE_LENGTH = 8.0
+# The twist: the eye's tail wound round the standing wire, tight, from where the legs meet forward (the owner's
+# call, 2026-12-21: modelled in CAD, #411 sweeps it; the FEM study's wire ends where it begins). Turns: a design
+# within what technicians give: "typically 4 or 5 windings", more or less to clear neighbouring hitch pins, and
+# "at least 3 or 4" for a tied string (Ed Howard, Olympic Piano Rebuilders, "Piano Restringing", a talk's notes for
+# the Seattle PTG chapter, seattleptg.org/wp-content/uploads/2024/06/Restringing.pdf, 2024, read 2026-12-21); 3 neat
+# coils (AA Piano Tuners UK, "Bechstein Refurb", aatuners.com/bechstein-refurb.html, read 2026-12-21; an upright's
+# treble). Pitch and diameter: designs, as no source gives them: close-wound (each turn touching the last, a wire's
+# diameter along), the tail round a straight standing wire, so three wire diameters across.
+TWIST_TURNS = 4
+TWIST_PITCH = 1.0  # wire diameters per turn
+TWIST_ACROSS = 3.0  # wire diameters
+EYE_CLEAR = 0.5  # mm: the least an eye or twist stands from its neighbours' eyes, twists and standing wires in plan
 FELT = 3.0  # the understring felt's thickness (estimate)
 REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
-RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
+# The plate's top along the string's front (the owner's reading of Igrec's cross-section of a Steinway M, PIO p. 23,
+# 2026-12-21; #409): the agraffe stands on the low level (PLATE_Y); towards the tuning pins the plate rises in a
+# sloped bank to a raised flat under the pin field, over the pinblock. The bank's top edge, rounded, is the
+# counter-bearing: the understring felt lies over it, and the string bears on the felt where it wraps the edge
+# (Igrec's "raised flange in ... the plate", PIO p. 498). Its sizes are designs (no source gives them): BANK lifts
+# the string at the edge enough that it comes down into the agraffe and bears on its hole's top (a turn of about
+# 6.4° at the defaults), BANK_SLOPE as steep as the figure draws it, BANK_ROUND a cast edge the felt wraps.
+BANK = 10.0  # the raised flat above the low level
+BANK_SLOPE = 30.0  # degrees: the bank's face, falling towards the agraffe
+BANK_ROUND = 3.0  # the bank's top edge's round, where the felt and the string bear: the counter-bearing
+PIN_PLATE = PLATE_Y + BANK  # the plate's top under the pin field, where the tuning pins stand
 WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
 WEB_AFTER = 40.0  # and ends this far behind it (design)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
@@ -293,7 +337,8 @@ FLANGE_HALF = 7.7  # and this far above and below it
 PLATE_FRONT = 231.7  # the plate's front face, where the prototype drew the pinblock's (design)
 FLANGE = 8.0  # the plate's flange down the pinblock's front face: thick (design)
 FLANGE_DOWN = 12.0  # and how far it reaches down it (design)
-PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = PLATE_FRONT + FLANGE, 812.0, 851.2
+# The pinblock rides up with the raised flat (#409), keeping its thickness and the plate's over it.
+PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = PLATE_FRONT + FLANGE, 812.0 + BANK, 851.2 + BANK
 PLIES = 7
 WEB_REAR = 463.3  # the plate's front web's rear face, as the prototype drew it
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
@@ -350,8 +395,9 @@ class Geometry:
 
     Points are on the middle string's centre line, in middle C's plane: T at its tuning pin (the
     pin's axis where it meets the plate, at the coil's height; the pin field is in `lane`), C at
-    the counter-bearing, A at the agraffe, F and R at the front and rear bridge pins, H at the hitch
-    pin. plate_hitch: the plate's top under the hitch pin; cap: the bridge's top; soundboard: the
+    the counter-bearing (the corner of the string's two straight lines either side of the bank's rounded edge,
+    which it wraps through the felt: bank and bearing), A at the agraffe, F and R at the front and rear bridge
+    pins, H at the hitch pin. plate_hitch: the plate's top under the hitch pin; cap: the bridge's top; soundboard: the
     soundboard's top under the bridge's middle.
     """
 
@@ -379,9 +425,10 @@ class Geometry:
 
     @property
     def turn(self) -> float:
-        """The wire's turn at the agraffe in radians: positive when it bends down onto the hole's top."""
+        """The wire's turn at the agraffe in radians: positive when it bends up, coming down from the counter-bearing
+        and leaving along the speaking length less steeply, so its tension presses it up onto the hole's top."""
         (xC, yC), (xA, yA), (xF, yF) = self.C, self.A, self.F
-        return math.atan2(yA - yC, xA - xC) - math.atan2(yF - yA, xF - xA)
+        return math.atan2(yF - yA, xF - xA) - math.atan2(yA - yC, xA - xC)
 
     @property
     def hole_slope(self) -> float:
@@ -392,7 +439,7 @@ class Geometry:
 
     @property
     def hole_y(self) -> float:
-        """The agraffe hole's centre height at A: the wire touches its top (or its bottom, if it turns up)."""
+        """The agraffe hole's centre height at A: the wire touches its top (or its bottom, if it turns down)."""
         gap = (AGRAFFE_HOLE / 2 - self.r) * (-1 if self.turn >= 0 else 1)
         return self.A[1] + gap
 
@@ -519,8 +566,8 @@ def geometry(v: dict[str, float]) -> Geometry:
     """The string path's points, from the parameters."""
     r = v["wireDiameter"] / 2
     A = (AGRAFFE_X, PLATE_Y + v["agraffeHeight"])
-    T = (AGRAFFE_X - lane(1, v["frontLength"]).front, PLATE_Y + v["coilHeight"])
-    C = (AGRAFFE_X - v["counterBearingAt"], PLATE_Y + v["counterBearingHeight"])
+    T = (AGRAFFE_X - lane(1, v["frontLength"]).front, PIN_PLATE + v["coilHeight"])
+    C = bearing(v, T, A).corner
     xF = AGRAFFE_X + v["speakingLength"]
     xR = xF + v["bridgePinSpacing"]
     soundboard = soundboard_top((xF + xR) / 2)
@@ -557,7 +604,7 @@ def strings_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3, Vec3, Vec3], ...]
     out = []
     for k in range(3):
         ln = lane(k, v["frontLength"])
-        x_coil = AGRAFFE_X - ln.front - tilt * (g.T[1] - PLATE_Y)  # the pin leans back, so its coil is in front
+        x_coil = AGRAFFE_X - ln.front - tilt * (g.T[1] - PIN_PLATE)  # the pin leans back, so its coil is in front
         z_c = HOLES[k] + (ln.z - HOLES[k]) * (g.A[0] - g.C[0]) / (g.A[0] - x_coil)
         out.append(((x_coil, g.T[1], ln.z), (*g.C, z_c), (*g.A, HOLES[k]), (*g.F, STRINGS[k])))
     return tuple(out)
@@ -568,6 +615,265 @@ def hole_in_plan(path: tuple[Vec3, Vec3, Vec3, Vec3]) -> tuple[float, float]:
     the wire's directions in plan before and after it, as in the section (Geometry.hole_slope)."""
     _, (xc, _, zc), (xa, _, za), (xf, _, zf) = path
     return za, (math.atan2(za - zc, xa - xc) + math.atan2(zf - za, xf - xa)) / 2
+
+
+@dataclass(frozen=True)
+class HitchPin:
+    """A string's hitch pin: its axis in plan (x along the string, z across) and the plate's top under it (y),
+    where the string's underside rests. It stands HITCH_PIN_UP above the plate and HITCH_PIN_DEPTH into it."""
+
+    x: float
+    z: float
+    plate: float
+
+
+def front_row(s: int) -> bool:
+    """Whether string s's hitch pin stands in the front row, HITCH_STAGGER nearer the bridge (s as lane's: 0, 1 and
+    2 middle C's, the others its neighbours', three to a note): a note's outer strings', and the rows alternate
+    note by note, so a neighbour's outer string beside one of middle C's has its pin in the back row."""
+    n, k = divmod(s, 3)
+    return (k != 1) != (n % 2 == 1)
+
+
+def hitch_pin(v: dict[str, float], s: int) -> HitchPin:
+    """String s's hitch pin. Middle C's middle string's stands at g.H (rearLength behind its rear bridge pin), in
+    the back row; each string's pin stands on its line behind the bridge (side_bearing's after). The plate's top,
+    the hitch-pin rail's, is level, so a front-row string rests on it at its pin too, its rear segment shorter
+    and steeper. The neighbours' pins stand where middle C's would (their own lengths aren't modelled)."""
+    g, sb = geometry(v), side_bearing(v)
+    n, k = divmod(s, 3)
+    return HitchPin(g.H[0] - (HITCH_STAGGER if front_row(s) else 0.0), n * NOTE_SHARE + STRINGS[k] + sb.after,
+                    g.plate_hitch)  # fmt: skip
+
+
+def hitch_pins(v: dict[str, float]) -> tuple[HitchPin, ...]:
+    """Middle C's three hitch pins, bass first."""
+    return tuple(hitch_pin(v, k) for k in range(3))
+
+
+def rear_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3], ...]:
+    """Each of middle C's strings' rear segment, bass first: its centre line from its rear bridge pin's line (x at
+    the pin, on the cap) to its hitch pin's axis, where it rests on the plate."""
+    g = geometry(v)
+    return tuple(((g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)) for p in hitch_pins(v))
+
+
+def downbearings(v: dict[str, float]) -> tuple[float, ...]:
+    """Each string's composite downbearing at the bridge in degrees, bass first: the speaking length's slope less
+    its rear segment's. The middle string's is the downbearing parameter; the outer strings', their pins in the
+    front row, a little more."""
+    g = geometry(v)
+    return tuple(math.degrees(g.slope - math.atan2(b[1] - a[1], b[0] - a[0])) for a, b in rear_3d(v))
+
+
+@dataclass(frozen=True)
+class Taper:
+    """A disc swept along a segment in plan, its radius changing evenly: from radius ra about a to rb about b (x
+    along the string, z across, mm). Its outline is the two circles' convex hull: their arcs and the two lines
+    tangent to both. An eye is one, from its loop to its tip; a standing wire one of even radius."""
+
+    a: Point
+    ra: float
+    b: Point
+    rb: float
+
+    def at(self, t: float) -> tuple[float, float, float]:
+        """The swept disc's centre and radius a share t of the way from a to b."""
+        return (self.a[0] + t * (self.b[0] - self.a[0]), self.a[1] + t * (self.b[1] - self.a[1]),
+                self.ra + t * (self.rb - self.ra))  # fmt: skip
+
+    def outline(self, n: int = 48) -> list[Point]:
+        """The outline, anticlockwise in (x, z): a's arc (on its far side from b), then b's, n points each."""
+        dx, dz = self.b[0] - self.a[0], self.b[1] - self.a[1]
+        d = math.hypot(dx, dz)
+        if d <= abs(self.ra - self.rb):
+            raise ValueError("a taper's one circle lies inside the other")
+        back = math.atan2(-dz, -dx)  # from b towards a, beyond a
+        half = math.pi / 2 + math.asin((self.ra - self.rb) / d)  # a's arc spans 2·half about `back`
+        pts = [(self.a[0] + self.ra * math.cos(back + half * (2 * i / (n - 1) - 1)),
+                self.a[1] + self.ra * math.sin(back + half * (2 * i / (n - 1) - 1))) for i in range(n)]  # fmt: skip
+        rest = math.pi - half
+        turns = [back + half + 2 * rest * i / (n - 1) for i in range(n)]
+        return pts + [(self.b[0] + self.rb * math.cos(t), self.b[1] + self.rb * math.sin(t)) for t in turns]
+
+
+def golden(f: Callable[[float], float], steps: int = 60) -> float:
+    """A convex function's least value on [0, 1], by golden-section search."""
+    k = (math.sqrt(5) - 1) / 2
+    lo, hi = 0.0, 1.0
+    a, b = hi - k * (hi - lo), lo + k * (hi - lo)
+    fa, fb = f(a), f(b)
+    for _ in range(steps):
+        if fa <= fb:
+            hi, b, fb = b, a, fa
+            a = hi - k * (hi - lo)
+            fa = f(a)
+        else:
+            lo, a, fa = a, b, fb
+            b = lo + k * (hi - lo)
+            fb = f(b)
+    return min(fa, fb, f(0.0), f(1.0))
+
+
+def gap(p: Taper, q: Taper) -> float:
+    """The least distance between two tapers in plan (negative: they overlap, about that deep). Each is the union
+    of its swept discs, so the gap is the least over both sweeps of the centres' distance less the radii: a
+    convex function of the two shares, found by nested golden-section searches, exact to about 1e-9 mm."""
+
+    def at(t: float) -> float:
+        x, z, r = p.at(t)
+        return golden(lambda u: math.hypot(x - q.at(u)[0], z - q.at(u)[1]) - r - q.at(u)[2])
+
+    return golden(at)
+
+
+def eye(v: dict[str, float], s: int) -> Taper:
+    """String s's eye in plan (s as hitch_pin's): its loop wraps the far side of its hitch pin tight, a wire's
+    thickness round it (radius HITCH_PIN/2 plus the wire), and its two legs run forward, tangent to the loop, to
+    meet the standing wire EYE_LENGTH in front of the pin's centre, where the twist begins (twist). With the
+    twist, the tie's footprint (tie), the outline #411 sweeps the eye and twist within."""
+    p, w = hitch_pin(v, s), v["wireDiameter"]
+    return Taper((p.x, p.z), HITCH_PIN / 2 + w, (p.x - EYE_LENGTH, p.z), w / 2)
+
+
+def twist_length(v: dict[str, float]) -> float:
+    """The twist's length along the string (mm): its turns at its pitch."""
+    return TWIST_TURNS * TWIST_PITCH * v["wireDiameter"]
+
+
+def twist(v: dict[str, float], s: int) -> Taper:
+    """String s's twist in plan: the eye's tail wound round the standing wire, TWIST_ACROSS wire diameters across,
+    from the eye's tip, where the legs meet, forward twist_length."""
+    tip, r = eye(v, s).b, TWIST_ACROSS * v["wireDiameter"] / 2
+    return Taper(tip, r, (tip[0] - twist_length(v), tip[1]), r)
+
+
+def tie(v: dict[str, float], s: int) -> tuple[Taper, Taper]:
+    """String s's tie at its hitch pin in plan, from the pin forward to the twist's end: its eye and its twist. The
+    footprint is their union, the outline #411 sweeps the tie within."""
+    return eye(v, s), twist(v, s)
+
+
+def standing(v: dict[str, float], s: int) -> Taper:
+    """String s's standing wire behind the bridge in plan, from its twist's end forward to its rear bridge pin's
+    line."""
+    end = twist(v, s).b
+    w = v["wireDiameter"] / 2
+    return Taper(end, w, (geometry(v).R[0], end[1]), w)
+
+
+def eye_clearances(v: dict[str, float]) -> tuple[float, ...]:
+    """Each of middle C's ties' (eye and twist) least gap in plan, bass first, to every other string's eye, twist
+    and standing wire: middle C's own and its neighbours' beside it (B's treble string and C sharp's bass)."""
+    others = range(-1, 4)
+    return tuple(min(gap(mine, theirs) for s in others if s != k for mine in tie(v, k)
+                     for theirs in (*tie(v, s), standing(v, s)))
+                 for k in range(3))  # fmt: skip
+
+
+def eye_on_rail(v: dict[str, float]) -> tuple[float, float]:
+    """How far middle C's ties (eye and twist) stand inside the hitch-pin rail's front and rear faces, at the least
+    (mm)."""
+    front, rear = frame_at(v).rail
+    eyes, twists = [eye(v, k) for k in range(3)], [twist(v, k) for k in range(3)]
+    return min(t.b[0] - t.rb for t in twists) - front, rear - max(e.a[0] + e.ra for e in eyes)
+
+
+@dataclass(frozen=True)
+class Bank:
+    """The plate's top along middle C's string, from the agraffe forward to the pin field, in middle C's plane (x
+    along the string, towards the tail; y up; mm): the low level the agraffe stands on, the bank's face rising
+    towards the tuning pins at `slope`, its top edge a round (the counter-bearing, centre (cx, cy), `radius`),
+    tangent to the face and to the raised flat (`top`) that runs forward under the pin field."""
+
+    cx: float
+    cy: float
+    radius: float
+    slope: float  # radians
+    low: float
+    top: float
+
+    @property
+    def face_top(self) -> Point:
+        """Where the round meets the face."""
+        return (self.cx + self.radius * math.sin(self.slope), self.cy + self.radius * math.cos(self.slope))
+
+    @property
+    def foot(self) -> float:
+        """Where the face meets the low level (x)."""
+        x, y = self.face_top
+        return x + (y - self.low) / math.tan(self.slope)
+
+    def y(self, x: float, d: float = 0.0) -> float:
+        """The plate's top at x, or the curve d off it along its normal (the felt's top, d its thickness): flat,
+        round, face, low level, front to rear."""
+        r = self.radius + d
+        x_face = self.cx + r * math.sin(self.slope)
+        if x <= self.cx:
+            return self.top + d
+        if x <= x_face:
+            return self.cy + math.sqrt(max(r * r - (x - self.cx) ** 2, 0.0))
+        face = self.cy + r * math.cos(self.slope) - (x - x_face) * math.tan(self.slope)
+        return max(face, self.low + d)
+
+    def breaks(self, d: float = 0.0) -> tuple[float, ...]:
+        """The x where y(x, d)'s pieces meet: the round's ends, and the face's foot."""
+        r = self.radius + d
+        x_face = self.cx + r * math.sin(self.slope)
+        y_face = self.cy + r * math.cos(self.slope)
+        return self.cx, x_face, x_face + (y_face - self.low - d) / math.tan(self.slope)
+
+
+def bank(v: dict[str, float]) -> Bank:
+    """The plate's bank in front of the agraffe, its round's centre counterBearingAt in front of it."""
+    top = PIN_PLATE
+    return Bank(AGRAFFE_X - v["counterBearingAt"], top - BANK_ROUND, BANK_ROUND, math.radians(BANK_SLOPE), PLATE_Y,
+                top)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Bearing:
+    """The string over the counter-bearing, in middle C's plane: its centre line wraps a circle round the bank's
+    round (the round, the felt where it reaches and the wire's radius: `rho`), from the tangent point `front` (its
+    line from the coil) to `rear` (its line to the agraffe). `corner` is where those two lines meet, the string
+    path's C (a few hundredths of a millimetre above the arc)."""
+
+    centre: Point
+    rho: float
+    front: Point
+    rear: Point
+    corner: Point
+
+
+def tangent(p: Point, centre: Point, rho: float) -> Point:
+    """The upper of the two points where a line from p touches the circle (centre, rho)."""
+    dx, dz = p[0] - centre[0], p[1] - centre[1]
+    d = math.hypot(dx, dz)
+    if d <= rho:
+        raise ValueError("the string's end lies inside the counter-bearing's round")
+    a, b = math.atan2(dz, dx), math.acos(rho / d)
+    pts = [(centre[0] + rho * math.cos(a + s * b), centre[1] + rho * math.sin(a + s * b)) for s in (1, -1)]
+    return max(pts, key=lambda q: q[1])
+
+
+def bearing(v: dict[str, float], T: Point, A: Point) -> Bearing:
+    """The string's wrap over the counter-bearing, from the coil at T to the agraffe at A. It must bear on the
+    round itself: both tangent points on the round, between its top (where the flat begins: nearer, the string
+    would lie on the flat's felt) and the face, the rear one behind the front one."""
+    b = bank(v)
+    on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
+    rho = b.radius + (FELT if on_felt else 0.0) + v["wireDiameter"] / 2
+    centre = (b.cx, b.cy)
+    front, rear = tangent(T, centre, rho), tangent(A, centre, rho)
+    if not centre[0] <= front[0] < rear[0] <= centre[0] + rho * math.sin(b.slope):
+        raise ValueError("the string doesn't bear on the counter-bearing's round: it would lie on the flat's felt, "
+                         "leave the round before the face, or not wrap it")  # fmt: skip
+    # The two lines' corner.
+    (x1, y1), (x2, y2) = T, front
+    (x3, y3), (x4, y4) = A, rear
+    m1, m2 = (y2 - y1) / (x2 - x1), (y4 - y3) / (x4 - x3)
+    x = (y3 - y1 + m1 * x1 - m2 * x3) / (m1 - m2)
+    return Bearing(centre, rho, front, rear, (x, y1 + m1 * (x - x1)))
 
 
 COIL_TURNS = 3  # the coil round the tuning pin: about three turns (estimate)
@@ -592,12 +898,6 @@ def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: f
          (top[0] - nx, top[1] - ny)),
         "steel",
     )  # fmt: skip
-
-
-def hump(x: float, centre: float, w: float, h: float) -> float:
-    """A smooth rib's height at x: h at the centre, falling to 0 (with no step or kink) w/2 either side."""
-    d = abs(x - centre)
-    return h * (1 + math.cos(math.pi * d / (w / 2))) / 2 if d < w / 2 else 0.0
 
 
 def samples(x0: float, x1: float, keep: tuple[float, ...] = (), step: float = 1.0) -> list[float]:
@@ -693,7 +993,7 @@ def tuning_pin_end(v: dict[str, float]) -> float:
     """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through):
     its axis's end, less half its width where it tilts."""
     t = math.radians(TUNING_PIN_TILT)
-    return PLATE_Y - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t) - PINBLOCK_Y
+    return PIN_PLATE - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t) - PINBLOCK_Y
 
 
 def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
@@ -702,34 +1002,24 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     g = geometry(v)
     gh = g if swing is None else replace(g, swing=swing)
     xA = g.A[0]
-    xC, yC = g.C
     xF, xR, xH = g.F[0], g.R[0], g.H[0]
     r = g.r
 
     # Each string has its own pin, in the pin field's lattice (lane): the bass string's farthest from the agraffe.
     front, wire = v["frontLength"], v["wireDiameter"]
     pins = tuple(
-        across(tilted_pin(AGRAFFE_X - lane(k, front).front, PLATE_Y, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP,
+        across(tilted_pin(AGRAFFE_X - lane(k, front).front, PIN_PLATE, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP,
                           TUNING_PIN, TUNING_PIN_TILT), pin_z(k, front, wire) - TUNING_PIN / 2,
                pin_z(k, front, wire) + TUNING_PIN / 2)
         for k in range(3)
     )  # fmt: skip
     paths = strings_3d(v)
 
-    # The counter-bearing: a rounded rib cast into the plate. The understring felt lies on the plate
-    # and over the rib, and the string bears on the felt at the rib's crest.
-    on_felt = v["feltFrom"] <= v["counterBearingAt"] <= v["feltTo"]
-    rib_h = yC - r - (FELT if on_felt else 0.0) - PLATE_Y
-
-    def plate_top(x: float) -> float:
-        return PLATE_Y + hump(x, xC, RIDGE, rib_h)
-
-    rib_x = samples(xC - RIDGE / 2, xC + RIDGE / 2, (xC,))
-    rib = Poly(tuple((x, plate_top(x)) for x in rib_x), "iron")
-    felt_x = samples(xA - v["feltTo"], xA - v["feltFrom"], (xC,))
-    felt = Poly(
-        (*((x, plate_top(x)) for x in felt_x), *((x, plate_top(x) + FELT) for x in reversed(felt_x))), "felt_red"
-    )
+    # The counter-bearing: the plate bank's rounded top edge (bank). The understring felt lies on the plate, up the
+    # bank's face, over the round and onto the raised flat; the string bears on it where it wraps the round.
+    pb = bank(v)
+    felt_x = samples(xA - v["feltTo"], xA - v["feltFrom"], (*pb.breaks(), *pb.breaks(FELT)), 0.25)
+    felt = Poly((*((x, pb.y(x)) for x in felt_x), *((x, pb.y(x, FELT)) for x in reversed(felt_x))), "felt_red")
 
     # The plate's nose behind the pinblock, where the agraffes stand, clears the hammer flange at rest
     # and the shank both at rest and at the strike.
@@ -744,7 +1034,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     # The front web, over the pinblock, with its flange down the block's front face (chamfered on top).
     chamfer = 6.0
     plate_front = Poly(
-        ((WEB_REAR, nose), (WEB_REAR, PLATE_Y), (PLATE_FRONT + chamfer, PLATE_Y), (PLATE_FRONT, PLATE_Y - chamfer),
+        ((WEB_REAR, nose), (WEB_REAR, PLATE_Y), *((x, pb.y(x)) for x in reversed(samples(pb.cx, pb.foot, (), 0.25))),
+         (PLATE_FRONT + chamfer, PIN_PLATE), (PLATE_FRONT, PIN_PLATE - chamfer),
          (PLATE_FRONT, PINBLOCK_TOP - FLANGE_DOWN), (PINBLOCK_FRONT, PINBLOCK_TOP - FLANGE_DOWN),
          (PINBLOCK_FRONT, PINBLOCK_TOP), (pinblock_end, PINBLOCK_TOP), (pinblock_end, nose)),
         "iron",
@@ -802,10 +1093,10 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     # Each string: rods from its coil over the counter-bearing to its agraffe hole and on to the front bridge
     # pin; in plan round its bridge pins; then straight to its hitch pin.
     wires: list[Shape] = []
-    for k, ((T, C, A, F), z) in enumerate(zip(paths, STRINGS, strict=True)):
+    for k, ((T, C, A, F), z, (_, H)) in enumerate(zip(paths, STRINGS, rear_3d(v), strict=True)):
         wires += [coil(T[0], pin_z(k, front, wire), T[1], wire)]
         wires += [Rod(p, q, wire, "steel") for p, q in ((T, C), (C, A), (A, F))]
-        wires += [between(z), Line((g.R, g.H), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
+        wires += [between(z), Line((g.R, H[:2]), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
 
     x_rear_felt = (xR + xH) / 2
     rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
@@ -904,18 +1195,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "plate's web and its flange "
                 f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design).",
             ),
-            "73B": Part(
-                "73B",
-                "Counter-bearing",
-                "",
-                "strings",
-                "plate",
-                "Raised ridge of the plate between the agraffe and the tuning pins that the string bears on, "
-                "through the understring felt.",
-                (rib,),
-                "design",
-                f"Its place and height are designs (see the counterBearing parameters), within {PIO}, pp. 452, 498.",
-            ),
             "80": like(
                 "80",
                 (bridge,),
@@ -932,19 +1211,14 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "77": like(
                 "77",
-                tuple(
-                    Rect(
-                        xH - HITCH_PIN / 2,
-                        g.plate_hitch - 6.0,
-                        HITCH_PIN,
-                        10.5,
-                        "steel",
-                        z=(z + sb.after - HITCH_PIN / 2, z + sb.after + HITCH_PIN / 2),
-                    )
-                    for z in STRINGS
-                ),
-                POSTER,
-                f"Diameter measured on the poster; the string seats on the plate ({PIO}, p. 229).",
+                (),  # its solids are built in cad/hitch_pin.py
+                f"{POSTER} (diameter); docs/research/frame-soundboard.md, P8 (height, an estimate)",
+                f"One plain upright pin per string, {HITCH_PIN:g} mm across, standing {HITCH_PIN_UP:g} mm above the "
+                f"rail's top and driven {HITCH_PIN_DEPTH:g} mm into it (a design), its top a flat striking face "
+                f"with its edge rounded {HITCH_PIN_ROUND:g} mm (a design from the owner's look at photos of grands: "
+                f"driven in, the flat takes the blow); each string ties to its own with an "
+                f"eye ({PIO}, p. 224) and seats on the plate ({PIO}, p. 229). The outer strings' pins stand "
+                f"{HITCH_STAGGER:g} mm nearer the bridge (a design), so the eyes clear each other.",
             ),
             "62": like(
                 "62",
@@ -1030,7 +1304,7 @@ def hammer_mass(v: dict[str, float]) -> float:
 
 def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
     """Each string's tuning pin and its turns at the agraffe, as report rows: in plan (its fan from the pin, and
-    on to its place at the bridge) and in 3D (with its turn down onto the hole's top), and the force."""
+    on to its place at the bridge) and in 3D (with its turn up onto the hole's top), and the force."""
     rows: list[list[object]] = []
     for name, (_, C, A, F), k in zip(("Bass", "Middle", "Treble"), strings_3d(v), range(3), strict=True):
         before = [a - c for a, c in zip(A, C, strict=True)]
@@ -1058,6 +1332,26 @@ def agraffe_form(v: dict[str, float]) -> agraffe.Form:
     return agraffe.Form(v["agraffeBearingRound"], v["agraffeRimRound"], v["agraffeArchRise"])
 
 
+def hitch_rows(v: dict[str, float]) -> list[list[object]]:
+    """Each string's hitch pin, downbearing and eye, as report rows."""
+    rows: list[list[object]] = []
+    g = geometry(v)
+    for name, p, down, clear in zip(("Bass", "Middle", "Treble"), hitch_pins(v), downbearings(v), eye_clearances(v),
+                                    strict=True):  # fmt: skip
+        rows += [
+            [f"{name} string: its rear segment, rear bridge pin to hitch pin (along x)", p.x - g.R[0], "mm"],
+            [f"{name} string: its downbearing at the bridge (composite)", down, "°"],
+            [
+                f"{name} string: its tie's (eye and twist) least gap to any other tie or standing wire, in plan",
+                clear,
+                "mm",
+            ],
+        ]
+    front, rear = eye_on_rail(v)
+    rows.append(["Hitch pins' ties, inside the rail's front and rear faces, at the least", min(front, rear), "mm"])
+    return rows
+
+
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
@@ -1068,9 +1362,9 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
 
     return [
-        ["Wire, coil up to the counter-bearing", angle(g.T, g.C), "°"],
+        ["Wire, coil to the counter-bearing (negative: down)", angle(g.T, g.C), "°"],
         ["Wire, counter-bearing down to the agraffe", -angle(g.C, g.A), "°"],
-        ["Wire's turn down onto the agraffe hole's top (negative: its bottom)", math.degrees(g.turn), "°"],
+        ["Wire's turn up onto the agraffe hole's top (negative: down onto its bottom)", math.degrees(g.turn), "°"],
         ["Wire's force on the agraffe hole, at RT-425's tension", TENSION * math.sin(abs(g.turn)), "N"],
         ["Agraffe hole's axis (up towards the tail)", math.degrees(g.hole_slope), "°"],
         *agraffe_rows(v),
@@ -1086,6 +1380,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Side bearing: the rear pin across from the front (towards the treble)", sb.rear - sb.front, "mm"],
         ["Side bearing: the string behind the bridge, across from its speaking length", sb.after, "mm"],
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
+        *hitch_rows(v),
         ["String, tuning pin to hitch pin (along x)", g.H[0] - g.T[0], "mm"],
         ["Hammer's swing, from rest up to the string", g.swing, "°"],
         ["Hammer shank's length, yoke end to the head's far face", YOKE_END + v["hammerDistance"] + hp.radius, "mm"],

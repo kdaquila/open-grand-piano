@@ -20,8 +20,10 @@ def drawings() -> dict[str, draw.Drawing]:
 
 def test_middle_string_clearance_matches_the_check(drawings: dict[str, draw.Drawing]) -> None:
     """The middle string's clearance to its hole, measured in the middle C cut (its centre line to the agraffe's
-    cut faces, less the wire's radius), is cad/check.py's figure for the same thing: the plane holds that
-    string from its hole on, so the two agree to the kernel's precision."""
+    cut faces, less the wire's radius), is cad/check.py's figure for its bore: the plane holds that string from
+    its hole on. The cut sees the bearing rounds too: the wire's legs, bent 6.4° at the hole's middle, rise
+    towards its top at both ends and meet the rear round just past the bore (0.26 µm nearer at the defaults,
+    #409), so the cut's figure is at most the bore's and within a micron of it."""
     d = drawings["middle C"]
     faces = d.faces("63 Agraffe")
     line = d.strings[1]
@@ -30,7 +32,7 @@ def test_middle_string_clearance_matches_the_check(drawings: dict[str, draw.Draw
     v = string_path.defaults()
     i = agraffe.inputs(v)
     m = agraffe.measure(agraffe.solid(i), i, agraffe.wires(v), string_path.geometry(v).r)
-    assert abs(in_cut - m.bearing[1]) < 1e-6
+    assert m.bearing[1] - 1e-3 < in_cut <= m.bearing[1] + 1e-6
 
 
 def test_across_the_agraffe_crosses_each_string_in_its_hole(drawings: dict[str, draw.Drawing]) -> None:
@@ -70,9 +72,11 @@ def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
     for d in drawings.values():
         text = picture.svg(d)
         groups = {g.get("id"): g for g in ET.fromstring(text).iter(f"{SVG_NS}g") if g.get("id")}
-        assert len(list(groups["cut"].iter(f"{SVG_NS}path"))) == sum(len(s.faces) for s in d.sections)
-        assert all(p.get("fill", "none") != "none" for p in groups["cut"].iter(f"{SVG_NS}path"))
-        assert groups["hidden"].get("stroke-dasharray")
+        # A cut face is a path, or a circle where its outline is one whole circle (a pin cut across).
+        faces = [e for e in groups["cut"].iter() if e.tag in {f"{SVG_NS}{t}" for t in ("path", "circle", "ellipse")}]
+        assert len(faces) == sum(len(s.faces) for s in d.sections)
+        assert all(p.get("fill", "none") != "none" for p in faces)
+        assert not d.hidden or groups["hidden"].get("stroke-dasharray")  # the plan at the hitch pins hides nothing
         assert "strings" in groups or "crossings" in groups
         assert picture.png(text, 200).startswith(b"\x89PNG")
 
@@ -81,9 +85,10 @@ def test_frame_names_parts_and_systems() -> None:
     bodies = draw.bodies()
     by_number, _ = draw.framed(bodies, ["63"])
     by_system, _ = draw.framed(bodies, ["Strings and soundboard"])
-    assert [b.label for b in by_number] == [b.label for b in by_system] == ["63 Agraffe"]
-    _, notes = draw.framed(bodies, ["77"])
-    assert notes == ["part 77 (Hitch pin) isn't a CAD part yet: not drawn"]
+    assert [b.label for b in by_number] == ["63 Agraffe"]
+    assert "63 Agraffe" in [b.label for b in by_system]
+    _, notes = draw.framed(bodies, ["64"])
+    assert notes == ["part 64 (Tuning pin) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):
         draw.framed(bodies, ["nonsense"])
 

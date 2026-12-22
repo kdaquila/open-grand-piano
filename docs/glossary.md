@@ -25,7 +25,7 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Front termination:** where the speaking length starts: an **agraffe** (a brass stud screwed into the plate, the string passing through its hole) or the **capo d'astro bar** (*also* capo bar: a ridge on the underside of the plate that the string presses up against).
 - **Front segment:** the string between the tuning pin and the front termination. **Muted** by understring felt, or **tuned** to ring (*also* front duplex).
 - **Pin field:** the tuning pins in the pinblock, standing in rows (four in this piano's tenor, a design) so each string can reach its agraffe past the pins of the strings nearer it; the strings fan through it towards the agraffes. **Coil:** the turns of wire round a tuning pin.
-- **Counter-bearing:** a raised ridge or bar of the plate between the tuning pin and the front termination that the front segment bears on (through felt, when it's muted); the wire climbs to it from the coil.
+- **Counter-bearing:** a raised ridge or bar of the plate between the tuning pin and the front termination that the front segment bears on (through felt, when it's muted). Here it's a feature of the plate (73), not a part of its own (no 73B since #409): the rounded top edge of the bank where the plate rises from the agraffe's level to the raised flat under the tuning pins; the string comes down from it into the agraffe.
 - **Strike point:** where the hammer meets the string. The **strike line** is the line of strike points across the keyboard.
 - **Hammer:** a felt-covered wooden **head** (*also* molding), glued on a **shank** that swings on its **flange's centre pin**. Commercial hammers have a teardrop of **top felt** over a firmer **underfelt**; this piano's is a rectangular head, half-round at its end, with one strip of felt wrapped round that end in a U. The felt's top is the hammer's **crown** (not the soundboard's). Its **bore** is how far the crown is from the shank's centre; the **blow distance** is how far the crown rests below the string.
 - **String height** (*also* string plane): the strings' height above the key bed, measured to their underside at the strike point (7⅝ in on a Steinway C or D). The Plate anchor measures the plate's top, a little lower.
@@ -209,7 +209,6 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 72 | Bellymen felt |  |
 | 73 | Plate |  |
 | 73A | Plate strut | Crossbar |
-| 73B | Counter-bearing |  |
 | 74 | Nose bolt |  |
 | 75 | Plate bolt |  |
 | 76 | Plate support dowel |  |
