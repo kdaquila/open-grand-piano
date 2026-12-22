@@ -11,7 +11,7 @@ the model's; "across the agraffe" at x's place, so the drawing's (x, y) are the 
 pins" at y's, so the drawing's (x, y) are the model's (z, x)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from build123d import Plane
 
@@ -46,7 +46,7 @@ def middle_c_behind_the_bridge(v: dict[str, float]) -> Cut:
     (x0, y0, _), (x1, _, _) = string_path.rear_3d(v)[1]
     pin = string_path.hitch_pins(v)[1]
     # The window: the rear segment, from the bridge pin to the hitch pin, and the pin's whole height (the plane
-    # also cuts the counter-bearing, far forward, which would shrink the hitch pin to a speck).
+    # may cut parts far forward, at the keyboard end, which would shrink the hitch pin to a speck).
     around = (x0, pin.plate - string_path.HITCH_PIN_DEPTH, x1 + string_path.HITCH_PIN / 2, max(y0, pin.plate +
               string_path.HITCH_PIN_UP))  # fmt: skip
     return Cut("middle C behind the bridge", Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)), "the treble",
@@ -61,6 +61,15 @@ def plan_at_the_hitch_pins(v: dict[str, float]) -> Cut:
     return Cut("plan at the hitch pins", Plane(origin=(0, y, 0), x_dir=(0, 0, 1), z_dir=(0, 1, 0)), "above", "below")
 
 
+def middle_c_at_the_counter_bearing(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane, framed on the front segment: from the middle string's coil to just behind the agraffe,
+    from below the plate's low level to above the coil, so the bank, its round (the counter-bearing), the felt over
+    it and the string coming down into the agraffe read."""
+    g = string_path.geometry(v)
+    around = (g.T[0] - 5.0, string_path.PLATE_Y - 3.0, string_path.AGRAFFE_X + 8.0, g.T[1] + 5.0)
+    return replace(middle_c(v), name="middle C at the counter-bearing", around=around)
+
+
 def across_the_agraffe(v: dict[str, float]) -> Cut:
     """The vertical plane square to the strings through the agraffe's axis, seen from the keyboard: the bass on
     the left, the treble on the right."""
@@ -72,6 +81,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C": middle_c,
     "across the agraffe": across_the_agraffe,
     "middle C behind the bridge": middle_c_behind_the_bridge,
+    "middle C at the counter-bearing": middle_c_at_the_counter_bearing,
     "plan at the hitch pins": plan_at_the_hitch_pins,
 }
 

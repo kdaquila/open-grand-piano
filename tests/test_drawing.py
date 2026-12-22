@@ -20,8 +20,10 @@ def drawings() -> dict[str, draw.Drawing]:
 
 def test_middle_string_clearance_matches_the_check(drawings: dict[str, draw.Drawing]) -> None:
     """The middle string's clearance to its hole, measured in the middle C cut (its centre line to the agraffe's
-    cut faces, less the wire's radius), is cad/check.py's figure for the same thing: the plane holds that
-    string from its hole on, so the two agree to the kernel's precision."""
+    cut faces, less the wire's radius), is cad/check.py's figure for its bore: the plane holds that string from
+    its hole on. The cut sees the bearing rounds too: the wire's legs, bent 6.4° at the hole's middle, rise
+    towards its top at both ends and meet the rear round just past the bore (0.26 µm nearer at the defaults,
+    #409), so the cut's figure is at most the bore's and within a micron of it."""
     d = drawings["middle C"]
     faces = d.faces("63 Agraffe")
     line = d.strings[1]
@@ -30,7 +32,7 @@ def test_middle_string_clearance_matches_the_check(drawings: dict[str, draw.Draw
     v = string_path.defaults()
     i = agraffe.inputs(v)
     m = agraffe.measure(agraffe.solid(i), i, agraffe.wires(v), string_path.geometry(v).r)
-    assert abs(in_cut - m.bearing[1]) < 1e-6
+    assert m.bearing[1] - 1e-3 < in_cut <= m.bearing[1] + 1e-6
 
 
 def test_across_the_agraffe_crosses_each_string_in_its_hole(drawings: dict[str, draw.Drawing]) -> None:

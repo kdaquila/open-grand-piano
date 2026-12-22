@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import math
 import struct
 from collections import Counter
 from pathlib import Path
@@ -298,13 +299,34 @@ def test_a_tapers_gap_is_its_outlines() -> None:
     assert string_path.gap(a, b) == pytest.approx(brute, abs=1e-3)
 
 
-def test_the_hump_spline_follows_the_cosine() -> None:
+def test_the_bank_curves_follow_the_model() -> None:
     from build123d import Vertex
 
-    from cad import hump
+    from cad import bank
 
-    v = string_path.defaults() | {"counterBearingHeight": 15.0, "counterBearingAt": 20.0, "feltFrom": 35.0}
-    cb, edge = string_path.counter_bearing(v), hump.hump_spline(v)
-    xs = [cb.x - cb.width / 2 + cb.width * k / 400 for k in range(401)]
-    assert max(edge.distance_to(Vertex(x, cb.y(x), 0)) for x in xs) < hump.TOLERANCE / 100
-    assert edge.start_point().Y == pytest.approx(string_path.PLATE_Y) == edge.end_point().Y
+    for v in (string_path.defaults(), string_path.defaults() | {"counterBearingAt": 60.0, "wireDiameter": 1.3}):
+        b = string_path.bank(v)
+        for d in (0.0, string_path.FELT):
+            edges = bank.edges(b, b.cx - 30, b.foot + 10, d)
+            xs = [b.cx - 30 + k * 0.05 for k in range(int((b.foot + 40 - b.cx) / 0.05))]
+            assert max(min(e.distance_to(Vertex(x, b.y(x, d), 0)) for e in edges) for x in xs) < 1e-9
+            arc = bank.counter_bearing(b, d)
+            assert arc.radius == pytest.approx(b.radius + d)
+            assert pytest.approx(b.cx) == arc.arc_center.X and pytest.approx(b.cy) == arc.arc_center.Y
+
+
+def test_the_string_bears_on_the_round() -> None:
+    v = string_path.defaults()
+    g = string_path.geometry(v)
+    be = string_path.bearing(v, g.T, g.A)
+    # Both tangent points sit rho from the round's centre, between its top and the face, and C lies just above.
+    for p in (be.front, be.rear):
+        assert math.dist(p, be.centre) == pytest.approx(be.rho)
+    assert be.centre[0] <= be.front[0] < be.rear[0]
+    assert 0 < math.dist(g.C, be.centre) - be.rho < 0.05
+    assert g.turn > 0  # it comes down into the agraffe, pressing up onto the hole's top
+    # The turn's sign is the tension's: the pulls towards C and towards F, summed, point up when it's positive.
+    ux, uy = (sum((q[n] - g.A[n]) / math.dist(q, g.A) for q in (g.C, g.F)) for n in (0, 1))
+    assert uy > 0 and math.hypot(ux, uy) == pytest.approx(2 * math.sin(g.turn / 2))
+    with pytest.raises(ValueError):
+        string_path.geometry(v | {"counterBearingAt": 70.0})

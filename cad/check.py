@@ -12,7 +12,7 @@ from collections.abc import Callable, Hashable
 from build123d import Edge, Face, Solid, Vector, Wire
 from OCP.BRep import BRep_Tool
 
-from cad import agraffe, artifacts, counter_bearing, hitch_pin, hump
+from cad import agraffe, artifacts, hitch_pin
 from cad.solids import Body, faces_of, unplaced
 from model import string_path
 from model.joins import CONTACT_DEPTH
@@ -124,51 +124,6 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     if min(m.walls) < MIN_WALL:
         found.append(f"{where}: an outer hole's wall is {min(m.walls):.3f} mm, under {MIN_WALL:g}")
     return found
-
-
-def counter_bearing_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 73B's solid at parameters v: valid, one closed solid, its crest the hump within the spline's tolerance,
-    its root and ends as designed."""
-    where = f"part 73B (Counter-bearing), its solid{at}"
-    i = counter_bearing.inputs(v)
-    try:
-        body = counter_bearing.solid(i)
-    except ValueError as e:
-        return [f"{where}: {e}"]
-    found = closed_problems(body, where)
-    named = list(zip([counter_bearing.feature(f, i) for f in faces_of(body)], faces_of(body), strict=True))
-    want = ["crest", "root front", "root rear", "root bottom", "bass end", "treble end"]
-    if sorted(n for n, _ in named) != sorted(want):
-        return [*found, f"{where}: its faces are {[n for n, _ in named]}, not one each of {want}"]
-    face = {n: f for n, f in named}
-
-    def exact(what: str, got: float, wanted: float, tol: float = EXACT) -> None:
-        if abs(got - wanted) > tol:
-            found.append(f"{where}: {what} measures {got:.9g}, not {wanted:.9g}")
-
-    # The crest's highest point: the crest's closest point to a line along z far above it.
-    above = i.plate_y + 100.0
-    top, _ = face["crest"].closest_points(Edge.make_line((i.x - 50, above, 0), (i.x + 50, above, 0)))
-    exact("the crest's height above the plate", top.Y - i.plate_y, i.height, hump.TOLERANCE)
-    exact("the crest's place along the string", top.X, i.x, SPLINE_PLACE)
-    mid = sum(i.across) / 2
-    off = max(face["crest"].distance_to(Vector(p.X, p.Y, mid)) for p in sample_hump(i))
-    if off > hump.TOLERANCE:
-        found.append(f"{where}: its crest stands {off:.6f} mm off the hump's cosine, over {hump.TOLERANCE:g}")
-    exact("the ridge's width at the plate", face["root rear"].center().X - face["root front"].center().X, i.width)
-    exact("the root's depth below the plate", i.plate_y - face["root bottom"].center().Y, i.root)
-    exact("its bass end (z)", face["bass end"].center().Z, i.across[0])
-    exact("its treble end (z)", face["treble end"].center().Z, i.across[1])
-    return found
-
-
-SPLINE_PLACE = 0.05  # mm: the crest's place along the string, a margin (its top is flat to 1e-3 mm over 0.2 mm)
-
-
-def sample_hump(i: counter_bearing.Inputs, n: int = 97) -> list[Vector]:
-    """Points on the hump's cosine (model/'s), evenly along it, in middle C's plane."""
-    cb = i.hump
-    return [Vector(x, cb.y(x)) for x in (i.front + i.width * k / (n - 1) for k in range(n))]
 
 
 def hitch_pin_problems(v: dict[str, float], at: str) -> list[str]:
@@ -290,7 +245,6 @@ def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, 
 # Each part's own measures, and the inputs whose changes call for them.
 MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict[str, float], str], list[str]]]] = [
     ("63", agraffe.inputs, agraffe_problems),
-    ("73B", counter_bearing.inputs, counter_bearing_problems),
     ("77", hitch_pin.inputs, hitch_pin_problems),
 ]
 
