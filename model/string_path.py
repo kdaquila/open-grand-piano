@@ -242,6 +242,11 @@ BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm lo
 BRIDGE_PIN_UP = 4.0  # above the cap: technicians give 3-4 mm (PTG, "Bridge pin height"; Yun's shop notes)
 BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (p. 477); sideways 20-30° in 3D
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
+# A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
+# replacements at 0.158 in (PTG forum, "hitch pin tightness", my.ptg.org/discussion/hitch-pin-tightness, read
+# 2026-12-21; forum, one unnamed piano). At 4.06 mm, with HITCH_STAGGER 8 and EYE_LENGTH 10, the eyes would clear
+# by only 0.40 mm at the defaults and overlap by 0.08 mm at the 1.3 mm wire: under EYE_CLEAR. A 7 mm eye, or an
+# 11 mm stagger, would keep 0.62 mm at the 1.3 mm wire.
 HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
 HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside the rail's 10 mm flange, frame.RAIL_FLANGE)
 # The two outer strings' hitch pins stand this much nearer the bridge than the middle one's, so the three eyes clear
