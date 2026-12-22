@@ -166,11 +166,14 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 42A | Let off button |  |
 | 43 | Hammer rail |  |
 | 44 | Hammer shank flange |  |
+| 44A | Hammer centre pin |  |
 | 45 | Drop screw |  |
 | 46 | Hammer shank |  |
+| 46A | Hammer shank bushing |  |
 | 47 | Knuckle |  |
 | 48 | Hammer head |  |
 | 48A | Hammer felt |  |
+| 48B | Hammer head pin |  |
 
 ### Dampers
 

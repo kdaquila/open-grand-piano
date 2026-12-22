@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, bridge, felts, gltf, hitch_pin, sample, string
+from cad import agraffe, bridge, felts, gltf, hammer, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -213,7 +213,24 @@ def bridge_parts() -> list[Part]:
     ]  # fmt: skip
 
 
-PARTS = [string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts()]
+def hammer_parts() -> list[Part]:
+    """The moving hammer (46, 46A, 47, 48, 48B and 48A): one fit, built from one Inputs (cad/hammer.py), so each
+    part's staleness key is the whole fit's."""
+
+    def key() -> dict[str, object]:
+        return hammer.inputs(string_path.defaults()).key()
+
+    def part(number: str, material: str, solids: int = 1) -> Part:
+        return Part(number, hammer.NAMES[number], material, linear_rgba(MATERIALS[material][0]), key,
+                    lambda: hammer.bodies(number, hammer.inputs(string_path.defaults())), solids=solids)  # fmt: skip
+
+    return [part(hammer.SHANK, "maple_soft"), part(hammer.BUSHING, "cloth_red", solids=2),
+            part(hammer.KNUCKLE, "leather"), part(hammer.HEAD, "maple_soft"), part(hammer.PIN, "steel"),
+            part(hammer.FELT, "felt")]  # fmt: skip
+
+
+PARTS = [string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts(),
+         *hammer_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

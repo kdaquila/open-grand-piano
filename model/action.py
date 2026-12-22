@@ -845,7 +845,7 @@ BODY: dict[str, str] = {
     **{i: "wippen" for i in ("28", "29", "32", "32A", "33", "34", "36A", "37")},
     **{i: "jack" for i in ("30", "31")},
     **{i: "rep" for i in ("35", "36", "38", "39")},
-    **{i: "hammer" for i in ("46", "47", "48", "48A")},
+    **{i: "hammer" for i in ("46", "46A", "47", "48", "48A", "48B")},
 }
 BODY_PARENT: dict[str, str | None] = {"key": None, "wippen": None, "jack": "wippen", "rep": "wippen", "hammer": None}
 
