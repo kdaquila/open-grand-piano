@@ -78,7 +78,7 @@ def test_a_part_is_built_at_the_values_given(number: str) -> None:
     """Not at the defaults: its key and its solids follow the model's values (cad/artifacts.py's Part)."""
     (part,) = [p for p in artifacts.PARTS if p.number == number]
     d = section.defaults()
-    lower = d | {"blowDistance": d["blowDistance"] + 1.0}
+    lower = d | {"bore": d["bore"] + 1.0}  # the centre pin lower under the string
     assert part.key(lower) != part.key(d)
     at, there = (part.build(v)[0].solid.center() for v in (d, lower))
     assert (at - there).length > 0.01
