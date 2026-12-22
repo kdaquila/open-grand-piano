@@ -8,7 +8,8 @@ it, on the far side. Its x and y directions are the drawing's right and up, so a
 are plane.to_local_coords(point). Each cut puts its origin where the drawing reads in the model's own
 millimetres: "middle C" at z's zero and "middle C behind the bridge" at x's and y's, so the drawing's (x, y) are
 the model's; "across the agraffe" at x's place, so the drawing's (x, y) are the model's (z, y); "plan at the hitch
-pins" at y's, so the drawing's (x, y) are the model's (z, x)."""
+pins" at y's, so the drawing's (x, y) are the model's (z, x); "across the rear felt" on the middle string, so the
+drawing's x is the model's z and its y the height above that string."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -77,12 +78,26 @@ def across_the_agraffe(v: dict[str, float]) -> Cut:
     return Cut("across the agraffe", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)), "the keyboard", "tail")
 
 
+def across_the_rear_felt(v: dict[str, float]) -> Cut:
+    """The plane square to middle C's middle string through the rear felt's middle, seen from the keyboard: the
+    bass on the left, the treble on the right, the strip woven over and under the strings' crossings. Its origin is
+    at z's zero and on the middle string, so the drawing's x is the model's z and its y the height above that
+    string, square to it."""
+    p, q = string_path.rear_3d(v)[1]
+    x = string_path.rear_felt_at(v)
+    y = p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
+    t = (q[0] - p[0], q[1] - p[1], 0.0)
+    return Cut("across the rear felt", Plane(origin=(x, y, 0), x_dir=(0, 0, 1), z_dir=(-t[0], -t[1], 0)),
+               "the keyboard", "tail")  # fmt: skip
+
+
 CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C": middle_c,
     "across the agraffe": across_the_agraffe,
     "middle C behind the bridge": middle_c_behind_the_bridge,
     "middle C at the counter-bearing": middle_c_at_the_counter_bearing,
     "plan at the hitch pins": plan_at_the_hitch_pins,
+    "across the rear felt": across_the_rear_felt,
 }
 
 

@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from io import BytesIO
 
 import pytest
-from build123d import Box, ExportSVG, Location, Plane, Unit
+from build123d import Box, ExportSVG, Location, Plane, Unit, Vector
 
 from cad import agraffe, artifacts
 from cad.drawing import cuts, draw, picture
@@ -47,6 +47,46 @@ def test_across_the_agraffe_crosses_each_string_in_its_hole(drawings: dict[str, 
         assert face.distance_to(p) > 0  # in the hole, not in the brass
 
 
+def test_middle_c_behind_the_bridge_runs_the_rear_felt_under_the_middle_string(
+    drawings: dict[str, draw.Drawing],
+) -> None:
+    """Along the middle string's rear segment the plane runs down the rear felt's wrap under that string: one cut
+    face, below the string, its centre line the wire's radius from it (touching, not cut into)."""
+    d = drawings["middle C behind the bridge"]
+    (face,) = d.faces("62B Rear felt")
+    line = d.strings[1]
+    assert line.edges
+    gap = min(face.distance_to(e) for e in line.edges)
+    assert abs(gap - d.wire / 2) < 1e-6
+    assert min(e.center().Y for e in line.edges) > face.center().Y
+
+
+def test_across_the_rear_felt_weaves_over_and_under_the_strings(drawings: dict[str, draw.Drawing]) -> None:
+    """Square to the strings through the rear felt: one strip, each string crossing the plane the wire's radius
+    from it (touching every wire, cutting none), over the outer two and under the middle one."""
+    d = drawings["across the rear felt"]
+    (face,) = d.faces("62B Rear felt")
+    assert len(d.strings) == 3
+    for k, line in enumerate(d.strings):
+        (p,) = line.crossings
+        assert abs(face.distance_to(p) - d.wire / 2) < 1e-5
+        above = Vector(p.X, p.Y + d.wire / 2 + 0.5, 0)
+        below = Vector(p.X, p.Y - d.wire / 2 - 0.5, 0)
+        assert face.distance_to(above if k != 1 else below) < 1e-9  # the strip on that side of it
+
+
+def test_middle_c_shows_the_string_wrapping_the_felt_over_the_counter_bearing(
+    drawings: dict[str, draw.Drawing],
+) -> None:
+    """In the middle C cut the middle string wraps the understring felt over the counter-bearing (the bank's round):
+    its straight runs either side touch the felt's arc, so its centre line stands the wire's radius from the felt's
+    cut face, exactly."""
+    d = drawings["middle C"]
+    (face,) = d.faces("62A Understring felt")
+    gap = min(face.distance_to(e) for e in d.strings[1].edges)
+    assert abs(gap - d.wire / 2) < 1e-6
+
+
 def cut_svg(d: draw.Drawing, exporter: type[ExportSVG]) -> str:
     out = exporter(unit=Unit.MM)
     out.add_layer("cut")
@@ -68,7 +108,7 @@ def test_open_outlines_are_caught_and_closed(drawings: dict[str, draw.Drawing]) 
 
 
 def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
-    """Each drawing has its cut faces filled, hidden lines dashed and the strings drawn; its PNG renders."""
+    """Each drawing has its cut faces filled, hidden lines (if any) dashed and the strings drawn; its PNG renders."""
     for d in drawings.values():
         text = picture.svg(d)
         groups = {g.get("id"): g for g in ET.fromstring(text).iter(f"{SVG_NS}g") if g.get("id")}
@@ -86,7 +126,7 @@ def test_frame_names_parts_and_systems() -> None:
     by_number, _ = draw.framed(bodies, ["63"])
     by_system, _ = draw.framed(bodies, ["Strings and soundboard"])
     assert [b.label for b in by_number] == ["63 Agraffe"]
-    assert "63 Agraffe" in [b.label for b in by_system]
+    assert {"62A Understring felt", "62B Rear felt", "63 Agraffe"} <= {b.label for b in by_system}
     _, notes = draw.framed(bodies, ["64"])
     assert notes == ["part 64 (Tuning pin) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):

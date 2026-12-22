@@ -115,7 +115,10 @@ PARAMS: list[Param] = [
         "understring felt, between the agraffe and the tuning pin, where Igrec places it. From 30 mm: nearer, the "
         "bank's foot would reach the agraffe; to 60, where the felt still wraps the edge",
     ),
-    Param("feltFrom", "Understring felt, from", 15, 5, 35, "mm", "sourced", POSTER, "in front of the agraffe"),
+    Param(
+        "feltFrom", "Understring felt, from", 15, 8, 35, "mm", "sourced", POSTER,
+        "in front of the agraffe; at least 8 mm, so it ends 1 mm clear of the agraffe's 14 mm collar (#410)",
+    ),
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param(
         "damperAt", "Damper, behind the agraffe", 115, 95, 200, "mm", "designed", POSTER,
@@ -192,9 +195,11 @@ PARAMS: list[Param] = [
         "2 1/2 inches for the mass)",
     ),
     Param(
-        "rearLength", "Rear segment, to the hitch pin", 130, 50, 300, "mm", "designed", POSTER,
+        "rearLength", "Rear segment, to the hitch pin", 130, 75, 300, "mm", "designed", POSTER,
         "the rear bridge pin to the hitch pin: about 180 mm on a Steinway D (a tuned duplex), 110-170 mm on a "
-        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them",
+        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them. From 75 mm: "
+        "shorter, the rear felt's 30 mm no longer fits 0.5 mm clear of the bridge's cap and the front-row "
+        "strings' twists (#410)",
     ),
 ]  # fmt: skip
 
@@ -277,17 +282,29 @@ TWIST_PITCH = 1.0  # wire diameters per turn
 TWIST_ACROSS = 3.0  # wire diameters
 EYE_CLEAR = 0.5  # mm: the least an eye or twist stands from its neighbours' eyes, twists and standing wires in plan
 FELT = 3.0  # the understring felt's thickness (estimate)
-REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
+# The rear felt (#410): a strip woven over and under the strings in their rear segment, alternating string by string,
+# as stringing braid is woven "between the strings in the rear duplex section" (Schaff Piano Supply's cotton
+# stringing braid, 5/8 or 3/4 in wide, Howard Piano Industries' listing, howardpianoindustries.com/cotton-piano-
+# stringing-braid, read 2026-12-21; a seller's page, which gives no thickness and no pattern). Here felt, red.
+REAR_FELT = 15.875  # its width along the string: 5/8 in, the braid's narrower width (sourced, above)
+REAR_FELT_THICK = 1.5  # its thickness (estimate: no source gives one; under 3.3 mm, so it passes between wires)
 # The plate's top along the string's front (the owner's reading of Igrec's cross-section of a Steinway M, PIO p. 23,
 # 2026-12-21; #409): the agraffe stands on the low level (PLATE_Y); towards the tuning pins the plate rises in a
 # sloped bank to a raised flat under the pin field, over the pinblock. The bank's top edge, rounded, is the
 # counter-bearing: the understring felt lies over it, and the string bears on the felt where it wraps the edge
 # (Igrec's "raised flange in ... the plate", PIO p. 498). Its sizes are designs (no source gives them): BANK lifts
 # the string at the edge enough that it comes down into the agraffe and bears on its hole's top (a turn of about
-# 6.4° at the defaults), BANK_SLOPE as steep as the figure draws it, BANK_ROUND a cast edge the felt wraps.
+# 6.4° at the defaults), BANK_SLOPE as steep as the figure draws it. The bank is one smooth S, as cast plates sweep
+# (the owner's reading of photos of Steinway plates, 2026-12-21, #410: E. J. Buck Piano's Steinway B plate,
+# ejbuckpiano.com/Charlie/Plate/Plate.html, and Chupp's Pianos' team photo, chuppspianos.com, both read
+# 2026-12-21): a broad convex round at the top (BANK_ROUND, the counter-bearing the felt wraps), tangent into the
+# face, and a concave fillet at its foot (BANK_FILLET) blending into the low level. Their sum is as large as the bank
+# allows: at counterBearingAt's 30 mm the foot stays 0.86 mm clear of the agraffe's 14 mm collar; the fillet is
+# larger than the felt is thick, so the felt's top over it (offset FELT) is still a concave arc.
 BANK = 10.0  # the raised flat above the low level
 BANK_SLOPE = 30.0  # degrees: the bank's face, falling towards the agraffe
-BANK_ROUND = 3.0  # the bank's top edge's round, where the felt and the string bear: the counter-bearing
+BANK_ROUND = 8.0  # the bank's top edge's round, where the felt and the string bear: the counter-bearing
+BANK_FILLET = 10.0  # the concave fillet where the bank's face meets the low level
 PIN_PLATE = PLATE_Y + BANK  # the plate's top under the pin field, where the tuning pins stand
 WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
 WEB_AFTER = 40.0  # and ends this far behind it (design)
@@ -651,11 +668,23 @@ def hitch_pins(v: dict[str, float]) -> tuple[HitchPin, ...]:
     return tuple(hitch_pin(v, k) for k in range(3))
 
 
+def rear_line(v: dict[str, float], s: int) -> tuple[Vec3, Vec3]:
+    """String s's rear segment (s as lane's: 0, 1 and 2 middle C's, -1 and 3 its neighbours'): its centre line
+    from its rear bridge pin's line (x at the pin, on the cap) to its hitch pin's axis, where it rests on the plate.
+    The neighbours' bridge pins stand where middle C's do (their own lengths aren't modelled)."""
+    g, p = geometry(v), hitch_pin(v, s)
+    return (g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)
+
+
 def rear_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3], ...]:
-    """Each of middle C's strings' rear segment, bass first: its centre line from its rear bridge pin's line (x at
-    the pin, on the cap) to its hitch pin's axis, where it rests on the plate."""
-    g = geometry(v)
-    return tuple(((g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)) for p in hitch_pins(v))
+    """Each of middle C's strings' rear segment, bass first (rear_line)."""
+    return tuple(rear_line(v, k) for k in range(3))
+
+
+def rear_felt_at(v: dict[str, float]) -> float:
+    """The rear felt's middle along the string (x): halfway between the rear bridge pin and the front row's hitch
+    pins (the outer strings', HITCH_STAGGER nearer the bridge), so it lies in every string's free run."""
+    return (geometry(v).R[0] + min(p.x for p in hitch_pins(v))) / 2
 
 
 def downbearings(v: dict[str, float]) -> tuple[float, ...]:
@@ -782,9 +811,10 @@ def eye_on_rail(v: dict[str, float]) -> tuple[float, float]:
 @dataclass(frozen=True)
 class Bank:
     """The plate's top along middle C's string, from the agraffe forward to the pin field, in middle C's plane (x
-    along the string, towards the tail; y up; mm): the low level the agraffe stands on, the bank's face rising
-    towards the tuning pins at `slope`, its top edge a round (the counter-bearing, centre (cx, cy), `radius`),
-    tangent to the face and to the raised flat (`top`) that runs forward under the pin field."""
+    along the string, towards the tail; y up; mm): the low level the agraffe stands on, a concave fillet (`fillet`)
+    rising from it into the bank's face, which climbs towards the tuning pins at `slope`, and its top edge a convex
+    round (the counter-bearing, centre (cx, cy), `radius`), tangent to the face and to the raised flat (`top`) that
+    runs forward under the pin field: one smooth S, every piece tangent to the next."""
 
     cx: float
     cy: float
@@ -792,43 +822,48 @@ class Bank:
     slope: float  # radians
     low: float
     top: float
+    fillet: float
 
     @property
-    def face_top(self) -> Point:
-        """Where the round meets the face."""
-        return (self.cx + self.radius * math.sin(self.slope), self.cy + self.radius * math.cos(self.slope))
+    def fillet_centre(self) -> Point:
+        """The fillet's centre, `fillet` above the low level and off the face's line: the same for every offset."""
+        c = self.slope
+        x1, y1 = self.cx + self.radius * math.sin(c), self.cy + self.radius * math.cos(c)  # the round meets the face
+        y = self.low + self.fillet
+        return (x1 + (self.fillet - math.cos(c) * (y - y1)) / math.sin(c), y)
 
     @property
     def foot(self) -> float:
-        """Where the face meets the low level (x)."""
-        x, y = self.face_top
-        return x + (y - self.low) / math.tan(self.slope)
+        """Where the fillet meets the low level (x): the bank's foot."""
+        return self.fillet_centre[0]
 
     def y(self, x: float, d: float = 0.0) -> float:
         """The plate's top at x, or the curve d off it along its normal (the felt's top, d its thickness): flat,
-        round, face, low level, front to rear."""
-        r = self.radius + d
-        x_face = self.cx + r * math.sin(self.slope)
+        round, face, fillet, low level, front to rear."""
+        c, r, f = self.slope, self.radius + d, self.fillet - d
+        fx, fy = self.fillet_centre
+        x_face, y_face = self.cx + r * math.sin(c), self.cy + r * math.cos(c)
         if x <= self.cx:
             return self.top + d
         if x <= x_face:
             return self.cy + math.sqrt(max(r * r - (x - self.cx) ** 2, 0.0))
-        face = self.cy + r * math.cos(self.slope) - (x - x_face) * math.tan(self.slope)
-        return max(face, self.low + d)
+        if x <= fx - f * math.sin(c):
+            return y_face - (x - x_face) * math.tan(c)
+        if x <= fx:
+            return fy - math.sqrt(max(f * f - (x - fx) ** 2, 0.0))
+        return self.low + d
 
     def breaks(self, d: float = 0.0) -> tuple[float, ...]:
-        """The x where y(x, d)'s pieces meet: the round's ends, and the face's foot."""
-        r = self.radius + d
-        x_face = self.cx + r * math.sin(self.slope)
-        y_face = self.cy + r * math.cos(self.slope)
-        return self.cx, x_face, x_face + (y_face - self.low - d) / math.tan(self.slope)
+        """The x where y(x, d)'s pieces meet: the round's ends, the fillet's start and the foot."""
+        c, fx = self.slope, self.foot
+        return self.cx, self.cx + (self.radius + d) * math.sin(c), fx - (self.fillet - d) * math.sin(c), fx
 
 
 def bank(v: dict[str, float]) -> Bank:
     """The plate's bank in front of the agraffe, its round's centre counterBearingAt in front of it."""
     top = PIN_PLATE
     return Bank(AGRAFFE_X - v["counterBearingAt"], top - BANK_ROUND, BANK_ROUND, math.radians(BANK_SLOPE), PLATE_Y,
-                top)  # fmt: skip
+                top, BANK_FILLET)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -1002,7 +1037,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     g = geometry(v)
     gh = g if swing is None else replace(g, swing=swing)
     xA = g.A[0]
-    xF, xR, xH = g.F[0], g.R[0], g.H[0]
+    xF, xR = g.F[0], g.R[0]
     r = g.r
 
     # Each string has its own pin, in the pin field's lattice (lane): the bass string's farthest from the agraffe.
@@ -1098,8 +1133,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         wires += [Rod(p, q, wire, "steel") for p, q in ((T, C), (C, A), (A, F))]
         wires += [between(z), Line((g.R, H[:2]), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
 
-    x_rear_felt = (xR + xH) / 2
-    rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
+    x_rear_felt = rear_felt_at(v)
+    pad = r + REAR_FELT_THICK  # the woven strip's reach above and below the wires, in the section
+    rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], pad, pad, "felt_red")
 
     # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
     # head's axis u = D), then turned down to rest.
@@ -1240,10 +1276,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "",
                 "strings",
                 "plate",
-                "Felt woven through the strings behind the bridge to mute the rear segment.",
+                "A felt strip woven over and under the strings behind the bridge to mute the rear segment.",
                 (rear_felt,),
-                "design",
-                "Muted rear segment (the owner's choice); its size is an estimate.",
+                "Howard Piano Industries, Schaff cotton stringing braid listing (read 2026-12-21)",
+                "Muted rear segment (the owner's choice): a strip woven string by string, 5/8 in wide as the braid "
+                f"is; its thickness ({REAR_FELT_THICK:g} mm) is an estimate. Drawn here as its reach above and below "
+                "the wires.",
                 across=(ONE_NOTE[0] + sb.after, ONE_NOTE[1] + sb.after),
             ),
             "63": like(

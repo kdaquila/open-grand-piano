@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, gltf, hitch_pin, sample
+from cad import agraffe, felts, gltf, hitch_pin, sample
 from cad.solids import Body, own, transformed
 from model import section, string_path
 from model.materials import MATERIALS
@@ -124,6 +124,30 @@ def agraffe_part() -> Part:
     return Part(agraffe.NUMBER, agraffe.NAME, "brass", linear_rgba(MATERIALS["brass"][0]), key, build)
 
 
+def understring_felt_part() -> Part:
+    def key() -> dict[str, object]:
+        return felts.under_inputs(string_path.defaults()).key()
+
+    def build() -> list[Body]:
+        i = felts.under_inputs(string_path.defaults())
+        return [own(felts.under_solid(i), lambda f: felts.under_feature(f, i))]
+
+    color = linear_rgba(MATERIALS["felt_red"][0])
+    return Part(felts.UNDER_NUMBER, felts.UNDER_NAME, "felt_red", color, key, build)
+
+
+def rear_felt_part() -> Part:
+    def key() -> dict[str, object]:
+        return felts.rear_inputs(string_path.defaults()).key()
+
+    def build() -> list[Body]:
+        i = felts.rear_inputs(string_path.defaults())
+        return [own(felts.rear_solid(i), lambda f: felts.rear_feature(f, i))]
+
+    color = linear_rgba(MATERIALS["felt_red"][0])
+    return Part(felts.REAR_NUMBER, felts.REAR_NAME, "felt_red", color, key, build)
+
+
 def hitch_pin_part() -> Part:
     def key() -> dict[str, object]:
         return hitch_pin.inputs(string_path.defaults()).key()
@@ -155,7 +179,7 @@ def linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
     return (channel(hex_rgb >> 16 & 255), channel(hex_rgb >> 8 & 255), channel(hex_rgb & 255), 1.0)
 
 
-PARTS = [agraffe_part(), hitch_pin_part()]
+PARTS = [understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part()]
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

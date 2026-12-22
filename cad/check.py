@@ -9,18 +9,21 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Hashable
 
-from build123d import Edge, Face, Solid, Vector, Wire
+from build123d import Edge, Face, GeomType, Solid, Vector, Wire
 from OCP.BRep import BRep_Tool
 
-from cad import agraffe, artifacts, hitch_pin
-from cad.solids import Body, faces_of, unplaced
-from model import string_path
+from cad import agraffe, artifacts, felts, hitch_pin
+from cad.solids import Body, faces_of, own, unplaced
+from model import placement, string_path
 from model.joins import CONTACT_DEPTH
+from model.shapes import Poly, Rect
 
 EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
 TOUCH = 0.01  # mm: a wire this close to its bore bears on it (design)
 MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (design)
+WOVEN = 1e-5  # mm: the rear felt is lofted through three exact sections: on its wires within 1e-7 mm
+MIN_FELT_CLEAR = 0.5  # mm: the understring felt to the agraffe, the rear felt to the cap and hitch pins (design)
 SAME = 1e-6  # mm, and mm³ per mm³ of volume: copies of one shape put back where it was built agree this closely
 
 
@@ -224,6 +227,166 @@ def eye_problems(v: dict[str, float], where: str) -> list[str]:
 GAP = 1e-6  # mm: a tie's gap, measured on exact faces, against model/'s golden-section search
 
 
+def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
+    """Part 62A's solid at parameters v: valid, one closed solid, every face named; its span and band exact, its
+    thickness square to its underside where that lies flat, its underside on the counter-bearing the bank's round
+    and its top over it the round FELT bigger (cylinders, their axes the round's); where it covers the
+    counter-bearing, the middle string's straight runs either side of its wrap touching it, the wire's radius from
+    it and no nearer, and every string crossing the round over its band; and the agraffe clear of it."""
+    where = f"part 62A (Understring felt), its solid{at}"
+    i = felts.under_inputs(v)
+    try:
+        body = felts.under_solid(i)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = closed_problems(body, where)
+    named = list(zip(own(body, lambda f: felts.under_feature(f, i)).faces, faces_of(body), strict=True))
+    b = i.bank
+
+    def faces(name: str) -> list[Face]:
+        return [f for n, f in named if n == name]
+
+    def exact(what: str, got: float, want: float, tol: float = EXACT) -> None:
+        if abs(got - want) > tol:
+            found.append(f"{where}: {what} measures {got:.9g}, not {want:.9g}")
+
+    for name, axis, want in (("front", "X", i.x0), ("rear", "X", i.x1), ("bass side", "Z", i.z0),
+                             ("treble side", "Z", i.z1)):  # fmt: skip
+        fs = faces(name)
+        if len(fs) != 1:
+            found.append(f"{where}: {len(fs)} faces named {name!r}, not 1")
+            continue
+        exact(f"its {name}", getattr(fs[0].center(), axis), want)
+    tops = faces("top")
+    for name, level in (("underside on the raised flat", b.top), ("underside on the low level", b.low)):
+        for f in faces(name):
+            exact(f"its {name}", f.center().Y, level)
+    # Its level tops, each the thickness above the level beneath it (the raised flat's or the low level's).
+    for t in (t for t in tops if t.geom_type == GeomType.PLANE and abs(t.normal_at(t.center()).Y) > 0.99):
+        y = t.center().Y
+        level = b.top if abs(y - b.top - i.thickness) < abs(y - b.low - i.thickness) else b.low
+        exact(f"its thickness on the {'raised flat' if level == b.top else 'low level'}", y - level, i.thickness)
+    round_ends = b.breaks()[:2]
+    on_round = faces("underside on the counter-bearing")
+    if (i.x0 < round_ends[1] and i.x1 > round_ends[0]) != (len(on_round) == 1):
+        found.append(f"{where}: {len(on_round)} faces on the counter-bearing, where its span and the round's overlap")
+    rounds = [t for t in tops if t.geom_type == GeomType.CYLINDER]
+    over = [t for t in rounds if b.breaks(i.thickness)[1] + EXACT > t.center().X]
+    fx, fy = b.fillet_centre
+    for what, fs, want, (ax, ay) in (
+        ("its underside on the counter-bearing", on_round, b.radius, (b.cx, b.cy)),
+        ("its top over the counter-bearing", over, b.radius + i.thickness, (b.cx, b.cy)),
+        ("its underside on the bank's fillet", faces("underside on the bank's fillet"), b.fillet, (fx, fy)),
+        ("its top over the bank's fillet", [t for t in rounds if t not in over], b.fillet - i.thickness, (fx, fy)),
+    ):
+        for f in fs:
+            a = f.axis_of_rotation
+            if a is None or f.radius is None:
+                found.append(f"{where}: {what} isn't a cylinder")
+                continue
+            exact(f"{what}'s radius", f.radius, want)
+            exact(f"{what}'s axis along the string", a.position.X, ax)
+            exact(f"{what}'s axis's height", a.position.Y, ay)
+    if i.on_felt:
+        g = string_path.geometry(v)
+        wrap = string_path.bearing(v, g.T, g.A)
+        for what, (p, q) in (("from the coil", (g.T, wrap.front)), ("to the agraffe", (wrap.rear, g.A))):
+            run = Edge.make_line((p[0], p[1], 0.0), (q[0], q[1], 0.0))
+            exact(f"the middle string's run {what}, from its top", run.distance_to(body), g.r)
+        for k, (_, c, _, _) in enumerate(string_path.strings_3d(v)):
+            if not i.z0 + g.r <= c[2] <= i.z1 - g.r:
+                found.append(f"{where}: string {k} crosses the counter-bearing at z={c[2]:.3f}, off the felt's band")
+    gap = body.distance_to(agraffe.solid(agraffe.inputs(v)))
+    if gap < MIN_FELT_CLEAR:
+        found.append(f"{where}: {gap:.3f} mm from the agraffe, under {MIN_FELT_CLEAR:g}")
+    return found
+
+
+def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
+    """Part 62B's solid at parameters v: valid, one closed solid, every face named once; its width and place along
+    the middle string's rear line exact, its edges square to it, its ends its band's; woven over and under middle
+    C's strings, string by string, each touching it and none cut into (its centre line the wire's radius from the
+    strip, within WOVEN), the strip the right side of each and its wrap its thickness; the neighbours' strings,
+    the bridge's cap and every hitch pin (as model/ draws them, until they're CAD) clear of it."""
+    where = f"part 62B (Rear felt), its solid{at}"
+    i = felts.rear_inputs(v)
+    try:
+        body = felts.rear_solid(i)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = closed_problems(body, where)
+    named = list(zip(own(body, lambda f: felts.rear_feature(f, i)).faces, faces_of(body), strict=True))
+    if sorted(n for n, _ in named) != sorted(felts.FACES_62B):
+        found.append(f"{where}: its faces are named {sorted(n for n, _ in named)}, not each of FACES_62B once")
+        return found
+    face = dict(named)
+
+    def exact(what: str, got: float, want: float, tol: float = EXACT) -> None:
+        if abs(got - want) > tol:
+            found.append(f"{where}: {what} measures {got:.9g}, not {want:.9g}")
+
+    t, c = i.axis, i.centre
+    for name, sign in (("front", -1.0), ("rear", 1.0)):
+        f = face[name]
+        exact(f"its {name} edge along the middle string, from its middle", (f.center() - c).dot(t), sign * i.width / 2)
+        exact(f"its {name} edge, square to the string (radians)", felts.angle(f.normal_at(f.center()), t), 0.0)
+    for name, want in (("bass end", i.z0), ("treble end", i.z1)):
+        f = face[name]
+        exact(f"its {name}", f.center().Z, want)
+        exact(f"its {name}, square across (radians)", felts.angle(f.normal_at(f.center()), Vector(0, 0, 1)), 0.0)
+    for k, line in enumerate(i.strings):
+        wire = Edge.make_line(line[0], line[1])
+        exact(f"string {k}'s centre line from the strip (touching, not cut into)", wire.distance_to(body), i.r, WOVEN)
+        side = 1.0 if felts.over(k) else -1.0
+        mid = felts.on_line(line, i.x)
+        if not body.is_inside(mid + i.up * side * (i.r + i.thickness / 2)):
+            found.append(f"{where}: the strip doesn't run {'over' if side > 0 else 'under'} string {k}")
+        # Its thickness, the wrap's inner face to its outer: square to the outer strings' slant it's thinner by
+        # 1 - cos of the slant (both faces are rounds in the planes square to the middle string).
+        cos = abs((Vector(*line[1]) - Vector(*line[0])).normalized().dot(t))
+        thick = face[f"on string {k}"].distance_to(face[f"round string {k}"])
+        exact(f"its wrap round string {k}, inner face to outer", thick, i.thickness, i.thickness * (1 - cos) + WOVEN)
+    for s, line in (("the bass neighbour's", i.lines[0]), ("the treble neighbour's", i.lines[4])):
+        gap = Edge.make_line(line[0], line[1]).distance_to(body) - i.r
+        if gap < MIN_FELT_CLEAR:
+            found.append(f"{where}: {gap:.3f} mm from {s} string, under {MIN_FELT_CLEAR:g}")
+    for name, solid in neighbours(v):
+        gap = body.distance_to(solid)
+        if gap < MIN_FELT_CLEAR:
+            found.append(f"{where}: {gap:.3f} mm from {name}, under {MIN_FELT_CLEAR:g}")
+    # The ties (eye and twist, not yet CAD: #411) reach forward from each pin; the felt ends in front of them all.
+    tie_front = min(t.b[0] - t.rb for t in (string_path.twist(v, k) for k in range(3)))
+    gap = tie_front - body.bounding_box().max.X
+    if gap < MIN_FELT_CLEAR:
+        found.append(f"{where}: {gap:.3f} mm in front of the strings' twists, under {MIN_FELT_CLEAR:g}")
+    return found
+
+
+def neighbours(v: dict[str, float]) -> list[tuple[str, Solid]]:
+    """The rear felt's neighbours: the hitch pins (77, CAD solids) and the bridge's cap (80A) as model/ draws it,
+    its outline in the section stood up across its band, a stand-in until it's CAD (#408), when the overlap check
+    (cad/overlaps.py) measures the pair."""
+    parts = string_path.parts(v)
+    out: list[tuple[str, Solid]] = [
+        (f"77 Hitch pin [{k}]", s) for k, s in enumerate(hitch_pin.solids(hitch_pin.inputs(v)))
+    ]
+    for number in ("80A",):
+        part = parts[number]
+        for k, shape in enumerate(part.shapes):
+            if isinstance(shape, Poly):
+                pts, band = shape.pts, part.across or placement.SLICE
+            elif isinstance(shape, Rect):
+                pts = ((shape.x, shape.y), (shape.x + shape.w, shape.y), (shape.x + shape.w, shape.y + shape.h),
+                       (shape.x, shape.y + shape.h))  # fmt: skip
+                band = shape.z or part.across or placement.SLICE
+            else:
+                continue
+            outline = Wire.make_polygon([Vector(x, y, band[0]) for x, y in pts])
+            solid = Solid.extrude(Face(outline), Vector(0, 0, band[1] - band[0]))
+            out.append((f"{number} {part.name}" + (f" [{k}]" if len(part.shapes) > 1 else ""), solid))
+    return out
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
     """The defaults, then each parameter's ends that change a part's inputs (once each)."""
     d = string_path.defaults()
@@ -242,8 +405,15 @@ def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, 
     return out
 
 
-# Each part's own measures, and the inputs whose changes call for them.
+def rear_key(v: dict[str, float]) -> Hashable:
+    """The rear felt's inputs and its neighbours': what changes its measures."""
+    return felts.rear_inputs(v), string_path.parts(v)["80A"].shapes, hitch_pin.inputs(v)
+
+
+# Each part's measures, and what decides which parameters' ends it's measured at.
 MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict[str, float], str], list[str]]]] = [
+    ("62A", felts.under_inputs, understring_felt_problems),
+    ("62B", rear_key, rear_felt_problems),
     ("63", agraffe.inputs, agraffe_problems),
     ("77", hitch_pin.inputs, hitch_pin_problems),
 ]
