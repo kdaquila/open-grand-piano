@@ -261,10 +261,11 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     for name, level in (("underside on the raised flat", b.top), ("underside on the low level", b.low)):
         for f in faces(name):
             exact(f"its {name}", f.center().Y, level)
-            above = [t for t in tops if t.geom_type == GeomType.PLANE and abs(t.center().X - f.center().X) < EXACT]
-            for t in above:
-                exact(f"its thickness on the {name.removeprefix('underside on the ')}", t.center().Y - level,
-                      i.thickness)  # fmt: skip
+    # Its level tops, each the thickness above the level beneath it (the raised flat's or the low level's).
+    for t in (t for t in tops if t.geom_type == GeomType.PLANE and abs(t.normal_at(t.center()).Y) > 0.99):
+        y = t.center().Y
+        level = b.top if abs(y - b.top - i.thickness) < abs(y - b.low - i.thickness) else b.low
+        exact(f"its thickness on the {'raised flat' if level == b.top else 'low level'}", y - level, i.thickness)
     round_ends = b.breaks()[:2]
     on_round = faces("underside on the counter-bearing")
     if (i.x0 < round_ends[1] and i.x1 > round_ends[0]) != (len(on_round) == 1):
