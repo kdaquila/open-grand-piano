@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from model import agraffe, frame, soundboard
+from model import agraffe, frame, hammer_shape, soundboard
 from model.agraffe import AGRAFFE_HOLE
 from model.placement import NOTE_SHARE, ONE_NOTE
 from model.section_types import Part
@@ -33,7 +33,9 @@ RT425 = "J. Chabassier, M. Duruflé, Physical parameters for piano modeling, INR
 PIO = "M. Igrec, Pianos Inside Out, Inside Out Publishing, 2013"
 POSTER = "Steinway Model D poster, yost.com/art/steinway (measured, read 2026-12-09)"
 OWNER = "the owner's design, 2026-12-11"
+OWNER_HAMMER = "the owner's design, 2026-12-22"
 RENNER_CAT = "Renner USA, Master catalog 2026, rennerusa.com/renner-usa-master-catalog-2026.pdf (read 2026-12-10)"
+RENNER_2025 = "Renner USA, Piano Action Parts & Tools Catalog, 2025"
 RENNER_DIAGRAM = (
     "Renner USA, Selecting Replacement Hammers, grand hammer diagram, rennerusa.com/?p=290 (measured, read 2026-12-10)"
 )
@@ -193,36 +195,32 @@ PARAMS: list[Param] = [
         "the flange's centre pin to the head's axis (the molding's middle)",
     ),
     Param(
-        "bore", "Hammer bore, crown to the shank", 54, 46, 55.5, "mm", "sourced", f"{RENNER_CAT}, p. 21",
-        "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4. To "
-        "55.5 mm: longer, the wood under the shank's mortise is thinner than the head's edge round (#431)",
+        "bore", "Hammer bore, crown to the shank", 54, 52, 55.5, "mm", "sourced", f"{RENNER_CAT}, p. 21",
+        "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4. From "
+        "52 mm: shorter, the head's shoulder under the felt comes down onto the shank (#431)",
     ),
     Param(
-        "shankThickness", "Hammer shank, square", 12.7, 8, 15.5, "mm", "designed", OWNER,
-        "1/2 inch square, edges rounded over; soft maple. This is its height; across the strings it stays 1/2 inch "
-        "(SHANK_WIDTH), so its hinge does. To 15.5 mm: thicker, the wood under its mortise is thinner than the "
-        "head's edge round (#431)",
+        "shankThickness", "Hammer shank, thickness", 5.5, 5, 8, "mm", "designed", OWNER_HAMMER,
+        "1/24 of the shank's 131.5 mm, the owner's ratio; the same all along it, and as wide as it's thick beyond the "
+        "yoke. Soft maple. From 5 mm: thinner, the bushings' holes run into the yoke's rounded edges",
     ),
     Param(
-        "headLength", "Hammer head, length", 54, 52.5, 80, "mm", "designed", OWNER,
-        "rear face to the end's tip, so the bore comes out at the sourced 54 mm with the shank's centre 9.5 mm "
-        "above the rear face (trimmed from 2 1/2 inches to bring the head and felt near the sources' 8.3-8.7 g). "
-        "From 52.5 mm: shorter, the wood under the shank's mortise is thinner than the head's edge round (#431)",
+        "headLength", "Hammer head, crown to tail", 75, 72, 85, "mm", "sourced", f"{RENNER_2025}, p. 21",
+        "75 mm in the treble sets for the Steinway C and D, 85 mm in the bass. From 72 mm: shorter, no room is left "
+        "for the cove under the shank",
     ),
     Param(
-        "headThickness", "Hammer head, thickness along the string", 9.5, 8, 16, "mm", "designed", OWNER,
-        "3/8 inch (trimmed from 1/2 inch for the mass); its striking end is a half-round of half this",
+        "coreThickness", "Hammer head's wooden core, thickness in the felt", 5.5, 4.5, 7, "mm", "designed",
+        OWNER_HAMMER, "1/11 of the core's 60.5 mm, the owner's ratio",
     ),
     Param(
-        "feltThickness", "Hammer felt, thickness", 9.5, 8, 15, "mm", "designed", OWNER,
-        "3/8 inch, before it's wrapped; with the head's half-round end it gives the crown a 14.2 mm radius, "
-        "blunter than the about 11 mm of commercial hammers. From 8 mm: thinner, the head reaches further up to "
-        "keep the bore, and the wood under the shank's mortise is thinner than the head's edge round (#431)",
+        "feltWidth", "Hammer felt, its widest across the side view", 28, 22, 30, "mm", "designed", OWNER_HAMMER,
+        "the owner's own profile (model/hammer_shape.py), widened to about what Renner's hammer 44 measures "
+        f"(scaled off the drawing in {RENNER_2025}, p. 20)",
     ),
     Param(
-        "feltLength", "Hammer felt, length before the wrap", 42, 30, 90, "mm", "designed", OWNER,
-        "along the felt's middle: round the end, then about 6 mm down both sides of the head (trimmed from "
-        "2 1/2 inches for the mass)",
+        "feltHeight", "Hammer felt, crown to its lower end", 41, 36, 43, "mm", "designed", OWNER_HAMMER,
+        "the owner's own profile. To 43 mm: longer, the head's shoulder comes down onto the shank",
     ),
     Param(
         "rearLength", "Rear segment, to the hitch pin", 130, 110, 300, "mm", "designed", POSTER,
@@ -380,20 +378,32 @@ PIN_PLATE = PLATE_Y + BANK  # the plate's top under the pin field, where the tun
 WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
 WEB_AFTER = 40.0  # and ends this far behind it (design)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
-# The hammer, the owner's design (2026-12-11): a soft-maple shank, square with rounded edges, with a
-# bridle-joint yoke on the centre pin at one end and a tenon glued into a mortise in the head at the
-# other, pinned across; the head a rectangular block of soft maple, its edges rounded over, its
-# striking end a half-round; the felt a strip wrapped round that end in a U and glued on.
-EDGE_ROUND = 1.6  # every edge of the head and shank rounded over (1/16 inch; estimate)
+# The hammer (the owner's design, 2026-12-22, replacing their square one of 2026-12-11): a straight, slender soft-maple
+# shank whose front end widens, across the strings only, into a yoke on the centre pin; a shaped soft-maple core on its
+# tenon, pinned across; the felt round the core's upper part. Its curves are model/hammer_shape.py's. "Scaled": measured
+# off RENNER_2025's drawings, so an estimate.
+SHANK_ROUND = 1.0  # the shank's long edges rounded over (design: the bushings' holes stay clear of it)
 CROSS_PIN = 1.6  # the steel pin across the tenon, its diameter (1/16 inch; estimate)
+HEAD_THICK = 8.4  # the core where the shank goes through, and down to its tail (scaled, p. 20)
+CORE_TIP_DOWN = 14.5  # its point, below the crown (design: the core is 60.5 mm long, 11 times its thickness)
+CORE_TIP_LONG = 6.0  # its two facets' length along the core (design, near the scaled drawing's)
+CORE_TIP_ROUND = 0.5  # the point's radius (design)
+SHOULDER = (1.0, 7.0)  # where it widens, below the felt's end: two equal arcs, clear of the felt (design)
+SHOULDER_CLEAR = 1.0  # the shoulder's end above the shank, at the least (design)
+COVE_DEEP = 3.0  # the hollow in its front, below the shank (about; scaled, p. 20)
+COVE_LIP = 2.0  # the radius easing into and out of it (design)
+COVE_AT = (2.0, 4.0)  # it starts this far under the shank and ends this far over the tail (design)
+MIN_COVE = 8.0  # its length, at the least: shorter, its sides turn too steep (design)
+TAIL_CHAMFER = 1.0  # at the tail's front and rear corners (about; scaled, p. 20)
 # The head's width and the densities give the head and felt's mass (in the report):
 MAPLE_DENSITY = 0.60  # g/cm³, red (soft) maple at 12% moisture: SG 0.54 x 1.12 (USDA Wood Handbook, Table 5-3a)
 FELT_DENSITY = 1.0  # g/cm³, hammer felt as pressed in a hammer (Stulov and Kartofelev)
-# For the 3D step (the section is cut through the middle, so these don't show in it yet, save the width's
-# part in the mass):
 HEAD_WIDTH = 12.0  # the head across the strings: concert hammers are up to 12 mm (PIO p. 73), and the soft
 # pedal needs no more, so the shifted head clears the next note's left string too (shift.py)
-SHANK_WIDTH = 12.7  # the shank across the strings: the owner's square shank, 1/2 inch (shankThickness's default)
+YOKE_WIDTH = 12.7  # the shank's yoke across the strings (1/2 inch, the owner's)
+YOKE_PAST = 6.0  # how far behind the knuckle's core it keeps that width (design)
+NECK = 22.0  # and the length it then narrows over to the shank's own width, by two equal arcs (design; the drawings in
+# RENNER_2025, p. 6, narrow in curves too)
 # The hinge (#431): the shank is the fork and its flange the tongue between its arms. The centre pin is held fast in
 # the tongue and turns in the bushings, one in each arm, which swing with the shank (STEINWAY_BUSHING, STANWOOD: both
 # describe grand hammers so). No source found gives a wooden fork's widths, so these are designs. The arms' ends are
@@ -403,32 +413,35 @@ CENTRE_PIN = 1.27  # its diameter: No. 20, 0.050 in (WNG_PINS, whose own pins ar
 # STEINWAY_BUSHING's is 0.048 in, 1.22 mm). As long as the shank is wide, its ends flush with the arms' (design)
 FORK_ARM = 3.2  # each arm's thickness across, and so its bushing's length (design; STEINWAY_BUSHING's plastic sleeve
 # is 0.120 in, 3.05 mm, long)
-FORK_SLOT = SHANK_WIDTH - 2 * FORK_ARM  # 6.3: between the arms
+FORK_SLOT = YOKE_WIDTH - 2 * FORK_ARM  # 6.3: between the arms
 TONGUE_CLEAR = 0.4  # each side of the flange's tongue in the slot (design)
 TONGUE = FORK_SLOT - 2 * TONGUE_CLEAR  # 5.5: the flange's tongue across, for part 44 (#433)
 BUSHING = 2.5  # the cloth bushing's outside diameter, its hole's in the arm (design, near STEINWAY_BUSHING's 0.097 in,
 # 2.46 mm, holes for a plastic sleeve); inside it is the pin's, so the cloth is 0.6 mm thick
 SLOT_CLEAR = 1.0  # the slot's floor behind the tongue's half-round end (FLANGE_HALF round the pin; design)
-MIN_SLOT_WOOD = 1.0  # at least this much wood between the slot's floor and the knuckle's groove (design)
-MORTISE_WIDTH = 4.8  # across the head (3/16 inch); its length, along the head, is the shank's thickness
-# The knuckle's radius: Igrec's model's 10.5 mm across (PIO Table 6; 10-11 mm "work in most actions", p. 313).
-KNUCKLE = 10.5 / 2
+MIN_SLOT_WOOD = 1.0  # at least this much wood between the slot's floor and the strip's groove (design)
+TENON_STEP = 0.25  # the round tenon's radius under half the shank's thickness: its shoulder (design)
+# The knuckle: a round wooden core in a covering, hung from the shank by a flat strip that runs from the core's centre
+# up through the covering and is glued into the shank (the owner, 2026-12-22, from RENNER_2025's drawings, pp. 6 and 8).
+KNUCKLE = 10.0 / 2  # its covering's outside radius: 10 mm across (RENNER_2025, p. 24, which also sells 9.5 mm)
+KNUCKLE_CORE = 5.8 / 2  # its core's radius (scaled)
+STRIP_THICK = 1.9  # the strip along the shank (scaled)
+STRIP_DEEP = 2.7  # and how far it reaches into the shank (scaled): 7.7 mm tall in all. All three are as wide as the
+# yoke, so the strip's ends are flush with its sides (design)
 # The knuckle distance, measured straight from the centre pin to the knuckle's core, as Igrec measures it
 # (PIO Table 6: 16.0 mm in his model; 15-19 mm on WNG's shanks, and Steinway's moved from about 15.5 to
-# 17 mm, Hamburg in the 1970s and New York in 1984, pp. 312-313). 18.5 mm, a design (step 1.5c): where the
-# prototype's knuckle stood (16 mm along the shank, 9.35 below its axis), which gives Igrec's shank stage at rest
-# (the hammer turning 5.8 times the wippen, his 5.78) with the rigid regulation's lower leverage; his 16 or
-# Steinway's 17 would need the capstan further from the wippen still (docs/research/keys.md, K12).
-KNUCKLE_DISTANCE = 18.5
-KNUCKLE_DOWN = 3.0  # how far its centre sits below the shank's underside (estimate)
-# The knuckle distance is held as the shank's thickness changes, so a thicker shank brings the core nearer the
-# pin along it (17.1 mm along at 8 mm, 14.9 at 16), as a shank of another size would be glued to the same spec.
+# 17 mm, Hamburg in the 1970s and New York in 1984, pp. 312-313; RENNER_2025, p. 8, sells 15.5, 16.2 and 17 mm).
+# 17.75 mm, a design (#431): it keeps the core 16 mm out along the shank, as step 1.5c's 18.5 mm did under a thicker
+# shank, and so Igrec's shank stage at rest (the hammer turning 5.8 times the wippen, his 5.78) with the rigid
+# regulation's lower leverage (docs/research/keys.md, K12).
+KNUCKLE_DISTANCE = 17.75
+# It's held as the shank's thickness changes, so a thicker shank brings the core nearer the pin along it.
 
 
 def knuckle_at(shank: float) -> tuple[float, float]:
-    """The knuckle's core in the hammer's (u, n) about the centre pin: KNUCKLE_DOWN under the shank's
+    """The knuckle's core in the hammer's (u, n) about the centre pin: its covering's round touching the shank's
     underside, and KNUCKLE_DISTANCE from the pin in a straight line."""
-    n = shank / 2 + KNUCKLE_DOWN
+    n = shank / 2 + KNUCKLE
     return math.sqrt(KNUCKLE_DISTANCE**2 - n**2), -n
 
 
@@ -490,15 +503,23 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     "48B": (
         "Hammer head pin", "", "action", "Steel pin across the head and the shank's tenon, holding them together.",
     ),
-    "47": (
-        "Knuckle", "", "action", "Leather-covered roller under the shank; the jack and repetition lever push on it."
+    "47A": ("Knuckle core", "", "action", "Round wooden heart of the knuckle; the jack pushes up under it."),
+    "47B": (
+        "Knuckle covering", "", "action",
+        "Leather over felt, wrapped round the knuckle's core; the jack and repetition lever push on it.",
+    ),
+    "47C": (
+        "Knuckle strip", "", "action",
+        "Flat wooden strip from the knuckle's core up through its covering, glued into the shank.",
     ),
     "48": (
         "Hammer head", "", "action",
-        "Soft-maple block, half-round at its striking end, glued and pinned onto the shank's tenon; carries the felt.",
+        "Shaped soft-maple core: thin and pointed inside the felt, wider round the shank's tenon, with a cove above "
+        "its tail.",
     ),
     "48A": (
-        "Hammer felt", "", "action", "Felt strip wrapped round the head's end in a U and glued on; strikes the strings."
+        "Hammer felt", "", "action",
+        "Thick pear-shaped wool felt pressed and glued round the head's point; strikes the strings."
     ),
 }  # fmt: skip
 
@@ -1163,32 +1184,31 @@ def arc(cx: float, cy: float, r: float, a0: float, a1: float, n: int = 12) -> li
     ]
 
 
-@dataclass(frozen=True)
-class HammerProfile:
-    """The hammer head's and felt's sizes along its axis, at the strike, in n above the shank's axis."""
+def hammer_core(v: dict[str, float]) -> hammer_shape.Core:
+    """The head's wooden core, in n above the shank's axis, the crown (the felt's top) the bore above it."""
+    bore, half = v["bore"], v["shankThickness"] / 2
+    felt_end, tail = bore - v["feltHeight"], bore - v["headLength"]
+    shoulder = felt_end - SHOULDER[0], felt_end - SHOULDER[1]
+    cove = -half - COVE_AT[0], tail + COVE_AT[1]
+    if shoulder[1] < half + SHOULDER_CLEAR - 1e-9:
+        raise ValueError("the hammer head's shoulder comes down onto the shank")
+    if cove[0] - cove[1] < MIN_COVE - 1e-9:
+        raise ValueError("the hammer head's tail is too short for its cove")
+    return hammer_shape.Core(
+        bore - CORE_TIP_DOWN, felt_end, tail, v["coreThickness"] / 2, HEAD_THICK / 2, shoulder, cove, COVE_DEEP,
+        COVE_LIP, CORE_TIP_LONG, CORE_TIP_ROUND, TAIL_CHAMFER,
+    )  # fmt: skip
 
-    radius: float  # the head's half-round end
-    felt: float  # the felt's thickness
-    centre: float  # the half-round's centre
-    rear: float  # the head's rear face
-    leg: float  # how far the felt runs down each side of the head, below the half-round's centre
+
+def hammer_felt(v: dict[str, float]) -> hammer_shape.Outline:
+    """The hammer felt's closed outline, in the core's axes: its outside, and its inside the core's upper part."""
+    return hammer_shape.felt(hammer_core(v), v["bore"], v["feltWidth"], v["feltHeight"])
 
 
-def hammer_profile(v: dict[str, float]) -> HammerProfile:
-    """The head and felt, placed so the crown (the felt's top) is the bore above the shank's axis."""
-    R, F, S = v["headThickness"] / 2, v["feltThickness"], v["shankThickness"]
-    centre = v["bore"] - F - R
-    rear = centre + R - v["headLength"]
-    leg = (v["feltLength"] - math.pi * (R + F / 2)) / 2  # the felt's middle is the length it was cut to
-    if leg < 0:
-        raise ValueError("the hammer felt is too short to wrap round the head's end")
-    if centre - leg < rear:
-        raise ValueError("the hammer felt runs past the head's rear face")
-    if not centre - S / 2 >= 0:
-        raise ValueError("the hammer shank doesn't fit in the head's straight part")
-    if -S / 2 - rear < EDGE_ROUND - 1e-9:
-        raise ValueError("the wood under the hammer shank's mortise is thinner than the head's edge round")
-    return HammerProfile(R, F, centre, rear, leg)
+def neck(shank: float) -> tuple[float, float]:
+    """Where along the shank its yoke narrows to the shank's own width, behind the centre pin."""
+    start = knuckle_at(shank)[0] + YOKE_PAST
+    return start, start + NECK
 
 
 def bridge_along(v: dict[str, float]) -> float:
@@ -1301,8 +1321,8 @@ def soft_shift() -> float:
 def note_side(v: dict[str, float]) -> float:
     """Middle C's treble side across the keyboard (z), which the plate's strut stands beyond: the soft pedal's
     hammer, shifted to centre it between middle C's left string and C sharp's where it strikes (shift.py), its
-    shank being wider than its head, its note's share, or its tuning pins, whichever reaches furthest."""
-    shifted = soft_shift() + max(HEAD_WIDTH, SHANK_WIDTH) / 2
+    yoke being wider than its head, its note's share, or its tuning pins, whichever reaches furthest."""
+    shifted = soft_shift() + max(HEAD_WIDTH, YOKE_WIDTH) / 2
     pins = max(pin_z(k, v["frontLength"], v["wireDiameter"]) for k in range(3)) + TUNING_PIN / 2
     return max(shifted, NOTE_SHARE / 2, pins)
 
@@ -1382,36 +1402,38 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 
     # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
     # head's axis u = D), then turned down to rest.
-    hp = hammer_profile(v)
-    D, R, S, E = v["hammerDistance"], hp.radius, v["shankThickness"], EDGE_ROUND
+    core = hammer_core(v)
+    D, S = v["hammerDistance"], v["shankThickness"]
 
     def poly(pts: list[Point], m: str) -> Poly:
         return Poly(tuple(gh.hammer(u, n) for u, n in pts), m)
 
-    head = poly(
-        [
-            *arc(D + R - E, hp.rear + E, E, -90, 0),
-            *arc(D, hp.centre, R, 0, 180),
-            *arc(D - R + E, hp.rear + E, E, 180, 270),
-        ],
-        "maple_soft",
-    )
-    hammer_felt = poly(
-        [(D + R + hp.felt, hp.centre - hp.leg), *arc(D, hp.centre, R + hp.felt, 0, 180),
-         (D - R - hp.felt, hp.centre - hp.leg), (D - R, hp.centre - hp.leg), *arc(D, hp.centre, R, 180, 0),
-         (D + R, hp.centre - hp.leg)],
-        "felt",
-    )  # fmt: skip
-    # The shank runs from its fork's half-round ends, about the centre pin, through the head's mortise to its far
-    # face, where its tenon is flush. Its slot, bushings' holes, knuckle's groove and tenon, and the head's mortise, are
-    # cut in cad/hammer.py from the numbers beside SHANK_WIDTH.
-    u1 = D + R
+    def head_poly(outline: hammer_shape.Outline, m: str) -> Poly:
+        return poly([(D + x, n) for x, n in hammer_shape.samples(outline)[:-1]], m)
+
+    head = head_poly(core.outline(), "maple_soft")
+    felt_shape = head_poly(hammer_felt(v), "felt")
+    # The shank runs from its yoke's half-round ends, about the centre pin, through the head to its far face, where its
+    # tenon is flush. Its plan (hammer_shape.shank_side), slot, bushings' holes, groove and tenon, and the head's bore,
+    # are cut in cad/hammer.py from the numbers beside YOKE_WIDTH.
+    u1, half_head = D + HEAD_THICK / 2, D - HEAD_THICK / 2
+    t = S / 2 - TENON_STEP
     shank = poly(
-        [(u1, -S / 2), (u1, S / 2), *arc(0.0, 0.0, S / 2, 90, 270)],
+        [(half_head, -S / 2), (half_head, -t), (u1, -t), (u1, t), (half_head, t), (half_head, S / 2),
+         *arc(0.0, 0.0, S / 2, 90, 270)],
         "maple_soft",
-    )
+    )  # fmt: skip
     cross_pin = Circle(*gh.hammer(D, 0.0), CROSS_PIN / 2, "steel")
-    kx, ky = gh.hammer(*knuckle_at(S))
+    ku, kn = knuckle_at(S)
+    b, up = STRIP_THICK / 2, STRIP_DEEP - S / 2
+    strip = poly([(ku - b, kn), (ku + b, kn), (ku + b, up), (ku - b, up)], "maple")
+    # The core and the covering either side of the strip, each a round from one of its faces to the other.
+    a_core, a_cover = (math.degrees(math.asin(b / r_)) for r_ in (KNUCKLE_CORE, KNUCKLE))
+    knuckle_core = poly([(ku - b, kn), (ku + b, kn), *arc(ku, kn, KNUCKLE_CORE, 90 - a_core, -270 + a_core)], "maple")
+    covering = poly(
+        [*arc(ku, kn, KNUCKLE, 90 - a_cover, -270 + a_cover), *arc(ku, kn, KNUCKLE_CORE, -270 + a_core, 90 - a_core)],
+        "leather",
+    )
     px, py = g.pivot
 
     return across_keyboard(
@@ -1442,40 +1464,59 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "46",
                 (shank,),
                 "design",
-                "The owner's design: square, soft maple, a bridle-joint yoke on the centre pin (its fork either side "
-                "of the flange's tongue, a bushing in each arm) and a tenon glued and pinned into the head. The fork's "
-                f"sizes are designs, its form as {STEINWAY_BUSHING} and {STANWOOD} describe "
-                f"grand hammers. Its length follows the hammerDistance parameter ({PIO}, pp. 170-172, Table 6).",
+                f"{OWNER_HAMMER}: soft maple, straight and as thick all along, 1/24 of its length, wide only across "
+                "the strings, where it's the yoke on the centre pin (its fork either side of the flange's tongue, a "
+                "bushing in each arm), with a round tenon glued and pinned into the head. The fork's sizes are "
+                f"designs, its form as {STEINWAY_BUSHING} and {STANWOOD} describe grand hammers. Its length follows "
+                f"the hammerDistance parameter ({PIO}, pp. 170-172, Table 6).",
             ),
-            "47": like(
-                "47",
-                (Circle(kx, ky, KNUCKLE, "leather"),),
+            "47A": like(
+                "47A",
+                (knuckle_core,),
                 "design",
-                f"Its core {KNUCKLE_DISTANCE:g} mm from the centre pin in a straight line, a design within "
+                f"Its centre {KNUCKLE_DISTANCE:g} mm from the centre pin in a straight line, a design within "
                 f"the 15-19 mm of WNG's shanks (Igrec's model 16.0, Steinway's 17 since 1984: {PIO}, "
-                f"Table 6 and pp. 312-313), where it gives Igrec's shank stage at rest; {2 * KNUCKLE:g} mm "
-                "across (Table 6). How far it hangs below the shank is an estimate.",
+                "Table 6 and pp. 312-313), where it gives Igrec's shank stage at rest. "
+                f"{2 * KNUCKLE_CORE:g} mm across, scaled off the drawings in {RENNER_2025}, pp. 6 and 8. "
+                "Wood, as Igrec says (p. 156); which one is an estimate.",
+                "46",
+            ),
+            "47B": like(
+                "47B",
+                (covering,),
+                f"{RENNER_2025}, p. 24",
+                f"{2 * KNUCKLE:g} mm across outside. One solid stands for the leather and the felt under it "
+                f"({PIO}, p. 156). It just reaches the shank's underside.",
+                "46",
+            ),
+            "47C": like(
+                "47C",
+                (strip,),
+                "design",
+                f"{STRIP_THICK:g} mm thick, from the core's centre to {STRIP_DEEP:g} mm into the shank, scaled off the "
+                f"drawings in {RENNER_2025}, pp. 6 and 8. Its wood is an estimate.",
                 "46",
             ),
             "48": like(
                 "48",
                 (head,),
                 "design",
-                "The owner's design, drawn at rest, swung down from the strike, where it stands square to the string. "
-                "Its mortise, edges and pin's hole are cut in cad/hammer.py.",
+                f"{OWNER_HAMMER}: a thin core in the felt, wider where the shank goes through, a cove below that and a "
+                f"chamfered tail, as the hammers in {RENNER_2025}, pp. 20-21, are shaped. Drawn at rest, swung down "
+                "from the strike, where it stands square to the string.",
                 "46",
             ),
             "48B": like(
                 "48B",
                 (cross_pin,),
                 "design",
-                "The owner's design: across the head and the tenon, square to the strings, its ends flush. Its "
-                "diameter, 1/16 inch, is an estimate.",
+                "The owner's design (2026-12-11): across the head and the tenon, square to the strings, its ends "
+                "flush. Its diameter, 1/16 inch, is an estimate.",
                 "48",
             ),
             "48A": like(
                 "48A",
-                (hammer_felt,),
+                (felt_shape,),
                 "design",
                 "The owner's design: one felt, no underfelt, wrapped in a U round the head's end.",
                 "46",
@@ -1589,16 +1630,16 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 # Across the keyboard: the hammer as wide as its head, on its slightly wider shank, the agraffe as its head, middle
 # C's felts and damper one note's share. The rest of the string path takes its system's slice (placement.py).
 ACROSS = {
-    "44": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2), "46": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2),
-    "44A": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2), "46A": (-SHANK_WIDTH / 2, SHANK_WIDTH / 2),
-    "47": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
+    "44": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "46": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
+    "44A": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "46A": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
+    **{i: (-YOKE_WIDTH / 2, YOKE_WIDTH / 2) for i in ("47A", "47B", "47C")}, "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48B": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "62A": ONE_NOTE,
 }  # fmt: skip
 
 
 def fork_arms() -> tuple[Band, Band]:
     """The bands across of the shank's two fork arms, bass first."""
-    half = SHANK_WIDTH / 2
+    half = YOKE_WIDTH / 2
     return (-half, FORK_ARM - half), (half - FORK_ARM, half)
 
 
@@ -1610,10 +1651,8 @@ def across_keyboard(parts: dict[str, Part]) -> dict[str, Part]:
 def hammer_mass(v: dict[str, float]) -> float:
     """The hammer head's and its felt's mass in grams (the shank's tenon counted as head), from the
     section's areas, the head's width and the densities."""
-    hp = hammer_profile(v)
-    r, length = hp.radius, v["headLength"]
-    head = (length - r) * 2 * r + math.pi * r * r / 2
-    felt = v["feltThickness"] * v["feltLength"]
+    head = hammer_shape.area(hammer_core(v).outline())
+    felt = hammer_shape.area(hammer_felt(v))
     return (head * MAPLE_DENSITY + felt * FELT_DENSITY) * HEAD_WIDTH / 1000
 
 
@@ -1699,7 +1738,7 @@ def bridge_pin_rows(v: dict[str, float]) -> list[list[object]]:
 def measured(v: dict[str, float]) -> list[list[object]]:
     """What the string path's parameters work out to, as [label, value, unit] rows."""
     g = geometry(v)
-    hp = hammer_profile(v)
+    core = hammer_core(v)
     sb = side_bearing(v)
 
     def angle(a: Point, b: Point) -> float:
@@ -1730,12 +1769,19 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer's swing, from rest up to the string", g.swing, "°"],
         [
             "Hammer shank's length, its fork's ends to the head's far face",
-            v["shankThickness"] / 2 + v["hammerDistance"] + hp.radius,
+            v["shankThickness"] / 2 + v["hammerDistance"] + HEAD_THICK / 2,
             "mm",
         ],
-        ["Hammer shank's centre, above the head's rear face", -hp.rear, "mm"],
-        ["Hammer felt's legs, down the head's sides", hp.leg, "mm"],
-        ["Hammer crown's radius (the felt's outside)", hp.radius + hp.felt, "mm"],
+        ["Hammer shank, its distance to the head over its thickness", v["hammerDistance"] / v["shankThickness"], ""],
+        ["Hammer shank's centre, above the head's tail", -core.tail, "mm"],
+        ["Hammer head's core, point to tail", core.tip - core.tail, "mm"],
+        ["Hammer head's core, its length over its thickness", (core.tip - core.tail) / v["coreThickness"], ""],
+        ["Hammer felt at the crown, over the core's point", CORE_TIP_DOWN, "mm"],
+        [
+            "Hammer crown's radius (the felt's outside)",
+            hammer_shape.crown_radius(v["feltWidth"], v["feltHeight"]),
+            "mm",
+        ],
         ["Hammer head and felt, mass", hammer_mass(v), "g"],
         ["Hammer's centre pin, behind the key slip's face (x)", g.pivot[0], "mm"],
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],

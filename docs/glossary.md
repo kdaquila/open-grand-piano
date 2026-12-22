@@ -170,7 +170,9 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 45 | Drop screw |  |
 | 46 | Hammer shank |  |
 | 46A | Hammer shank bushing |  |
-| 47 | Knuckle |  |
+| 47A | Knuckle core |  |
+| 47B | Knuckle covering |  |
+| 47C | Knuckle strip |  |
 | 48 | Hammer head |  |
 | 48A | Hammer felt |  |
 | 48B | Hammer head pin |  |

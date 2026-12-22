@@ -280,8 +280,7 @@ def knuckle_hits(rig: Rig, swing: float, loop: Loop) -> bool:
 def crown_gap(rig: Rig, swing: float) -> float:
     """The hammer's crown below the string (the string's underside), at a swing."""
     v = dict(rig.v)
-    hp = string_path.hammer_profile(v)
-    x, y = replace(rig.g, swing=swing).hammer(v["hammerDistance"], hp.centre + hp.radius + hp.felt)
+    x, y = replace(rig.g, swing=swing).hammer(v["hammerDistance"], v["bore"])
     return rig.g.speaking_y(x) - rig.g.r - y
 
 
@@ -801,13 +800,13 @@ def backcheck(rig: Rig) -> tuple[Poly, Line]:
     """The backcheck, its face BACKCHECK_CLEAR behind the hammer's tail as the jack trips, and its wire
     from the key. Drawn with the key at rest, so the tail's path is taken back into the key's frame."""
     v = dict(rig.v)
-    hp = string_path.hammer_profile(v)
-    d, r = v["hammerDistance"], hp.radius
+    core = string_path.hammer_core(v)
+    d, r, k = v["hammerDistance"], core.tail_half, core.chamfer
     at_trip = pose_with(rig, rig.escape - 1e-6, False)
     before = pose_with(rig, rig.escape - 1.0, False)
 
     def tail(p: Pose) -> Point:
-        return moved_loop([hammer_at(rig, p.swing, d + r, hp.rear)], ((BALANCE, -p.key),))[0]
+        return moved_loop([hammer_at(rig, p.swing, d + r, core.tail + k)], ((BALANCE, -p.key),))[0]
 
     t1, t0 = tail(at_trip), tail(before)
     ux, uy = t1[0] - t0[0], t1[1] - t0[1]
@@ -821,7 +820,8 @@ def backcheck(rig: Rig) -> tuple[Poly, Line]:
     base = 482.0
     mid = ((block[0][0] + block[3][0]) / 2, (block[0][1] + block[3][1]) / 2)
     # Up from the key, then bent back under the head's lowest corner (at rest) to the block.
-    knee = min(hammer_at(rig, rig.g.swing, d + u, hp.rear)[1] for u in (-r, r)) - BACKCHECK_UNDER
+    corners = ((-r, k), (k - r, 0.0), (r - k, 0.0), (r, k))
+    knee = min(hammer_at(rig, rig.g.swing, d + u, core.tail + n)[1] for u, n in corners) - BACKCHECK_UNDER
     wire = Line(((base, key_top(base) - 4.0), (base, knee), (mid[0], mid[1] + 2.0)), 1.8, "steel")
     return Poly(block, "felt_red"), wire
 
@@ -845,7 +845,7 @@ BODY: dict[str, str] = {
     **{i: "wippen" for i in ("28", "29", "32", "32A", "33", "34", "36A", "37")},
     **{i: "jack" for i in ("30", "31")},
     **{i: "rep" for i in ("35", "36", "38", "39")},
-    **{i: "hammer" for i in ("46", "46A", "47", "48", "48A", "48B")},
+    **{i: "hammer" for i in ("46", "46A", "47A", "47B", "47C", "48", "48A", "48B")},
 }
 BODY_PARENT: dict[str, str | None] = {"key": None, "wippen": None, "jack": "wippen", "rep": "wippen", "hammer": None}
 

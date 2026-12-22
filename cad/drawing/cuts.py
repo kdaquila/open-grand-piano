@@ -149,7 +149,7 @@ def across_the_hammers_hinge(v: dict[str, float]) -> Cut:
     shank's fork, its bushings and the slot between for the flange's tongue, the bass on the left. Its origin is the
     pin, so the drawing's x is the model's z and its y the height above the pin, square to the shank."""
     u = shank_direction(v)
-    w, top = string_path.SHANK_WIDTH / 2, max(v["shankThickness"] / 2, string_path.FLANGE_HALF)
+    w, top = string_path.YOKE_WIDTH / 2, max(v["shankThickness"] / 2, string_path.FLANGE_HALF)
     low = string_path.knuckle_at(v["shankThickness"])[1] - string_path.KNUCKLE  # the knuckle, beyond
     return Cut("across the hammer's hinge", Plane(origin=(*string_path.geometry(v).pivot, 0), x_dir=(0, 0, 1),
                z_dir=(-u[0], -u[1], 0)), "the keyboard", "tail", around=(-w, low, w, top))  # fmt: skip
@@ -157,12 +157,22 @@ def across_the_hammers_hinge(v: dict[str, float]) -> Cut:
 
 def along_the_hammers_shank(v: dict[str, float]) -> Cut:
     """The plane along the hammer's shank at rest and across it, through its centre pin's axis, seen from above: the
-    fork's two arms, their bushings and the slot, and the tenon through the head on its pin. Its origin is the pin, so
-    the drawing's x runs out along the shank from there and its y is the model's -z (the bass at the top)."""
+    fork's two arms, their bushings and the slot, its yoke narrowing to the shank, and the tenon through the head on its
+    pin. Its origin is the pin, so the drawing's x runs out along the shank from there and its y is the model's -z (the
+    bass at the top)."""
     u = shank_direction(v)
-    w, end = string_path.SHANK_WIDTH / 2, v["hammerDistance"] + v["headThickness"] / 2
+    w, end = string_path.YOKE_WIDTH / 2, v["hammerDistance"] + string_path.HEAD_THICK / 2
     return Cut("along the hammer's shank", Plane(origin=(*string_path.geometry(v).pivot, 0), x_dir=(*u, 0),
                z_dir=(-u[1], u[0], 0)), "above", "below", around=(-v["shankThickness"] / 2, -w, end, w))  # fmt: skip
+
+
+def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane at the hammer's knuckle, seen from the treble: its core, the strip up through its covering
+    into the shank, and the slot's floor in front of it."""
+    k = string_path.geometry(v).hammer(*string_path.knuckle_at(v["shankThickness"]))
+    r = string_path.KNUCKLE
+    return replace(middle_c(v), name="middle C at the knuckle",
+                   around=(k[0] - 1.6 * r, k[1] - 1.1 * r, k[0] + 1.6 * r, k[1] + 2.3 * r))  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
@@ -186,6 +196,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "across the front notch": across_the_front_notch,
     "across the hammer's hinge": across_the_hammers_hinge,
     "along the hammer's shank": along_the_hammers_shank,
+    "middle C at the knuckle": middle_c_at_the_knuckle,
 }
 
 

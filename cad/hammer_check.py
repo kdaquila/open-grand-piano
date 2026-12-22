@@ -2,35 +2,42 @@
 parameter's ends that change them. The solids are measured as they stand in the piano, at rest, against model/'s own
 numbers put there by string_path.Geometry.hammer, not by the transform that placed them:
 
-- exactly: every round's axis and radius (the fork's ends, the bushings and their holes on the centre pin; the knuckle
-  and its groove at the knuckle distance; the head's end, the felt's inside and its crown; the head pin and its holes)
-  and every flat's place;
+- exactly: every round's axis and radius (the fork's ends, the bushings and their holes on the centre pin; the
+  knuckle's core and covering at the knuckle distance, the covering's round tangent to the shank's underside; the
+  tenon, its bore, the head pin and its holes) and every flat's place;
+- every face of the head and the felt on its segment of model/hammer_shape.py's outlines, and the sizes across them: the
+  core's thicknesses and its length, the cove's depth, the felt's width and height, the whole hammer crown to tail;
 - the crown the bore from the shank's axis, the blow distance under the middle string at rest and LET_OFF under it
   where the jack trips;
-- the head and felt's mass: hammer_mass, less the wood the head's edge rounds take off, the tenon counted as head;
-- the wood: MIN_SLOT_WOOD between the slot and the knuckle's groove, an edge round's under the mortise, MIN_FORK_WOOD
-  round the bushings' holes; and each join's parts meeting without cutting into each other."""
+- the head and felt's mass: hammer_mass, the tenon and the pin's hole counted as head;
+- the wood: MIN_SLOT_WOOD between the slot and the strip's groove, MIN_STRIP_WOOD over that groove, MIN_FORK_WOOD round
+  the bushings' holes and MIN_HOLE_RIM of flat round their mouths; and each join's parts meeting without cutting into
+  each other."""
 
 import math
 from collections import defaultdict
 from collections.abc import Hashable
 from dataclasses import dataclass
 
-from build123d import Edge, Face, GeomType, Vector
+from build123d import Axis, Edge, Face, GeomType, Shape, Vector
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 from cad import hammer, overlaps
-from cad.hammer import BUSHING, FELT, HEAD, KNUCKLE, NUMBERS, PIN, SHANK
+from cad.hammer import BUSHING, CORE, COVERING, FELT, HEAD, NUMBERS, PIN, SHANK, STRIP
 from cad.solids import Body, faces_of
-from model import action, placement, string_path
+from model import action, hammer_shape, placement, string_path
 
 EXACT = 1e-6  # mm, or radians
 MIN_FORK_WOOD = 1.0  # mm: round a bushing's hole, to the fork's end and its top and underside (design)
+MIN_HOLE_RIM = 0.2  # mm: the flat round a bushing hole's mouth, to the yoke's rounded edges (design)
+MIN_STRIP_WOOD = 2.0  # mm: over the strip's groove, to the shank's top (design)
 MIN_SHANKS_APART = 1.0  # mm: this shank clear of the neighbouring notes' (design: ONE_NOTE's clearance)
+BOX = 1e-5  # mm: a curved solid's bounding box
 MASS = 1e-6  # the mass against its closed form, relatively
 SEATED = 1e-6  # mm³: solids that share a face overlap no more than a boolean's rounding
 # The hammer's own joins: each pair shares an exact surface.
-SHARED = ((BUSHING, SHANK), (KNUCKLE, SHANK), (SHANK, HEAD), (PIN, HEAD), (PIN, SHANK), (FELT, HEAD))
+SHARED = ((BUSHING, SHANK), (STRIP, SHANK), (STRIP, CORE), (STRIP, COVERING), (COVERING, CORE), (SHANK, HEAD),
+          (PIN, HEAD), (PIN, SHANK), (FELT, HEAD))  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -53,21 +60,23 @@ def build(v: dict[str, float]) -> Built:
     return Built(i, {n: hammer.bodies(n, i) for n in NUMBERS})
 
 
-def rounds_off(v: dict[str, float]) -> float:
-    """The wood (mm³) the rounds take off the head's block, below the felt: its four long edges, its tail's four edges
-    and their corners, each an eighth of a ball."""
-    hp, e = string_path.hammer_profile(v), string_path.EDGE_ROUND
-    w, t, high = string_path.HEAD_WIDTH, 2 * hp.radius, hp.centre - hp.leg - hp.rear
-    a, b = w - 2 * e, t - 2 * e  # the tail's flat
-    foot = a * b * e + (a + b) * math.pi * e**2 / 2 + 2 * math.pi * e**3 / 3  # the lowest EDGE_ROUND
-    shaft = (w * t - (4 - math.pi) * e**2) * (high - e)
-    return w * t * high - foot - shaft
+def crossing(a: float, b: float) -> float:
+    """The volume two round bars of radii a and b (b the thinner) share where their axes cross square."""
+    steps = 2000
+    thetas = (math.pi * ((k + 0.5) / steps - 0.5) for k in range(steps))
+    return sum(4 * math.sqrt(a**2 - (b * math.sin(t)) ** 2) * (b * math.cos(t)) ** 2 for t in thetas) * math.pi / steps
+
+
+def own_axes(solid: Shape, g: string_path.Geometry) -> Shape:
+    """A solid turned from its place in the piano back to the hammer's axes, by the shank's direction there."""
+    u = Vector(*g.hammer(1.0, 0.0), 0) - Vector(*g.pivot, 0)
+    return solid.rotate(Axis((0, 0, 0), (0, 0, 1)), -math.degrees(math.atan2(u.Y, u.X)))
 
 
 def problems(v: dict[str, float], built: Built) -> list[str]:
     found: list[str] = []
-    g, hp, s = string_path.geometry(v), string_path.hammer_profile(v), v["shankThickness"]
-    d, r = v["hammerDistance"], hp.radius
+    g, core, s = string_path.geometry(v), string_path.hammer_core(v), v["shankThickness"]
+    d, r = v["hammerDistance"], string_path.HEAD_THICK / 2
     o, along = Vector(*g.pivot, 0), Vector(*g.hammer(1.0, 0.0), 0) - Vector(*g.pivot, 0)
     up = Vector(0, 0, 1).cross(along)
     faces: dict[tuple[str, int, str], list[Face]] = defaultdict(list)
@@ -91,7 +100,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
         return out
 
     def round_(n: str, k: int, name: str, u: float, h: float, radius: float) -> None:
-        """A cylinder across the hammer, its axis through (u, h)."""
+        """Cylinders across the hammer, their axis through (u, h)."""
         for f in named(n, k, name):
             if f.geom_type != GeomType.CYLINDER:
                 found.append(f"part {n} [{k}]'s {name} isn't a cylinder")
@@ -109,71 +118,122 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
             exact(f"part {n} [{k}]'s {name}, square", abs(f.normal_at(p).dot(way)), 1.0)
             exact(f"part {n} [{k}]'s {name}'s place", (p - o).dot(way), want)
 
+    def on_outline(n: str, segment: hammer_shape.Segment) -> None:
+        """A face of a head's or felt's outline: its segment's points on it."""
+        fs = named(n, 0, segment.name)
+        for t in (0.0, 0.2, 0.5, 0.8, 1.0):
+            x, h = segment.at(t)
+            p = Vector(*g.hammer(d + x, h), 0)
+            if fs and not (n == HEAD and abs(h) < tenon):  # but where the tenon's bore opens
+                exact(f"part {n}'s {segment.name}, from its outline", min(f.distance_to(p) for f in fs), 0.0)
+
     z = Vector(0, 0, 1)
-    w, slot, head_w = string_path.SHANK_WIDTH / 2, string_path.FORK_SLOT / 2, string_path.HEAD_WIDTH / 2
-    tenon, bushing, pin = string_path.MORTISE_WIDTH / 2, string_path.BUSHING / 2, string_path.CROSS_PIN / 2
-    at_knuckle = string_path.knuckle_at(s)
+    w, slot, head_w = string_path.YOKE_WIDTH / 2, string_path.FORK_SLOT / 2, string_path.HEAD_WIDTH / 2
+    tenon, bushing, pin = s / 2 - string_path.TENON_STEP, string_path.BUSHING / 2, string_path.CROSS_PIN / 2
+    ku, kn = string_path.knuckle_at(s)
+    strip, deep = string_path.STRIP_THICK / 2, string_path.STRIP_DEEP - s / 2
     for m, (side, way) in enumerate((("bass", -1.0), ("treble", 1.0))):
         round_(SHANK, 0, f"fork end {side}", 0, 0, s / 2)
         round_(SHANK, 0, f"bushing hole {side}", 0, 0, bushing)
         flat(SHANK, 0, f"slot {side}", z, way * slot)
-        flat(SHANK, 0, f"{side} side", z, way * w)
-        flat(SHANK, 0, f"shoulder {side}", along, d - r)
-        flat(SHANK, 0, f"tenon {side} side", z, way * tenon)
+        flat(SHANK, 0, f"yoke {side} side", z, way * w)
+        flat(SHANK, 0, f"shank {side} side", z, way * s / 2)
         round_(BUSHING, m, "bore", 0, 0, string_path.CENTRE_PIN / 2)
         round_(BUSHING, m, "outside", 0, 0, bushing)
         flat(BUSHING, m, "inner end", z, way * slot)
         flat(BUSHING, m, "outer end", z, way * w)
-        flat(KNUCKLE, 0, f"{side} end", z, way * head_w)
+        for n in (CORE, COVERING, STRIP):
+            flat(n, 0, f"{side} end", z, way * w)
         flat(HEAD, 0, f"{side} side", z, way * head_w)
-        flat(HEAD, 0, f"mortise {side} side", z, way * tenon)
         round_(HEAD, 0, f"pin hole {side}", d, 0, pin)
         flat(FELT, 0, f"{side} side", z, way * head_w)
         flat(PIN, 0, f"{side} end", z, way * head_w)
+        side_z = Vector(0, 0, way)
+        for segment in hammer_shape.shank_side(0, string_path.neck(s), d - r, w, s / 2):
+            if segment.name == "neck":
+                for t in (0.0, 0.5, 1.0):
+                    x, half = segment.at(t)
+                    p = Vector(*g.hammer(x, 0), 0) + side_z * half
+                    fs = named(SHANK, 0, f"neck {side}")
+                    if fs:
+                        exact(f"the shank's {side} neck, from its plan", min(f.distance_to(p) for f in fs), 0.0)
     flat(SHANK, 0, "slot floor", along, string_path.FLANGE_HALF + string_path.SLOT_CLEAR)
+    flat(SHANK, 0, "shoulder", along, d - r)
     flat(SHANK, 0, "tenon end", along, d + r)
-    for name, h in (("top", s / 2), ("underside", -s / 2)):
-        flat(SHANK, 0, name, up, h)
-        flat(SHANK, 0, f"tenon {name}", up, h)
-    flat(HEAD, 0, "mortise top", up, s / 2)
-    flat(HEAD, 0, "mortise bottom", up, -s / 2)
-    flat(HEAD, 0, "tail", up, hp.rear)
-    round_(SHANK, 0, "knuckle groove", *at_knuckle, string_path.KNUCKLE)
+    flat(SHANK, 0, "top", up, s / 2)
+    flat(SHANK, 0, "underside", up, -s / 2)
     round_(SHANK, 0, "tenon pin hole", d, 0, pin)
-    round_(KNUCKLE, 0, "side, seated", *at_knuckle, string_path.KNUCKLE)
-    round_(KNUCKLE, 0, "side, free", *at_knuckle, string_path.KNUCKLE)
     round_(PIN, 0, "side", d, 0, pin)
-    round_(HEAD, 0, "end round", d, hp.centre, r)
-    round_(FELT, 0, "inside round", d, hp.centre, r)
-    round_(FELT, 0, "crown", d, hp.centre, r + hp.felt)
+    round_(CORE, 0, "side", ku, kn, string_path.KNUCKLE_CORE)
+    round_(COVERING, 0, "inside", ku, kn, string_path.KNUCKLE_CORE)
+    round_(COVERING, 0, "side", ku, kn, string_path.KNUCKLE)
     for end, way in (("front", -1.0), ("rear", 1.0)):
-        flat(HEAD, 0, end, along, d + way * r)
-        flat(HEAD, 0, f"felt seat {end}", along, d + way * r)
-        flat(FELT, 0, f"inside {end}", along, d + way * r)
-        flat(FELT, 0, f"outside {end}", along, d + way * (r + hp.felt))
-        flat(FELT, 0, f"leg end {end}", up, hp.centre - hp.leg)
-    for n in (SHANK, HEAD):
-        for f in named(n, 0, "edge round"):
-            a = BRepAdaptor_Surface(f.wrapped)
-            got = {GeomType.CYLINDER: lambda a=a: a.Cylinder().Radius(),
-                   GeomType.TORUS: lambda a=a: a.Torus().MinorRadius(),
-                   GeomType.SPHERE: lambda a=a: a.Sphere().Radius()}.get(f.geom_type)  # fmt: skip
-            if got is None:
-                found.append(f"part {n}'s edge round is no exact round, but a {f.geom_type}")
-            else:
-                exact(f"part {n}'s edge round's radius", got(), string_path.EDGE_ROUND)
+        flat(SHANK, 0, f"strip groove {end}", along, ku + way * strip)
+        flat(STRIP, 0, end, along, ku + way * strip)
+        for n in (CORE, COVERING):
+            flat(n, 0, f"slot {end}", along, ku + way * strip)
+    flat(SHANK, 0, "strip groove top", up, deep)
+    flat(STRIP, 0, "top", up, deep)
+    flat(STRIP, 0, "foot", up, kn)
+    flat(CORE, 0, "slot floor", up, kn)
+    for segment in core.outline():
+        on_outline(HEAD, segment)
+    for segment in string_path.hammer_felt(v):
+        on_outline(FELT, segment)
+    for n, name in ((SHANK, "tenon"), (HEAD, "bore")):
+        for f in named(n, 0, name):
+            c = BRepAdaptor_Surface(f.wrapped).Cylinder()
+            exact(f"part {n}'s {name}'s radius", c.Radius(), tenon)
+            exact(f"part {n}'s {name}, along the shank", abs(Vector(c.Axis().Direction()).dot(along)), 1.0)
+            exact(f"part {n}'s {name}'s axis, on the shank's", (Vector(c.Location()) - o).cross(along).length, 0.0)
+    for f in named(SHANK, 0, "edge round"):
+        a = BRepAdaptor_Surface(f.wrapped)
+        got = {GeomType.CYLINDER: lambda a=a: a.Cylinder().Radius(),
+               GeomType.TORUS: lambda a=a: a.Torus().MinorRadius()}.get(f.geom_type)  # fmt: skip
+        if got is None:
+            found.append(f"part {SHANK}'s edge round is no exact round, but a {f.geom_type}")
+        else:
+            exact(f"part {SHANK}'s edge round's radius", got(), string_path.SHANK_ROUND)
+
+    # The sizes across them, between the solids' own faces and in the hammer's own axes.
+    if found:
+        return found
+
+    def between(n: str, a: str, b: str) -> float:
+        return float(min(x.distance_to(y) for x in faces[n, 0, a] for y in faces[n, 0, b]))
+
+    def spans(*numbers: str) -> tuple[float, float]:
+        """Solids' extents along the shank and along the head."""
+        boxes = [own_axes(built.parts[n][0].solid, g).bounding_box() for n in numbers]
+        return (max(b.max.X for b in boxes) - min(b.min.X for b in boxes),
+                max(b.max.Y for b in boxes) - min(b.min.Y for b in boxes))  # fmt: skip
+
+    exact("the shank's thickness", between(SHANK, "top", "underside"), s)
+    exact("the head's core in the felt", between(HEAD, "felt seat front", "felt seat rear"), v["coreThickness"])
+    exact("the head at the shank", between(HEAD, "front", "rear"), string_path.HEAD_THICK)
+    exact("the head behind its cove", between(HEAD, "cove", "rear"), string_path.HEAD_THICK - string_path.COVE_DEEP)
+    exact("the core's length", spans(HEAD)[1], v["headLength"] - string_path.CORE_TIP_DOWN, BOX)
+    exact("the felt's width", spans(FELT)[0], v["feltWidth"], BOX)
+    exact("the felt's height", spans(FELT)[1], v["feltHeight"], BOX)
+    exact("the hammer, crown to tail", spans(FELT, HEAD)[1], v["headLength"], BOX)
 
     # The knuckle distance and the bore, between the solids' own axes.
     def axis(n: str, name: str) -> Vector:
         p = BRepAdaptor_Surface(named(n, 0, name)[0].wrapped).Cylinder().Location()
         return Vector(p.X(), p.Y(), 0)
 
-    if found:
-        return found
     pivot = axis(BUSHING, "bore")
-    exact("the knuckle distance", (axis(KNUCKLE, "side, free") - pivot).length, string_path.KNUCKLE_DISTANCE)
-    crown = axis(FELT, "crown") + up * BRepAdaptor_Surface(faces[FELT, 0, "crown"][0].wrapped).Cylinder().Radius()
+    exact("the knuckle distance", (axis(CORE, "side") - pivot).length, string_path.KNUCKLE_DISTANCE)
+    exact(
+        "the covering's round, touching the shank's underside",
+        (axis(COVERING, "side") - faces[SHANK, 0, "underside"][0].center()).dot(up),
+        -string_path.KNUCKLE,
+    )
+    # The crown, where the felt's two upper curves meet: their shared edge's middle, the felt's highest point.
+    top = max((e.center() for f in faces[FELT, 0, "crown front"] for e in f.edges()), key=lambda p: (p - pivot).dot(up))
+    crown = Vector(top.X, top.Y, 0)
     exact("the bore, crown to the shank's axis", (crown - pivot).dot(up), v["bore"])
+    exact("the crown, on the head's axis", (crown - pivot).dot(along), d)
     exact("the crown's middle, on the felt", built.parts[FELT][0].solid.distance_to(crown), 0.0)
 
     # Under the middle string: at rest square to it, and where the jack trips straight up, as the regulation has it.
@@ -189,27 +249,27 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     gap = g.speaking_y(at.X) - g.r - at.Y
     exact("the let-off, the crown under the middle string as the jack trips", gap, action.LET_OFF, 1e-5)
 
-    # The mass, in grams: the head with the tenon in it, and the felt.
-    wood = built.parts[HEAD][0].solid.volume + 2 * r * s * 2 * tenon  # the tenon's block
-    wood += math.pi * pin**2 * 2 * (head_w - tenon)  # and the pin's hole through the head: hammer_mass has no pin
+    # The mass, in grams: the head with the tenon in it and its pin's hole filled, and the felt.
+    wood = built.parts[HEAD][0].solid.volume + math.pi * tenon**2 * 2 * r
+    wood += math.pi * pin**2 * 2 * head_w - crossing(tenon, pin)
     mass = (wood * string_path.MAPLE_DENSITY + built.parts[FELT][0].solid.volume * string_path.FELT_DENSITY) / 1000
-    want = string_path.hammer_mass(v) - rounds_off(v) * string_path.MAPLE_DENSITY / 1000
-    exact("the head and felt's mass (g)", mass, want, MASS * want)
+    exact("the head and felt's mass (g)", mass, string_path.hammer_mass(v), MASS * mass)
 
     # The wood left, and the fits.
-    floor, groove = faces[SHANK, 0, "slot floor"][0], faces[SHANK, 0, "knuckle groove"][0]
-    least("the wood between the slot and the knuckle's groove", floor.distance_to(groove), string_path.MIN_SLOT_WOOD)
-    least("the wood under the mortise", faces[HEAD, 0, "mortise bottom"][0].distance_to(faces[HEAD, 0, "tail"][0]),
-          string_path.EDGE_ROUND)  # fmt: skip
+    least("the wood between the slot and the strip's groove", between(SHANK, "slot floor", "strip groove front"),
+          string_path.MIN_SLOT_WOOD)  # fmt: skip
+    least("the wood over the strip's groove", between(SHANK, "strip groove top", "top"), MIN_STRIP_WOOD)
     for side in ("bass", "treble"):
-        hole = faces[SHANK, 0, f"bushing hole {side}"][0]
-        ends = [f for n in (f"fork end {side}", "top", "underside", "knuckle groove") for f in faces[SHANK, 0, n]]
-        least(f"the wood round the {side} bushing", min(hole.distance_to(f) for f in ends), MIN_FORK_WOOD)
+        hole = f"bushing hole {side}"
+        least(f"the wood round the {side} bushing",
+              min(between(SHANK, hole, n) for n in (f"fork end {side}", "top", "underside")),
+              MIN_FORK_WOOD)  # fmt: skip
+        least(f"the flat round the {side} bushing's hole", between(SHANK, hole, "edge round"), MIN_HOLE_RIM)
     bb = built.parts[SHANK][0].solid.bounding_box()
     least("the shank's gap to the next note's", placement.NOTE_SHARE - (bb.max.Z - bb.min.Z), MIN_SHANKS_APART)
     for a_, b_ in SHARED:
-        for x in built.parts[a_]:
-            m_ = overlaps.measure(x.solid, built.parts[b_][0].solid)
+        for one in built.parts[a_]:
+            m_ = overlaps.measure(one.solid, built.parts[b_][0].solid)
             if m_.distance > EXACT or m_.volume > SEATED:
                 found.append(f"parts {a_} and {b_} don't share a face: {m_.distance:.4g} mm apart, overlapping by "
                              f"{m_.volume:.4g} mm³")  # fmt: skip
