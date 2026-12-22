@@ -249,6 +249,12 @@ HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # keep 0.62 mm there (computed 2026-12-21, #409).
 HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
 HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside the rail's 10 mm flange, frame.RAIL_FLANGE)
+# The pin's top: a flat striking face with its edge rounded (design, #409, 2026-12-21: the owner sees slightly domed
+# tops in most photos of grands; the pin is driven in with a mallet or punch, so the flat takes the blow). The round
+# leaves a flat 60% of the diameter across (1.8 mm of 3.0) and keeps the side a full cylinder to HITCH_PIN_UP less
+# the round, well above the eye's wire (PIN_ABOVE_EYE).
+HITCH_PIN_ROUND = 0.6
+PIN_ABOVE_EYE = 1.0  # mm: the least the pin's full cylinder stands above its eye's wire, at the thickest (design)
 # The two outer strings' hitch pins stand this much nearer the bridge than the middle one's, so the three ties (eye
 # and twist) clear each other (design, #409): an eye round a 3 mm pin is 5 mm across, a twist 3 mm, and the strings
 # 4.6 mm apart, so each string's twist must lie clear of the next row's loops, along the string. Real plates set
@@ -1151,7 +1157,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 (),  # its solids are built in cad/hitch_pin.py
                 f"{POSTER} (diameter); docs/research/frame-soundboard.md, P8 (height, an estimate)",
                 f"One plain upright pin per string, {HITCH_PIN:g} mm across, standing {HITCH_PIN_UP:g} mm above the "
-                f"rail's top and driven {HITCH_PIN_DEPTH:g} mm into it (a design); each string ties to its own with an "
+                f"rail's top and driven {HITCH_PIN_DEPTH:g} mm into it (a design), its top a flat striking face "
+                f"with its edge rounded {HITCH_PIN_ROUND:g} mm (a design from the owner's look at photos of grands: "
+                f"driven in, the flat takes the blow); each string ties to its own with an "
                 f"eye ({PIO}, p. 224) and seats on the plate ({PIO}, p. 229). The outer strings' pins stand "
                 f"{HITCH_STAGGER:g} mm nearer the bridge (a design), so the eyes clear each other.",
             ),

@@ -256,7 +256,7 @@ def test_the_hitch_pins_are_three_solids_bass_first() -> None:
     assert [n for n, _ in named] == ["77 Hitch pin [0]", "77 Hitch pin [1]", "77 Hitch pin [2]"]
     xs = [b.solid.center().X for _, b in named]
     assert xs[1] - xs[0] == pytest.approx(string_path.HITCH_STAGGER)
-    assert all(sorted(b.faces) == ["end", "side, free", "side, held", "top"] for _, b in named)
+    assert all(sorted(b.faces) == ["end", "side, free", "side, held", "top", "top round"] for _, b in named)
 
 
 def test_the_middle_strings_downbearing_is_the_parameter() -> None:

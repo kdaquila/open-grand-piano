@@ -174,7 +174,8 @@ def sample_hump(i: counter_bearing.Inputs, n: int = 97) -> list[Vector]:
 def hitch_pin_problems(v: dict[str, float], at: str) -> list[str]:
     """Part 77's three solids at parameters v: each valid and closed, on its string's line, upright, its diameter,
     height above the plate and depth in it as designed, its side split at the plate's top; the outer two
-    HITCH_STAGGER nearer the bridge; and each string's eye (model/'s footprint, built here as an exact face) at
+    HITCH_STAGGER nearer the bridge; its top's flat and round as designed, the full cylinder PIN_ABOVE_EYE above the
+    eye's wire; and each string's eye (model/'s footprint, built here as an exact face) at
     least EYE_CLEAR from every other eye and standing wire, as model/ reports it, and on the rail."""
     where = f"part 77 (Hitch pin){at}"
     i = hitch_pin.inputs(v)
@@ -194,11 +195,11 @@ def hitch_pin_problems(v: dict[str, float], at: str) -> list[str]:
             continue
         found += closed_problems(body, f"{where}, pin {k}")
         named = [(hitch_pin.feature(f, i), f) for f in faces_of(body)]
-        if sorted(n for n, _ in named) != sorted(["side, free", "side, held", "top", "end"]):
+        if sorted(n for n, _ in named) != sorted(["side, free", "side, held", "top", "top round", "end"]):
             found.append(f"{where}, pin {k}: its faces are {[n for n, _ in named]}")
             continue
         face = dict(named)
-        for side, (lo, hi) in (("side, free", (i.plate_y, i.plate_y + i.up)),
+        for side, (lo, hi) in (("side, free", (i.plate_y, i.plate_y + i.up - i.round)),
                                ("side, held", (i.plate_y - i.depth, i.plate_y))):  # fmt: skip
             f = face[side]
             axis = agraffe.turned_axis(f)
@@ -211,6 +212,14 @@ def hitch_pin_problems(v: dict[str, float], at: str) -> list[str]:
             exact(f"pin {k}'s {side}'s bottom", box.min.Y, lo, BOX)
             exact(f"pin {k}'s {side}'s top", box.max.Y, hi, BOX)
         exact(f"pin {k}'s top above the plate", face["top"].center().Y - i.plate_y, i.up)
+        top = face["top"].bounding_box()
+        exact(f"pin {k}'s flat top's diameter", top.max.X - top.min.X, i.diameter - 2 * i.round, BOX)
+        exact(f"pin {k}'s top round's radius", agraffe.min_radius(face["top round"]), i.round)
+        # The full cylinder stands clear above the eye's wire, which rests on the plate.
+        above = i.up - i.round - v["wireDiameter"]
+        if above < string_path.PIN_ABOVE_EYE:
+            found.append(f"{where}, pin {k}: its full cylinder stands {above:.3f} mm above the eye's wire, under "
+                         f"{string_path.PIN_ABOVE_EYE:g}")  # fmt: skip
         exact(f"pin {k}'s depth in the plate", i.plate_y - face["end"].center().Y, i.depth)
         xs.append(face["top"].center().X)
     if len(xs) == 3:
