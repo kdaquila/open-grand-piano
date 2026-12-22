@@ -244,21 +244,36 @@ BRIDGE_PIN_LEAN = 7.5  # degrees away from the bridge's middle: Igrec's 5-10° (
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
 # replacements at 0.158 in (PTG forum, "hitch pin tightness", my.ptg.org/discussion/hitch-pin-tightness, read
-# 2026-12-21; forum, one unnamed piano). At 4.06 mm, with HITCH_STAGGER 8 and EYE_LENGTH 10, the eyes would clear
-# by only 0.40 mm at the defaults and overlap by 0.08 mm at the 1.3 mm wire: under EYE_CLEAR. A 7 mm eye, or an
-# 11 mm stagger, would keep 0.62 mm at the 1.3 mm wire.
+# 2026-12-21; forum, one unnamed piano). At 4.06 mm, with the stagger and eye below and the twist, the eyes would
+# clear by 1.06 mm at the defaults but by only 0.11 mm at the 1.3 mm wire, under EYE_CLEAR; a 17 mm stagger would
+# keep 0.62 mm there (computed 2026-12-21, #409).
 HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
 HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside the rail's 10 mm flange, frame.RAIL_FLANGE)
-# The two outer strings' hitch pins stand this much nearer the bridge than the middle one's, so the three eyes clear
-# each other (design, #409; accepted by the owner for the FEM study, 2026-12-21): an eye round a 3 mm pin is 5 mm
-# across and the strings 4.6 mm apart. Real plates set their hitch pins in staggered rows. The rows alternate note by
-# note across the keyboard, so a neighbour's outer string, beside one of ours, has its pin in the middle one's row.
-HITCH_STAGGER = 8.0
+# The two outer strings' hitch pins stand this much nearer the bridge than the middle one's, so the three ties (eye
+# and twist) clear each other (design, #409): an eye round a 3 mm pin is 5 mm across, a twist 3 mm, and the strings
+# 4.6 mm apart, so each string's twist must lie clear of the next row's loops, along the string. Real plates set
+# their hitch pins in staggered rows. The rows alternate note by note across the keyboard, so a neighbour's outer
+# string, beside one of ours, has its pin in the middle one's row. 8 mm (the owner's, for the FEM study) until the
+# twist was modelled (the owner's call, 2026-12-21); 16 mm is the least whole millimetre, with the 8 mm eye, that
+# keeps EYE_CLEAR at the 1.3 mm wire (0.64 mm; 15 mm leaves 0.19).
+HITCH_STAGGER = 16.0
 # The eye: its loop wraps the pin's far side tight, its two legs meet the standing wire this far in front of the
-# pin's centre, where the twist begins (design, #409; no source gives an eye's size): the longest whole millimetre
-# that keeps every eye EYE_CLEAR from its neighbours at the thickest wire (1.3 mm; 0.61 mm clear at 10 mm, 0.10 at 15).
-EYE_LENGTH = 10.0
-EYE_CLEAR = 0.5  # mm: the least an eye stands from its neighbours' eyes and standing wires in plan (design, #409)
+# pin's centre, where the twist begins (design, #409; no source gives an eye's size). With the twist, a shorter eye
+# needs less stagger (the stagger must be about EYE_LENGTH + 8 mm at the 1.3 mm wire): 8 mm, the legs closing at
+# about 15° to the string at the defaults; 10 mm would need an 18 mm stagger.
+EYE_LENGTH = 8.0
+# The twist: the eye's tail wound round the standing wire, tight, from where the legs meet forward (the owner's
+# call, 2026-12-21: modelled in CAD, #411 sweeps it; the FEM study's wire ends where it begins). Turns: a design
+# within what technicians give: "typically 4 or 5 windings", more or less to clear neighbouring hitch pins, and
+# "at least 3 or 4" for a tied string (Ed Howard, Olympic Piano Rebuilders, "Piano Restringing", a talk's notes for
+# the Seattle PTG chapter, seattleptg.org/wp-content/uploads/2024/06/Restringing.pdf, 2024, read 2026-12-21); 3 neat
+# coils (AA Piano Tuners UK, "Bechstein Refurb", aatuners.com/bechstein-refurb.html, read 2026-12-21; an upright's
+# treble). Pitch and diameter: designs, as no source gives them: close-wound (each turn touching the last, a wire's
+# diameter along), the tail round a straight standing wire, so three wire diameters across.
+TWIST_TURNS = 4
+TWIST_PITCH = 1.0  # wire diameters per turn
+TWIST_ACROSS = 3.0  # wire diameters
+EYE_CLEAR = 0.5  # mm: the least an eye or twist stands from its neighbours' eyes, twists and standing wires in plan
 FELT = 3.0  # the understring felt's thickness (estimate)
 REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
 RIDGE = 24.0  # the counter-bearing rib's width at the plate, a rounded hump the felt lies over (estimate)
@@ -704,32 +719,53 @@ def gap(p: Taper, q: Taper) -> float:
 def eye(v: dict[str, float], s: int) -> Taper:
     """String s's eye in plan (s as hitch_pin's): its loop wraps the far side of its hitch pin tight, a wire's
     thickness round it (radius HITCH_PIN/2 plus the wire), and its two legs run forward, tangent to the loop, to
-    meet the standing wire EYE_LENGTH in front of the pin's centre, where the twist begins. Its footprint, the
-    outline #411 sweeps the eye within."""
+    meet the standing wire EYE_LENGTH in front of the pin's centre, where the twist begins (twist). With the
+    twist, the tie's footprint (tie), the outline #411 sweeps the eye and twist within."""
     p, w = hitch_pin(v, s), v["wireDiameter"]
     return Taper((p.x, p.z), HITCH_PIN / 2 + w, (p.x - EYE_LENGTH, p.z), w / 2)
 
 
+def twist_length(v: dict[str, float]) -> float:
+    """The twist's length along the string (mm): its turns at its pitch."""
+    return TWIST_TURNS * TWIST_PITCH * v["wireDiameter"]
+
+
+def twist(v: dict[str, float], s: int) -> Taper:
+    """String s's twist in plan: the eye's tail wound round the standing wire, TWIST_ACROSS wire diameters across,
+    from the eye's tip, where the legs meet, forward twist_length."""
+    tip, r = eye(v, s).b, TWIST_ACROSS * v["wireDiameter"] / 2
+    return Taper(tip, r, (tip[0] - twist_length(v), tip[1]), r)
+
+
+def tie(v: dict[str, float], s: int) -> tuple[Taper, Taper]:
+    """String s's tie at its hitch pin in plan, from the pin forward to the twist's end: its eye and its twist. The
+    footprint is their union, the outline #411 sweeps the tie within."""
+    return eye(v, s), twist(v, s)
+
+
 def standing(v: dict[str, float], s: int) -> Taper:
-    """String s's standing wire behind the bridge in plan, from its eye's tip forward to its rear bridge pin's line."""
-    tip = eye(v, s).b
+    """String s's standing wire behind the bridge in plan, from its twist's end forward to its rear bridge pin's
+    line."""
+    end = twist(v, s).b
     w = v["wireDiameter"] / 2
-    return Taper(tip, w, (geometry(v).R[0], tip[1]), w)
+    return Taper(end, w, (geometry(v).R[0], end[1]), w)
 
 
 def eye_clearances(v: dict[str, float]) -> tuple[float, ...]:
-    """Each of middle C's eyes' least gap in plan, bass first, to every other string's eye and standing wire:
-    middle C's own and its neighbours' beside it (B's treble string and C sharp's bass)."""
+    """Each of middle C's ties' (eye and twist) least gap in plan, bass first, to every other string's eye, twist
+    and standing wire: middle C's own and its neighbours' beside it (B's treble string and C sharp's bass)."""
     others = range(-1, 4)
-    return tuple(min(gap(eye(v, k), shape(v, s)) for s in others if s != k for shape in (eye, standing))
+    return tuple(min(gap(mine, theirs) for s in others if s != k for mine in tie(v, k)
+                     for theirs in (*tie(v, s), standing(v, s)))
                  for k in range(3))  # fmt: skip
 
 
 def eye_on_rail(v: dict[str, float]) -> tuple[float, float]:
-    """How far middle C's eyes stand inside the hitch-pin rail's front and rear faces, at the least (mm)."""
+    """How far middle C's ties (eye and twist) stand inside the hitch-pin rail's front and rear faces, at the least
+    (mm)."""
     front, rear = frame_at(v).rail
-    eyes = [eye(v, k) for k in range(3)]
-    return min(e.b[0] - e.rb for e in eyes) - front, rear - max(e.a[0] + e.ra for e in eyes)
+    eyes, twists = [eye(v, k) for k in range(3)], [twist(v, k) for k in range(3)]
+    return min(t.b[0] - t.rb for t in twists) - front, rear - max(e.a[0] + e.ra for e in eyes)
 
 
 @dataclass(frozen=True)
@@ -1240,10 +1276,14 @@ def hitch_rows(v: dict[str, float]) -> list[list[object]]:
         rows += [
             [f"{name} string: its rear segment, rear bridge pin to hitch pin (along x)", p.x - g.R[0], "mm"],
             [f"{name} string: its downbearing at the bridge (composite)", down, "°"],
-            [f"{name} string: its eye's least gap to any other eye or standing wire, in plan", clear, "mm"],
+            [
+                f"{name} string: its tie's (eye and twist) least gap to any other tie or standing wire, in plan",
+                clear,
+                "mm",
+            ],
         ]
     front, rear = eye_on_rail(v)
-    rows.append(["Hitch pins' eyes, inside the rail's front and rear faces, at the least", min(front, rear), "mm"])
+    rows.append(["Hitch pins' ties, inside the rail's front and rear faces, at the least", min(front, rear), "mm"])
     return rows
 
 

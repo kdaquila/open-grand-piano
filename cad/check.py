@@ -224,7 +224,7 @@ BOX = 1e-6  # mm: a bounding box's slack (build123d's boxes are within 1e-7 of a
 
 
 def taper_face(t: string_path.Taper) -> Face:
-    """A taper (model/'s eye or standing wire) as an exact face in plan, in the plane y = 0 (model x and z): its
+    """A taper (model/'s eye, twist or standing wire) as an exact face in plan, in the plane y = 0 (model x and z): its
     two circles' outer arcs and the two lines tangent to both."""
     pts = t.outline(3)  # each arc's ends and middle
 
@@ -238,26 +238,26 @@ def taper_face(t: string_path.Taper) -> Face:
 
 
 def eye_problems(v: dict[str, float], where: str) -> list[str]:
-    """Each of middle C's eyes, as exact faces in plan: at least EYE_CLEAR from every other string's eye and
-    standing wire (its neighbours' too), equal to model/'s gap (string_path.eye_clearances) within EXACT; and
-    inside the hitch-pin rail."""
+    """Each of middle C's ties (eye and twist), as exact faces in plan: at least EYE_CLEAR from every other
+    string's eye, twist and standing wire (its neighbours' too), equal to model/'s gap (string_path.eye_clearances)
+    within GAP; and inside the hitch-pin rail."""
     found = []
-    others = {s: (taper_face(string_path.eye(v, s)), taper_face(string_path.standing(v, s))) for s in range(-1, 4)}
+    ties = {s: [taper_face(t) for t in string_path.tie(v, s)] for s in range(-1, 4)}
+    others = {s: [*ties[s], taper_face(string_path.standing(v, s))] for s in range(-1, 4)}
     model_gaps = string_path.eye_clearances(v)
     for k in range(3):
-        mine = others[k][0]
-        got = min(mine.distance_to(f) for s, fs in others.items() if s != k for f in fs)
+        got = min(mine.distance_to(f) for mine in ties[k] for s, fs in others.items() if s != k for f in fs)
         if got < string_path.EYE_CLEAR:
-            found.append(f"{where}: string {k}'s eye stands {got:.4f} mm from its neighbours, under "
+            found.append(f"{where}: string {k}'s tie stands {got:.4f} mm from its neighbours, under "
                          f"{string_path.EYE_CLEAR:g}")  # fmt: skip
         if abs(got - model_gaps[k]) > GAP:
-            found.append(f"{where}: string {k}'s eye's gap measures {got:.9g}, model/ gives {model_gaps[k]:.9g}")
+            found.append(f"{where}: string {k}'s tie's gap measures {got:.9g}, model/ gives {model_gaps[k]:.9g}")
     if min(string_path.eye_on_rail(v)) < 0:
-        found.append(f"{where}: an eye runs off the hitch-pin rail")
+        found.append(f"{where}: a tie runs off the hitch-pin rail")
     return found
 
 
-GAP = 1e-6  # mm: an eye's gap, measured on exact faces, against model/'s golden-section search
+GAP = 1e-6  # mm: a tie's gap, measured on exact faces, against model/'s golden-section search
 
 
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:

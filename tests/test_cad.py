@@ -266,11 +266,23 @@ def test_the_middle_strings_downbearing_is_the_parameter() -> None:
     assert bass == treble > middle  # their pins stand nearer the bridge: a steeper rear segment
 
 
+def test_the_tie_runs_from_the_pin_to_the_twists_end() -> None:
+    """The eye's tip is where the twist begins; the standing wire starts where the twist ends, its turns at its
+    pitch along, and the twist is three wires across."""
+    v = string_path.defaults()
+    e, t = string_path.tie(v, 1)
+    w = v["wireDiameter"]
+    assert t.a == e.b
+    assert t.a[0] - t.b[0] == pytest.approx(string_path.TWIST_TURNS * string_path.TWIST_PITCH * w)
+    assert t.ra == t.rb == pytest.approx(string_path.TWIST_ACROSS * w / 2)
+    assert string_path.standing(v, 1).a == t.b
+
+
 def test_a_tapers_gap_is_its_outlines() -> None:
     """model/'s golden-section gap between two eyes agrees with the brute-force least distance between their
     outlines' points, finely sampled."""
     v = string_path.defaults() | {"wireDiameter": 1.3}
-    a, b = string_path.eye(v, 0), string_path.eye(v, 1)
+    a, b = string_path.twist(v, 1), string_path.eye(v, 0)
 
     def to_outline(p: tuple[float, float], q: list[tuple[float, float]]) -> float:
         """A point's least distance to a closed outline's segments."""
