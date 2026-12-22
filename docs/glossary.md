@@ -34,7 +34,9 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Magic line:** the line through the key's balance point and the wippen's centre pin; at half the key's travel the capstan's contact with the wippen's heel should lie on it, or the heel felt rubs (Igrec, pp. 314, 378).
 - **Bridge:** the hardwood rail on the soundboard where the speaking length ends; the string is bent sideways round its **bridge pins**. Here one board of solid maple, its top notched where the strings leave it; many makers glue a separate **bridge cap** on top (no part of its own here, and 80A no longer used, since #408).
 - **Rear segment** (*also* backscale, rear duplex): the string behind the bridge, up to the hitch pin. **Muted** by felt woven through it, or **tuned** by a bearing (a duplex bar or aliquot) that sets a ringing length.
+- **Coil:** the string's turns round its tuning pin; its end goes into the **becket**, the hole through the pin.
 - **Hitch pin:** the pin in the plate that the string's far end is looped round or tied to.
+- **Eye:** the loop in a tied string's end, round its hitch pin. The **twist** is the wire's tail wound round the string itself in front of the eye, which holds it closed; the string inside it and on to the bridge is the **standing wire**. The eye and twist together are the **tie**.
 - **Downbearing:** how hard the strings press down on the bridge, set by the small angle they bend through over it; the **composite** downbearing adds the front and rear bends.
 - **Crown:** the soundboard's upward arch (and, on a hammer, the top of its felt).
 
