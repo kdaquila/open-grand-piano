@@ -57,7 +57,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 # blender/ modules import each other by bare name, as Blender runs them from their folder.
 # The issue helper (.claude/skills/issue/issue.py) is imported by its tests as `issue`.
 known-first-party = [
-    "grandpiano", "model", "issue", "cad", "cad_dress", "cad_parts",
+    "grandpiano", "model", "issue", "cad", "cad_dress", "cad_felt", "cad_parts",
 ]
 
 [tool.mypy]
@@ -69,6 +69,7 @@ mypy_path = ["blender", ".claude/skills/issue"]
 files = [
     "model",
     "blender/cad_dress.py",
+    "blender/cad_felt.py",
     "blender/cad_render.py",
     "blender/cad_scene.py",
     "blender/cad_parts",

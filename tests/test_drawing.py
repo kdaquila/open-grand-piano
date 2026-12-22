@@ -47,6 +47,30 @@ def test_across_the_agraffe_crosses_each_string_in_its_hole(drawings: dict[str, 
         assert face.distance_to(p) > 0  # in the hole, not in the brass
 
 
+def test_middle_c_behind_the_bridge_holds_the_string_in_the_rear_felts_bore(drawings: dict[str, draw.Drawing]) -> None:
+    """Along the middle string's rear segment the plane runs down the rear felt's middle bore: the felt is cut in
+    two strips, above and below the string, and the string's centre line stands the wire's radius from each."""
+    d = drawings["middle C behind the bridge"]
+    faces = d.faces("62B Rear felt")
+    line = d.strings[1]
+    assert len(faces) == 2 and line.edges
+    for f in faces:
+        gap = min(f.distance_to(e) for e in line.edges)
+        assert abs(gap - d.wire / 2) < 1e-6
+
+
+def test_middle_c_shows_the_string_wrapping_the_felt_over_the_counter_bearing(
+    drawings: dict[str, draw.Drawing],
+) -> None:
+    """In the middle C cut the middle string wraps the understring felt over the counter-bearing (the bank's round):
+    its straight runs either side touch the felt's arc, so its centre line stands the wire's radius from the felt's
+    cut face, exactly."""
+    d = drawings["middle C"]
+    (face,) = d.faces("62A Understring felt")
+    gap = min(face.distance_to(e) for e in d.strings[1].edges)
+    assert abs(gap - d.wire / 2) < 1e-6
+
+
 def cut_svg(d: draw.Drawing, exporter: type[ExportSVG]) -> str:
     out = exporter(unit=Unit.MM)
     out.add_layer("cut")
@@ -68,7 +92,7 @@ def test_open_outlines_are_caught_and_closed(drawings: dict[str, draw.Drawing]) 
 
 
 def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
-    """Each drawing has its cut faces filled, hidden lines dashed and the strings drawn; its PNG renders."""
+    """Each drawing has its cut faces filled, hidden lines (if any) dashed and the strings drawn; its PNG renders."""
     for d in drawings.values():
         text = picture.svg(d)
         groups = {g.get("id"): g for g in ET.fromstring(text).iter(f"{SVG_NS}g") if g.get("id")}
@@ -86,7 +110,7 @@ def test_frame_names_parts_and_systems() -> None:
     by_number, _ = draw.framed(bodies, ["63"])
     by_system, _ = draw.framed(bodies, ["Strings and soundboard"])
     assert [b.label for b in by_number] == ["63 Agraffe"]
-    assert "63 Agraffe" in [b.label for b in by_system]
+    assert {"62A Understring felt", "62B Rear felt", "63 Agraffe"} <= {b.label for b in by_system}
     _, notes = draw.framed(bodies, ["64"])
     assert notes == ["part 64 (Tuning pin) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):

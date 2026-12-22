@@ -14,7 +14,7 @@ from cad import agraffe, artifacts
 from model import string_path
 from model.materials import MATERIALS
 
-PART = artifacts.PARTS[0]
+PART = next(p for p in artifacts.PARTS if p.number == "63")  # the agraffe
 
 
 @pytest.fixture(scope="module")
@@ -127,7 +127,7 @@ def test_sample_builds_four_named_solids_three_of_them_copies() -> None:
     bodies = SAMPLE.bodies()
     assert [n for n, _ in bodies] == [f"T1 Sample [{k}]" for k in range(4)]
     assert [b.copy.shape if b.copy else None for _, b in bodies] == [None, "pin", "pin", "pin"]
-    assert artifacts.PARTS[0].labels() == ["63 Agraffe"]  # one solid keeps its plain name
+    assert PART.labels() == ["63 Agraffe"]  # one solid keeps its plain name
     assert SAMPLE not in artifacts.PARTS  # never a piano part
 
 
@@ -221,7 +221,8 @@ def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch
         assert tree(whole) == ["Test parts", ["Case", ["T1 Sample", *[f"T1 Sample [{k}]" for k in range(4)]]]]
     else:
         pins = ["77 Hitch pin", *[f"77 Hitch pin [{k}]" for k in range(3)]]
-        assert tree(whole) == ["Piano", ["Strings and soundboard", "63 Agraffe", pins]]
+        felts = ["62A Understring felt", "62B Rear felt"]
+        assert tree(whole) == ["Piano", ["Strings and soundboard", *felts, "63 Agraffe", pins]]
     placed = {s.label: s for s in leaves(whole)}
     assert len(placed) == sum(p.solids for p in parts)
     for part in parts:

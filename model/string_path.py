@@ -115,7 +115,10 @@ PARAMS: list[Param] = [
         "understring felt, between the agraffe and the tuning pin, where Igrec places it. From 30 mm: nearer, the "
         "bank's foot would reach the agraffe; to 60, where the felt still wraps the edge",
     ),
-    Param("feltFrom", "Understring felt, from", 15, 5, 35, "mm", "sourced", POSTER, "in front of the agraffe"),
+    Param(
+        "feltFrom", "Understring felt, from", 15, 8, 35, "mm", "sourced", POSTER,
+        "in front of the agraffe; at least 8 mm, so it ends 1 mm clear of the agraffe's 14 mm collar (#410)",
+    ),
     Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param(
         "damperAt", "Damper, behind the agraffe", 115, 95, 200, "mm", "designed", POSTER,
@@ -192,9 +195,11 @@ PARAMS: list[Param] = [
         "2 1/2 inches for the mass)",
     ),
     Param(
-        "rearLength", "Rear segment, to the hitch pin", 130, 50, 300, "mm", "designed", POSTER,
+        "rearLength", "Rear segment, to the hitch pin", 130, 75, 300, "mm", "designed", POSTER,
         "the rear bridge pin to the hitch pin: about 180 mm on a Steinway D (a tuned duplex), 110-170 mm on a "
-        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them",
+        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them. From 75 mm: "
+        "shorter, the rear felt's 30 mm no longer fits 0.5 mm clear of the bridge's cap and the front-row "
+        "strings' twists (#410)",
     ),
 ]  # fmt: skip
 
@@ -278,6 +283,7 @@ TWIST_ACROSS = 3.0  # wire diameters
 EYE_CLEAR = 0.5  # mm: the least an eye or twist stands from its neighbours' eyes, twists and standing wires in plan
 FELT = 3.0  # the understring felt's thickness (estimate)
 REAR_FELT = 30.0  # the rear felt's length along the string, woven through it mid-segment (design)
+REAR_FELT_PAD = 2.0  # how far the rear felt reaches beyond the wire, above and below it (estimate)
 # The plate's top along the string's front (the owner's reading of Igrec's cross-section of a Steinway M, PIO p. 23,
 # 2026-12-21; #409): the agraffe stands on the low level (PLATE_Y); towards the tuning pins the plate rises in a
 # sloped bank to a raised flat under the pin field, over the pinblock. The bank's top edge, rounded, is the
@@ -658,6 +664,12 @@ def rear_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3], ...]:
     return tuple(((g.R[0], g.R[1], p.z), (p.x, p.plate + g.r, p.z)) for p in hitch_pins(v))
 
 
+def rear_felt_at(v: dict[str, float]) -> float:
+    """The rear felt's middle along the string (x): halfway between the rear bridge pin and the front row's hitch
+    pins (the outer strings', HITCH_STAGGER nearer the bridge), so it lies in every string's free run."""
+    return (geometry(v).R[0] + min(p.x for p in hitch_pins(v))) / 2
+
+
 def downbearings(v: dict[str, float]) -> tuple[float, ...]:
     """Each string's composite downbearing at the bridge in degrees, bass first: the speaking length's slope less
     its rear segment's. The middle string's is the downbearing parameter; the outer strings', their pins in the
@@ -1002,7 +1014,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     g = geometry(v)
     gh = g if swing is None else replace(g, swing=swing)
     xA = g.A[0]
-    xF, xR, xH = g.F[0], g.R[0], g.H[0]
+    xF, xR = g.F[0], g.R[0]
     r = g.r
 
     # Each string has its own pin, in the pin field's lattice (lane): the bass string's farthest from the agraffe.
@@ -1098,8 +1110,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         wires += [Rod(p, q, wire, "steel") for p, q in ((T, C), (C, A), (A, F))]
         wires += [between(z), Line((g.R, H[:2]), v["wireDiameter"], "steel", z=(z + sb.after - r, z + sb.after + r))]
 
-    x_rear_felt = (xR + xH) / 2
-    rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], r + 2.0, r + 2.0, "felt_red")
+    x_rear_felt = rear_felt_at(v)
+    pad = r + REAR_FELT_PAD
+    rear_felt = band(g.rear_y, [x_rear_felt - REAR_FELT / 2, x_rear_felt + REAR_FELT / 2], pad, pad, "felt_red")
 
     # The hammer, drawn at the strike in (u, n) about the centre pin (the shank's axis is n = 0, the
     # head's axis u = D), then turned down to rest.

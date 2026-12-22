@@ -13,10 +13,10 @@ measure it; svg() and png() picture it.
 - The strings (part 62, not yet a CAD solid): each string's centre line from model/string_path.py (from its coil
   to the front bridge pin, and its rear segment from the rear bridge pin to its hitch pin), drawn where it runs
   within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
-- The plate's bank (part 73, not yet a CAD solid: #323 casts it) and the understring felt over it (62A, #410):
-  in a vertical plane along the strings (one with x along the model's x and its normal along z, as "middle C"),
-  the plate's top from the pin field to the agraffe and the felt's top, cad/bank.py's exact curves, drawn as
-  lines (the bank runs across every string, so any such plane meets it)."""
+- The plate's bank (part 73, not yet a CAD solid: #323 casts it): in a vertical plane along the strings (one with
+  x along the model's x and its normal along z, as "middle C"), the plate's top from the pin field to the agraffe,
+  cad/bank.py's exact curves, drawn as a line (the bank runs across every string, so any such plane meets it).
+  The understring felt over it is a CAD solid (62A, cad/felts.py), cut like any other."""
 
 import math
 from dataclasses import dataclass, field
@@ -86,7 +86,6 @@ class Drawing:
     strings: list[StringLine]
     wire: float  # the strings' wire's diameter
     plate: list[Edge] = field(default_factory=list)  # the plate's top over the bank, in the plane's frame
-    felt: list[Edge] = field(default_factory=list)  # the understring felt's top over it
     beyond: list[str] = field(default_factory=list)  # the labels of what's drawn beyond the cut
     notes: list[str] = field(default_factory=list)  # the frame's parts not yet in CAD
 
@@ -144,44 +143,15 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
     return out
 
 
-def bank_lines(plane: Plane, v: dict[str, float]) -> tuple[list[Edge], list[Edge]]:
-    """The plate's top over its bank, from the pin field's front to the agraffe, and the understring felt's top
-    over its length, in the plane's frame: in a vertical plane along x (else none)."""
+def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
+    """The plate's top over its bank, from the pin field's front to the agraffe, in the plane's frame: in a
+    vertical plane along x (else none)."""
     if abs(abs(plane.z_dir.Z) - 1) > 1e-9 or abs(plane.x_dir.X - 1) > 1e-9:
-        return [], []
+        return []
     b = string_path.bank(v)
     front = string_path.AGRAFFE_X - string_path.lane(1, v["frontLength"]).front
     near = string_path.AGRAFFE_X - string_path.AGRAFFE_SPACING
-    felt = (string_path.AGRAFFE_X - v["feltTo"], string_path.AGRAFFE_X - v["feltFrom"])
-
-    def local(edges: list[Edge]) -> list[Edge]:
-        return [plane.to_local_coords(e) for e in edges]
-
-    top = local(bank.edges(b, front, near))
-    on = [e for e in bank.edges(b, felt[0], max(felt[1], b.foot + string_path.FELT + 1), string_path.FELT)]
-    trimmed = [t for e in on if (t := _between(e, *felt)) is not None]
-    return top, local(trimmed)
-
-
-def _between(e: Edge, x0: float, x1: float) -> Edge | None:
-    """The edge's part with x from x0 to x1 (an edge along x, front to rear), or None if it has none."""
-    a, b = e.start_point().X, e.end_point().X
-    if b <= x0 or a >= x1:
-        return None
-    if a >= x0 and b <= x1:
-        return e
-    t0 = 0.0 if a >= x0 else _param_at_x(e, x0)
-    t1 = 1.0 if b <= x1 else _param_at_x(e, x1)
-    return e.trim(t0, t1)
-
-
-def _param_at_x(e: Edge, x: float) -> float:
-    """The edge's parameter (0 to 1) where its x is x (x rising along it)."""
-    lo, hi = 0.0, 1.0
-    for _ in range(60):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if x > e.position_at(mid).X else (lo, mid)
-    return (lo + hi) / 2
+    return [plane.to_local_coords(e) for e in bank.edges(b, front, near)]
 
 
 def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Drawing:
@@ -245,8 +215,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             view = Compound(halves).drawing_view(plane.origin + plane.z_dir * 1000.0, plane.y_dir, plane.origin)
         visible, hidden = list(view.visible), list(view.hidden)
     wire = 2 * string_path.geometry(v).r
-    plate, felt = bank_lines(plane, v)
-    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, felt, beyond,
+    plate = bank_lines(plane, v)
+    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond,
                    [n for n in notes if n != "62"])  # fmt: skip
 
 

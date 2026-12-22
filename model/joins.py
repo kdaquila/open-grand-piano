@@ -124,6 +124,7 @@ JOINS: list[Join] = [
     Join("62", "64", "drawn", "the string coiled round its tuning pin"),
     Join("62", "77", "drawn", "the string tied round its hitch pin"),
     Join("62", "62B", "inserted", "the rear felt woven through the strings"),
+    Join("62", "62A", "contact", "the string wrapping the understring felt over the counter-bearing"),
     Join("77", "73", "inserted", "the hitch pin driven into the plate"),
     Join(
         "62A",
