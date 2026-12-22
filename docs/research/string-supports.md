@@ -68,8 +68,9 @@ or a secondary reproduction was seen. Step 3.4a (PR #34) used the first three se
 ## The bridge cap (step 3.4b)
 - **Notches:** each starts on the line through the pins' centres (a new cap's slightly nearer the bridge's
   middle, for the groove the string wears); notches "should be deep" with an "almost vertical edge at the
-  bridge pins" ([PIO] p. 41, read). Depth 3 mm in the treble, 5 mm in the bass, back wall square to the pin
-  line [Yun notching] (read); 2-2.5 mm with a 45° side cut (Yun, excerpt).
+  bridge pins" ([PIO] p. 41, read). One shop's depths, neither note naming the piano: 3 mm in the treble and
+  5 mm in the bass, sawn square to the pin line [Yun notching] (read); 2-2.5 mm, the corner cut at about 45°
+  [Yun practice] (read).
 - **The edge's radius:** not found. Igrec's "almost vertical edge" means a sharp one; the wire wears a groove
   into the cap over time ([PIO] p. 41).
 - **Graphite:** Steinway's Model D: the treble bridge "graphite coated, drilled, and notched by hand"
@@ -114,7 +115,10 @@ reproduction that credits it); the ASM Handbook vol. 18, Bhushan and Reblitz.
 - [Chupp's]: Chupp's Pianos, *Piano bridge*. https://www.chuppspianos.com/services/piano-bridge/ (read 2026-12-14).
 - [WNG pins]: Wessell, Nickel & Gross, *Bridge pins*.
   https://technicians.wessellnickelandgross.com/other-parts/bridge-pins (read 2026-12-14).
-- [Yun notching]: Yun's Piano Tuning & Repair, *Bridge notching note*, 2025, yunspianoservice.com (read 2026-12-14).
+- [Yun notching]: Yun's Piano Tuning & Repair, *Bridge notching note*, 30 November 2025.
+  https://www.yunspianoservice.com/shop-notes/bridge-notching-note (read 2026-12-22).
+- [Yun practice]: Yun's Piano Tuning & Repair, *Bridge notching practice 2024-10*, 10 November 2024.
+  https://www.yunspianoservice.com/shop-notes/bridge-notching-practice (read 2026-12-22).
 - [Troy D]: Troy University, Davis Theatre, *Steinway & Sons concert grand Model D*, technical details,
   reproducing Steinway's specification.
   https://troy.edu/student-life-resources/arts-culture/davis-theatre/technical-details/steinway-sons-concert-grand-model-d.html

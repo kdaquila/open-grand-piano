@@ -50,7 +50,7 @@ DAIN_PINS = "R. J. Dain, US patent 7,884,271, 2011, background (read 2026-12-14)
 CHUPP = "Chupp's Pianos, Piano bridge, chuppspianos.com/services/piano-bridge (read 2026-12-14)"
 PTG_PIN_ANGLE = "Piano Technicians Guild forum, bridge pin angle, 2008 (forum; read 2026-12-14)"
 TROY_D = "Troy University, Davis Theatre, Steinway & Sons concert grand Model D, technical details (read 2026-12-14)"
-YUN = "Yun's Piano Tuning & Repair, bridge notching note, yunspianoservice.com (search excerpt only, 2026-12-14)"
+YUN = "Yun's Piano Tuning & Repair, Bridge notching practice, 2024, and Bridge notching note, 2025 (read 2026-12-22)"
 
 
 @dataclass(frozen=True)
@@ -282,7 +282,9 @@ BRIDGE_ANGLE = 25.0  # degrees, between the bridge's line and middle C's strings
 # least margin of the wood beside its front bass pin's hole and its rear treble pin's (the sides the side bearing
 # pushes them) and of its strings' wires inside its notches (cell_across).
 BRIDGE_SHARE = 18.8  # mm across per note at the bridge (design: the Steinway D poster's 16.8, 2 mm more for the ribs)
-NOTCH_DEPTH = 2.5  # the facet's depth below the land (design: the owner's prototype, 2.53 mm; #428)
+# The facet's depth below the land (design: the owner's prototype, 2.53 mm). One shop's notes give 2-2.5 mm, and 3 mm in
+# the treble and 5 mm in the bass (YUN), neither naming the piano (#428).
+NOTCH_DEPTH = 2.5
 NOTCH_FACET = 37.0  # degrees below the land (design: the prototype, 36.6-37.5°)
 NOTCH_SLOPE = 6.0  # degrees below the land, out to the bridge's edge (design: the prototype, 5.6-6.0°)
 NOTCH_ROUND = 0.5  # the land's edge; no source gives a radius; it spares the FEM a sharp contact edge (design)
@@ -1432,9 +1434,10 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "Its height is a design (the bridgeHeight parameter); it stands on the soundboard. One board of solid "
                 f"hard maple (the owner's call, 2026-12-22: Steinway laminates its bridges vertically under a "
                 f"separate cap, {STEINWAY_UK_BRIDGES}; a solid board works). Graphited on top where the strings bear. "
-                f"Notched where the string leaves it ({PIO}, p. 41; {YUN}): the notches' sizes are designs "
-                "(NOTCH_DEPTH and the rest); each pin's hole is bored at its lean, the pin's own diameter, 1 mm past "
-                "its end (a design). The treble bridge's narrower base is not drawn.",
+                f"Notched where the string leaves it ({PIO}, p. 41): the notches' sizes are designs (NOTCH_DEPTH and "
+                f"the rest), their depth within what a shop cuts ({YUN}); each pin's hole is bored "
+                "at its lean, the pin's own diameter, 1 mm past its end (a design). The treble bridge's narrower "
+                "base is not drawn.",
             ),
             "77": like(
                 "77",
