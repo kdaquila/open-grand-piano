@@ -1518,7 +1518,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "48A",
                 (felt_shape,),
                 "design",
-                "The owner's design: one felt, no underfelt, wrapped in a U round the head's end.",
+                f"{OWNER_HAMMER}: one pear-shaped felt, no underfelt, to the owner's own drawing, its two sides evened "
+                "out; its inside is the core's point exactly.",
                 "46",
             ),
             "73": like(
