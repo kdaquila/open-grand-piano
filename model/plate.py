@@ -276,8 +276,8 @@ NOSE_AT: tuple[tuple[str, Point], ...] = (("bass struts' crossing", CROSSING), (
                                           ("first treble strut's foot", (844.0, 215.8)))  # fmt: skip
 # The web's screws, (x, z), in the pin field's gaps and either side of the struts' ribs, over the pinblock.
 WEB_AT: tuple[Point, ...] = (
-    (300.0, -560.0), (300.0, -440.0), (300.0, -300.0), (265.4, -120.4), (308.6, -46.3), (308.6, 64.9), (265.4, 138.9),
-    (300.0, 280.0), (300.0, 400.0), (300.0, 580.0), (300.0, 690.0),
+    (300.0, -560.0), (300.0, -440.0), (300.0, -300.0), (264.0, -126.75), (306.0, -33.05), (306.0, 50.35),
+    (264.0, 151.25), (300.0, 280.0), (300.0, 400.0), (300.0, 580.0), (300.0, 690.0),
 )  # fmt: skip
 
 

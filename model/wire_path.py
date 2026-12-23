@@ -303,10 +303,16 @@ def tuning_pins(v: dict[str, float]) -> tuple[TuningPin, ...]:
 
 
 def wood_round_pins(v: dict[str, float]) -> tuple[float, float, float]:
-    """The least wood the pinblock keeps round middle C's tuning pins' holes (mm): under them, in front and behind."""
+    """The least wood the pinblock keeps round the tuning pins' holes (mm): under them, in front and behind.
+
+    In front and behind it's to the whole field's rows, as every note's pins will be bored: middle C's column is one of
+    the nearer ones, and its neighbours' stand half a pitch farther out."""
     pins, half = tuning_pins(v), sp.TUNING_PIN / 2
     square = half * pins[0].axis[1]  # half a hole's width along the string, at the ends of its walls
-    top = [p.eye[0] + (sp.PINBLOCK_TOP - p.eye[1]) * p.axis[0] / p.axis[1] - half / p.axis[1] for p in pins]
+    top = [
+        p.eye[0] + (sp.PINBLOCK_TOP - p.eye[1]) * p.axis[0] / p.axis[1] - half / p.axis[1] - sp.PIN_PITCH / 2
+        for p in pins
+    ]
     return (min(p.lowest for p in pins) - sp.pinblock_bottom(v), min(top) - sp.PINBLOCK_FRONT,
             sp.pinblock_rear(v) - max(p.end[0] for p in pins) - square)  # fmt: skip
 
@@ -329,8 +335,8 @@ def tuning_pin_rows(v: dict[str, float]) -> list[list[object]]:
           for n, p in zip(names, pins, strict=True)),
         ["Tuning pins, in the pinblock, at the least", min(into), "mm"],
         ["Tuning pin's end, above the pinblock's bottom", under, "mm"],
-        ["Pinblock's wood in front of the tuning pins", front, "mm"],
-        ["Pinblock's wood behind the tuning pins", behind, "mm"],
+        ["Pinblock's wood in front of the pin field's farthest row", front, "mm"],
+        ["Pinblock's wood behind the pin field's nearest row", behind, "mm"],
     ]  # fmt: skip
 
 

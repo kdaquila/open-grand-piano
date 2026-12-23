@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from build123d import Plane
 
-from model import action, section, string_path
+from model import action, agraffe, section, string_path, wire_path
 
 
 @dataclass(frozen=True)
@@ -218,13 +218,27 @@ def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
 
 
 def middle_c_at_the_tuning_pins(v: dict[str, float]) -> Cut:
-    """ "middle C"'s plane at the pin field: the middle and the treble string's tuning pins, whose axes stand 1.5 and
-    0.4 mm off it, in their holes in the pinblock, their coils round them. The plate is outlined from its profile until
-    it's CAD."""
+    """The upright plane along the strings through the middle string's tuning pin's axis, seen from the treble: middle
+    C's column of three pins, the outer two's axes PIN_LEAN off it, in their holes in the pinblock, their coils round
+    them. The plate is outlined from its profile until it's CAD."""
+    axis = wire_path.tuning_pins(v)[1]
     rear, bottom, _ = string_path.frame_at(v).pinblock
     top = string_path.PIN_PLATE + 31.0
     return replace(middle_c(v), name="middle C at the tuning pins", outlined=("73",),
+                   plane=Plane(origin=(0, 0, axis.eye[2]), x_dir=(1, 0, 0), z_dir=(0, 0, 1)),
                    around=(string_path.PINBLOCK_FRONT - 12.0, bottom - 4.0, rear + 8.0, top))  # fmt: skip
+
+
+def plan_at_the_tuning_pins(v: dict[str, float]) -> Cut:
+    """The level plane just over the coils, seen from above: middle C's three tuning pins in their column, cut, and
+    each string leaving its coil on the pin's treble side and running down past the nearer pins to the agraffe. The
+    tail is up and the treble on the right, as at the hitch pins."""
+    pins = wire_path.tuning_pins(v)
+    y = max(p.eye[1] for p in pins) + string_path.TUNING_PIN_EYE + v["wireDiameter"]
+    xs, zs = [p.eye[0] for p in pins], [p.eye[2] for p in pins]
+    around = (min(zs) - 12.0, min(xs) - 10.0, max(zs) + 14.0, string_path.AGRAFFE_X + agraffe.DIAMETER / 2)
+    return Cut("plan at the tuning pins", Plane(origin=(0, y, 0), x_dir=(0, 0, 1), z_dir=(0, 1, 0)), "above", "below",
+               around=around)  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
@@ -253,6 +267,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C at the knuckle": middle_c_at_the_knuckle,
     "middle C at the hammer's flange": middle_c_at_the_hammers_flange,
     "middle C at the tuning pins": middle_c_at_the_tuning_pins,
+    "plan at the tuning pins": plan_at_the_tuning_pins,
 }
 
 

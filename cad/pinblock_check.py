@@ -9,7 +9,8 @@ cad/check.py at the defaults and every parameter's and anchor's ends that change
 - the block exactly: its faces where the plate's numbers put them (the web's level underside over it, the front flange
   in front), its ends the web's; its thickness;
 - ranges: MIN_UNDER_PIN of wood under each hole and MIN_BY_PIN beside it; the block no further back than the web's
-  level underside; each pin's top clear of the plate's front flange, and under the plate's top.
+  level underside; each pin's top clear of the plate's front flange, and under the plate's top. In front, both leave
+  room for the neighbours' columns, half a pitch farther out than middle C's, though only middle C's pins are built.
 
 What the hammer hangs from keeps its own distance from the block in cad/hinge_check.py, and the strings from the pins in
 cad/check.py's string_problems."""
@@ -142,10 +143,16 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
             found.append(f"{me} and the pinblock don't share a face: {m.distance:.4g} mm apart, overlapping by "
                          f"{m.volume:.4g} mm³")  # fmt: skip
         least(f"the wood under hole {k}", floor.distance_to(block["underside"]), string_path.MIN_UNDER_PIN)
-        for side in ("front", "rear"):
-            least(f"the wood between hole {k} and the {side}", bore.distance_to(block[side]), string_path.MIN_BY_PIN)
+        farther = string_path.PIN_PITCH / 2  # the neighbours' columns
+        for side, more in (("front", farther), ("rear", 0.0)):
+            least(f"the wood between hole {k}'s row, or its neighbours', and the {side}",
+                  bore.distance_to(block[side]) - more, string_path.MIN_BY_PIN)  # fmt: skip
         box = body.solid.bounding_box()
-        least(f"{me} from the plate's front flange", box.min.X - flange_rear, BY_FLANGE)
+        least(
+            f"{me}'s row, or its neighbours', from the plate's front flange",
+            box.min.X - farther - flange_rear,
+            BY_FLANGE,
+        )
         least(f"{me}'s top under the plate's own", plate.FRAME_TOP - box.max.Y, UNDER_TOP)
 
     # The block, against the plate's numbers.
