@@ -116,6 +116,11 @@ class Rod:
 Shape = Rect | Circle | Poly | Path | Line | Plan | Side | Rod
 
 
+def disc(cx: float, cz: float, r: float, n: int = 24) -> tuple[Point, ...]:
+    """A circle in plan, (x, z), as a polygon."""
+    return tuple((cx + r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n))
+
+
 def across(shape: Shape, z0: float, z1: float) -> Shape:
     """The shape, given its own band across the keyboard."""
     if isinstance(shape, Plan | Side | Rod):

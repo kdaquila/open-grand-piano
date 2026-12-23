@@ -14,6 +14,8 @@
     uv run piano drawing --cut "middle C" [options]
                                                   a named 2D section cut from the CAD solids, as an SVG and
                                                   a PNG (--list for the cuts; see cad/drawing/__main__.py)
+    uv run piano plan [--out plate.svg]           the whole plate from above, in the rim, with every boss, as an
+                                                  SVG and a PNG (see cad/drawing/plan.py)
     uv run piano open [--screenshot out.png]      the CAD parts' assembly in Blender's window, with the Piano
                                                   tab's Hide/show the case button (see blender/cad_scene.py)
     uv run piano report [--set key=value ...]     what the model measures (model/report.py)
@@ -243,13 +245,14 @@ def render(rest: Sequence[str]) -> int:
     return subprocess.run(args, check=False).returncode
 
 
-def drawing(rest: Sequence[str]) -> int:
-    """A named 2D section (cad/drawing), run from the repository's root with --out resolved from here."""
+def drawing(module: str, rest: Sequence[str]) -> int:
+    """A named 2D section (cad.drawing) or the plate's plan (cad.drawing.plan), run from the repository's root with
+    --out resolved from here."""
     options = list(rest)
     for i in range(1, len(options)):
         if options[i - 1] == "--out":
             options[i] = str(Path(options[i]).resolve())
-    return subprocess.run([sys.executable, "-m", "cad.drawing", *options], cwd=ROOT, check=False).returncode
+    return subprocess.run([sys.executable, "-m", module, *options], cwd=ROOT, check=False).returncode
 
 
 def timed(name: str, body: Callable[[], None]) -> None:
@@ -294,7 +297,7 @@ def usage() -> str:
     return (
         "uv run piano check | format | export, uv run piano render <part> [options] | --selftest, "
         'uv run piano drawing --cut "<name>" [options] | --list, '
-        "uv run piano open [--screenshot out.png], "
+        "uv run piano plan [--out plate.svg], uv run piano open [--screenshot out.png], "
         "uv run piano report [--set key=value ...], or uv run piano snapshot <out.json> | --compare <a> <b>"
     )
 
@@ -320,7 +323,9 @@ def main() -> None:
         elif command == "render":
             sys.exit(render(rest))
         elif command == "drawing":
-            sys.exit(drawing(rest))
+            sys.exit(drawing("cad.drawing", rest))
+        elif command == "plan":
+            sys.exit(drawing("cad.drawing.plan", rest))
         elif command == "open":
             sys.exit(open_scene(rest))
         elif command == "report":

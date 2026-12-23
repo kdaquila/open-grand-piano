@@ -7,8 +7,8 @@ cushion, the pinblock clears the hammer's flange). Each
 part names the anchor it hangs from (see section.ANCHORS) and moves with it. Parts made parametric move
 out of this list: middle C's string path is in string_path.py, its action in action.py, its damper in
 damper.py, the pedals and the sustain pedal's trapwork in pedals.py, the sostenuto in sostenuto.py, the
-soundboard and its ribs in soundboard.py, the case's beams and belly rails in case.py, the plate's strut, its nose bolt and the plate bolt and dowel
-at the tail in frame.py.
+soundboard and its ribs in soundboard.py, the case's beams and belly rails in case.py, the plate in plate.py,
+its bolts and dowels in frame.py.
 Ids are the book's part numbers; the letters (100A ...) mark parts the prototype split out.
 
 A leftover of the prototype's scaling: the key slip's front face is at x = 5.9 mm here, not at 0 as

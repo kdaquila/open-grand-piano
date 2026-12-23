@@ -4,7 +4,7 @@ Every part gets a band across the keyboard (z, mm from middle C's plane towards 
 moving parts of middle C's key, action and dampers take one note's share; the rest of the inside (the
 frame, the rails, the soundboard, the pedals) a slice three notes wide round middle C; the case's
 cross members span the case. Parts that stand between notes in a real piano (the action's and the
-sostenuto rod's brackets, the key stop rail's props; the plate's strut too, frame.py) sit beside
+sostenuto rod's brackets, the key stop rail's props) sit beside
 middle C's note instead. The rim and the back bottom are drawn in plan (shell.py), the lid too (lid.py); the legs,
 the key bed's end blocks, the fallboard's flanges and the lyre's posts are copied to their places;
 and the parts at the tail are fitted inside the rim, which crosses middle C's slice on a slant. All of it is estimate
