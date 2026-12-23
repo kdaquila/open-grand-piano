@@ -54,7 +54,7 @@ class Inputs:
     bank: string_path.Bank
     tuning_pins: tuple[Point, ...]  # each of middle C's, its axis where it passes the raised flat
     hitch_pins: tuple[Point, ...]
-    rounded: bool  # whether its edges are rounded: only where the frame stands as at the defaults (inputs)
+    rounded: bool  # whether its edges are rounded: only where the frame and bank stand as at the defaults (inputs)
     collar: float = agraffe.DIAMETER / 2
     shank: float = agraffe.SHANK / 2
     hitch_pin: float = string_path.HITCH_PIN / 2
@@ -70,12 +70,13 @@ def inputs(v: dict[str, float]) -> Inputs:
     """Everything the plate reads of the values. `rounded` compares them with the defaults: OpenCascade's fillets are
     tuned edge by edge to one shape (ODD), and one a few millimetres off fails on some of them, so the plate at a
     parameter's end keeps its edges sharp. What's cut and measured there, the fits, is the same either way."""
-    front, wire, at = v["frontLength"], v["wireDiameter"], string_path.frame_at(v)
+    front, wire, at, bank = v["frontLength"], v["wireDiameter"], string_path.frame_at(v), string_path.bank(v)
+    usual = string_path.defaults()
     tuning = tuple((string_path.AGRAFFE_X - string_path.lane(k, front).front, string_path.pin_z(k, front, wire))
                    for k in range(3))  # fmt: skip
-    return Inputs(at, string_path.bank(v), tuning,
+    return Inputs(at, bank, tuning,
                   tuple((p.x, p.z) for p in string_path.hitch_pins(v)),
-                  at == string_path.frame_at(string_path.defaults()))  # fmt: skip
+                  (at, bank) == (string_path.frame_at(usual), string_path.bank(usual)))  # fmt: skip
 
 
 # Booleans on several solids at once, each leaving one.
@@ -313,12 +314,12 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
         (x0, _), (x1, _) = p.under[-2:]
         strip = polygon([(x0 - 60.0, -900.0), (x1 + 5.0, -900.0), (x1 + 5.0, 900.0), (x0 - 60.0, 900.0)])
         landing = both(both(base, hitch_plan, s.name), strip, f"{s.name}'s landing")
-        if long:
-            tip = min(v.center().X for v in landing.vertices()) + plate.TIP
-            back = polygon([(tip, -900.0), (tip + 900.0, -900.0), (tip + 900.0, 900.0), (tip, 900.0)])
-            landing = both(landing, back, f"{s.name}'s landing")
         fill = between(((0.0, LOW),), tuple((x, y + 4.0) for x, y in p.under), 0.0, FAR)
-        out.append(met(raised(landing, at.hitch_top - plate.HITCH_THICK / 2, HIGH), fill, f"{s.name}'s landing"))
+        land = met(raised(landing, at.hitch_top - plate.HITCH_THICK / 2, HIGH), fill, f"{s.name}'s landing")
+        if long:
+            tip = landing.bounding_box().min.X + plate.TIP
+            land = met(land, box(tip, FAR, LOW, HIGH, -900.0, 900.0), f"{s.name}'s landing")
+        out.append(land)
     return out
 
 
@@ -359,7 +360,7 @@ def pad(b: plate.Boss) -> Solid:
     r = b.pad / 2
     if b.family != plate.FRONT_EDGE:
         top = b.seat - plate.NOSE_PAD_UP if b.family == plate.ON_STRUTS else b.seat
-        return upright(b.at, r, b.under + (3.0 if b.family == plate.ON_RIM else 0.0), top)
+        return upright(b.at, r, b.under + (1.5 if b.family == plate.ON_RIM else 0.0), top)
     x, z = b.at
     faces = [*(s.z(x) + k * s.section.rib / 2 for s in plate.STRUTS for k in (-1, 1)), S1 - plate.SIDE_WIDE]
     side = min((-1, 1), key=lambda k: min(abs(z + k * r - f) for f in faces))

@@ -125,11 +125,18 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
                 found.append(f"{b.name}'s seat isn't flat under the whole of its head")
 
     # Middle C's holes.
+    needed = ["agraffe hole floor", "counter-bearing", "capo edge"]
+    needed += [f"hitch pin hole {k} floor" for k in range(len(i.hitch_pins))]
+    if missing := [name for name in needed if not named[name]]:
+        return [*found, *(f"it has no face named {name!r}" for name in missing)]
     lean = math.radians(string_path.TUNING_PIN_TILT)
     for k, (x, z) in enumerate(i.tuning_pins):
         if x < plate.FRONT + plate.FLANGE + string_path.TUNING_PIN:
             continue  # the longest front segments put the pins at the plate's front or past it, off the web (#65)
-        (f,) = named[f"tuning pin hole {k}"]
+        if len(walls := named[f"tuning pin hole {k}"]) != 1:
+            found.append(f"tuning pin hole {k}: {len(walls)} faces, not one")
+            continue
+        f = walls[0]
         axis = f.axis_of_rotation
         assert axis is not None
         exact(f"tuning pin hole {k}'s radius", f.radius, string_path.TUNING_PIN / 2 + plate.PIN_CLEAR)  # type: ignore[arg-type]
