@@ -44,6 +44,8 @@ MIN_SELF_CLEAR = 0.012  # mm: between the turns of a string's coil and twist, at
 MIN_STRING_NOTCH = 0.01  # mm: a string's solid clear of the bridge's facets, slopes and step walls, at least (design)
 MIN_BY_WIRE = 1.5  # mm: the wood between the backcheck's wire and the block's front or back, at the least (design)
 MIN_UNDER_TAIL = 1.0  # mm: the cushion below where the hammer's tail lands, at the least (design)
+MIN_BEHIND_WIRE = 5.0  # mm: the key's wood between that hole and the key's tail, at the least (design)
+KEY_REACHES = 105.0  # mm: the strikePoint up to which the backcheck's straight wire stands in the key (#434)
 MIN_UNDER_WIRE = 1.5  # mm: the key's wood left under the backcheck wire's hole, at the least (WNG's 1/16 in)
 MIN_ON_FACE = 5.0  # mm: where the tail lands in check, from the catching face's top and bottom edges (design)
 IN_CHECK = 1e-3  # mm³: the tail's edge laid on the face overlaps it no more than this, the catch being solved
@@ -792,8 +794,8 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     their faces named once, touching one another and never overlapping. The leather one even thickness up the catching
     face, round the top and down the back, its round and the one under it on one axis; the cushion's thickness at both
     ends and its blunt lower end; the block's depth behind the face, its front sloping back behind the cushion. The
-    wire's diameter along every piece, its bends' radius (the model's, BACKCHECK_BEND where there's room), its ends'
-    depth in the key and the block, its hole, and the wood left either side of it. The catching face's plane
+    wire straight, its diameter along every piece, its ends' depth in the key and the block, its hole, and the wood left
+    round it in both (in the key, up to KEY_REACHES). The catching face's plane
     BACKCHECK_CLEAR from the hammer's tail at let-off, and the leather itself action.let_off_gap(); in check
     (action.caught) and not before, the tail touching the flat face, clear of its ends and over the cushion. Through the
     key's stroke, the wire at least BACKCHECK_UNDER from the head and the leather clear of it. All of it within one
@@ -889,23 +891,18 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
 
     r = action.BACKCHECK_WIRE / 2
     for s in i.path:
-        f = wire[s.name]
-        if isinstance(s, wire_path.Bend):
-            torus = BRepAdaptor_Surface(f.wrapped).Torus()
-            exact(f"the wire's radius along its {s.name!r}", torus.MinorRadius(), r)
-            exact(f"the {s.name!r}'s radius", torus.MajorRadius(), s.radius)
-            if not r + EXACT < s.radius <= action.BACKCHECK_BEND:
-                found.append(f"{where}: the {s.name!r}'s radius is {s.radius:.3f} mm")
-        else:
-            exact(f"the wire's radius along {s.name!r}", agraffe.radius(f), r)
+        exact(f"the wire's radius along {s.name!r}", agraffe.radius(wire[s.name]), r)
     step, kink = wire_path.joints(i.path)
     exact("the wire's path's steps", step, 0.0)
-    exact("the wire's path's kinks (radians)", kink, 0.0, 1e-5)
-    foot = wire["end in the key"].center()
-    exact("the wire's place along the key", foot.X, action.BACKCHECK_FOOT)
-    exact("the wire's depth in the key", action.key_top(foot.X) - foot.Y, action.BACKCHECK_IN_KEY)
-    key_floor = foot.Y - keys.underside(foot.X)
-    least("the wood under the wire in the key", key_floor, MIN_UNDER_WIRE)
+    exact("the wire's path's kinks (radians), as it's straight", kink, 0.0, 1e-5)
+    sunk, out = wire["end in the key"].center(), Vector(*i.path[1].at(0))
+    exact("the wire's foot from the key's top", action.key_top(out.X) - out.Y, 0.0)
+    exact("the wire's depth in the key, along it", (out - sunk).length, action.BACKCHECK_IN_KEY)
+    if v["strikePoint"] <= KEY_REACHES:  # further back than that the wire's foot runs off the key's tail (#434)
+        rim = wire["end in the key"].edges()[0].positions([k / 72 for k in range(72)])
+        least("the wood under the wire in the key", min(p.Y - keys.underside(p.X) for p in rim), MIN_UNDER_WIRE)
+        across = r / math.sin(math.atan2(out.Y - sunk.Y, out.X - sunk.X))
+        least("the wood behind the wire in the key", keys.TAIL - out.X - across, MIN_BEHIND_WIRE)
     end = wire["end in the block"].center()
     bottom = block["bottom"]
     exact("the wire's depth in the block", (end - bottom.center()).dot(-bottom.normal_at(bottom.center())),
@@ -913,6 +910,8 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     exact("the wire hole's radius", agraffe.radius(block["wire hole"]), r)
     exact("the wire hole's end from the wire's", (block["wire hole end"].center() - end).length, 0.0)
     exact("the wire's end behind the catching face", back_of(end), action.BACKCHECK_LINE)
+    exact("the wire's lean beyond the block's (degrees)", math.degrees(math.asin((end - out).normalized().dot(-n))),
+          action.BACKCHECK_TILT)  # fmt: skip
     bore = block["wire hole"]
     for side in ("slope", "back"):
         least(f"the wood between the wire and the block's {side}", bore.distance_to(block[side]), MIN_BY_WIRE)

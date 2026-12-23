@@ -1,5 +1,5 @@
 """The backcheck (part 22) and its wire (part 23) as CAD solids (#432), riding the key: the block that catches the
-hammer's tail, on a bent steel wire standing in the key. Every number is model/action.py's (`backcheck` and the
+hammer's tail, on a straight steel wire standing in the key. Every number is model/action.py's (`backcheck` and the
 BACKCHECK_ constants); axes and units are the model's (mm, x towards the tail, y up, z across towards the treble), in
 the keyboard anchor's frame as drawn, the key at rest.
 
@@ -8,9 +8,8 @@ the keyboard anchor's frame as drawn, the key at rest.
   cushion under it; and the maple block, round on top, its front sloping back to make room for the cushion, bored up
   its middle from below for the wire. The catching face stands BACKCHECK_CLEAR behind the hammer's tail at let-off and
   leans to catch it.
-- **Backcheck wire:** one solid, a round wire swept along its path (cad/string.py's `swept`): up from its end in the
-  key, bent back at its knee under the hammer's head, bent again into line with the block, and up into it. Its end and
-  its side share the hole's bottom and bore."""
+- **Backcheck wire:** one solid, a round wire swept along its path (cad/string.py's `swept`), one straight line up
+  from its end in the key and into the block's square bottom. Its end and its side share the hole's bottom and bore."""
 
 from dataclasses import asdict, dataclass
 
@@ -21,7 +20,7 @@ from cad.solids import Body, own
 from model import action, section
 from model.placement import ONE_NOTE
 from model.shapes import Band
-from model.wire_path import Bend, Run
+from model.wire_path import Run
 
 NUMBER, NAME = "22", "Backcheck"
 WIRE, WIRE_NAME = "23", "Backcheck wire"
@@ -37,7 +36,7 @@ class Inputs:
     leather: action.Outline
     felt: action.Outline
     wood: action.Outline
-    path: tuple[Run | Bend, ...]
+    path: tuple[Run, ...]
     band: Band = ONE_NOTE
     r: float = action.BACKCHECK_WIRE / 2
 
@@ -72,9 +71,11 @@ def cushion(i: Inputs) -> Solid:
 
 
 def block(i: Inputs) -> Solid:
-    """The maple block, its hole the wire's own cylinder, as deep as the wire runs in."""
+    """The maple block, its hole the wire's own cylinder, as deep as the wire runs in; cut from a little below the
+    block, as the wire comes in at a slant to its bottom."""
     seat = i.path[-1]
-    hole = Solid.make_cylinder(i.r, seat.length, Plane(origin=Vector(*seat.at(0)), z_dir=Vector(*seat.along(0))))
+    up, below = Vector(*seat.along(0)), 2 * i.r
+    hole = Solid.make_cylinder(i.r, seat.length + below, Plane(origin=Vector(*seat.at(0)) - up * below, z_dir=up))
     bored = slab(i.wood, i.band).cut(hole).solids()
     if len(bored) != 1:
         raise ValueError(f"the backcheck's block is {len(bored)} solids, not 1")

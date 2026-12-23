@@ -1,5 +1,5 @@
-"""The backcheck and its wire (parts 22 and 23, #432): the regulation measured on the solids, the bends' radius where
-there's room and where there isn't, and that the check notices a solid out of its place."""
+"""The backcheck and its wire (parts 22 and 23, #432): the regulation measured on the solids, the wire's straight
+line, and that the check notices a solid out of its place."""
 
 import math
 from dataclasses import replace
@@ -10,7 +10,7 @@ import pytest
 from cad import artifacts, backcheck, check
 from cad.posing import Frame, moves_trsf, placed
 from cad.solids import faces_of
-from model import action, mechanism, section, string_path, wire_path
+from model import action, mechanism, section, string_path
 
 
 def values(**ends: float) -> dict[str, float]:
@@ -92,20 +92,14 @@ def test_the_hammer_is_caught_five_eighths_of_an_inch_under_the_string() -> None
     assert gaps == sorted(gaps, reverse=True) and gaps[-1] > 0.05
 
 
-def test_the_bends_are_5_mm_and_shrink_only_where_theres_no_room() -> None:
-    assert action.backcheck(section.posed_rig({})[0]).bends == (5.0, 5.0)
-    first, second = action.backcheck(section.posed_rig({"strikePoint": 50.0})[0]).bends
-    assert first == 5.0 and 3.2 < second < 3.4
-
-
 @pytest.mark.parametrize("ends", [{}, {"strikePoint": 50.0}, {"strikePoint": 120.0}, {"keyboard": 65.0}])
-def test_the_wires_path_is_smooth_and_ends_in_the_key_and_the_block(ends: dict[str, float]) -> None:
+def test_the_wire_is_straight_from_the_key_into_the_block(ends: dict[str, float]) -> None:
     b = action.backcheck(section.posed_rig(ends)[0])
-    step, kink = wire_path.joints(b.path)
-    assert step < 1e-9 and kink < 1e-6
-    foot, end = b.path[0].at(0), b.path[-1].at(1)
-    assert foot[0] == action.BACKCHECK_FOOT
-    assert action.key_top(foot[0]) - foot[1] == pytest.approx(action.BACKCHECK_IN_KEY)
+    low, foot, entry, end = b.path[0].at(0), b.path[1].at(0), b.path[2].at(0), b.path[2].at(1)
+    assert math.dist(low, foot) + math.dist(foot, entry) + math.dist(entry, end) == pytest.approx(math.dist(low, end))
+    assert foot[1] == pytest.approx(action.key_top(foot[0]))
+    assert math.dist(low, foot) == pytest.approx(action.BACKCHECK_IN_KEY)
+    assert math.dist(entry, end) * math.cos(math.radians(action.BACKCHECK_TILT)) == pytest.approx(14.0)
     # Its end stands BACKCHECK_LINE back from the catching face.
     (x0, y0), (x1, y1) = b.leather[0].a, b.leather[0].b
     off = ((end[0] - x0) * (y1 - y0) - (end[1] - y0) * (x1 - x0)) / math.dist((x0, y0), (x1, y1))
@@ -120,12 +114,19 @@ def test_the_check_notices_a_backcheck_out_of_place(monkeypatch: pytest.MonkeyPa
     assert any("at let-off" in p for p in check.backcheck_problems(values(), ""))
     monkeypatch.setattr(backcheck, "inputs", lambda v: further)
     assert any("in check from the catching face" in p for p in check.backcheck_problems(values(), ""))
-    # The head stands over the wire's run with the strike point far back (at the defaults, 7 mm in front of it).
     monkeypatch.undo()
-    far = values(strikePoint=120.0)
-    stout = replace(backcheck.inputs(far), r=1.9)
-    monkeypatch.setattr(backcheck, "inputs", lambda v: stout)
-    assert any("the wire from the hammer head" in p for p in check.backcheck_problems(far, ""))
+    monkeypatch.setattr(action, "BACKCHECK_UNDER", 9.0)  # the wire comes nearer than that in the press
+    assert any("the wire from the hammer head" in p for p in check.backcheck_problems(values(), ""))
+
+
+def test_the_wire_stands_in_the_key_until_the_strike_point_is_too_far_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Up to KEY_REACHES its hole has its wood behind it; at the range's end the wire's foot is off the key's tail,
+    which the check leaves to #434."""
+    monkeypatch.setattr(check, "KEY_REACHES", 120.0)
+    assert check.backcheck_problems(values(strikePoint=105.0), "") == []
+    assert any(
+        "the wood behind the wire in the key" in p for p in check.backcheck_problems(values(strikePoint=120.0), "")
+    )
 
 
 def test_each_solid_has_its_own_material_and_the_assembly_lifts_each_part_with_its_anchor() -> None:

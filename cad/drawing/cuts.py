@@ -83,7 +83,7 @@ def middle_c_at_the_counter_bearing(v: dict[str, float]) -> Cut:
 
 def middle_c_at_the_backcheck(v: dict[str, float]) -> Cut:
     """ "middle C"'s plane, framed on the backcheck: from the key its wire stands in to the hammer head's tail, at
-    rest, over the wire's bend. The key is outlined from its profile until it's CAD."""
+    rest, over the wire. The key is outlined from its profile until it's CAD."""
     rig = section.posed_rig(v)[0]
     b = action.backcheck(rig)
     head = action.head_tail(rig, rig.g.swing)
