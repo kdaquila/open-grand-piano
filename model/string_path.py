@@ -280,8 +280,9 @@ TUNING_PIN_TAPER = 0.12  # how much narrower across its flats per mm towards the
 # 10/100-14/100 (as we read a fraction its transcription scatters). From the round 7.1 mm it leaves 5.2 mm across the
 # flats at the top, where a square with full corners would be 5.0: the edges nearly meet there, as LARUDEE_PIN says
 TUNING_PIN_CROWN = 14.0  # the radius its top is rounded to (design: rounded gently, LARUDEE_PIN, which gives no size)
-TUNING_PIN_NOSE = 2.5  # the round at its lower end (design: nearly a hemisphere, 3.55 mm, LARUDEE_PIN; short of one,
-# so a flat 2.1 mm across stands on the hole's floor)
+TUNING_PIN_NOSE = 4.0  # the radius its lower end is rounded to, a sphere's (design: nearly a hemisphere, which would be
+# 3.55 mm, LARUDEE_PIN)
+TUNING_PIN_END = 2.0  # the flat across that round's tip, standing on the hole's floor (design)
 TUNING_PIN_EYE = 1.5  # the becket hole's diameter, square through the pin (about 0.06 in, CONKLIN_PIN)
 TUNING_PIN_THREAD = 38.0  # the lower part that's threaded, nose included (about 1.5 in, CONKLIN_PIN; 30-35 mm,
 # JIS_PIANO); a finish, not geometry: it's very shallow, and no source gives its pitch or depth

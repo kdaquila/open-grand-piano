@@ -25,6 +25,8 @@ def test_the_pins_and_the_block_measure_as_designed(built: pinblock_check.Built)
     ("length", 0.5, "length"),
     ("flats", 0.5, "eye below its top"),
     ("taper", 0.01, "lean"),
+    ("crown", 1.0, "crown's radius"),
+    ("nose", 0.2, "end round's radius"),
     ("eye", 0.05, "eye's radius"),
     ("thread", 1.0, "thread's end"),
 ])  # fmt: skip

@@ -36,6 +36,7 @@ class Inputs:
     taper: float = string_path.TUNING_PIN_TAPER
     crown: float = string_path.TUNING_PIN_CROWN
     nose: float = string_path.TUNING_PIN_NOSE
+    end: float = string_path.TUNING_PIN_END / 2
     eye: float = string_path.TUNING_PIN_EYE / 2
     thread: float = string_path.TUNING_PIN_THREAD
 
@@ -66,12 +67,14 @@ def cut(a: Solid, b: Solid, what: str) -> Solid:
 def shape(i: Inputs) -> Solid:
     """The pin in its own frame: its eye's middle at the origin, y up its axis, x out along the eye to its mouth."""
     r, low, n = i.r, i.bottom, i.nose
+    ball = low + math.sqrt(n**2 - i.end**2)  # the lower end's centre, on the axis
     dome = i.flats - i.crown  # the crown's centre, on the axis
     rim = dome + math.sqrt(i.crown**2 - r**2)
     half = math.asin(r / i.crown) / 2
-    line = [(0.0, low), (r - n, low)]
-    corner = (r - n + n * math.sin(math.pi / 4), low + n - n * math.cos(math.pi / 4))
-    up = [(r, low + n), (r, low + i.thread), (r, rim)]
+    line = [(0.0, low), (i.end, low)]
+    turn = (math.asin(i.end / n) + math.asin(r / n)) / 2
+    corner = (n * math.sin(turn), ball - n * math.cos(turn))
+    up = [(r, ball - math.sqrt(n**2 - r**2)), (r, low + i.thread), (r, rim)]
     edges = [Edge.make_line(*line), Edge.make_three_point_arc(line[1], corner, up[0])]
     edges += [Edge.make_line(a, b) for a, b in pairwise(up)]
     crown = (i.crown * math.sin(half), dome + i.crown * math.cos(half))
@@ -97,14 +100,12 @@ def feature(f: Face, i: Inputs) -> str:
     """A face's feature, in the shape's frame: "crown", the four FLATS, "side, smooth", "eye", "side, threaded", "end
     round" and "end"."""
     if f.geom_type == GeomType.SPHERE:
-        return "crown"
+        return "crown" if f.center().Y > 0 else "end round"
     box = f.bounding_box()
     if f.geom_type == GeomType.CYLINDER:
         if i.bottom + i.thread + 1e-3 > box.max.Y:
             return "side, threaded"
         return "eye" if 2 * i.eye > box.max.Y else "side, smooth"
-    if f.geom_type != GeomType.PLANE:
-        return "end round"  # wider than half the pin, so a surface of revolution, not a torus
     n = f.normal_at(f.center())
     if n.Y < -0.5:
         return "end"

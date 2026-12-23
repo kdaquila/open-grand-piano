@@ -1,7 +1,8 @@
 """What middle C's tuning pins' and the pinblock's solids (cad/tuning_pin.py, cad/pinblock.py) must measure, run by
 cad/check.py at the defaults and every parameter's and anchor's ends that change them, against model/'s own numbers:
 
-- each pin exactly: on its string's coil's axis, tilted back TUNING_PIN_TILT; its diameter and length; its thread's end
+- each pin exactly: on its string's coil's axis, tilted back TUNING_PIN_TILT; its diameter and length, and the radii of
+  its crown and its rounded end; its thread's end
   up from its lower end; its four flats a quarter turn apart, each leaning in by half the taper from the round at the
   eye's level; its eye's diameter, its depth under the top, and its axis square to the pin's, along its string's end;
 - each hole exactly: its pin's axis and diameter, its floor at the pin's end; the pin touching it without cutting in;
@@ -107,6 +108,10 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
         exact(f"{me}'s thread's end", flat["side, threaded"].max.Y - end, string_path.TUNING_PIN_THREAD, BOX)
         exact(f"{me}'s eye below its top", flat["crown"].max.Y, string_path.TUNING_PIN_FLATS, BOX)
         exact(f"{me}'s lower end, square to it", abs(f["end"].normal_at(f["end"].center()).dot(up)), 1.0)
+        for name, want_r in (("crown", string_path.TUNING_PIN_CROWN), ("end round", string_path.TUNING_PIN_NOSE)):
+            ball = BRepAdaptor_Surface(f[name].wrapped).Sphere()
+            exact(f"{me}'s {name}'s radius", ball.Radius(), want_r)
+            exact(f"{me}'s {name}'s middle, off its axis", (Vector(ball.Location()) - at).cross(up).length, 0.0)
         eye, along, radius = cylinder(f["eye"])
         becket = path.named("becket")[0]
         exact(f"{me}'s eye's radius", radius, string_path.TUNING_PIN_EYE / 2)
