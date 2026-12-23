@@ -789,11 +789,12 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     """Parts 22 and 23's solids at parameters v: the covering, the block and the wire each valid and closed, their
     faces named once; the covering's thickness and the two together, square to the catching face; the covering flush
     on the block; the wire's diameter along every piece, its bends' radius (the model's, BACKCHECK_BEND where there's
-    room) and its ends' depth in the key and the block; the hole the wire's own size, round it and its end;
-    the catching face BACKCHECK_CLEAR from the hammer's tail at let-off, and touching it, clear of the face's ends,
-    with the hammer in check (action.caught) and not before; and through the key's stroke the
-    wire at least BACKCHECK_UNDER from the head, and the block and its covering clear of it; and all of it within one
-    note's share, so clear of the neighbouring notes'."""
+    room) and its ends' depth in the key and the block; the hole the wire's own size, round it and its end; the top
+    one flat across the two, its front and rear edges' rounds; the catching face's plane BACKCHECK_CLEAR from the
+    hammer's tail at let-off, and the covering itself action.let_off_gap(); the tail touching the face, clear of its
+    ends, with the hammer in check (action.caught) and not before; and through the key's stroke the wire at least
+    BACKCHECK_UNDER from the head, and the block and its covering clear of it; and all of it within one note's share,
+    so clear of the neighbouring notes'."""
     where = f"parts 22 and 23 (Backcheck and its wire){at}"
     try:
         i = backcheck.inputs(v)
@@ -811,7 +812,7 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
             found.append(f"{where}: {what} is {got:.4f} mm, under {want:g}")
 
     feature = {"covering": backcheck.cover_feature, "block": backcheck.block_feature, "wire": backcheck.wire_feature}
-    sides = {"top", "bottom", "bass side", "treble side"}
+    sides = {"top", "top round", "bottom", "bass side", "treble side"}
     want = {"covering": sides | {"catching face", "glued face"},
             "block": sides | {"glued face", "back", "wire hole", "wire hole end"},
             "wire": {"end in the key", *(s.name for s in i.path), "end in the block"}}  # fmt: skip
@@ -837,7 +838,21 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     exact("the block and its covering's thickness", behind(block["back"]), action.BACKCHECK_THICK)
     exact("the glued faces' areas apart", cover["glued face"].area - block["glued face"].area, 0.0, SAME * 100)
     exact("the covering from the block", solids["covering"].distance_to(solids["block"]), 0.0)
-    exact("the catching face's area", catching.area, action.BACKCHECK_BELOW * (i.band[1] - i.band[0]), SAME * 100)
+    flat = action.BACKCHECK_BELOW - action.BACKCHECK_FRONT_ROUND
+    exact("the catching face's area", catching.area, flat * (i.band[1] - i.band[0]), SAME * 100)
+    # The top: one flat across the joint, its front edge rounded into the catching face and its rear into the back.
+    top = cover["top"]
+    up = top.normal_at(top.center())
+    exact("the covering's top off the block's", float((top.center() - block["top"].center()).dot(up)), 0.0)
+    rounds = (("covering", cover["top round"], action.BACKCHECK_FRONT_ROUND, catching),
+              ("block", block["top round"], action.BACKCHECK_REAR_ROUND, block["back"]))  # fmt: skip
+    for name, round_, r, wall in rounds:
+        axis = round_.axis_of_rotation
+        assert axis is not None
+        exact(f"the {name}'s top round's radius", agraffe.radius(round_), r)
+        exact(f"the {name}'s top round's axis under its top", float((top.center() - axis.position).dot(up)), r)
+        exact(f"the {name}'s top round's axis inside its face",
+              float((wall.center() - axis.position).dot(wall.normal_at(wall.center()))), r)  # fmt: skip
 
     r = action.BACKCHECK_WIRE / 2
     for s in i.path:
@@ -880,9 +895,17 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
         return placed(solids[name], moves_trsf(mechanism.body_moves(rig, p)["key"]))
 
     let_off = action.pose_with(rig, trip - 1e-6, False)
-    exact("the catching face from the hammer's tail at let-off",
-          head_solid(rig, let_off.swing).distance_to(pressed(let_off, "covering")), action.BACKCHECK_CLEAR,
+    there = pressed(let_off, "covering")
+    head = head_solid(rig, let_off.swing)
+    face = dict((backcheck.cover_feature(f, i), g) for f, g in zip(faces_of(solids["covering"]), faces_of(there),
+                                                                 strict=True))["catching face"]  # fmt: skip
+    tail = Vector(*action.head_tail(rig, let_off.swing)[-1], 0.0)
+    exact("the catching face's plane from the hammer's tail at let-off",
+          float((tail - face.center()).dot(face.normal_at(face.center()))), action.BACKCHECK_CLEAR,
           LET_OFF)  # fmt: skip
+    exact("the covering from the hammer's tail at let-off", there.distance_to(tail), action.let_off_gap(), LET_OFF)
+    # The head's flats either side of the tail may come a hair nearer the round than the tail itself.
+    least("the covering from the hammer head at let-off", head.distance_to(there), action.let_off_gap() - 0.01)
     # In check: the tail on the catching face, clear of its ends, and off it until the hammer has fallen that far.
     check = action.caught(rig)
     head, cover_there = head_solid(rig, check.swing), pressed(check, "covering")
@@ -892,7 +915,7 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
           IN_CHECK)  # fmt: skip
     turned = moves_trsf(mechanism.body_moves(rig, check)["key"])
     tail = Vector(*action.head_tail(rig, check.swing)[-1], 0.0)
-    for side in ("top", "bottom"):
+    for side in ("top round", "bottom"):
         edge = min(cover[side].edges(), key=lambda e: catching.distance_to(e.center()))
         there = edge.center().to_pnt().Transformed(turned)
         least(f"the tail in check from the catching face's {side} edge",

@@ -5,7 +5,9 @@ the keyboard anchor's frame as drawn, the key at rest.
 
 - **Backcheck:** two solids, front first: its covering (leather over felt, one piece), whose catching face stands
   BACKCHECK_CLEAR behind the hammer's tail at let-off and leans to catch it, and the maple block it's glued
-  to, bored up its middle from below for the wire. Both are slabs across one note's share, every edge sharp.
+  to, bored up its middle from below for the wire. Both are slabs across one note's share; the top's front edge is
+  rounded in the covering and its rear edge in the maple, so the two share one flat top and a flat joint. Every other
+  edge is sharp.
 - **Backcheck wire:** one solid, a round wire swept along its path (cad/string.py's `swept`): up from its end in the
   key, bent back at its knee under the hammer's head, bent again into line with the block, and up into it. Its end and
   its side share the hole's bottom and bore."""
@@ -30,12 +32,14 @@ Corners = tuple[Point, Point, Point, Point]
 @dataclass(frozen=True)
 class Inputs:
     """What the backcheck and its wire are built from (mm): the covering's and the block's corners in the section,
-    their band across the keyboard, the wire's radius and its path. One fit, so one Inputs; its hash is the
-    artifacts' staleness key (cad/artifacts.py)."""
+    before their top edge is rounded, its radius on each, their band across the keyboard, the wire's radius and its
+    path. One fit, so one Inputs; its hash is the artifacts' staleness key (cad/artifacts.py)."""
 
     cover: Corners
     block: Corners
     path: tuple[Run | Bend, ...]
+    front_round: float = action.BACKCHECK_FRONT_ROUND
+    rear_round: float = action.BACKCHECK_REAR_ROUND
     band: Band = ONE_NOTE
     r: float = action.BACKCHECK_WIRE / 2
 
@@ -50,21 +54,23 @@ def inputs(v: dict[str, float]) -> Inputs:
     return Inputs(b.cover, b.block, b.path)
 
 
-def slab(corners: Corners, band: Band) -> Solid:
-    """A slab: its corners in the section, extruded across the band."""
+def slab(corners: Corners, band: Band, k: int, r: float) -> Solid:
+    """A slab: its corners in the section, corner k rounded r, extruded across the band."""
     face = Face(Wire(Polyline(*(Vector(x, y, band[0]) for x, y in corners), close=True).edges()))
+    at = Vector(*corners[k], band[0])
+    face = face.fillet_2d(r, [min(face.vertices(), key=lambda p: (Vector(p) - at).length)])
     return extrude(face, amount=band[1] - band[0], dir=(0, 0, 1)).solids()[0]
 
 
 def cover(i: Inputs) -> Solid:
-    return slab(i.cover, i.band)
+    return slab(i.cover, i.band, 1, i.front_round)
 
 
 def block(i: Inputs) -> Solid:
     """The maple block, its hole the wire's own cylinder, as deep as the wire runs in."""
     seat = i.path[-1]
     hole = Solid.make_cylinder(i.r, seat.length, Plane(origin=Vector(*seat.at(0)), z_dir=Vector(*seat.along(0))))
-    bored = slab(i.block, i.band).cut(hole).solids()
+    bored = slab(i.block, i.band, 2, i.rear_round).cut(hole).solids()
     if len(bored) != 1:
         raise ValueError(f"the backcheck's block is {len(bored)} solids, not 1")
     return bored[0]
@@ -75,7 +81,10 @@ def wire(i: Inputs) -> Solid:
 
 
 def slab_feature(f: Face, corners: Corners, sides: tuple[str, str, str, str]) -> str:
-    """A slab's flat face's name: `sides` for its four edges in the section, in the corners' order, else its side."""
+    """A slab's face's name: "top round" for its rounded edge, `sides` for its four edges in the section, in the
+    corners' order, else its side."""
+    if f.geom_type == GeomType.CYLINDER:
+        return "top round"
     c = f.center()
     if abs(f.normal_at(c).Z) > 0.5:
         return "treble side" if c.Z > 0 else "bass side"
@@ -89,14 +98,16 @@ def slab_feature(f: Face, corners: Corners, sides: tuple[str, str, str, str]) ->
 
 
 def cover_feature(f: Face, i: Inputs) -> str:
-    """A face of the covering: "catching face", "glued face", "top", "bottom", "bass side", "treble side"."""
+    """A face of the covering: "catching face", "top round" (its top's front edge), "top", "glued face", "bottom",
+    "bass side", "treble side"."""
     return slab_feature(f, i.cover, ("catching face", "top", "glued face", "bottom"))
 
 
 def block_feature(f: Face, i: Inputs) -> str:
-    """A face of the block: "glued face" (under the covering), "back", "top", "bottom", "bass side", "treble side",
-    and its hole's "wire hole" and "wire hole end"."""
-    if f.geom_type == GeomType.CYLINDER:
+    """A face of the block: "glued face" (under the covering), "top", "top round" (its rear edge), "back", "bottom",
+    "bass side", "treble side", and its hole's "wire hole" and "wire hole end"."""
+    axis = f.axis_of_rotation
+    if f.geom_type == GeomType.CYLINDER and axis is not None and abs(axis.direction.Z) < 0.5:  # not the top's round
         return "wire hole"
     if (f.center() - Vector(*i.path[-1].at(1))).length < i.r / 2:
         return "wire hole end"

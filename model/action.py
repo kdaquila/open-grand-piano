@@ -146,6 +146,9 @@ BACKCHECK_CATCH = 15.9  # mm: the crown under the string where the tail first to
 # dip (5/8 in, CHECKING); with BACKCHECK_CLEAR it sets the face's lean
 BACKCHECK_BELOW = 24.0  # mm: the catching face, down from its top (design: the tail meets it 15 mm down)
 BACKCHECK_THICK = 10.0  # mm: the block and its covering together, square to the catching face (the owner's design)
+BACKCHECK_FRONT_ROUND = 2.0  # mm: the radius of the top's front edge, wholly in the covering (design, #432: the owner
+# asked for the top rounded a little)
+BACKCHECK_REAR_ROUND = 3.0  # mm: the radius of the top's rear edge, in the maple (design, likewise)
 BACKCHECK_COVER = 2.5  # mm: the covering's share of it (design: 1.5 of leather over 1.0 of felt, as one piece)
 BACKCHECK_WIRE = 1.8  # mm: the wire's diameter (the owner's design)
 BACKCHECK_FOOT = 482.0  # where the wire stands in the key, along it (the owner's design)
@@ -835,8 +838,10 @@ def zigzag(a: Point, b: Point, teeth: int = 4, amp: float = 3.0) -> tuple[Point,
 class Backcheck:
     """The backcheck and its wire with the key at rest, in the keyboard anchor's frame as drawn: the maple block's
     and its covering's corners, each its catching (or glued) face's lower and upper corner, then its back's upper and
-    lower one; the wire's path in middle C's plane, from its end in the key to its end in the block, each segment
-    tangent to the last; and the tail's corner as the jack trips, BACKCHECK_CLEAR from the catching face's top."""
+    lower one, all before the top's front and rear edges are rounded (BACKCHECK_FRONT_ROUND, BACKCHECK_REAR_ROUND);
+    the wire's path in middle C's plane, from its end in the key to its end in the block, each segment
+    tangent to the last; and the tail's corner as the jack trips, level with the top and BACKCHECK_CLEAR from
+    the catching face's plane."""
 
     block: tuple[Point, Point, Point, Point]
     cover: tuple[Point, Point, Point, Point]
@@ -870,9 +875,9 @@ def caught(rig: Rig) -> Pose:
 
 @lru_cache(maxsize=256)
 def backcheck(rig: Rig) -> Backcheck:
-    """The backcheck, its catching face leaning so that its top stands BACKCHECK_CLEAR from the hammer's tail as the
-    jack trips and the tail meets it where the hammer is caught; and its wire from the key. Drawn with the key at rest,
-    so the tail's two places are taken back into the key's frame."""
+    """The backcheck, its catching face leaning so that its plane stands BACKCHECK_CLEAR from the hammer's tail as the
+    jack trips, the tail level with its top, and the tail meets it where the hammer is caught; and its wire from the
+    key. Drawn with the key at rest, so the tail's two places are taken back into the key's frame."""
 
     def tail(p: Pose) -> Point:
         return turn(head_tail(rig, p.swing)[-1], BALANCE, -p.key)
@@ -939,13 +944,31 @@ def rounded(q: Vec3, p: Vec3, s: Vec3, room: float) -> Corner:
     return Corner(p, before, after, min(BACKCHECK_BEND, room / math.tan(turned / 2)), turned)
 
 
+def let_off_gap() -> float:
+    """How near the hammer's tail comes to the backcheck itself as the jack trips: BACKCHECK_CLEAR from the catching
+    face's plane, a little more from the leather, whose top edge is rounded just there."""
+    r = BACKCHECK_FRONT_ROUND
+    return math.hypot(BACKCHECK_CLEAR + r, r) - r
+
+
+def edge_rounded(corners: tuple[Point, Point, Point, Point], k: int, r: float) -> tuple[Point, ...]:
+    """A slab's corners with its square corner k rounded r, in chords."""
+    (px, py), (x, y), (qx, qy) = corners[k - 1], corners[k], corners[(k + 1) % 4]
+    a, b = math.dist((px, py), (x, y)), math.dist((qx, qy), (x, y))
+    ax, ay, bx, by = (px - x) / a, (py - y) / a, (qx - x) / b, (qy - y) / b
+    turns = [j * math.pi / 16 for j in range(9)]
+    arc = [(r * (1 - math.sin(t)), r * (1 - math.cos(t))) for t in turns]  # along the side before, and the one after
+    return (*corners[:k], *((x + ax * u + bx * w, y + ay * u + by * w) for u, w in arc), *corners[k + 1 :])
+
+
 def backcheck_shapes(b: Backcheck) -> tuple[Poly, Poly, Line]:
     """The covering, the block and the wire (its bends in chords) as the section's shapes."""
     pts: list[Point] = []
     for s in b.path:
         steps = 8 if isinstance(s, Bend) else 1
         pts += [s.at(j / steps)[:2] for j in range(0 if not pts else 1, steps + 1)]
-    return Poly(b.cover, "leather"), Poly(b.block, "maple"), Line(tuple(pts), BACKCHECK_WIRE, "steel")
+    cover, block = edge_rounded(b.cover, 1, BACKCHECK_FRONT_ROUND), edge_rounded(b.block, 2, BACKCHECK_REAR_ROUND)
+    return Poly(cover, "leather"), Poly(block, "maple"), Line(tuple(pts), BACKCHECK_WIRE, "steel")
 
 
 def front_rail(rig: Rig) -> dict[str, tuple[Shape, ...]]:
@@ -1073,8 +1096,9 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "22": part("22", on(key, cover, block), "design",
                    f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368), and "
                    f"leaning to catch it with the crown {BACKCHECK_CATCH:g} mm under the string ({CHECKING}). A maple "
-                   f"block, its catching face covered in leather over felt, {BACKCHECK_COVER:g} mm in all as one piece "
-                   f"(the agent's design, #432; the materials: {BACKCHECK_LEATHER})."),
+                   f"block, its catching face covered in leather over felt, {BACKCHECK_COVER:g} mm in all as one "
+                   f"piece, its top rounded {BACKCHECK_FRONT_ROUND:g} mm in front and {BACKCHECK_REAR_ROUND:g} mm "
+                   f"behind (the agent's design, #432; the materials: {BACKCHECK_LEATHER})."),
         "23": part("23", on(key, wire), "design",
                    f"{OWNER}; its bends, and its {BACKCHECK_IN_KEY:g} mm in the key and {BACKCHECK_IN_BLOCK:g} mm in "
                    f"the block, the agent's (#432). WNG's wire is stouter, pressed into a hole of about 3 mm drilled "
