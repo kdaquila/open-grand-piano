@@ -1,0 +1,965 @@
+"""The whole plate in plan (#67): its outline, the struts, the bar across it, the bosses its fasteners pass
+through, its strength and its mass. One casting of grey iron.
+
+No maker publishes a plate's dimensions, so every size here is a design, made to fit our own rim, strings
+and beams, within what the sources give: the strings' load, the plate's mass, a tested plate's margin
+against buckling and the fasteners' sizes. The layout follows the owner's own model of a plate (kept out of the
+repository), itself drawn with a Steinway D's plan and photos of a Steinway B's plate open beside it; both
+are linked in .claude/rules/frame-soundboard.md, and nothing is measured off or traced from either.
+
+Plan axes: x along the strings, from the key slip's front face towards the tail; z across the keyboard from
+middle C's plane, towards the treble. Heights (y) are the section's, the plate as drawn.
+
+From front to tail:
+- the **web**, thin iron over the pinblock, with a flange up along its front edge and down the pinblock's front;
+- the **bar** across the whole plate, above the strings: plain in the bass and middle, the capo bar in the treble;
+- five **struts** from the bar back over the soundboard, a slim rib on a wider foot, each carried forward over the
+  web to the front flange as a rib;
+- the **hitch plate** along the curved side, with a row of round openings, where the strings are hitched;
+- the **tail panel**, raised, where the overstrung bass strings will be hitched, behind an opening for their bridge;
+- the **rim flange** round the edge, which rests on the support dowels.
+
+Only middle C is laid out yet, so the bass's and the treble's places and heights are provisional until every
+note is (#65): BAR, STRUTS, EDGE, OPENING and PANEL_UP are the ones to revise. The front web along middle C's string is
+in string_path.py; the section in middle C's plane and the bolts are in frame.py.
+
+Imported by frame.py and string_path.py, which pass in what follows the strings (FrameAt).
+"""
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+from itertools import pairwise
+
+from model import case, shell, soundboard
+from model.placement import PLATE_TAIL, TAIL_CLEAR, rim_inside
+from model.shapes import Band, Point, disc
+
+CONKLIN = (
+    "H. A. Conklin, The cast iron frame, in A. Askenfelt (ed.), Five Lectures on the Acoustics of the Piano, "
+    "KTH, 1990 (read 2026-12-13)"
+)
+STRAND7 = "D. Clausen, B. Hughes, W. Stuart, Piano frame design, Strand7 case study (read 2026-12-13)"
+SCHWEITZER = (
+    "P. A. Schweitzer, Metallic Materials, CRC Press, 2003, p. 73, as tabulated in Wikipedia's Gray iron "
+    "(read 2026-12-13)"
+)
+MATMATCH = (
+    "Matmatch, ASTM A48 grade 40, density typical for grey cast iron, "
+    "matmatch.com/materials/minfm55692-astm-a48-grade-40-a (search excerpt only, 2026-12-23)"
+)
+
+# The load case (the owner's choice, 2026-12-13): each strut is sized for a third of the strings' load, as if each of
+# three struts (Strand7's Stuart & Sons plate) took all the pull of its third of the hitch plate. With five struts
+# they can't all carry that at once; it covers the most any one takes if the load falls to the nearest strut (shares).
+STRING_LOAD = 210_000.0  # N, a modern concert grand (Conklin)
+STRUT_LOAD = STRING_LOAD / 3  # N
+BUCKLING_MARGIN = 1.25  # the longest strut buckled first at 1.25 times the design tension (Strand7)
+E_IRON = 96_500.0  # N/mm²: grey iron, ASTM A48 class 30, 14 Mpsi (Schweitzer); the plate's class is a design
+MASS_STEP = 10.0  # mm: the slices the mass is summed in (within 0.1 % of 1 mm slices)
+IRON_DENSITY = 7.15e-6  # kg/mm³, typical for grey cast iron (MATMATCH)
+PLATE_MASS = (160.0, 180.0)  # kg, concert-size plates (Conklin)
+
+# Heights and thicknesses. All designs, in mm.
+CLEAR = 10.0  # the rim flange's underside above the drawn (flat) soundboard: frame.MIN_CLEAR, and room for the crown
+# that isn't drawn yet (about 4 mm under the strings, docs/research/frame-soundboard.md S7)
+WEB = 12.0  # the web, thin throughout
+HITCH_THICK = 10.0  # the hitch plate (a hitch pin goes 6 mm into it)
+PANEL_THICK = 10.0  # the tail's raised panel, and the walls it steps up by
+PANEL_UP = 30.0  # its top above the hitch plate's: provisional, until the bass strings are laid out
+RIM_FLANGE = 70.0  # the flange round the edge, across
+RIM_THICK = 12.0  # and thick; its pads stand RIM_PAD_UP proud
+RIDGE_WIDE = 24.0  # the thicker ridge under the web where the agraffes stand, along the strings
+RIDGE_UNDER = 6.0  # the iron left under an agraffe's hole there
+FLANGE = 8.0  # the front flange, thick: up from the web and down the pinblock's front face
+FLANGE_DOWN = 12.0  # how far it reaches down it
+FLANGE_UP = 26.8  # its top above the web's raised flat: the foot of the felt on it (part 72), as the prototype drew it
+FRONT = 231.7  # the plate's front face, where the prototype drew the pinblock's
+
+
+def edge() -> list[Point]:
+    """The plate's outside: TAIL_CLEAR inside the outer rim, from the bass front corner round to the treble one."""
+    return [(FRONT, z) if x < FRONT else (x, z) for x, z in shell.inset(shell.RIM + TAIL_CLEAR)]
+
+
+SPAN: Band = (edge()[0][1], edge()[-1][1])  # the plate's sides, bass and treble
+
+# The web's rear edge, (x, z) from the bass side to the treble's: the agraffes' line, a little behind them.
+# Middle C's is the prototype's; the rest is provisional.
+WEB_REAR = 463.3
+WEB_EDGE: tuple[Point, ...] = (
+    (392.0, SPAN[0]), (390.0, -560.0), (400.0, -450.0), (425.0, -330.0), (447.0, -180.0), (WEB_REAR, -40.0),
+    (WEB_REAR, 40.0), (WEB_REAR, SPAN[1]),
+)  # fmt: skip
+BANK_BEFORE = 84.0  # the middle of the bank up to the raised flat, in front of the web's rear edge (string_path.bank)
+AGRAFFES_BEFORE = 53.4  # the agraffes' line in front of the web's rear edge, as middle C's stands
+
+# The bar across the plate: (x, z) along its middle, from the bass side to the treble's, in the open space between the
+# agraffes and the damper heads. From the first treble strut on (capo_from), it's the capo bar.
+BAR: tuple[Point, ...] = ((402.0, SPAN[0]), (430.0, -290.0), (463.0, -30.0), (463.0, 30.0), (455.0, 194.0),
+                          (478.0, SPAN[1]))  # fmt: skip
+BAR_WIDE = 22.0
+BAR_OVER = 10.0  # its underside above the strings, in the bass and middle
+CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's 1/32-3/32 (string_path.V_BAR)
+CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge
+FRAME_TOP = 910.0  # the bar's and the level struts' tops: under the music rack's frame at the Plate anchor's highest
+SIDE_WIDE = 12.0  # the treble side's upright wall, which ties the web, the bar and the hitch plate together
+SIDE_TO = 710.0  # and how far back it runs: past the hitch plate's front edge, short of the first plate bolt
+
+
+@dataclass(frozen=True)
+class Section:
+    """A strut's section: a slim rib standing on a wider foot (mm)."""
+
+    foot: float  # across
+    foot_thick: float
+    rib: float  # across
+    depth: float  # foot and rib together
+
+    @property
+    def area(self) -> float:
+        return self.foot * self.foot_thick + self.rib * (self.depth - self.foot_thick)
+
+    @property
+    def sideways(self) -> float:
+        """The second moment of area for bending across the keyboard (mm⁴)."""
+        return (self.foot_thick * self.foot**3 + (self.depth - self.foot_thick) * self.rib**3) / 12
+
+    @property
+    def vertical(self) -> float:
+        """The second moment of area for bending up and down (mm⁴), about the section's own centre."""
+        t, r = self.foot_thick, self.depth - self.foot_thick
+        a, b = self.foot * t, self.rib * r
+        mid = (a * t / 2 + b * (t + r / 2)) / (a + b)
+        return self.foot * t**3 / 12 + a * (mid - t / 2) ** 2 + self.rib * r**3 / 12 + b * (t + r / 2 - mid) ** 2
+
+
+LONG = Section(50.0, 16.0, 20.0, 50.0)  # the two crossing struts
+MIDDLE = Section(36.0, 14.0, 18.0, 50.0)  # the long middle strut
+SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wider than the strings' break needs
+
+
+@dataclass(frozen=True)
+class Strut:
+    """A strut. line: its middle in plan, (x, z), from the front flange back to where its rib runs out. joints: the
+    x of each place behind the bar where other iron holds it sideways, the last where it meets the casting behind.
+    level: its underside and its top from the bar to `down`, (x, underside, top), above the bridge pins' tops; from
+    `down` its top falls in one long curve (falling), to the casting at the line's end."""
+
+    name: str
+    line: tuple[Point, ...]
+    section: Section
+    joints: tuple[float, ...]
+    level: tuple[tuple[float, float, float], ...]
+    down: float
+
+    def z(self, x: float) -> float:
+        return along(self.line, x)
+
+
+STRUT_OVER_PINS = 3.0  # a level strut's underside above the bridge pins' tops
+MIN_OVER_PINS = 2.0  # and never less than this
+LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
+OVER_BASS = 39.4  # the crossing strut's underside above them, where it passes over the overstrung bass strings
+BEHIND_RACK = 603.0  # x: the folded music rack's rear edge, where that strut may start to rise
+CROSSING: Point = (1800.0, -438.0)  # where the two bass struts cross
+MEETING: Point = (590.0, -286.0)  # where the crossing strut and the middle strut meet, just behind the bar
+
+STRUTS: tuple[Strut, ...] = (
+    Strut(
+        "bass strut", ((FRONT, -652.4), CROSSING, (2210.0, -368.0), (2400.0, -336.0)), LONG,
+        (CROSSING[0], 2210.0), LEVEL, 2210.0,
+    ),
+    Strut(
+        "crossing strut", ((FRONT, -241.0), MEETING, CROSSING, (2245.0, -494.0), (2400.0, -528.0), (2520.0, -590.0)),
+        LONG, (MEETING[0], CROSSING[0], 2245.0),
+        ((0.0, 23.4, 53.0), (BEHIND_RACK, 23.4, 53.0), (720.0, OVER_BASS, OVER_BASS + LONG.depth),
+         (CROSSING[0], OVER_BASS, OVER_BASS + LONG.depth), (2150.0, *LEVEL[0][1:]), (2245.0, *LEVEL[0][1:])),
+        2245.0,
+    ),
+    Strut(
+        "middle strut", ((FRONT, -374.0), MEETING, (1640.0, -28.0), (1750.0, -10.0)), MIDDLE,
+        (MEETING[0], 1386.0), LEVEL, 1386.0,
+    ),
+    Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (1060.0, 224.0)), SHORT,
+          (790.0,), LEVEL, 790.0),
+    Strut("second treble strut", ((FRONT, 493.0), (850.0, 511.0), (930.0, 515.0)), SHORT,
+          (662.0,), LEVEL, 680.0),
+)  # fmt: skip
+
+# The hitch plate's front edge, (x, z) from the treble side to the bass strut, as it stands when the hitch pins are
+# where the defaults put them; it follows them near middle C (front_edge). It runs behind the bridge, to its line.
+EDGE: tuple[Point, ...] = (
+    (612.0, SPAN[1]), (628.0, 640.0), (658.0, 500.0), (705.0, 350.0), (781.5, 205.0), (892.0, 128.0), (1031.5, 60.0),
+    (1156.9, 0.0), (1293.5, -61.0), (1462.5, -130.0), (1692.0, -210.0), (1950.0, -290.0), (2210.0, -368.0),
+)  # fmt: skip
+HITCH_BEFORE = 70.0  # the edge in front of middle C's hitch pin, along its string
+EDGE_MOVES = 350.0  # how far across from middle C the edge still follows its hitch pins, less and less
+
+# The opening in the tail for the bass strings' bridge, (x, z), a smooth closed curve through these.
+OPENING: tuple[Point, ...] = (
+    (1755.0, -75.0), (1850.0, -128.0), (2000.0, -196.0), (2200.0, -272.0), (2380.0, -308.0), (2458.0, -290.0),
+    (2452.0, -232.0), (2370.0, -160.0), (2230.0, -92.0), (2080.0, -58.0), (1900.0, -46.0), (1790.0, -48.0),
+)  # fmt: skip
+# The raised panel's front, (x, z): along the middle strut's end and on to the rim flange, and from there on the
+# bass side, along the crossing strut to the bass strut.
+STEP: tuple[Point, ...] = ((1700.0, -60.0), (1735.0, -18.0), (1752.0, 0.0), (1785.0, 45.0), (1812.0, 110.0),
+                           (1830.0, 170.0))  # fmt: skip
+STEP_WIDE = 18.0  # the sloped step up onto the panel, along middle C's plane
+BASS_BORDER: tuple[Point, ...] = ((2560.0, -640.0), (2520.0, -615.0), (2400.0, -553.0), (2245.0, -519.0))
+# The round openings along the hitch plate: so many, this far in from the rim's
+# outside, evenly spread between two places.
+HOLES = 8
+HOLES_IN = 185.0
+HOLES_AT: Band = (930.0, 2330.0)  # x of the first and the last
+HOLE_WIDE = 60.0
+BASS_HOLE: tuple[Point, float] = ((2470.0, -455.0), 100.0)  # the large one in the tail's bass corner: middle, across
+
+# The fasteners and their bosses.
+DOWEL = 15.9  # the support dowel's diameter, 5/8 in (Hess gives none)
+DOWEL_EDGE = 1.0  # its side from the soundboard's end (and the plate's)
+BOLT = 8.0  # the plate bolt, about 8 mm (WNG, p. 4), down the dowel's middle into the rim
+BOLT_HEAD = 13.0  # its head, across: a 5/16 in bolt's (estimate)
+NOSE_BOLT = 9.5  # 3/8 in (PTG gives no size)
+NUT = 14.3  # its nut, across the flats (a 3/8 in hex nut)
+WEB_SCREW = 6.15  # the web's slotted screw: No. 14 (0.242 in), 1½ in long, a stock size (McMaster-Carr, oval-head wood
+# screws, mcmaster.com/oval-head-wood-screws, search excerpt only, 2026-12-23); the size is a design
+WEB_SCREW_HEAD = 11.1  # its head, 0.438 in (the same)
+BOLT_HOLE, NOSE_HOLE, WEB_HOLE = 9.0, 10.3, 7.0  # their clearance holes in the iron (designs: 0.8-1.0 mm over)
+WRENCH = 2.0  # a pad stands at least this far out round its head's corners
+IRON_ROUND = 0.6  # the iron round a hole, at least this much of the hole's width each side (a boss about 2.2 holes
+# across; design, over the twice a die caster gives: Dynacast, threaded fasteners, dynacast.com, search excerpt only)
+MIN_COIL = 0.5  # a head no nearer a tuning pin's coil
+BLOCK_LEFT = 5.0  # wood left in the pinblock under a screw's end
+
+
+@dataclass(frozen=True)
+class Boss:
+    """One place a fastener passes through the casting, straight down: a thickened pad with a flat seat and a clearance
+    hole. seat: the pad's top, where the head or nut bears; under: the iron's underside there; end: the fastener's
+    lower end. into: the part it holds in, by number."""
+
+    family: str
+    name: str
+    at: Point
+    seat: float
+    under: float
+    hole: float
+    pad: float  # across
+    bolt: float  # the fastener's diameter
+    head: float  # its head or nut, across the flats
+    into: str
+    end: float
+
+
+FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB = "front edge", "strut", "rim flange", "web"
+FAMILIES = (FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB)
+FRONT_PAD, FRONT_PAD_UP = 26.0, 6.0  # across, and how far its seat stands above the web's flat
+NOSE_PAD, NOSE_PAD_UP = 36.0, 4.0  # above the iron round it
+RIM_PAD, RIM_PAD_UP = 30.0, 3.0
+WEB_PAD = 17.0  # its seat countersunk flush with the web: the strings pass 5 mm over it
+FRONT_BOLT_LONG = 45.0  # under its head
+WEB_SCREW_LONG = 38.1
+NOSE_BOLT_OVER = 10.3  # the nose bolt's nut (8.3 mm) and the 2 mm of its end above it
+NOSE_IN = 50.0  # how far the nose bolt is screwed into the beam
+DOWEL_IN = 25.0  # how far the dowel is set into the inner rim, under the soundboard (as the prototype drew it)
+BOLT_IN = 30.0  # the plate bolt past the dowel's foot, into the rim
+FRONT_X = FRONT + FLANGE + FRONT_PAD / 2 + 1.0  # the front pads' middles, in the angle behind the flange
+FRONT_Z = (-626.0, -346.0, -265.0, 217.0, 517.0, 761.0)  # the corners, and beside each strut's line
+RIM_BOLTS_TREBLE, RIM_BOLTS_BASS = 9, 2  # either side of the one nearest middle C's plane: twelve in all
+RIM_BOLTS_FROM, RIM_BOLTS_TO = 735.0, -585.0  # the treble corner's place along x; the bass corner's across (z)
+# The nose bolts stand where their struts need them, on the struts' own lines (within 0.1 mm): where the two bass
+# struts cross, and just behind where the middle and the first treble strut meet the hitch plate, midway between two
+# ribs.
+NOSE_AT: tuple[tuple[str, Point], ...] = (("bass struts' crossing", CROSSING), ("middle strut's foot", (1424.0, -81.1)),
+                                          ("first treble strut's foot", (844.0, 215.8)))  # fmt: skip
+# The nose bolts with no beam under them yet: #450 redraws the beams (case.LAYOUT) to follow the bolts, and takes each
+# off this list as it lands in one (beam_problems says when).
+NO_BEAM_YET = ("middle strut's foot", "first treble strut's foot")
+# The web's screws, (x, z), in the pin field's gaps and either side of the struts' ribs, over the pinblock.
+WEB_AT: tuple[Point, ...] = (
+    (300.0, -560.0), (300.0, -440.0), (300.0, -300.0), (265.4, -120.4), (308.6, -46.3), (308.6, 64.9), (265.4, 138.9),
+    (300.0, 280.0), (300.0, 400.0), (300.0, 580.0), (300.0, 690.0),
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class FrameAt:
+    """Where the string path puts what the plate fits to, in the section's axes (mm)."""
+
+    plate_y: float  # the plate's flat top along the string's front
+    pin_plate: float  # its raised flat, under the pin field
+    pinblock: tuple[float, float, float]  # the pinblock's rear face (x), its underside and its top
+    string_y: float  # the strings where they leave the agraffe
+    pins_top: float  # the bridge pins' tops
+    bridge_x: float  # the bridge's middle, where a rib passes under it
+    hitch_x: float  # the hitch pin
+    hitch_top: float  # the plate's top under the hitch pins
+    agraffe_deep: float  # how far an agraffe's shank goes into the web's ridge
+    tuning_pins: tuple[Point, ...]  # each tuning pin's middle in plan, (x, z), across middle C's section (pin_section)
+    tuning_pin: float  # a tuning pin with its string's coil round it, across
+
+
+# Geometry helpers.
+
+
+def along(line: tuple[Point, ...], x: float) -> float:
+    """A polyline's second coordinate at x (straight on past its ends)."""
+    for (x0, y0), (x1, y1) in pairwise(line):
+        if x <= x1 or (x1, y1) == line[-1]:
+            return y0 if x1 == x0 else y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return line[-1][1]
+
+
+def smooth(pts: tuple[Point, ...] | list[Point], closed: bool = False) -> list[Point]:
+    """A smooth curve through the points, as the rim's outline is drawn (shell.catmull_rom)."""
+    p = list(pts)
+    if closed:
+        return shell.catmull_rom([p[-1], *p, p[0], p[1]], 8)[:-1]
+    first = (2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1])
+    last = (2 * p[-1][0] - p[-2][0], 2 * p[-1][1] - p[-2][1])
+    return shell.catmull_rom([first, *p, last], 8)
+
+
+def bar_x(z: float) -> float:
+    """The bar's middle at z."""
+    return along(tuple((q, x) for x, q in BAR), z)
+
+
+def step_x(z: float) -> float:
+    """The middle of the step up onto the tail's panel, at z."""
+    return along(tuple((q, x) for x, q in smooth(STEP)), z)
+
+
+def at_bar(strut: Strut) -> float:
+    """Where a strut's line crosses the bar's middle (x)."""
+    x = BAR[0][0]
+    for _ in range(20):
+        x = bar_x(strut.z(x))
+    return x
+
+
+def capo_from() -> float:
+    """Where the bar becomes the capo bar (z): at the first treble strut, where the agraffes end."""
+    return STRUTS[3].z(at_bar(STRUTS[3]))
+
+
+def inside(p: Point, loop: list[Point] | tuple[Point, ...]) -> bool:
+    """Whether p is inside a closed polygon."""
+    x, z = p
+    hits = [
+        x0 + (x1 - x0) * (z - z0) / (z1 - z0) > x
+        for (x0, z0), (x1, z1) in zip(loop, [*loop[1:], loop[0]], strict=True)
+        if (z0 > z) != (z1 > z)
+    ]
+    return bool(sum(hits) % 2)
+
+
+def off(p: Point, line: list[Point] | tuple[Point, ...], closed: bool = True) -> float:
+    """How far p is from a polygon's sides (or an open polyline)."""
+    x, z = p
+    best = math.inf
+    for (x0, z0), (x1, z1) in pairwise([*line, line[0]] if closed else line):
+        dx, dz = x1 - x0, z1 - z0
+        n = dx * dx + dz * dz
+        t = 0.0 if n == 0 else min(max(((x - x0) * dx + (z - z0) * dz) / n, 0.0), 1.0)
+        best = min(best, math.hypot(x - x0 - t * dx, z - z0 - t * dz))
+    return best
+
+
+def margin(p: Point, loop: list[Point] | tuple[Point, ...]) -> float:
+    """How far p is inside a polygon's sides; negative outside it."""
+    d = off(p, loop)
+    return d if inside(p, loop) else -d
+
+
+def ribbon(line: tuple[Point, ...], wide: float) -> tuple[Point, ...]:
+    """A polyline drawn wide across, mitred at its corners, as a polygon."""
+    left: list[Point] = []
+    right: list[Point] = []
+    for i, (x, z) in enumerate(line):
+        a, b = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]
+        n = math.dist(a, b)
+        dx, dz = (b[0] - a[0]) / n * wide / 2, (b[1] - a[1]) / n * wide / 2
+        left.append((x - dz, z + dx))
+        right.append((x + dz, z - dx))
+    return (*left, *reversed(right))
+
+
+def cut_line(line: tuple[Point, ...], x0: float, x1: float) -> tuple[Point, ...]:
+    """The stretch of a polyline between two x."""
+    return ((x0, along(line, x0)), *(p for p in line if x0 < p[0] < x1), (x1, along(line, x1)))
+
+
+# The outlines in plan.
+
+
+def pin_section() -> Band:
+    """The strings' section middle C is in, across the keyboard: between the crossing strut's rib and the first treble
+    strut's, over the pinblock. The pin field is known only here; past the struts the strings aren't laid out (#65)."""
+    bass, treble = STRUTS[1], STRUTS[3]
+    x = FRONT + FLANGE
+    return bass.z(x) + bass.section.rib / 2, treble.z(x) - treble.section.rib / 2
+
+
+def web() -> list[Point]:
+    """The web: the plate's front edge, its sides, and the rear edge behind the agraffes."""
+    return [(FRONT, SPAN[0]), *smooth(WEB_EDGE), (FRONT, SPAN[1])]
+
+
+def pinblock(at: FrameAt) -> tuple[Point, ...]:
+    """The pinblock's outline: the web's whole width, from the front flange back to in front of the hammers' flanges,
+    which stand in one straight line across the keyboard."""
+    x0, x1 = FRONT + FLANGE, at.pinblock[0]
+    return ((x0, SPAN[0]), (x1, SPAN[0]), (x1, SPAN[1]), (x0, SPAN[1]))
+
+
+def front_edge(at: FrameAt) -> list[Point]:
+    """The hitch plate's front edge, from the treble side to the bass strut: HITCH_BEFORE in front of middle C's
+    hitch pin, wherever that is, the edge moving with it less and less away from middle C."""
+    moved = at.hitch_x - HITCH_BEFORE - along(tuple(sorted((z, x) for x, z in EDGE)), 0.0)
+    return smooth([(x + moved * max(0.0, 1 - abs(z) / EDGE_MOVES), z) for x, z in EDGE])
+
+
+def hitch_plate(at: FrameAt) -> list[Point]:
+    """The outline of all the iron behind the soundboard's open field, less its openings: the hitch plate, the tail's
+    panel and the rim flange."""
+    front = front_edge(at)
+    rim = [p for p in edge() if p[0] > front[0][0]][::-1]  # from the treble side round the tail
+    corner = next(i for i, (x, z) in enumerate(rim) if z < BASS_BORDER[0][1])
+    return [front[0], *rim[:corner], *BASS_BORDER, *front[:0:-1]]
+
+
+def rim_line() -> list[Point]:
+    """The rim flange's inner edge."""
+    return shell.inset(shell.RIM + TAIL_CLEAR + RIM_FLANGE)
+
+
+def panel(at: FrameAt) -> list[Point]:
+    """The raised panel's outline, inside the rim flange; it runs on over the opening, which is cut out of it."""
+    inner = [p for p in rim_line()[::-1] if p[0] > STEP[-1][0]]
+    corner = next(i for i, (_, z) in enumerate(inner) if z < -590.0)
+    return [*smooth(STEP), *inner[:corner], *BASS_BORDER[2:], (2210.0, -368.0), (2400.0, -336.0), (2400.0, -250.0)]
+
+
+def round_holes() -> tuple[tuple[Point, float], ...]:
+    """The hitch plate's round openings, (middle, across): in a row HOLES_IN from the rim's outside, evenly spaced along
+    it; and the large one in the tail's bass corner."""
+    line = stretch(shell.inset(HOLES_IN)[::-1], *HOLES_AT)
+    return (*((p, HOLE_WIDE) for p in spaced(line, HOLES)), BASS_HOLE)
+
+
+def openings() -> list[tuple[Point, ...]]:
+    """Every opening through the hitch plate and the tail, as polygons."""
+    return [tuple(smooth(OPENING, closed=True)), *(disc(*p, d / 2, 48) for p, d in round_holes())]
+
+
+def stretch(line: list[Point], x0: float, x1: float) -> list[Point]:
+    """A curve that runs from the treble towards the tail, between where it first passes x0 and first passes x1."""
+    i = next(i for i, p in enumerate(line) if p[0] >= x0)
+    j = next(j for j, p in enumerate(line) if p[0] >= x1)
+    first = (x0, along((line[i - 1], line[i]), x0))
+    return [first, *line[i:j], (x1, along((line[j - 1], line[j]), x1))]
+
+
+def spaced(line: list[Point], n: int) -> list[Point]:
+    """n points along a polyline, its ends among them, evenly spaced."""
+    lengths = [0.0]
+    for a, b in pairwise(line):
+        lengths.append(lengths[-1] + math.dist(a, b))
+    out: list[Point] = []
+    for k in range(n):
+        s = lengths[-1] * k / (n - 1)
+        i = min(max(next(j for j, t in enumerate(lengths) if t >= s - 1e-9), 1), len(line) - 1)
+        w = (s - lengths[i - 1]) / (lengths[i] - lengths[i - 1])
+        (x0, z0), (x1, z1) = line[i - 1], line[i]
+        out.append((x0 + (x1 - x0) * w, z0 + (z1 - z0) * w))
+    return out
+
+
+# The heights.
+
+
+def rim_under(x: float) -> float:
+    """The rim flange's underside: CLEAR above the board, which falls to the tail, at the flange's edge nearest the
+    keys. A plane, so every support dowel is about as tall."""
+    return soundboard.top(x - (dowel_x() - tail_front())) + CLEAR
+
+
+def tail_front() -> float:
+    """The rim flange's front edge along middle C's plane, at the tail."""
+    return PLATE_TAIL - RIM_FLANGE
+
+
+@cache
+def dowel_range() -> tuple[float, float]:
+    """Where the support dowel's middle may stand along x, on middle C's plane, DOWEL_EDGE inside the inner rim's
+    inside face (which crosses the slice on a slant) and the soundboard's end."""
+    r = DOWEL / 2 + DOWEL_EDGE
+    face = max(
+        rim_inside((r * math.sin(t), r * math.sin(t)), shell.RIM_TOTAL) - r * math.cos(t)
+        for t in (2 * math.pi * i / 72 for i in range(72))
+    )
+    return face, PLATE_TAIL - r
+
+
+def dowel_x() -> float:
+    """The dowel's middle along x, on middle C's plane: halfway along its room (dowel_range)."""
+    lo, hi = dowel_range()
+    return (lo + hi) / 2
+
+
+def strut_heights(strut: Strut, at: FrameAt, x: float) -> Band:
+    """A strut's underside and top at x, behind the bar."""
+    foot = at.hitch_top + (PANEL_UP if strut.section is LONG else 0.0)
+    xs = min(x, strut.down)
+    under, top = (at.pins_top + along(tuple((p[0], p[k]) for p in strut.level), xs) for k in (1, 2))
+    if len(strut.level) == 1:
+        under, top = at.pins_top + strut.level[0][1], at.pins_top + strut.level[0][2]
+    if x <= strut.down:
+        return under, top
+    left = max(0.0, 1 - (x - strut.down) / (strut.line[-1][0] - strut.down))
+    return foot, foot + (top - foot) * left * left
+
+
+# The strength.
+
+
+@dataclass(frozen=True)
+class Buckling:
+    """A strut's Euler loads at its longest free length: a straight bar loaded along its axis, pinned where the bar,
+    another strut or the casting behind holds it (the cast-in ends would hold it better)."""
+
+    strut: Strut
+    free: float  # mm, its longest free length
+    sideways: float  # N, buckling across the keyboard
+    vertical: float  # N, buckling up or down
+    share: float  # N, the strings' load that falls to it, each string's taken by the strut nearest it at the bar
+
+    @property
+    def margin(self) -> float:
+        return min(self.sideways, self.vertical) / STRUT_LOAD
+
+
+def shares() -> tuple[float, ...]:
+    """The strings' load, spread evenly over the keyboard's width, taken by whichever strut (or the treble side's wall)
+    is nearest at the bar (N)."""
+    places = sorted([(s.z(at_bar(s)), i) for i, s in enumerate(STRUTS)])
+    ends = [shell.KEYS_BASS, *((a[0] + b[0]) / 2 for a, b in pairwise([*places, (SPAN[1] - SIDE_WIDE / 2, -1)]))]
+    out = [0.0] * len(STRUTS)
+    for (_, i), lo, hi in zip(places, ends, ends[1:], strict=False):
+        out[i] = STRING_LOAD * (hi - lo) / shell.KEYBOARD
+    return tuple(out)
+
+
+def buckling() -> tuple[Buckling, ...]:
+    """Each strut's buckling loads, in STRUTS' order."""
+    out: list[Buckling] = []
+    for s, share in zip(STRUTS, shares(), strict=True):
+        ends = (at_bar(s), *s.joints)
+        free = max(sum(math.dist(p, q) for p, q in pairwise(cut_line(s.line, a, b))) for a, b in pairwise(ends))
+        euler = math.pi**2 * E_IRON / free**2
+        out.append(Buckling(s, free, euler * s.section.sideways, euler * s.section.vertical, share))
+    return tuple(out)
+
+
+# The bosses.
+
+
+@cache
+def rim_bolts() -> tuple[Point, ...]:
+    """The plate bolts' places, over the middle of the inner rim, round the edge from the treble corner to the bass
+    one: the one nearest middle C's plane where dowel_x puts it, the rest evenly spaced either side of it."""
+    ring = shell.inset(shell.RIM + shell.INNER_RIM / 2)[::-1]  # from the treble side round the tail
+    tail = (dowel_x(), 0.0)
+    treble = [p for p in ring if p[0] >= RIM_BOLTS_FROM and p[1] > 0.0]
+    first = (RIM_BOLTS_FROM, along(tuple(q for q in ring if q[1] > 0.0 and q[0] < 1000.0), RIM_BOLTS_FROM))
+    bass = [p for p in ring if RIM_BOLTS_TO < p[1] < 0.0 and p[0] > 2000.0]
+    last = (along(tuple((z, x) for x, z in sorted(ring, key=lambda p: p[1]) if x > 2580.0), RIM_BOLTS_TO), RIM_BOLTS_TO)
+    return (*spaced([first, *treble, tail], RIM_BOLTS_TREBLE + 1), *spaced([tail, *bass, last], RIM_BOLTS_BASS + 1)[1:])
+
+
+@cache
+def bosses(at: FrameAt) -> tuple[Boss, ...]:
+    """Every place a fastener passes through the casting, by family."""
+    block = at.pinblock[2]
+    out = [
+        Boss(FRONT_EDGE, f"front edge {i + 1}", (FRONT_X, z), at.pin_plate + FRONT_PAD_UP, block, BOLT_HOLE, FRONT_PAD,
+             BOLT, BOLT_HEAD, "71", at.pin_plate + FRONT_PAD_UP - FRONT_BOLT_LONG)
+        for i, z in enumerate(FRONT_Z)
+    ]  # fmt: skip
+    crossing, middle, treble = NOSE_AT
+    tops = {crossing[0]: strut_heights(STRUTS[1], at, CROSSING[0])[1],
+            middle[0]: strut_heights(STRUTS[2], at, middle[1][0])[1],
+            treble[0]: strut_heights(STRUTS[3], at, treble[1][0])[1]}  # fmt: skip
+    unders = {crossing[0]: strut_heights(STRUTS[0], at, CROSSING[0])[0]}
+    out += [
+        Boss(ON_STRUTS, name, p, tops.get(name, at.hitch_top) + NOSE_PAD_UP,
+             unders.get(name, at.hitch_top - HITCH_THICK), NOSE_HOLE, NOSE_PAD, NOSE_BOLT, NUT, "101",
+             case.top() - NOSE_IN)
+        for name, p in NOSE_AT
+    ]  # fmt: skip
+    out += [
+        Boss(ON_RIM, f"rim flange {i + 1}", p, rim_under(p[0]) + RIM_THICK + RIM_PAD_UP, rim_under(p[0]), BOLT_HOLE,
+             RIM_PAD, BOLT, BOLT_HEAD, "100A", soundboard.rim_top() - DOWEL_IN - BOLT_IN)
+        for i, p in enumerate(rim_bolts())
+    ]  # fmt: skip
+    out += [
+        Boss(ON_WEB, f"web {i + 1}", p, at.pin_plate, block, WEB_HOLE, WEB_PAD, WEB_SCREW, WEB_SCREW_HEAD, "71",
+             at.pin_plate - WEB_SCREW_LONG)
+        for i, p in enumerate(WEB_AT)
+    ]  # fmt: skip
+    return tuple(out)
+
+
+# The checks.
+
+
+def rib_gap(p: Point, bridge_x: float) -> float:
+    """How far p is from the nearest soundboard rib's side, in plan, the ribs carried on across the whole board as they
+    run at middle C (soundboard.ribs)."""
+    a = math.radians(soundboard.RIB_ANGLE)
+    square = (p[0] - bridge_x) * math.sin(a) - p[1] * math.cos(a)  # from the rib under the bridge, square to it
+    return abs(square - soundboard.RIB_PITCH * round(square / soundboard.RIB_PITCH)) - soundboard.RIB_WIDTH / 2
+
+
+def uprights() -> list[tuple[str, tuple[Point, ...]]]:
+    """The iron that stands up from the flat, in plan, with its name: the front flange, the struts' ribs, the treble
+    side's wall and the bar."""
+    (z0, z1), x1 = SPAN, FRONT + FLANGE
+    ribs = [(f"the {s.name}'s rib", ribbon(cut_line(s.line, FRONT, s.line[-1][0]), s.section.rib)) for s in STRUTS]
+    wall = ((FRONT, z1 - SIDE_WIDE), (SIDE_TO, z1 - SIDE_WIDE), (SIDE_TO, z1), (FRONT, z1))
+    return [("the front flange", ((FRONT, z0), (x1, z0), (x1, z1), (FRONT, z1))), *ribs, ("the side wall", wall),
+            ("the bar", ribbon(BAR, BAR_WIDE))]  # fmt: skip
+
+
+def boss_problems(at: FrameAt) -> list[str]:
+    """What's wrong with the bosses: each needs enough iron round its hole, a seat its head and a wrench fit on, its pad
+    inside the casting and clear of the others', its head clear of the upright iron and the tuning pins, and wood under
+    it to hold in."""
+    found: list[str] = []
+    every = bosses(at)
+    webs, plate, gaps = web(), hitch_plate(at), openings()
+    block = pinblock(at)
+    rims = (shell.inset(shell.RIM), shell.inset(shell.RIM_TOTAL))
+    long_struts = [(ribbon(cut_line(s.line, at_bar(s), s.joints[-1]), s.section.foot), s) for s in STRUTS]
+    for i, b in enumerate(every):
+        x, z = b.at
+        half = b.pad / 2
+
+        def bad(text: str, name: str = b.name) -> None:
+            found.append(f"the plate's boss '{name}' {text}")
+
+        if (iron := (b.pad - b.hole) / 2) < IRON_ROUND * b.hole:
+            bad(f"has {iron:.1f} mm of iron round its hole, under {IRON_ROUND * b.hole:.1f}")
+        room = 0.0 if b.family == ON_WEB else WRENCH  # a slotted screw needs no wrench
+        corner = b.head / 2 if b.family == ON_WEB else b.head / math.sqrt(3)
+        if half < corner + room:
+            bad(f"is {b.pad:g} mm across, too small for its head")
+        if b.hole <= b.bolt:
+            bad("has a hole no wider than its bolt")
+        crossed = [s for poly, s in long_struts if inside(b.at, poly)]
+        if b.family in (FRONT_EDGE, ON_WEB):
+            inner = margin(b.at, webs) - half
+        elif crossed:
+            inner = min(s.section.foot / 2 - abs(s.z(x) - z) - half for s in crossed)
+        else:
+            inner = min(margin(b.at, plate) - half, *(-margin(b.at, g) - half for g in gaps))
+        if inner < 0:
+            bad(f"reaches {-inner:.1f} mm out of the casting")
+        for s in crossed:
+            net = (b.seat - b.under) * (b.pad**3 - b.hole**3) / 12
+            if net < s.section.sideways:
+                bad(f"leaves the {s.name} weaker at its hole than along it")
+        for name, iron_up in uprights():
+            if inside(b.at, iron_up):
+                if b.family != ON_STRUTS or not name.endswith("rib"):  # a nose bolt may go down through a strut
+                    bad(f"stands in {name}")
+            elif (gap := off(b.at, iron_up) - corner) < room:
+                bad(f"leaves its head {gap:.1f} mm from {name}, under {room:g}")
+        for c in every[i + 1 :]:
+            if (gap := math.dist(b.at, c.at) - (b.pad + c.pad) / 2) < 0:
+                bad(f"runs {-gap:.1f} mm into '{c.name}'")
+        if b.family in (FRONT_EDGE, ON_WEB) and at.tuning_pins:
+            gap = min(math.dist(b.at, p) for p in at.tuning_pins) - at.tuning_pin / 2 - corner
+            if gap < MIN_COIL:
+                bad(f"leaves its head {gap:.1f} mm from a tuning pin's coil")
+        if b.into == "71":
+            wood = margin(b.at, block)
+            deep = b.end - at.pinblock[1]
+            if deep < BLOCK_LEFT:
+                bad(f"has a screw that ends {deep:.1f} mm above the pinblock's bottom, under {BLOCK_LEFT:g}")
+        elif b.into == "101":
+            if (gap := rib_gap(b.at, at.bridge_x) - b.bolt / 2) < 2.0:
+                bad(f"has a bolt {gap:.1f} mm from a soundboard rib")
+            continue  # its beam is beam_problems's
+        else:  # the inner rim: the dowel wholly over it
+            wood = min(off(b.at, rims[0], False), off(b.at, rims[1], False))
+            if not inside(b.at, rims[0]) or inside(b.at, rims[1]):
+                wood = -wood
+            if wood < DOWEL / 2 + DOWEL_EDGE:
+                bad(f"stands {wood:.1f} mm inside the inner rim, its dowel needing {DOWEL / 2 + DOWEL_EDGE:.1f}")
+            continue
+        if wood < b.bolt:
+            bad(f"has only {wood:.1f} mm of wood beside its bolt")
+    return found
+
+
+def beam_wood(b: Boss) -> float:
+    """How far a nose bolt's middle stands inside the nearest beam's sides (mm); negative beside it."""
+    return max(margin(b.at, beam) for beam in case.outlines())
+
+
+def beam_problems(at: FrameAt) -> list[str]:
+    """Each nose bolt needs wood round it in a beam, but those waiting on #450 (NO_BEAM_YET), which must still miss."""
+    found: list[str] = []
+    for b in bosses(at):
+        if b.into != "101":
+            continue
+        lands = (wood := beam_wood(b)) >= b.bolt
+        if b.name in NO_BEAM_YET and lands:
+            found.append(f"the plate's boss '{b.name}' lands in a beam now: take it off plate.NO_BEAM_YET")
+        elif b.name not in NO_BEAM_YET and not lands:
+            found.append(f"the plate's boss '{b.name}' has only {wood:.1f} mm of wood beside its bolt")
+    return found
+
+
+def waiting(at: FrameAt) -> list[str]:
+    """What the checks let through until another issue is done, to be said each time they run."""
+    return [f"the plate's boss '{b.name}' at ({b.at[0]:.1f}, {b.at[1]:.1f}) has no beam under it yet: waiting on #450"
+            for b in bosses(at) if b.name in NO_BEAM_YET]  # fmt: skip
+
+
+def clearance(at: FrameAt) -> float:
+    """The casting's underside above the soundboard's top, at its closest: the hitch plate's front edge, the rim flange
+    and the struts, over the board."""
+    front, back = soundboard.FRONT, soundboard.END
+    hitch = min(at.hitch_top - HITCH_THICK - soundboard.top(x) for x, _ in front_edge(at) if x >= front)
+    rim = min(rim_under(x) - soundboard.top(x) for x in (front, back))
+    struts = min(
+        strut_heights(s, at, x)[0] - soundboard.top(x) for s in STRUTS for x in (at_bar(s), s.down) if x >= front
+    )
+    return min(hitch, rim, struts)
+
+
+def tops(at: FrameAt) -> list[tuple[float, float, float]]:
+    """The tops of the bar, the struts and the bosses on them, as points (x, z, y), for what lies over the plate."""
+    out = [(bar_x(z), z, FRAME_TOP) for z in (SPAN[0], -290.0, 0.0, 194.0, SPAN[1])]
+    for s in STRUTS:
+        bar = at_bar(s)
+        for i in range(41):
+            x = bar + (s.line[-1][0] - bar) * i / 40
+            out.append((x, s.z(x), strut_heights(s, at, x)[1]))
+    out += [(*b.at, b.seat + NOSE_BOLT_OVER) for b in bosses(at) if b.family == ON_STRUTS]
+    return out
+
+
+def problems(at: FrameAt) -> list[str]:
+    """The plate's design checks."""
+    found = boss_problems(at) + beam_problems(at)
+    for b in buckling():
+        if b.margin < BUCKLING_MARGIN:
+            found.append(f"the plate's {b.strut.name} has a margin against buckling of {b.margin:.2f}, under "
+                         f"{BUCKLING_MARGIN:g}")  # fmt: skip
+        if b.share > STRUT_LOAD:
+            found.append(f"the plate's {b.strut.name} takes {b.share / 1000:.0f} kN of the strings' load, over the "
+                         f"{STRUT_LOAD / 1000:g} kN it's sized for")  # fmt: skip
+    for s in STRUTS:
+        bar = at_bar(s)
+        low = min(strut_heights(s, at, bar + (s.down - bar) * i / 20)[0] for i in range(21)) - at.pins_top
+        if low < MIN_OVER_PINS:
+            found.append(f"the plate's {s.name} is {low:.1f} mm over the bridge pins, under {MIN_OVER_PINS:g}")
+    gaps = openings()
+    for i, g in enumerate(gaps):
+        for h in gaps[i + 1 :]:
+            if (d := min(off(p, h) for p in g)) < HITCH_THICK:
+                found.append(f"two of the plate's openings stand {d:.1f} mm apart")
+        if (d := min(margin(p, hitch_plate(at)) for p in g)) < HITCH_THICK:
+            found.append(f"an opening of the plate's stands {d:.1f} mm from its edge")
+        step = smooth(STEP)
+        if g is not gaps[0] and (d := min(off(p, step, False) for p in g)) < STEP_WIDE / 2:
+            found.append(f"a round opening of the plate's stands {d:.1f} mm from the step up to its panel")
+    lo, hi = PLATE_MASS
+    if not lo <= (m := mass(at)) <= hi:
+        found.append(f"the plate weighs {m:.0f} kg, outside the sources' {lo:g}-{hi:g}")
+    return found
+
+
+# The mass.
+
+
+@dataclass(frozen=True)
+class Solid:
+    """A piece of the casting for its volume: an outline in plan, between two heights that may change along x."""
+
+    outline: tuple[Point, ...]
+    under: Callable[[float], float]
+    top: Callable[[float], float]
+
+
+def flat(y: float) -> Callable[[float], float]:
+    return lambda _: y
+
+
+def strut_line(strut: Strut, at: FrameAt, side: int, up: float = 0.0) -> Callable[[float], float]:
+    """A strut's underside (side 0) or top (1) along x, moved up."""
+    return lambda x: strut_heights(strut, at, x)[side] + up
+
+
+def rising(front: float, bar: float) -> Callable[[float], float]:
+    """The top of a strut's rib over the web, from the front flange's top up to the bar's."""
+    return lambda x: along(((FRONT, front), (bar, FRAME_TOP)), x)
+
+
+def solids(at: FrameAt) -> list[Solid]:
+    """Everything standing on or under the slabs: the flange, walls, bar, struts, ridge and pads, their heights as
+    drawn. They may overlap; mass counts the iron once."""
+    top = at.pin_plate + FLANGE_UP
+    hitch, panel_top, deep = at.hitch_top, at.hitch_top + PANEL_UP, at.hitch_top - HITCH_THICK
+    out = [
+        Solid(((FRONT, SPAN[0]), (FRONT + FLANGE, SPAN[0]), (FRONT + FLANGE, SPAN[1]), (FRONT, SPAN[1])),
+              flat(at.pinblock[2] - FLANGE_DOWN), flat(top)),
+        Solid(((FRONT, SPAN[1] - SIDE_WIDE), (SIDE_TO, SPAN[1] - SIDE_WIDE), (SIDE_TO, SPAN[1]), (FRONT, SPAN[1])),
+              flat(hitch), flat(top)),
+        Solid(ribbon(tuple(smooth(STEP)), PANEL_THICK), flat(deep), flat(panel_top)),
+        Solid(ribbon(((2210.0, -368.0), (2400.0, -336.0)), PANEL_THICK), flat(deep), flat(panel_top)),
+    ]  # fmt: skip
+    line = [p for p in rim_line()[::-1] if p[0] > SIDE_TO and p[1] > BASS_BORDER[2][1]]
+    for wall, up in (
+        ([p for p in line if p[0] < STEP[-1][0]], hitch),
+        ([p for p in line if p[0] > STEP[-1][0]], panel_top),
+    ):
+        out.append(Solid(ribbon(tuple(wall), PANEL_THICK), rim_under, flat(up)))
+    capo = capo_from()
+    across = tuple((z, x) for x, z in BAR)
+    plain = tuple((x, z) for z, x in cut_line(across, SPAN[0], capo))
+    v = tuple((x, z) for z, x in cut_line(across, capo, SPAN[1]))
+    out.append(Solid(ribbon(plain, BAR_WIDE), flat(at.string_y + BAR_OVER), flat(FRAME_TOP)))
+    out.append(Solid(ribbon(v, BAR_WIDE), flat(at.string_y + CAPO_DEEP), flat(FRAME_TOP)))
+    out.append(Solid(ribbon(v, BAR_WIDE / 2 + CAPO_EDGE), flat(at.string_y), flat(at.string_y + CAPO_DEEP)))
+    ridge = tuple((x - AGRAFFES_BEFORE, z) for x, z in WEB_EDGE if z < capo)
+    ridge = (*ridge, (WEB_REAR - AGRAFFES_BEFORE, capo))
+    out.append(Solid(ribbon(ridge, RIDGE_WIDE), flat(at.plate_y - at.agraffe_deep - RIDGE_UNDER), flat(at.plate_y)))
+    for s in STRUTS:
+        bar, sec = at_bar(s), s.section
+        front, behind = cut_line(s.line, FRONT + FLANGE, bar), cut_line(s.line, bar, s.line[-1][0])
+        foot = cut_line(s.line, bar, s.joints[-1])
+        under, over = strut_line(s, at, 0), strut_line(s, at, 1)
+        out.append(Solid(ribbon(front, sec.rib), flat(at.plate_y), rising(top, bar)))
+        out.append(Solid(ribbon(foot, sec.foot), under, strut_line(s, at, 0, sec.foot_thick)))
+        out.append(Solid(ribbon(behind, sec.rib), under, over))
+    out += [Solid(disc(*b.at, b.pad / 2), flat(b.under), flat(b.seat)) for b in bosses(at)]
+    return out
+
+
+@dataclass(frozen=True)
+class Slabs:
+    """The casting's flat iron. raised and low are the web, the raised one there where both are; behind the soundboard's
+    open field the rim flange is there first, then the panel, then the hitch plate."""
+
+    raised: Solid
+    low: Solid
+    rim: Solid
+    panel: Solid
+    hitch: Solid
+
+
+def slabs(at: FrameAt) -> Slabs:
+    """The casting's flat iron, each slab with its outline and heights."""
+    rear = tuple((x - BANK_BEFORE, z) for x, z in web()[1:-1])
+    top, whole = at.hitch_top, tuple(hitch_plate(at))
+    return Slabs(
+        Solid(((FRONT, SPAN[0]), *rear, (FRONT, SPAN[1])), flat(at.pinblock[2]), flat(at.pin_plate)),
+        Solid(tuple(web()), flat(at.plate_y - WEB), flat(at.plate_y)),
+        Solid(whole, rim_under, lambda x: rim_under(x) + RIM_THICK),
+        Solid(tuple(panel(at)), flat(top + PANEL_UP - PANEL_THICK), flat(top + PANEL_UP)),
+        Solid(whole, flat(top - HITCH_THICK), flat(top)),
+    )
+
+
+def slicer(loop: tuple[Point, ...] | list[Point]) -> Callable[[float], list[float]]:
+    """A closed polygon's cuts by a line across the keyboard: from x, where its sides cross it (z)."""
+    sides = [
+        (min(a[0], b[0]), max(a[0], b[0]), a[1], (b[1] - a[1]) / (b[0] - a[0]), a[0])
+        for a, b in zip(loop, [*loop[1:], loop[0]], strict=True)
+        if a[0] != b[0]
+    ]
+    first, last = min(side[0] for side in sides), max(side[1] for side in sides)
+
+    def cuts(x: float) -> list[float]:
+        if not first <= x <= last:
+            return []
+        return [z + slope * (x - x0) for lo, hi, z, slope, x0 in sides if lo <= x < hi]
+
+    return cuts
+
+
+def filled(bands: list[Band]) -> float:
+    """The height of iron in a stack of bands that may overlap."""
+    total, reached = 0.0, -math.inf
+    for lo, hi in sorted(bands):
+        total += max(0.0, hi - max(lo, reached))
+        reached = max(reached, hi)
+    return total
+
+
+def within(z: float, cuts: list[float]) -> bool:
+    """Whether z is inside a polygon, given where a slice crosses its sides."""
+    return sum(q < z for q in cuts) % 2 == 1
+
+
+@cache
+def mass(at: FrameAt) -> float:
+    """The casting's mass (kg): its volume summed in slices across the keyboard, MASS_STEP apart, each exact across.
+    Fillets, draft, lettering and the ribs under a real hitch plate are left out."""
+    slab = slabs(at)
+    webs = [(slicer(p.outline), p) for p in (slab.raised, slab.low)]
+    hitch, panel_in, inner = slicer(slab.hitch.outline), slicer(slab.panel.outline), slicer(rim_line())
+    pieces = [(slicer(p.outline), p) for p in solids(at)]
+    holes = [slicer(h) for h in (*openings(), *(disc(*b.at, b.hole / 2) for b in bosses(at)))]
+    volume, x = 0.0, FRONT + MASS_STEP / 2
+    # Past PLATE_TAIL: the rim runs further back beside middle C.
+    end = max(x for p in (slab.hitch, *solids(at)) for x, _ in p.outline)
+    while x < end:
+        stand = [(cuts(x), (p.under(x), p.top(x))) for cuts, p in pieces]
+        web_cuts = [(cuts(x), (p.under(x), p.top(x))) for cuts, p in webs]
+        behind = (hitch(x), inner(x), panel_in(x))
+        gone = [cuts(x) for cuts in holes]
+        every = sorted({z for zs in (*(c for c, _ in (*stand, *web_cuts)), *behind, *gone) for z in zs})
+        for z0, z1 in pairwise(every):
+            z = (z0 + z1) / 2
+            if any(within(z, g) for g in gone):
+                continue
+            bands = [b for c, b in stand if within(z, c)]
+            bands += [b for c, b in web_cuts if within(z, c)][:1]
+            if within(z, behind[0]):
+                p = slab.rim if not within(z, behind[1]) else slab.panel if within(z, behind[2]) else slab.hitch
+                bands.append((p.under(x), p.top(x)))
+            volume += (z1 - z0) * MASS_STEP * filled(bands)
+        x += MASS_STEP
+    return volume * IRON_DENSITY
+
+
+def measured(at: FrameAt) -> list[list[object]]:
+    """What the plate works out to, as [label, value, unit] rows."""
+    lo, hi = dowel_range()
+    rows: list[list[object]] = [
+        ["Plate: its mass, the whole casting (concert-size plates weigh 160-180)", mass(at), "kg"],
+        ["Plate support dowel: its room along middle C's plane, on the inner rim", hi - lo, "mm"],
+        ["Plate's underside above the soundboard, at its closest", clearance(at), "mm"],
+        [f"Plate struts: the load each is sized for, a third of the strings' {STRING_LOAD / 1000:g} kN",
+         STRUT_LOAD / 1000, "kN"],
+    ]  # fmt: skip
+    for b in buckling():
+        name = b.strut.name
+        rows += [
+            [f"Plate, {name}: its longest free length", b.free, "mm"],
+            [f"Plate, {name}: the strings' load nearest it at the bar", b.share / 1000, "kN"],
+            [f"Plate, {name}: its margin against buckling (at least {BUCKLING_MARGIN:g})", b.margin, "x"],
+        ]
+    every = bosses(at)
+    for family in FAMILIES:
+        rows.append([f"Plate: bosses, {family}", len([b for b in every if b.family == family]), ""])
+    rows.append(["Plate: nose bolts with no beam under them yet (waiting on #450)", len(waiting(at)), ""])
+    return rows

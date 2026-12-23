@@ -252,7 +252,7 @@ def taper_face(t: string_path.Taper) -> Face:
 def eye_problems(v: dict[str, float], where: str) -> list[str]:
     """Each of middle C's ties (eye and twist), as exact faces in plan: at least EYE_CLEAR from every other
     string's eye, twist and standing wire (its neighbours' too), equal to model/'s gap (string_path.eye_clearances)
-    within GAP; and inside the hitch-pin rail."""
+    within GAP; and inside the hitch plate's edge."""
     found = []
     ties = {s: [taper_face(t) for t in string_path.tie(v, s)] for s in range(-1, 4)}
     others = {s: [*ties[s], taper_face(string_path.standing(v, s))] for s in range(-1, 4)}
@@ -264,8 +264,8 @@ def eye_problems(v: dict[str, float], where: str) -> list[str]:
                          f"{string_path.EYE_CLEAR:g}")  # fmt: skip
         if abs(got - model_gaps[k]) > GAP:
             found.append(f"{where}: string {k}'s tie's gap measures {got:.9g}, model/ gives {model_gaps[k]:.9g}")
-    if min(string_path.eye_on_rail(v)) < 0:
-        found.append(f"{where}: a tie runs off the hitch-pin rail")
+    if string_path.ties_inside(v) < 0:
+        found.append(f"{where}: a tie runs off the hitch plate")
     return found
 
 

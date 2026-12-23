@@ -22,9 +22,9 @@ Sources: docs/research/shell.md.
 
 import math
 
-from model import case, frame, lid, placement, shell
+from model import case, lid, placement, shell
 from model.section_types import Part
-from model.shapes import Plan, Point
+from model.shapes import Plan, Point, disc
 
 STEVES_PROPS = (
     "Steve's Piano Service, piano music desks (a Steinway-style prop with a short stick set in; stock sticks "
@@ -201,7 +201,7 @@ def parts() -> dict[str, Part]:
     c0, c1 = tr - cl / 2, tr + cl / 2
     out = WIDTH / 2 + 1.0
     cups = tuple(
-        Plan(frame.disc(X_PIN, cup_z(theta), CUP / 2), lid.UNDERSIDE, lid.UNDERSIDE + CUP_DEEP, "brass")
+        Plan(disc(X_PIN, cup_z(theta), CUP / 2), lid.UNDERSIDE, lid.UNDERSIDE + CUP_DEEP, "brass")
         for theta in lid.ANGLES[1:]
     )
     gaps = f"{gap(tr):.0f} mm"

@@ -18,9 +18,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from model import agraffe, frame, hammer_shape, soundboard
+from model import agraffe, frame, hammer_shape, plate, soundboard
 from model.agraffe import AGRAFFE_HOLE
-from model.placement import NOTE_SHARE, ONE_NOTE
+from model.placement import NOTE_SHARE, ONE_NOTE, SLICE
 from model.section_types import Part
 from model.shapes import Band, Circle, Point, Poly, Rect, Shape, Vec3, across
 
@@ -332,7 +332,7 @@ HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # clear by 1.06 mm at the defaults but by only 0.11 mm at the 1.3 mm wire, under EYE_CLEAR; a 17 mm stagger would
 # keep 0.62 mm there (computed 2026-12-21, #409).
 HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
-HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside the rail's 10 mm flange, frame.RAIL_FLANGE)
+HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside its 10 mm, plate.HITCH_THICK)
 # The pin's top: a flat striking face with its edge rounded (design, #409, 2026-12-21: the owner sees slightly domed
 # tops in most photos of grands; the pin is driven in with a mallet or punch, so the flat takes the blow). The round
 # leaves a flat 60% of the diameter across (1.8 mm of 3.0) and keeps the side a full cylinder to HITCH_PIN_UP less
@@ -391,8 +391,6 @@ BANK_SLOPE = 30.0  # degrees: the bank's face, falling towards the agraffe
 BANK_ROUND = 8.0  # the bank's top edge's round, where the felt and the string bear: the counter-bearing
 BANK_FILLET = 10.0  # the concave fillet where the bank's face meets the low level
 PIN_PLATE = PLATE_Y + BANK  # the plate's top under the pin field, where the tuning pins stand
-WEB_BEFORE = 40.0  # the plate's hitch-pin rail starts this far in front of the hitch pin (design)
-WEB_AFTER = 40.0  # and ends this far behind it (design)
 DAMPER_FELT_UP = 8.0  # the damper felt's height above the string (estimate)
 # The hammer (the owner's design, 2026-12-22, replacing their square one of 2026-12-11): a straight, slender soft-maple
 # shank whose front end widens, across the strings only, into a yoke on the centre pin; a shaped soft-maple core on its
@@ -493,16 +491,12 @@ DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
 # (design: the 41.3 mm WNG blank planed to fit, within the 35-38 mm a forum calls common, from a search
 # excerpt only), its
 # top under the plate's web and its front behind the plate's flange.
-PLATE_FRONT = 231.7  # the plate's front face, where the prototype drew the pinblock's (design)
-FLANGE = 8.0  # the plate's flange down the pinblock's front face: thick (design)
-FLANGE_DOWN = 12.0  # and how far it reaches down it (design)
 # The pinblock rides up with the raised flat (#409), keeping its thickness and the plate's over it.
-PINBLOCK_FRONT, PINBLOCK_TOP = PLATE_FRONT + FLANGE, 851.2 + BANK
+PINBLOCK_FRONT, PINBLOCK_TOP = plate.FRONT + plate.FLANGE, 851.2 + BANK
 PINBLOCK = 37.6  # its thickness, where the hammer's flange leaves room (pinblock_bottom)
 MIN_UNDER_PIN = 0.5  # mm of the pinblock under the tuning pin's end, at the least (design): the block is never under
 # 32.7 mm, more than the 1 1/4 in of the thinnest replacement blanks sold (BOYCE_PINBLOCK)
 PLIES = 7
-WEB_REAR = 463.3  # the plate's front web's rear face, as the prototype drew it
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
 
 
@@ -959,7 +953,7 @@ def front_row(s: int) -> bool:
 def hitch_pin(v: dict[str, float], s: int) -> HitchPin:
     """String s's hitch pin. Middle C's middle string's stands at g.H (rearLength behind its rear bridge pin), in
     the back row; each string's pin stands on its line behind the bridge (side_bearing's after). The plate's top,
-    the hitch-pin rail's, is level, so a front-row string's tie rests on it too, its rear segment shorter
+    the hitch plate's, is level, so a front-row string's tie rests on it too, its rear segment shorter
     and steeper. The neighbours' pins stand where middle C's would (their own lengths aren't modelled)."""
     g, sb = geometry(v), side_bearing(v)
     n, k = divmod(s, 3)
@@ -1123,12 +1117,17 @@ def eye_clearances(v: dict[str, float]) -> tuple[float, ...]:
                  for k in range(3))  # fmt: skip
 
 
-def eye_on_rail(v: dict[str, float]) -> tuple[float, float]:
-    """How far middle C's ties (eye and twist) stand inside the hitch-pin rail's front and rear faces, at the least
-    (mm)."""
-    front, rear = frame_at(v).rail
-    eyes, twists = [eye(v, k) for k in range(3)], [twist(v, k) for k in range(3)]
-    return min(t.b[0] - t.rb for t in twists) - front, rear - max(e.a[0] + e.ra for e in eyes)
+def ties_inside(v: dict[str, float]) -> float:
+    """How far inside the hitch plate's edge middle C's ties (eye and twist) stand, at the least, in plan (mm)."""
+    iron = plate.hitch_plate(frame_at(v))
+    return min(plate.margin(p, iron) - r for k in range(3) for t in tie(v, k) for p, r in ((t.a, t.ra), (t.b, t.rb)))
+
+
+def bridge_to_plate(v: dict[str, float]) -> float:
+    """The gap in plan from the bridge's rear edge, across the three notes' slice, to the hitch plate (mm)."""
+    rear, run = bridge_ends(v)[1], 1 / math.tan(math.radians(BRIDGE_ANGLE))
+    iron = plate.hitch_plate(frame_at(v))
+    return min(-plate.margin((rear - run * z, z), iron) for z in (SLICE[0], 0.0, SLICE[1]))
 
 
 @dataclass(frozen=True)
@@ -1384,21 +1383,25 @@ def cell_across(v: dict[str, float]) -> Cell:
     return Cell(lo, hi, wood, room)
 
 
-def frame_at(v: dict[str, float]) -> frame.FrameAt:
-    """Where the string path puts what the plate's rail, its strut and its bolts fit to (frame.py)."""
+def frame_at(v: dict[str, float]) -> plate.FrameAt:
+    """Where the string path puts what the plate and its bolts fit to (plate.py, frame.py)."""
     g = geometry(v)
-    xH = g.H[0]
-    return frame.FrameAt(
+    front, wire = v["frontLength"], v["wireDiameter"]
+    lo, hi = plate.pin_section()
+    reach = round(max(-lo, hi) / NOTE_SHARE * 3)
+    pins = tuple((AGRAFFE_X - lane(k, front).front, pin_z(k, front, wire)) for k in range(-reach, reach))
+    return plate.FrameAt(
         plate_y=PLATE_Y,
-        web_rear=WEB_REAR,
-        bridge=bridge_ends(v),
-        bridge_run=1 / math.tan(math.radians(BRIDGE_ANGLE)),
+        pin_plate=PIN_PLATE,
+        pinblock=(g.pivot[0] - FLANGE_FRONT - PLATE_CLEAR, pinblock_bottom(v), PINBLOCK_TOP),
+        string_y=g.A[1],
         pins_top=g.cap + BRIDGE_PIN_UP,
         bridge_x=bridge_x(v),
-        rail=(xH - WEB_BEFORE, xH + WEB_AFTER),
-        hitch_x=xH,
-        rail_top=g.plate_hitch,
-        note_side=note_side(v),
+        hitch_x=g.H[0],
+        hitch_top=g.plate_hitch,
+        agraffe_deep=agraffe.SHANK_DEPTH,
+        tuning_pins=tuple(p for p in pins if lo + TUNING_PIN / 2 < p[1] < hi - TUNING_PIN / 2),
+        tuning_pin=TUNING_PIN + 2 * wire,
     )
 
 
@@ -1407,15 +1410,6 @@ def soft_shift() -> float:
     spacing where the hammer strikes, which centres the head between middle C's left string and C sharp's."""
     d = defaults()
     return NOTE_SHARE / 2 - unison_at(d, d["strikePoint"])
-
-
-def note_side(v: dict[str, float]) -> float:
-    """Middle C's treble side across the keyboard (z), which the plate's strut stands beyond: the soft pedal's
-    hammer, shifted to centre it between middle C's left string and C sharp's where it strikes (shift.py), its
-    yoke being wider than its head, its note's share, or its tuning pins, whichever reaches furthest."""
-    shifted = soft_shift() + max(HEAD_WIDTH, YOKE_WIDTH) / 2
-    pins = max(pin_z(k, v["frontLength"], v["wireDiameter"]) for k in range(3)) + TUNING_PIN / 2
-    return max(shifted, NOTE_SHARE / 2, pins)
 
 
 def tuning_pin_tip() -> float:
@@ -1427,6 +1421,27 @@ def tuning_pin_tip() -> float:
 def tuning_pin_end(v: dict[str, float]) -> float:
     """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through)."""
     return tuning_pin_tip() - pinblock_bottom(v)
+
+
+def web_section(pb: Bank) -> Poly:
+    """The plate's front web in middle C's plane: the flange up from it and down the pinblock's front, the raised flat
+    over the pinblock, the bank and the low level, its underside following them WEB thick, and the ridge under the
+    agraffe."""
+    front, rear, low = plate.FRONT, plate.WEB_REAR, PLATE_Y - plate.WEB
+    # The underside's slope: the bank's face, moved WEB in along its normal.
+    x0, y0 = pb.cx + pb.radius * math.sin(pb.slope), pb.cy + pb.radius * math.cos(pb.slope)
+    x0, y0 = x0 - plate.WEB * math.sin(pb.slope), y0 - plate.WEB * math.cos(pb.slope)
+    high, foot = (x0 + (y0 - y) / math.tan(pb.slope) for y in (PINBLOCK_TOP, low))
+    r0, r1 = AGRAFFE_X - plate.RIDGE_WIDE / 2, AGRAFFE_X + plate.RIDGE_WIDE / 2
+    deep = PLATE_Y - agraffe.SHANK_DEPTH - plate.RIDGE_UNDER
+    up, down = PIN_PLATE + plate.FLANGE_UP, PINBLOCK_TOP - plate.FLANGE_DOWN
+    return Poly(
+        ((rear, low), (rear, PLATE_Y), *((x, pb.y(x)) for x in reversed(samples(pb.cx, pb.foot, (), 0.25))),
+         (PINBLOCK_FRONT, PIN_PLATE), (PINBLOCK_FRONT, up), (front, up), (front, down), (PINBLOCK_FRONT, down),
+         (PINBLOCK_FRONT, PINBLOCK_TOP), (high, PINBLOCK_TOP), (foot, low), (r0, low), (r0, deep), (r1, deep),
+         (r1, low)),
+        "iron",
+    )  # fmt: skip
 
 
 def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
@@ -1462,24 +1477,16 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     )
     nose = max(flange_top, shank_top) + PLATE_CLEAR
     pinblock_end = flange_x - PLATE_CLEAR
-    # The front web, over the pinblock, with its flange down the block's front face (chamfered on top).
-    chamfer = 6.0
-    plate_front = Poly(
-        ((WEB_REAR, nose), (WEB_REAR, PLATE_Y), *((x, pb.y(x)) for x in reversed(samples(pb.cx, pb.foot, (), 0.25))),
-         (PLATE_FRONT + chamfer, PIN_PLATE), (PLATE_FRONT, PIN_PLATE - chamfer),
-         (PLATE_FRONT, PINBLOCK_TOP - FLANGE_DOWN), (PINBLOCK_FRONT, PINBLOCK_TOP - FLANGE_DOWN),
-         (PINBLOCK_FRONT, PINBLOCK_TOP), (pinblock_end, PINBLOCK_TOP), (pinblock_end, nose)),
-        "iron",
-    )  # fmt: skip
+    if (low := PLATE_Y - agraffe.SHANK_DEPTH - plate.RIDGE_UNDER) < nose:
+        raise ValueError(f"the plate's ridge under the agraffe comes {nose - low:.1f} mm too low for the hammer")
+    web = web_section(pb)
     bottom = pinblock_bottom(v)
     ply = (PINBLOCK_TOP - bottom) / PLIES
     pinblock = tuple(
         Rect(PINBLOCK_FRONT, bottom + i * ply, pinblock_end - PINBLOCK_FRONT, ply, "maple" if i % 2 else "maple_x")
         for i in range(PLIES)
     )
-    # The hitch-pin rail, the tail flange, the strut and the bolts (frame.py).
     at = frame_at(v)
-    fr = frame.frame(at)
 
     x_front, x_rear = bridge_ends(v)
     # One board of solid maple, standing on the soundboard, crossing the strings at BRIDGE_ANGLE, so cut along
@@ -1674,15 +1681,15 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "73": like(
                 "73",
-                (plate_front, fr.rail, fr.tail),
+                (web, *frame.casting(at)),
                 "design",
-                "In middle C's plane, three pieces open over the soundboard between them, tied by the strut beside "
-                "it: the front web over the pinblock, its flange down the block's front; the hitch-pin rail, its "
-                f"top where the string path puts the hitch pin, a rib under it; and the tail flange on its dowel. "
-                f"Designed to fit (no source gives a plate's section), {frame.CLEAR:g} mm above the drawn soundboard: "
-                f"the retrofit guide's {frame.MIN_CLEAR:g} mm ({frame.WNG_PLATE}) and room for the crown. The "
-                "web's thickness over the block and its nose behind it are the prototype's. Its outline and mass "
-                "(160-180 kg for a concert plate) wait for the rim's shape.",
+                "One casting of grey iron, laid out whole in plan (model/plate.py): the web, the bar across it, five "
+                "struts, the hitch plate, the raised panel at the tail and the flange round the rim. Drawn here where "
+                "middle C's plane cuts it. No source gives a plate's sections, so every size is a design: "
+                f"{plate.CLEAR:g} mm above the drawn soundboard, the retrofit guide's {frame.MIN_CLEAR:g} mm "
+                f"({frame.WNG_PLATE}) and room for the crown; its struts are sized for a third of the strings' "
+                f"{plate.STRING_LOAD / 1000:g} kN each ({plate.CONKLIN}) with a {plate.BUCKLING_MARGIN:g} margin "
+                f"against buckling ({plate.STRAND7}), in grey iron class 30 ({plate.SCHWEITZER}).",
             ),
             "71": like(
                 "71",
@@ -1856,8 +1863,8 @@ def hitch_rows(v: dict[str, float]) -> list[list[object]]:
                 "mm",
             ],
         ]
-    front, rear = eye_on_rail(v)
-    rows.append(["Hitch pins' ties, inside the rail's front and rear faces, at the least", min(front, rear), "mm"])
+    rows.append(["Hitch pins' ties, inside the hitch plate's edge, at the least", ties_inside(v), "mm"])
+    rows.append(["Bridge's rear edge to the hitch plate, in plan", bridge_to_plate(v), "mm"])
     return rows
 
 
@@ -1943,5 +1950,5 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Pinblock's thickness", PINBLOCK_TOP - pinblock_bottom(v), "mm"],
         ["Hammer flange's top, under the pinblock", pinblock_bottom(v) - flange(v).top, "mm"],
         ["Tuning pin's end, above the pinblock's bottom", tuning_pin_end(v), "mm"],
-        *frame.measured(frame_at(v)),
+        *plate.measured(frame_at(v)),
     ]
