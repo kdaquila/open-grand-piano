@@ -36,7 +36,6 @@ from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
 from cad import bank, outline, rounds, stored
 from cad.outline import (
-    Arc,
     bent,
     beside,
     both,
@@ -51,12 +50,14 @@ from cad.outline import (
     region,
     ribbon,
 )  # fmt: skip
-from model import agraffe, plate, string_path
+from model import agraffe, plate, shell, string_path
+from model.placement import TAIL_CLEAR
 from model.shapes import Point
 
 NUMBER, NAME = "73", "Plate"
 FAR = 4000.0  # past everything
 LOW, HIGH = 600.0, 1100.0  # below and above it all
+JOINED = 2e-3  # mm: how near two of the tail's walls are one (tail)
 S0, S1 = plate.SPAN
 NEAR = 1e-3  # mm: a face is where its feature is
 
@@ -111,9 +112,14 @@ def listed(solids: Iterable[Solid]) -> List_TopoDS_Shape:
     return out
 
 
-def run(op: BRepAlgoAPI_BooleanOperation, a: Sequence[Solid], b: Sequence[Solid], what: str) -> Solid:
+def run(
+    op: BRepAlgoAPI_BooleanOperation, a: Sequence[Solid], b: Sequence[Solid], what: str, near: float = 0.0
+) -> Solid:
+    """A boolean that must leave one solid; faces and edges as `near` as that are taken as one."""
     op.SetArguments(listed(a))
     op.SetTools(listed(b))
+    if near:
+        op.SetFuzzyValue(near)
     op.Build()
     solids = Shape.cast(op.Shape()).solids()
     if len(solids) != 1:
@@ -125,8 +131,8 @@ def fused(solids: Sequence[Solid], what: str) -> Solid:
     return run(BRepAlgoAPI_Fuse(), solids[:1], solids[1:], what)
 
 
-def cut(a: Solid, tools: Sequence[Solid], what: str) -> Solid:
-    return run(BRepAlgoAPI_Cut(), [a], tools, what)
+def cut(a: Solid, tools: Sequence[Solid], what: str, near: float = 0.0) -> Solid:
+    return run(BRepAlgoAPI_Cut(), [a], tools, what, near)
 
 
 def met(a: Solid, b: Solid, what: str) -> Solid:
@@ -242,8 +248,8 @@ def front(i: Inputs) -> list[Solid]:
     at = i.at
     top, inside_web = plate.frame_top(at), (at.pinblock[2] + at.plate_y) / 2
     bar = raised(bar_plan(), at.string_y + plate.BAR_OVER, top)
-    side = polygon([(plate.FRONT, S1 - plate.SIDE_WIDE), (plate.SIDE_DIVE, S1 - plate.SIDE_WIDE),
-                    (plate.SIDE_DIVE, S1), (plate.FRONT, S1)])  # fmt: skip
+    side = polygon([(plate.FRONT, S1 - plate.SIDE_WIDE), (plate.SIDE_STRAIGHT, S1 - plate.SIDE_WIDE),
+                    (plate.SIDE_STRAIGHT, S1), (plate.FRONT, S1)])  # fmt: skip
     # Seen from the side: its lower edge under everything (plate.side_low), then inside the rim flange, where its top
     # comes down to end.
     (x0, y0), *_, (x3, y3) = low = plate.side_low(at)
@@ -277,10 +283,10 @@ def tail_outline(i: Inputs) -> Face:
     one plate with the panel where they run into it: the corners between them are the outline's own."""
     front_edge = outline.arcs(plate.front_edge(i.at))
     a, m, corner = plate.border()
-    rim = [p for p in plate.edge()[::-1] if p[0] > 765.0 and p[1] > corner[1] + 25.0]
-    round_it = outline.arcs([(rim[0][0], S1), *rim[1:], corner])
+    edge = shell.RIM + TAIL_CLEAR
+    rim, bend, corner = outline.rim(edge, outline.rim_where(edge, corner[1]))
     whole = region([
-        *(e.edge() for e in front_edge), *lines((front_edge[0].a, round_it[0].a)), *(e.edge() for e in round_it),
+        *(e.edge() for e in front_edge), *lines((front_edge[0].a, bend)), *rim,
         Edge.make_three_point_arc(outline.at(corner), outline.at(m), outline.at(a)),
         *lines((a, *plate.PANEL_FRONT[::-1], front_edge[-1].b)),
     ])  # fmt: skip
@@ -307,14 +313,12 @@ def panel_side(d: float) -> Face:
 
 def in_from_rim(d: float) -> Face:
     """Everything inside the rim flange's inner edge, d further in."""
-    inner = [p for p in plate.rim_line()[::-1] if p[0] > 811.0 and p[1] > -580.0]
-    line: list[Arc] = [a.beside(-d) for a in outline.arcs(inner)]
-    (ax, az), (tx, tz) = line[0].a, line[0].t
-    (bx, bz), (ux, uz) = line[-1].b, line[-1].u
-    z = S1 - plate.RIM_FLANGE - d
-    corner, end = (ax - (az - z) / tz * tx, z), (bx + ux * 130.0, bz + uz * 130.0)
-    return region([*bent(((500.0, z), corner, (ax, az)), plate.CORNER_BEND - d), *(a.edge() for a in line),
-                   *lines(((bx, bz), end, (500.0, end[1]), (500.0, z)))])  # fmt: skip
+    inner = shell.RIM + TAIL_CLEAR + plate.RIM_FLANGE
+    late = outline.rim_where(inner, -580.0)  # the same place along it whatever d is, so what runs on is parallel
+    line, bend, last = outline.rim(inner + d, late)
+    on = line[-1] % 1
+    end = (last[0] + on.X * 130.0, last[1] + on.Z * 130.0)
+    return region([*line, *lines((last, end, (500.0, end[1]), (500.0, bend[1]), bend))])
 
 
 def tail(i: Inputs) -> Solid:
@@ -338,10 +342,11 @@ def tail(i: Inputs) -> Solid:
     # Its root rounded on the cutter: on the casting it would run out where the panel's hollow crosses it.
     under = raised(in_from_rim(wall), LOW, hitch - plate.HITCH_THICK)
     under = under.fillet(plate.ROOT, [e for e in under.edges() if hitch - plate.HITCH_THICK - NEAR < e.center().Y])
-    body = cut(body, [under], "the hitch plate's underside")
+    body = cut(body, [under], "the hitch plate's underside", JOINED)
     hollow = both(in_from_rim(wall), panel_side(wall), "the hollow")
     pocket = raised(eased(hollow, [(plate.STEP[1], plate.HOLLOW_CORNER)]), LOW, panel - wall)
-    return cut(body, [pocket], "the panel's underside")
+    # Both tools have the rim flange's inside for a wall: taken as one, or faces of no width are left along it.
+    return cut(body, [pocket], "the panel's underside", JOINED)
 
 
 # The struts.
@@ -472,12 +477,37 @@ def meeting(i: Inputs) -> list[Solid]:
     ]
 
 
-def crossed(i: Inputs) -> Solid:
-    """Where one of the two bass struts passes over the other: a round hub, from the one's underside to the other's
-    foot's top, wider than either foot where their sides cross, so each foot runs into it."""
-    (b, c), (x, _) = plate.STRUTS[:2], plate.CROSSING
-    under, top = plate.profile(b, i.at).under, plate.profile(c, i.at).foot
-    return raised(disc(plate.CROSSING, plate.CROSS_HUB), plate.ease(under, x), plate.ease(top, x))
+def crossed(i: Inputs) -> list[Solid]:
+    """Between the two bass struts' feet where one passes over the other: filled where both are, each end hollowed in a
+    curve that runs out onto the one foot below and the other above, never an upright step. And where their sides cross,
+    the lower foot's top rises in one long curve to the upper's underside, so one's edge runs on into the other's."""
+    b, c = plate.STRUTS[:2]
+    (x, _), (deep, lean) = plate.CROSSING, plate.CROSS_HOLLOW
+    feet = [ribbon(plate.cut_line(s.line, x - 300.0, x + 300.0), s.section.foot) for s in (b, c)]
+    plan = both(feet[0], feet[1], "the crossing's fill")
+    low, high = plate.ease(plate.profile(b, i.at).foot, x), plate.ease(plate.profile(c, i.at).under, x)
+    back, up, into = (
+        deep / 0.75,
+        deep / 0.75 * math.tan(lean),
+        4.0,
+    )  # a cubic's middle comes 3/4 of the way to its poles
+
+    def end(k: int, y0: float, y1: float) -> list[Edge]:
+        """One end from a height to the other, k = 1 towards the tail; and on into the iron either side."""
+        toe, way = x + k * plate.CROSS_FILL, 1 if y1 > y0 else -1
+        poles = [(toe, y0), (toe - k * back, y0 + way * up), (toe - k * back, y1 - way * up), (toe, y1)]
+        return [Edge.make_line((toe, y0 - way * into, 0), (toe, y0, 0)), Edge.make_bezier(*((*p, 0) for p in poles)),
+                Edge.make_line((toe, y1, 0), (toe, y1 + way * into, 0))]  # fmt: skip
+
+    x0, x1 = x - plate.CROSS_FILL, x + plate.CROSS_FILL
+    side = across([*end(1, low, high), Edge.make_line((x1, high + into, 0), (x0, high + into, 0)),
+                   *end(-1, high, low), Edge.make_line((x0, low - into, 0), (x1, low - into, 0))])  # fmt: skip
+    middle = [v.X for v in plan.vertices() if abs(v.X - x) < plate.CROSS_FILL]  # where their sides cross
+    a, z = min(middle), max(middle)
+    top = ((a - plate.CROSS_RISE, low), (a, high), (z, high), (z + plate.CROSS_RISE, low))
+    rise = between(((0.0, low - into),), top, a - plate.CROSS_RISE - 5.0, z + plate.CROSS_RISE + 5.0)
+    return [met(raised(plan, LOW, HIGH), side, "the crossing's fill"),
+            met(raised(feet[0], LOW, HIGH), rise, "the lower foot's rise")]  # fmt: skip
 
 
 # The bosses and the holes.
@@ -550,7 +580,7 @@ def drilled(i: Inputs, whole: Solid) -> Solid:
 def rough(i: Inputs) -> Solid:
     """The casting with every edge sharp, before it's drilled."""
     low = less(tail_outline(i), panel_side(plate.PANEL_THICK / 2), "the hitch plate")
-    pieces = [*front(i), *(p for s in plate.STRUTS for p in strut(i, s, low)), *meeting(i), crossed(i), tail(i)]
+    pieces = [*front(i), *(p for s in plate.STRUTS for p in strut(i, s, low)), *meeting(i), *crossed(i), tail(i)]
     pieces += [pad(b) for b in plate.bosses(i.at) if b.family != plate.ON_WEB]
     whole = rounds.lasting(merged(cut(fused(pieces, "its pieces joined"), openings(), "its openings")))
     if whole is None:  # two faces that only just touch: every round after would fail
@@ -584,6 +614,18 @@ class Odd:
 
 
 ODD: tuple[Odd, ...] = (
+    Odd(
+        INNER,
+        "the crossing foot at the bass strut's rib, towards the keys",
+        (1665.5, 901.6, -446.3),
+        plate.CROSS_CORNER,
+    ),
+    Odd(
+        INNER,
+        "the crossing foot at the bass strut's rib, towards the tail",
+        (1919.3, 892.6, -427.8),
+        plate.CROSS_CORNER,
+    ),
     Odd(EDGES, "the panel's hollow, along the step", (1823.7, 837.1, 52.9), 1.8, -2),
     Odd(EDGES, "the hitch plate's hollow, along the rim flange", (1786.4, 837.1, -242.4), 2.0, -1),
     Odd(EDGES, "the front pad to the bass of the crossing strut", (249.7, 879.1, -333.0), 2.5, 1),

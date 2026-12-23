@@ -11,15 +11,17 @@ from itertools import pairwise
 
 from build123d import Edge, Face, Plane, Shape, Solid, Vector, Wire
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace
 from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
-from model import plate
+from model import plate, shell
 from model.shapes import Point
 
 Line = Sequence[Point]
 TURNED = math.radians(75)  # two arcs turn no further than this between them (arcs)
+RIM_SPLIT = 3  # the points on each span of the rim's curve that its faces are drawn through (rim)
+RIM_PIECES = 4  # and how many edges it's cut into
 CLOSE = 0.15  # mm: how near the arcs run to the points they're drawn through (arcs)
 
 
@@ -147,6 +149,53 @@ def arcs(points: Line, close: float = CLOSE) -> list[Arc]:
         out += pair(j, k) or biarc(points[j], headings[j], points[k], headings[k])
         j = k
     return out
+
+
+def rim_at(t: float, d: float) -> Point:
+    """The rim's curve (shell.CONTROLS) moved d in from its outside, where it has come to t: a span for every 1, from
+    where the treble side leaves straight, round to the spine."""
+    c = [(shell.KEY_SLIP_X + x, shell.BASS_SIDE + z) for x, z in reversed(shell.CONTROLS)]
+    k = min(int(t), len(c) - 4)
+    u, near = t - k, c[k : k + 4]
+
+    def mean(a: float, b: float, e: float, f: float) -> Point:
+        (x0, z0), (x1, z1), (x2, z2), (x3, z3) = near
+        return a * x0 + b * x1 + e * x2 + f * x3, a * z0 + b * z1 + e * z2 + f * z3
+
+    x, z = mean((1 - u) ** 3 / 6, (3 * u**3 - 6 * u**2 + 4) / 6, (-3 * u**3 + 3 * u**2 + 3 * u + 1) / 6, u**3 / 6)
+    ax, az = unit(mean(-((1 - u) ** 2) / 2, (3 * u**2 - 4 * u) / 2, (-3 * u**2 + 2 * u + 1) / 2, u**2 / 2))
+    return x + az * d, z - ax * d
+
+
+def rim_where(d: float, z: float) -> float:
+    """How far along that curve comes to z, on its way round the tail to the spine."""
+    early, late = len(shell.CONTROLS) / 2, len(shell.CONTROLS) - 3.0  # between these
+    while late - early > 1e-9:
+        middle = (early + late) / 2
+        early, late = (middle, late) if rim_at(middle, d)[1] > z else (early, middle)
+    return late
+
+
+def rim(d: float, late: float) -> tuple[list[Edge], Point, Point]:
+    """The rim's curve moved d in from its outside, from where the treble side leaves straight round the tail to `late`
+    along it, and its two ends. One cubic spline, as fair as the rim is, through its true points, RIM_SPLIT to each of
+    the rim's own spans, at the rim's own parameters: within 0.1 mm of shell.inset. It's cut into RIM_PIECES long edges:
+    OpenCascade adds up areas and volumes edge by edge, too coarsely on one of 2.9 m (0.5 kg out)."""
+    ts = [k / RIM_SPLIT for k in range(int((late - 0.1) * RIM_SPLIT) + 1)] + [late]
+    points = [rim_at(t, d) for t in ts]
+
+    def heading(t: float, u: float) -> Vector:
+        return (at(rim_at(u, d)) - at(rim_at(t, d))) / (u - t)
+
+    ends = [heading(0.0, 1e-4), heading(late - 1e-4, late)]
+    whole = Edge.make_spline([*map(at, points)], [*ends], parameters=ts, scale=False)
+    each = (len(shell.CONTROLS) - 3) / RIM_PIECES
+    pieces = []
+    for k in range(RIM_PIECES):
+        curve = whole.geom_adaptor().BSpline().Copy()
+        curve.Segment(k * each, min((k + 1) * each, late))
+        pieces.append(Edge(BRepBuilderAPI_MakeEdge(curve).Edge()))
+    return pieces, points[0], points[-1]
 
 
 # Faces in plan, and what's made of them.

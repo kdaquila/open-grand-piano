@@ -198,9 +198,10 @@ def attempt(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
     if out is None or (out := lasting(out)) is None:
         return None
     # A round of radius r fills or takes r² (tan(turn / 2) - turn / 2) a mm of its edge, and more where it flares out
-    # over the rounds at its ends; the volume itself is only good to about 1e-5.
+    # over the rounds at its ends; the volume itself is only good to about 1e-3,
+    # as OpenCascade adds it up over long spline faces (outline.rim). A lost rib is far more.
     most = sum(r * r * e.long * (math.tan(a) - a) for c, r in sized for e in c for a in [math.radians(abs(e.turn)) / 2])
-    return out if abs(out.volume - solid.volume) < 2 * most + 1e-4 * solid.volume else None
+    return out if abs(out.volume - solid.volume) < 2 * most + 1e-3 * solid.volume else None
 
 
 def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:

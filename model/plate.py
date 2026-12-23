@@ -110,9 +110,10 @@ BAR_OVER = 10.0  # its underside above the strings, in the bass and middle
 CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's 1/32-3/32 (string_path.V_BAR)
 CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge
 CAPO_ROUND = 8.0  # the round where each of the V's flanks turns up into the bar's upright side
+SIDE_STRAIGHT = shell.outline()[-3][0]  # the treble side is straight as far back as this, and bends in from there (x)
 SIDE_WIDE = 12.0  # the treble side's upright wall, which ties the web, the bar and the hitch plate together
-SIDE_TO = 682.0  # and how far back it runs: past the hitch plate's front edge, short of the first plate bolt
-SIDE_DIVE, SIDE_DEEP = 730.0, 2.2  # its top falls in one curve that would end here (x), this far above the rim flange's
+SIDE_TO = 672.0  # and how far back it runs: past the hitch plate's front edge, and short of the bend
+SIDE_DIVE, SIDE_DEEP = 720.0, 2.2  # its top falls in one curve that would end here (x), this far above the rim flange's
 # underside: it runs out into the flange's top at SIDE_TO at about 19°, steeply enough for its rounds, with no blunt end
 # Its lower edge (side_low): one curve from this far behind the pinblock's rear and above its top, so it comes out of
 # the web at an angle with no feather edge, below all the web's underside, to its ridge's at the third (x); from the
@@ -218,8 +219,14 @@ BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut ma
 OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
 CLIMBED = 960.0  # x: where it's up there
 CROSSING: Point = (1800.0, -438.0)  # where the two bass struts cross
-CROSS_HUB = 37.0  # and round their nose bolt, a round hub from the one's underside to the other's top, wider than both
-# feet where their sides cross: its radius
+CROSS_FILL = 140.0  # and between their feet the iron is filled this far either side of the crossing, not in the point
+# where their sides meet: a knife's edge
+CROSS_HOLLOW = (
+    14.0,
+    math.radians(27.0),
+)  # each end is hollowed so deep, in one curve that leaves both feet at this angle
+CROSS_RISE = 70.0  # and beside the crossing the lower foot's top rises to the upper's underside over this length
+CROSS_CORNER = 5.0  # and the upright corners where the one's foot runs into the other's rib, close by
 MEETING: Point = (590.0, -286.0)  # where the crossing strut and the middle strut meet, just behind the bar
 MEET = 150.0  # and the long round either side of them there, from the one's side into the other's, in plan
 
@@ -301,9 +308,8 @@ STEP_BASS: tuple[Point, Point] = ((2078.0, -350.0), (2112.0, -228.0))
 # crossing strut's outer side, tangent to it, to the rim flange's corner.
 PANEL_FRONT: tuple[Point, Point] = ((2240.0, -364.0), (2254.0, -496.0))
 BORDER_FROM = 2262.0
-BASS_CORNER: Point = (2635.8, -639.8)
+BASS_CORNER: Point = (2628.8, -639.8)  # on the plate's edge
 HOLLOW_CORNER = 12.0  # the hollow under the panel, rounded where the step meets the rim flange's wall
-CORNER_BEND = 30.0  # the hollow under the hitch plate, rounded in the treble corner
 # The round openings along the hitch plate: so many, this far in from the rim's
 # outside, evenly spread between two places.
 HOLES = 8
