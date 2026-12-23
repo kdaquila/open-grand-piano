@@ -55,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(d.hidden)} hidden); strings: {lines} lines, {crossings} crossings")  # fmt: skip
     x0, y0, x1, y1 = d.window
     print(f"window {x0:.2f}..{x1:.2f} x {y0:.2f}..{y1:.2f} mm, drawn in {time.perf_counter() - start:.1f} s")
+    why = f"; no current box stored for {d.unboxed} of the parts, so they were built for them" if d.unboxed else ""
+    print(f"solids: {d.built} built, {d.skipped} skipped by their boxes{why}")
     print(f"  SVG  {out}\n  PNG  {out.with_suffix('.png')}")
     return 0
 

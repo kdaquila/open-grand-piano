@@ -23,7 +23,7 @@ import re
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from importlib.metadata import version
@@ -33,7 +33,8 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf, gp_Vec
 
-from cad import agraffe, backcheck, bridge, felts, gltf, hammer, hitch_pin, sample, string
+import cad
+from cad import agraffe, backcheck, boxes, bridge, felts, gltf, hammer, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
 from model import section
 from model.materials import MATERIALS
@@ -271,24 +272,36 @@ def artifacts_folder(test: bool) -> Path:
     return FOLDER / "test" if test else FOLDER
 
 
+def code_files() -> list[Path]:
+    return [*sorted((ROOT / "cad").glob("*.py")), *MODEL_CODE]
+
+
 def code_hash() -> str:
     """The code that makes the files, hashed: every module of this package, and model/'s modules the solids
     call beyond their numbers (model/agraffe.py's axis_of turns the holes' angles into axes; string_path.py
     gives the hitch pins' ties and the plate's bank, wire_path.py the strings' paths)."""
     h = hashlib.sha256()
-    for path in [*sorted((ROOT / "cad").glob("*.py")), *MODEL_CODE]:
+    for path in code_files():
         h.update(path.relative_to(ROOT).as_posix().encode())
         h.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()
 
 
-def input_hash(part: Part) -> str:
-    """What a part's files are made from, hashed: its inputs, the CAD code, the libraries and its tessellation."""
+def store_boxes(found: Mapping[str, tuple[str, Sequence[boxes.Box]]], test: bool = False) -> None:
+    """Stores parts' boxes for the drawings (cad/boxes.py's store), unless a module that shapes them was edited since
+    this process read it: the solids are then the old code's, and the input hash, read from the files, the new's."""
+    if all(path.stat().st_mtime < cad.LOADED_AT for path in code_files()):
+        boxes.store(artifacts_folder(test), found)
+
+
+def input_hash(part: Part, code: str | None = None) -> str:
+    """What a part's files are made from, hashed: its inputs, the CAD code, the libraries and its tessellation. code:
+    code_hash(), when many parts are hashed at once (it reads every module)."""
     data = {
         "part": [part.number, part.name, part.material, list(part.color)],
         "solids' materials": part.solid_materials(),
         "inputs": part.key(section.defaults()),
-        "code": code_hash(),
+        "code": code_hash() if code is None else code,
         "build123d": version("build123d"),
         "ocp": version("cadquery-ocp-novtk"),
         "tessellation": [repr(part.chord), repr(part.angle)],
@@ -506,10 +519,12 @@ def write(test: bool = False) -> None:
     folder, parts = artifacts_folder(test), (TEST_PARTS if test else PARTS)
     manifest: dict[str, object] = {}
     built: dict[str, list[tuple[str, Body]]] = {}
+    found: dict[str, tuple[str, list[boxes.Box]]] = {}
     for part in parts:
         built[part.number] = bodies = part.bodies()
+        found[part.number] = (input_hash(part), [boxes.box_of(body.solid) for _, body in bodies])
         out = export(part, bodies)
-        entry: dict[str, object] = {"name": part.label, "inputs": input_hash(part)}
+        entry: dict[str, object] = {"name": part.label, "inputs": found[part.number][0]}
         paths = part.files
         for kind, data in (("step", out.step), ("mesh", out.mesh)):
             path = paths[kind]
@@ -542,6 +557,7 @@ def write(test: bool = False) -> None:
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"manifest  {manifest_path}")
+    store_boxes(found, test)
 
 
 def stale(test: bool = False) -> list[str]:
