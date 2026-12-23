@@ -28,15 +28,15 @@ def whole(shape: object) -> Solid:
 
 def test_arcs_keep_to_a_smooth_line() -> None:
     points = [(100.0 * math.cos(math.radians(a)), 100.0 * math.sin(math.radians(a))) for a in range(0, 91, 3)]
-    found = outline.arcs(points, 40.0)
+    found = outline.arcs(points)
     assert 2 <= len(found) < 20  # not one for each of the thirty sides
     for a, b in pairwise(found):
         assert math.dist(a.b, b.a) < 1e-9
         assert math.dist(a.u, b.t) < 1e-9
     for arc in found:
-        assert math.hypot(*arc.b) == pytest.approx(100.0, abs=0.15)
+        assert math.hypot(*arc.b) == pytest.approx(100.0, abs=outline.CLOSE)
         middle = arc.edge().position_at(0.5)
-        assert math.hypot(middle.X, middle.Z) == pytest.approx(100.0, abs=0.15)
+        assert math.hypot(middle.X, middle.Z) == pytest.approx(100.0, abs=outline.CLOSE)
 
 
 def test_a_line_beside_another_stays_its_distance() -> None:
