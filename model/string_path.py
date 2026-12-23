@@ -115,7 +115,7 @@ PARAMS: list[Param] = [
         f"design; the owner's target (2026-12-16) for where it's rounded; {V_BAR}; {PTG_AGRAFFE}",
         "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut the wire. No "
         "source gives an agraffe's radius: a technician wants no sharp step there (forum), and a V-bar's edge, the "
-        "treble's counterpart, is usually 0.8-2.4 mm, which the patent still calls rather sharp and quick to wear. So "
+        "treble's counterpart, is usually 0.8-2.4 mm, which the patent still calls rather sharp and prone to wear. So "
         "from 0.15 mm, half the default, a design: the solid builds down to 0.01, but that's a bare corner. To 0.5: it "
         "shares the countersink's slant with the rim's round, and with both at their most 0.05 mm of slant is left",
     ),
