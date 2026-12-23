@@ -6,7 +6,8 @@ measure it; svg() and png() picture it.
 - The solids: every CAD part's (cad/artifacts.py's PARTS), at the defaults, each of a part's several solids on
   its own (labelled `<number> <name> [k]`). Bounding boxes come first, so only
   solids near the cut are cut or drawn: those the plane cuts, and those beyond it within `depth`, inside the
-  frame's window.
+  frame's window. The boxes are read from artifacts/boxes.json (cad/boxes.py) where a part's are current, so only the
+  parts with a solid drawn are built; a part without current boxes is built for them, and they're stored.
 - The cut faces: build123d's section(), moved into the plane's frame.
 - Beyond: each solid the plane cuts, split at the plane, keeps its far half; with the solids wholly beyond, one
   hidden-line view (drawing_view) seen square to the plane gives the visible and hidden edges.
@@ -22,12 +23,13 @@ measure it; svg() and png() picture it.
 
 import math
 from dataclasses import dataclass, field
+from functools import cached_property
 from itertools import pairwise
 
 from build123d import Compound, Edge, Face, Keep, Plane, Solid, Vector, section
 from OCP.gp import gp_Pnt, gp_Trsf, gp_Vec
 
-from cad import artifacts, bank
+from cad import artifacts, bank, boxes
 from cad.drawing import svg as svgfix
 from cad.drawing.cuts import Cut, cut
 from cad.posing import moves_trsf
@@ -43,16 +45,43 @@ MIN_MARGIN = 1.0  # mm
 VIEW_PAST = 1.0  # mm past the window that the solids beyond the plane are kept
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
+class Stock:
+    """A CAD part's solids at the defaults, as built (in its anchor's drawn frame, at rest), all built together the
+    first time one is asked for."""
+
+    part: artifacts.Part
+    boxed: bool = True  # its boxes were stored, and current
+
+    @cached_property
+    def solids(self) -> list[Solid]:
+        return [body.solid for _, body in self.part.bodies()]
+
+    @property
+    def built(self) -> bool:
+        return "solids" in self.__dict__
+
+
+@dataclass(eq=False)
 class Body:
     """One CAD solid, as it's drawn: its part's number, its own label (`<number> <name>`, or `<number> <name> [k]`
-    for one of a part's several solids, bass first), its part's system and material, and the solid in its place."""
+    for one of a part's several solids, bass first), its part's system and material, its part's stock and its place k
+    in it, how it moves to where it's drawn (its body's move in the pose, then up), and its bounding box there."""
 
     number: str
     label: str
     system: str
     material: str
-    solid: Solid
+    stock: Stock
+    k: int
+    move: gp_Trsf | None
+    up: float
+    box: boxes.Box
+
+    @cached_property
+    def solid(self) -> Solid:
+        """The solid in its place; its part is built if it isn't yet."""
+        return lifted(moved(self.stock.solids[self.k], self.move), self.up)
 
 
 def bodies(
@@ -61,14 +90,37 @@ def bodies(
     """Every solid of every CAD part (by default cad/artifacts.py's PARTS), at the defaults, each drawn and
     labelled on its own, where it stands in the anchor's frame as drawn: a part of another anchor is lifted by the
     difference (cad/artifacts.py's lift_of); a test part hangs from none, and stays. In a pose, each part moves with
-    its body first."""
+    its body first.
+
+    Each comes with its box, and isn't built until its solid is asked for, but where its box needs it: a part with no
+    current box stored (its boxes are then stored), and one the pose moves (a turned solid's own box is smaller than its
+    box at rest, turned)."""
+    parts = artifacts.PARTS if parts is None else parts
     moves = body_transforms(pose)
     systems = {p.id: p.system for p in model_section.PARTS}
-    return [Body(part.number, label, systems.get(part.number, ""), material,
-                 lifted(moved(body.solid, moves.get(mechanism.BODY.get(part.number, ""))),
-                        0.0 if part.test else artifacts.lift_of(part.number) - anchor_lift(anchor)))
-            for part in (artifacts.PARTS if parts is None else parts)
-            for (label, body), material in zip(part.bodies(), part.solid_materials(), strict=True)]  # fmt: skip
+    lifts, base = model_section.lifts(model_section.defaults()), anchor_lift(anchor)
+    code = artifacts.code_hash()
+    stored = {test: boxes.entries(artifacts.artifacts_folder(test)) for test in {p.test for p in parts}}
+    new: dict[bool, dict[str, tuple[str, list[boxes.Box]]]] = {test: {} for test in stored}
+    out = []
+    for part in parts:
+        stock = Stock(part)
+        inputs = artifacts.input_hash(part, code)
+        at_rest = boxes.current(stored[part.test].get(part.number), inputs, part.solids)
+        if at_rest is None:
+            at_rest = [boxes.box_of(s) for s in stock.solids]
+            stock.boxed = False
+            new[part.test][part.number] = (inputs, at_rest)
+        move = moves.get(mechanism.BODY.get(part.number, ""))
+        up = 0.0 if part.test else lifts.get(part.number, 0.0) - base
+        for k, (label, material) in enumerate(zip(part.labels(), part.solid_materials(), strict=True)):
+            box = at_rest[k] if move is None else boxes.box_of(moved(stock.solids[k], move))
+            out.append(Body(part.number, label, systems.get(part.number, ""), material, stock, k, move, up,
+                            boxes.raised(box, up)))  # fmt: skip
+    for test, found in new.items():
+        if found:
+            artifacts.store_boxes(found, test)
+    return out
 
 
 def body_transforms(pose: action.Pose | None) -> dict[str, gp_Trsf]:
@@ -131,15 +183,18 @@ class Drawing:
     beyond: list[str] = field(default_factory=list)  # the labels of what's drawn beyond the cut
     notes: list[str] = field(default_factory=list)  # the frame's parts not yet in CAD
     outlined: list[Edge] = field(default_factory=list)  # the outlines of the cut's parts not yet in CAD, likewise
+    built: int = 0  # how many solids were built (a part builds all of its own)
+    skipped: int = 0  # how many weren't, by their boxes
+    unboxed: int = 0  # how many parts had no current box stored, and were built for it
 
     def faces(self, label: str) -> list[Face]:
         """A solid's cut faces, by its label."""
         return [f for s in self.sections if s.label == label for f in s.faces]
 
 
-def local_box(plane: Plane, solid: Solid) -> tuple[Vector, Vector]:
-    """A solid's bounding box in the plane's frame (a box round the turned box)."""
-    bb = plane.to_local_coords(solid.bounding_box())
+def local_box(plane: Plane, box: boxes.Box) -> tuple[Vector, Vector]:
+    """A bounding box in the plane's frame (a box round the turned box)."""
+    bb = plane.to_local_coords(boxes.bound_box(box))
     return bb.min, bb.max
 
 
@@ -226,7 +281,7 @@ def in_view(
     """A solid's pieces that fall in the window, cut off square VIEW_PAST beyond it (so the cuts' own edges are out of
     the picture), and no more than `depth` beyond the plane: the hidden-line view's time goes with what it's given,
     and a string is 1 m long."""
-    lo, hi = local_box(plane, solid)
+    lo, hi = local_box(plane, boxes.box_of(solid))
     x0, y0, x1, y1 = window[0] - VIEW_PAST, window[1] - VIEW_PAST, window[2] + VIEW_PAST, window[3] + VIEW_PAST
     z0 = max(lo.Z - 1.0, -depth)
     if all((x0 <= lo.X, y0 <= lo.Y, x1 >= hi.X, y1 >= hi.Y, z0 <= lo.Z)):
@@ -247,19 +302,19 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     if frame is None and c.frame:
         frame = list(c.frame)
     everything = bodies(anchor=c.anchor, pose=c.pose)
-    boxes = {b.label: local_box(plane, b.solid) for b in everything}
+    local = {b.label: local_box(plane, b.box) for b in everything}
     fixed = plane.offset(0)  # the strings' and the plate's lines are in the plate's frame
     fixed.origin = plane.origin - Vector(0, anchor_lift("plate") - anchor_lift(c.anchor), 0)
     strings = string_lines(fixed, v)
 
     def is_cut(b: Body) -> bool:
-        lo, hi = boxes[b.label]
+        lo, hi = local[b.label]
         return lo.Z < 0 < hi.Z
 
     chosen, notes = framed(everything, frame)
     if frame is None or (not chosen and not notes):
         chosen = [b for b in everything if is_cut(b)]
-    rects = [(boxes[b.label][0].X, boxes[b.label][0].Y, boxes[b.label][1].X, boxes[b.label][1].Y) for b in chosen]
+    rects = [(local[b.label][0].X, local[b.label][0].Y, local[b.label][1].X, local[b.label][1].Y) for b in chosen]
     if frame is None and c.around is not None:
         rects = [c.around]  # the cut's own window: what it's about
     if not rects:
@@ -270,14 +325,14 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     window = (x0 - m, y0 - m, x1 + m, y1 + m)
 
     def in_window(b: Body) -> bool:
-        lo, hi = boxes[b.label]
+        lo, hi = local[b.label]
         return window[0] <= hi.X and window[2] >= lo.X and window[1] <= hi.Y and window[3] >= lo.Y
 
     sections, halves, beyond = [], [], []
     for b in everything:
         if not in_window(b):
             continue
-        hi = boxes[b.label][1]
+        hi = local[b.label][1]
         if is_cut(b):
             # Its box straddles the plane, but its material may not reach it: a solid is cut only if the
             # section has faces, and only what split leaves beyond is drawn (one piece, or several).
@@ -303,7 +358,10 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     wire = 2 * string_path.geometry(v).r
     plate = bank_lines(fixed, v)
     outlined, more = outlines(c, v)
-    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes + more, outlined)
+    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes + more, outlined,
+                   built=sum(b.stock.built for b in everything),
+                   skipped=sum(not b.stock.built for b in everything),
+                   unboxed=len({b.number for b in everything if not b.stock.boxed}))  # fmt: skip
 
 
 def scale_bar(span: float) -> float:

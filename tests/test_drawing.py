@@ -1,22 +1,41 @@
 """The 2D sections (cad/drawing): exact enough to measure from, and every cut face's outline closed."""
 
 import copyreg
+import json
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from build123d import Box, ExportSVG, Location, Plane, Unit, Vector
 
-from cad import artifacts
+import cad
+from cad import artifacts, boxes, solids
 from cad.drawing import cuts, draw, picture
 from cad.drawing.cuts import CUTS
 from cad.drawing.svg import SVG_NS, ClosedExportSVG, open_outlines
-from model import string_path, wire_path
+from model import section, string_path, wire_path
 
 # build123d pickles its shapes but not these, which a Drawing carries back from the process that drew it.
 copyreg.pickle(Vector, lambda p: (Vector, (p.X, p.Y, p.Z)))
 copyreg.pickle(Plane, lambda p: (Plane, (p.origin, p.x_dir, p.z_dir)))
+
+
+def keep_in(folder: Path) -> None:
+    """Keeps a drawing process's stored boxes in the tests' own folder, not the worktree's artifacts/."""
+    artifacts.FOLDER = folder
+
+
+@pytest.fixture(autouse=True, scope="module")
+def folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """The tests' own artifacts folder, empty at first."""
+    was, here = artifacts.FOLDER, tmp_path_factory.mktemp("artifacts")
+    artifacts.FOLDER = here
+    yield here
+    artifacts.FOLDER = was
 
 
 def drawn(name: str) -> draw.Drawing:
@@ -30,9 +49,9 @@ CONTACT = 0.005
 
 
 @pytest.fixture(scope="module")
-def drawings() -> dict[str, draw.Drawing]:
+def drawings(folder: Path) -> dict[str, draw.Drawing]:
     """Every named cut, drawn in processes of their own: the long views of the strings' coils take half a minute."""
-    with ProcessPoolExecutor(5) as pool:
+    with ProcessPoolExecutor(5, initializer=keep_in, initargs=(folder,)) as pool:
         return dict(zip(CUTS, pool.map(drawn, CUTS), strict=True))
 
 
@@ -166,7 +185,10 @@ def test_a_solid_cut_into_pieces_beyond(monkeypatch: pytest.MonkeyPatch) -> None
         .fuse(Box(2, 10, 10).moved(Location((x - 4, y, -1))), Box(2, 10, 10).moved(Location((x + 4, y, -1))))
     )
     (solid,) = u.solids()
-    monkeypatch.setattr(draw, "bodies", lambda anchor, pose: [draw.Body("99", "99 Test U", "", "steel", solid)])
+    part = replace(artifacts.TEST_PARTS[0], number="99", name="Test U", solids=1,
+                   build=lambda _v: [solids.own(solid, lambda _f: "side")])  # fmt: skip
+    original = draw.bodies
+    monkeypatch.setattr(draw, "bodies", lambda anchor="plate", pose=None: original([part], anchor, pose))
     d = draw.draw("middle C")
     assert len(d.faces("99 Test U")) == 2  # each leg's cut
     assert d.beyond == ["99 Test U"]
@@ -204,3 +226,95 @@ def test_a_bend_seen_edge_on_is_drawn_straight() -> None:
         v,
     )
     assert lines[1].edges
+
+
+@pytest.fixture
+def empty(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """An artifacts folder of its own, with nothing in it."""
+    monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
+    return tmp_path
+
+
+def part(number: str) -> artifacts.Part:
+    return next(p for p in artifacts.PARTS if p.number == number)
+
+
+def test_only_solids_near_the_cut_are_built(empty: Path) -> None:
+    """The first drawing builds every part for want of its boxes, and stores them; the next builds only the solids it
+    draws (each with its part's others), to the same window and the same picture. Neither makes a manifest."""
+    name = "middle C at the knuckle"
+    first, second = draw.draw(name), draw.draw(name)
+    total = sum(p.solids for p in artifacts.PARTS)
+    assert (first.built, first.skipped, first.unboxed) == (total, 0, len(artifacts.PARTS))
+    assert second.built + second.skipped == total
+    assert 0 < second.built < total / 2
+    assert second.unboxed == 0
+    assert second.window == first.window
+    assert picture.svg(second) == picture.svg(first)
+    assert [f.name for f in empty.iterdir()] == [boxes.FILE]
+
+
+def test_a_stale_box_is_never_used(monkeypatch: pytest.MonkeyPatch, empty: Path) -> None:
+    """A stored box is used only while its part's input hash is current: once the part's inputs or the CAD code
+    change, the part is built for its box, which replaces the old one."""
+    felt = part("62A")
+    true = [b.box for b in draw.bodies([felt])]
+    wrong = (0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+    here = artifacts.input_hash(felt)
+    boxes.store(empty, {"62A": (here, [wrong])})
+    (b,) = draw.bodies([felt], anchor=section_anchor("62A"))
+    assert b.box == wrong and not b.stock.built  # current: taken as stored, nothing built
+
+    changed = replace(felt, key=lambda v: felt.key(v) | {"changed": 1})
+    (b,) = draw.bodies([changed])
+    assert b.stock.built and not b.stock.boxed and [b.box] == true
+    assert boxes.current(boxes.entries(empty)["62A"], artifacts.input_hash(changed), 1) is not None
+    assert boxes.current(boxes.entries(empty)["62A"], here, 1) is None
+
+    boxes.store(empty, {"62A": (here, [wrong])})
+    monkeypatch.setattr(artifacts, "code_hash", lambda: "other code")
+    (b,) = draw.bodies([felt])
+    assert b.stock.built and [b.box] == true
+
+
+def test_boxes_of_code_edited_since_it_was_read_are_not_stored(monkeypatch: pytest.MonkeyPatch, empty: Path) -> None:
+    """The solids are the old code's, but their input hash, read from the files, would be the new's."""
+    monkeypatch.setattr(cad, "LOADED_AT", 0.0)
+    draw.bodies([part("63")])
+    assert not (empty / boxes.FILE).exists()
+
+
+def section_anchor(number: str) -> str:
+    return next(p.anchor for p in section.PARTS if p.id == number)
+
+
+@pytest.mark.parametrize("text", ["", "[]", '{"63": 1}', '{"63": {"inputs": "HASH", "boxes": [[0.0, 1.0]]}}',
+                                  '{"63": {"inputs": "HASH", "boxes": []}}',
+                                  '{"63": {"inputs": "HASH", "boxes": [[0.0, 0.0, 0.0, 1.0, 1.0, NaN]]}}'])  # fmt: skip
+def test_a_broken_box_file_is_built_over(empty: Path, text: str) -> None:
+    agraffe = part("63")
+    (empty / boxes.FILE).write_text(text.replace("HASH", artifacts.input_hash(agraffe)), encoding="utf-8")
+    (b,) = draw.bodies([agraffe])
+    assert b.stock.built
+    (again,) = draw.bodies([agraffe])
+    assert not again.stock.built and again.box == b.box
+
+
+def test_a_part_the_pose_moves_is_built_for_its_box(empty: Path) -> None:
+    """A moved part's box is its moved solid's own, stored boxes or none; a part at rest in the pose isn't built."""
+    c = cuts.cut("middle C in check", string_path.defaults())
+    parts = [part("22"), part("63")]
+    draw.bodies(parts)
+    moved = draw.bodies(parts, c.anchor, c.pose)
+    assert [b.stock.built for b in moved] == [True] * 3 + [False]
+    for b in moved:
+        assert b.box == pytest.approx(boxes.box_of(b.solid), abs=1e-6)
+
+
+def test_an_export_stores_the_boxes(empty: Path) -> None:
+    """An export stores the boxes a drawing would: each solid's, taken before it's meshed."""
+    artifacts.write(test=True)
+    stored = boxes.entries(empty / "test")
+    (empty / "test" / boxes.FILE).unlink()
+    draw.bodies(artifacts.TEST_PARTS)
+    assert json.dumps(stored) == json.dumps(boxes.entries(empty / "test"))
