@@ -53,7 +53,7 @@ def test_the_families(at: plate.FrameAt) -> None:
         ("middle strut's foot", {"at": (1505.0, -61.2)}, "from a soundboard rib"),
         ("bass struts' crossing", {"at": (1800.0, -450.0)}, "out of the casting"),
         ("bass struts' crossing", {"seat": 870.0}, "weaker at its hole"),
-        ("rim flange 6", {"at": (1740.4, 205.0)}, "its dowel needing"),
+        ("rim flange 6", {"at": (1737.6, 196.0)}, "its dowel needing"),
         ("front edge 5", {"at": (253.7, 493.5)}, "stands in the second treble strut's rib"),
     ],
 )

@@ -2,19 +2,21 @@
 the keyboard and the case.
 
 Plan axes: x along the strings, as in the section (from the key slip's front face); z across the
-keyboard from middle C's plane, towards the treble. The outline is a design through a few stations
-measured on a top-down photo of a Steinway D, scaled so the closed lid, which overhangs it, has
-Steinway's published length and width: the spine runs straight back to the tail, the tail turns round,
+keyboard from middle C's plane, towards the treble. The outline is one fair curve, a design drawn near a
+few stations measured on a top-down photo of a Steinway D, scaled so the closed lid, which overhangs it,
+has Steinway's published length and width: the spine runs straight back to the tail, the tail turns round,
 the bent side runs in towards the treble and swings out to the treble side, which runs straight to the
-front. Between the stations the curve is a design (a centripetal Catmull-Rom spline), not a tracing.
+front. It passes within the readings' tolerance of the stations, not through them: through every one, the
+readings' errors show as waves (#459). It's not a tracing.
 Middle C's strings run straight back, parallel to the spine, and its plane meets the rim at the tail:
 the bass strings cross over it there.
 Sources: docs/research/shell.md.
 """
 
 import math
+from bisect import bisect_left
 from functools import cache
-from itertools import pairwise
+from itertools import accumulate, pairwise
 
 from model.shapes import Point
 
@@ -67,7 +69,8 @@ INNER_RIM = RIM_TOTAL - RIM  # the inner rim, 2 in (design)
 # Stations on the rim's outside, measured on the photo (YOST) at 0.632 mm a pixel (its length over
 # Steinway's 274 cm), (mm behind the key slip's face, mm in from the spine's outside), then scaled to the
 # rim's length and width (RIM_LENGTH over the photo's 2738 mm, RIM_WIDTH over its 1573 mm). Readings are good
-# to about ±10 mm. From the spine's end round the tail, along the bent side, to the treble side's end.
+# to about ±10 mm. From the spine's end round the tail, along the bent side, to the treble side's end. The outline
+# is drawn from CONTROLS, not from these: they're what it's checked against (tests/test_shell.py).
 PHOTO_WIDTH = 1573.0
 STATIONS: tuple[Point, ...] = (
     (2600.0, 0.0),  # the spine's straight run ends; the tail starts to turn
@@ -84,7 +87,22 @@ STATIONS: tuple[Point, ...] = (
     (765.0, 1573.0),  # the treble side's straight run starts
 )
 FURTHEST = 2738.0  # the photo's furthest station, which is RIM_LENGTH
-SPLINE_STEPS = 12  # points on each span between two stations
+
+# The rim's outside between its two straight sides: the control points of a uniform cubic B-spline, (mm behind the
+# key slip's face, mm in from the spine's outside), in the rim's own size. Designed (#459): fitted to the stations for
+# the most even bend that keeps within 8 mm of each, then rounded. The curve doesn't pass through its control points,
+# it follows them, with no jump in its bend anywhere; it turns one way round the tail, over once into the bent side and
+# once more into the treble corner. The first three and the last three lie on the straight sides, so it leaves each
+# with no bend. To change the shape, move a point and look at the bend, which tests/test_shell.py checks.
+CONTROLS: tuple[Point, ...] = (
+    (2375.0, 0.0), (2490.0, 0.0), (2600.0, 0.0),  # on the spine
+    (2700.0, 74.0), (2730.7, 260.0), (2703.0, 763.0),  # round the tail: the second sets the furthest point
+    (2491.0, 936.0), (2093.0, 943.0), (1616.0, 988.0), (1270.0, 1072.0),  # along the bent side
+    (1081.0, 1228.0), (949.0, 1447.0),  # out towards the treble
+    (819.0, RIM_WIDTH), (675.0, RIM_WIDTH), (495.0, RIM_WIDTH),  # on the treble side
+)  # fmt: skip
+SPLINE_STEPS = 200  # points worked out on each of the curve's spans, up to 2.5 mm apart
+SPACING = 15.0  # and one kept about every 15 mm along it
 
 
 def station(x: float, z: float) -> Point:
@@ -115,9 +133,31 @@ def catmull_rom(pts: list[Point], steps: int) -> list[Point]:
     return out
 
 
+def b_spline(pts: list[Point], steps: int) -> list[Point]:
+    """A uniform cubic B-spline steered by pts, steps points on each span: its bend never jumps."""
+    out: list[Point] = []
+    spans = len(pts) - 3
+    for k in range(spans * steps + 1):
+        i = min(k // steps, spans - 1)
+        t = k / steps - i
+        w = ((1 - t) ** 3 / 6, (3 * t**3 - 6 * t**2 + 4) / 6, (-3 * t**3 + 3 * t**2 + 3 * t + 1) / 6, t**3 / 6)
+        near = pts[i : i + 4]
+        out.append((sum(a * x for a, (x, _) in zip(w, near, strict=True)),
+                    sum(a * z for a, (_, z) in zip(w, near, strict=True))))  # fmt: skip
+    return out
+
+
+def thinned(pts: list[Point], step: float) -> list[Point]:
+    """A closely drawn curve with a point kept about every step along it, both its ends among them: evenly spaced, so
+    the faces moved in from it (offset) turn as evenly as it does."""
+    run = [0.0, *accumulate(math.dist(a, b) for a, b in pairwise(pts))]
+    n = round(run[-1] / step)
+    return [pts[bisect_left(run, run[-1] * k / n)] for k in range(n + 1)]
+
+
 def outline() -> list[Point]:
     """The rim's outside in plan, (x, z), from the bass front corner round the tail to the treble
-    front corner: straight down the spine, through the stations round the tail and along the bent
+    front corner: straight down the spine, along the curve (CONTROLS) round the tail and the bent
     side, then straight up the treble side."""
     return list(_outline())
 
@@ -125,13 +165,10 @@ def outline() -> list[Point]:
 @cache
 def _outline() -> tuple[Point, ...]:
     """outline(), worked out once."""
-    pts = [station(x, z) for x, z in STATIONS]
-    # Steer the ends along the straight sides: the spine heads back, the treble side forward.
-    start = (pts[0][0] - 100.0, pts[0][1])
-    end = (pts[-1][0] - 100.0, pts[-1][1])
-    curve = catmull_rom([start, *pts, end], SPLINE_STEPS)
+    curve = thinned(b_spline([(KEY_SLIP_X + x, BASS_SIDE + z) for x, z in CONTROLS], SPLINE_STEPS), SPACING)
     # A point on each straight side just short of the curve, so the rim's faces (offset) run straight
     # along them up to the curve.
+    start, end = (curve[0][0] - 100.0, BASS_SIDE), (curve[-1][0] - 100.0, TREBLE_SIDE)
     return (KEY_SLIP_X, BASS_SIDE), start, *curve, end, (KEY_SLIP_X, TREBLE_SIDE)
 
 
@@ -210,3 +247,4 @@ def lid_outline() -> list[Point]:
 
 
 TAIL_AT_C4 = tail_at(0.0)  # the outer rim's outside where middle C's plane meets it
+SPINE_END = outline()[2][0]  # where the spine's straight run ends and the tail starts to turn
