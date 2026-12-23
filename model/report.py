@@ -30,6 +30,8 @@ def rows(values: dict[str, float]) -> list[list[object]]:
     for a in ANCHORS:
         out.append([f"{a.label}, above the floor", drawn_height(a.key) + moved[a.key], "mm"])
     out.extend(string_path.measured(values))
+    if wrong := wire_path.pinblock_problems(values):
+        raise ValueError("; ".join(wrong))
     out.extend(wire_path.tuning_pin_rows(values))
     rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
     out.extend(action.report(rig))

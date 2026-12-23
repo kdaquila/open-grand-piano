@@ -113,8 +113,8 @@ PARAMS: list[Param] = [
         "frontLength", "Front segment, to the tuning pins", 122.5, 119, 128, "mm", "designed", POSTER,
         "the middle of the pin field's four rows, 65 mm deep: 90-155 mm on a Steinway D (its three pins), "
         "115-160 on a Bösendorfer 290 and 105-145 on a Yamaha S7. From 119 mm: nearer, the nearest row has "
-        "under 3 mm of the pinblock behind it (MIN_BY_PIN). To 128: farther, the farthest row's tops come within "
-        "5 mm of the plate's front flange, where a tuning lever's socket must pass (a design) (#448)",
+        "under 3 mm of the pinblock behind it (MIN_BY_PIN). To 128: farther, the farthest row's tops near 4 mm "
+        "from the plate's front flange, where a tuning lever's socket must pass (a design) (#448)",
     ),
     Param(
         "coilHeight", "Coil above the plate", 5, 4, 10, "mm", "sourced", f"{PIO}, p. 427",
@@ -1696,7 +1696,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 f"{BOYCE_PINBLOCK}; planed), its underside at least {PLATE_CLEAR:g} mm over "
                 "the hammer's flange. Fitted to the "
                 "plate's web and its flange "
-                f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design).",
+                f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design), "
+                "or where the web's level underside does.",
             ),
             "80": like(
                 "80",

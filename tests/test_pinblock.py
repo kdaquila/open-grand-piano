@@ -2,13 +2,15 @@
 found, each string's end lies in its pin's eye, and a block left too thin or too short is refused."""
 
 import math
+import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from cad import pinblock, pinblock_check, string, tuning_pin
 from cad.solids import faces_of, own
-from model import plate, section, string_path, wire_path
+from model import plate, report, section, string_path, wire_path
 
 
 @pytest.fixture(scope="module")
@@ -100,3 +102,20 @@ def test_the_block_stops_where_the_webs_level_underside_does() -> None:
     assert rear == max(x for x, y in web.pts if y == string_path.PINBLOCK_TOP)
     assert rear < string_path.geometry(v).pivot[0] - string_path.FLANGE_FRONT - string_path.PLATE_CLEAR
     assert pinblock.inputs(v).x == (plate.FRONT + plate.FLANGE, rear)
+
+
+def test_the_report_refuses_a_block_too_short_for_its_pins() -> None:
+    v = section.defaults() | {"agraffeHeight": 12.0, "bore": 52.0, "strikePoint": 75.0}
+    with pytest.raises(ValueError, match="wood behind the tuning pins"):
+        report.rows(v)
+
+
+@pytest.mark.parametrize(("script", "says", "want"), [
+    ("p71_pinblock.py", r"^PLIES = (\d+)", string_path.PLIES),
+    ("p64_tuning_pin.py", r"^TILT = math\.radians\(([\d.]+)\)", string_path.TUNING_PIN_TILT),
+])  # fmt: skip
+def test_the_dressing_repeats_the_models_numbers(script: str, says: str, want: float) -> None:
+    """Blender's scripts don't import model/, so the two they repeat are held to it here."""
+    text = (Path(__file__).parents[1] / "blender" / "cad_parts" / script).read_text(encoding="utf-8")
+    found = re.search(says, text, re.MULTILINE)
+    assert found and float(found[1]) == want

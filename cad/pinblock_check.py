@@ -2,9 +2,9 @@
 cad/check.py at the defaults and every parameter's and anchor's ends that change them, against model/'s own numbers:
 
 - each pin exactly: on its string's coil's axis, tilted back TUNING_PIN_TILT; its diameter and length, and the radii of
-  its crown and its rounded end; its thread's end
-  up from its lower end; its four flats a quarter turn apart, each leaning in by half the taper from the round at the
-  eye's level; its eye's diameter, its depth under the top, and its axis square to the pin's, along its string's end;
+  its crown and its rounded end; its thread's end up from its lower end; its four flats a quarter turn apart, each
+  leaning in by half the taper from the round at the eye's level; its eye's diameter, its depth under the top, and its
+  axis square to the pin's, along its string's end;
 - each hole exactly: its pin's axis and diameter, its floor at the pin's end; the pin touching it without cutting in;
 - the block exactly: its faces where the plate's numbers put them (the web's level underside over it, the front flange
   in front), its ends the web's; its thickness;
