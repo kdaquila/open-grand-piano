@@ -480,10 +480,8 @@ SCREW_IN_RAIL = 2.0  # the wood left in the rail under its end (design): 14 mm u
 DROP_SCREW_AT = 4.25  # the drop screw's axis, in front of the centre pin: down through the tongue's root (the owner's
 # call, #433; about 4.2 mm scaled, RENNER_2025, p. 6, #913 001; 5 to 6 on p. 9's)
 DROP_SCREW = 2.8  # the drop screw's diameter (about 2.7 mm scaled, p. 6): 1.35 mm of the tongue either side of it
-RELIEF = (
-    12.0  # the body's underside comes up to the tongue's from here on, in front of the pin, so the drop screw comes
-)
-# out of the flange there (about 12 mm scaled, p. 6)
+RELIEF = 12.0  # from this far in front of the pin to the shoulder, the body's underside is up at the tongue's, so the
+# drop screw comes out of the flange there (about 12 mm scaled, p. 6)
 DROP_SCREW_UP = 2.0  # how far it stands above the body, for a screwdriver to reach (design)
 DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
 # The pinblock (step 1.3b): 7 plies of hard maple crossed at 45-90° (Steinway's Hexagrip), 39.2 mm thick
@@ -1524,7 +1522,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                     Poly(
                         (
                             (fl.front, fl.seat),
-                            (fl.shoulder, fl.seat),
+                            (fl.relief, fl.seat),
+                            (fl.relief, fl.under),
+                            (fl.shoulder, fl.under),
                             (fl.shoulder, fl.top),
                             (fl.step, fl.top),
                             (fl.step, fl.foot_top),
