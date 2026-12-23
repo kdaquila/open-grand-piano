@@ -269,8 +269,14 @@ FRONT_X = FRONT + FLANGE + FRONT_PAD / 2 + 1.0  # the front pads' middles, in th
 FRONT_Z = (-626.0, -346.0, -265.0, 217.0, 517.0, 761.0)  # the corners, and beside each strut's line
 RIM_BOLTS_TREBLE, RIM_BOLTS_BASS = 9, 2  # either side of the one nearest middle C's plane: twelve in all
 RIM_BOLTS_FROM, RIM_BOLTS_TO = 735.0, -585.0  # the treble corner's place along x; the bass corner's across (z)
-NOSE_AT: tuple[tuple[str, Point], ...] = (("bass struts' crossing", CROSSING), ("middle strut's end", (1633.7, -29.5)),
-                                          ("beside the first treble strut", (871.0, 249.0)))  # fmt: skip
+# The nose bolts stand where their struts need them, on the struts' own lines (within 0.1 mm): where the two bass
+# struts cross, and just behind where the middle and the first treble strut meet the hitch plate, midway between two
+# ribs.
+NOSE_AT: tuple[tuple[str, Point], ...] = (("bass struts' crossing", CROSSING), ("middle strut's foot", (1424.0, -81.1)),
+                                          ("first treble strut's foot", (844.0, 215.8)))  # fmt: skip
+# The nose bolts with no beam under them yet: #450 redraws the beams (case.LAYOUT) to follow the bolts, and takes each
+# off this list as it lands in one (beam_problems says when).
+NO_BEAM_YET = ("middle strut's foot", "first treble strut's foot")
 # The web's screws, (x, z), in the pin field's gaps and either side of the struts' ribs, over the pinblock.
 WEB_AT: tuple[Point, ...] = (
     (300.0, -560.0), (300.0, -440.0), (300.0, -300.0), (265.4, -120.4), (308.6, -46.3), (308.6, 64.9), (265.4, 138.9),
@@ -583,9 +589,10 @@ def bosses(at: FrameAt) -> tuple[Boss, ...]:
              BOLT, BOLT_HEAD, "71", at.pin_plate + FRONT_PAD_UP - FRONT_BOLT_LONG)
         for i, z in enumerate(FRONT_Z)
     ]  # fmt: skip
-    crossing, middle, _ = NOSE_AT
+    crossing, middle, treble = NOSE_AT
     tops = {crossing[0]: strut_heights(STRUTS[1], at, CROSSING[0])[1],
-            middle[0]: strut_heights(STRUTS[2], at, middle[1][0])[1]}  # fmt: skip
+            middle[0]: strut_heights(STRUTS[2], at, middle[1][0])[1],
+            treble[0]: strut_heights(STRUTS[3], at, treble[1][0])[1]}  # fmt: skip
     unders = {crossing[0]: strut_heights(STRUTS[0], at, CROSSING[0])[0]}
     out += [
         Boss(ON_STRUTS, name, p, tops.get(name, at.hitch_top) + NOSE_PAD_UP,
@@ -634,7 +641,7 @@ def boss_problems(at: FrameAt) -> list[str]:
     found: list[str] = []
     every = bosses(at)
     webs, plate, gaps = web(), hitch_plate(at), openings()
-    block, beams = pinblock(at), case.outlines()
+    block = pinblock(at)
     rims = (shell.inset(shell.RIM), shell.inset(shell.RIM_TOTAL))
     long_struts = [(ribbon(cut_line(s.line, at_bar(s), s.joints[-1]), s.section.foot), s) for s in STRUTS]
     for i, b in enumerate(every):
@@ -684,9 +691,9 @@ def boss_problems(at: FrameAt) -> list[str]:
             if deep < BLOCK_LEFT:
                 bad(f"has a screw that ends {deep:.1f} mm above the pinblock's bottom, under {BLOCK_LEFT:g}")
         elif b.into == "101":
-            wood = max(margin(b.at, beam) for beam in beams)
             if (gap := rib_gap(b.at, at.bridge_x) - b.bolt / 2) < 2.0:
                 bad(f"has a bolt {gap:.1f} mm from a soundboard rib")
+            continue  # its beam is beam_problems's
         else:  # the inner rim: the dowel wholly over it
             wood = min(off(b.at, rims[0], False), off(b.at, rims[1], False))
             if not inside(b.at, rims[0]) or inside(b.at, rims[1]):
@@ -697,6 +704,31 @@ def boss_problems(at: FrameAt) -> list[str]:
         if wood < b.bolt:
             bad(f"has only {wood:.1f} mm of wood beside its bolt")
     return found
+
+
+def beam_wood(b: Boss) -> float:
+    """How far a nose bolt's middle stands inside the nearest beam's sides (mm); negative beside it."""
+    return max(margin(b.at, beam) for beam in case.outlines())
+
+
+def beam_problems(at: FrameAt) -> list[str]:
+    """Each nose bolt needs wood round it in a beam, but those waiting on #450 (NO_BEAM_YET), which must still miss."""
+    found: list[str] = []
+    for b in bosses(at):
+        if b.into != "101":
+            continue
+        lands = (wood := beam_wood(b)) >= b.bolt
+        if b.name in NO_BEAM_YET and lands:
+            found.append(f"the plate's boss '{b.name}' lands in a beam now: take it off plate.NO_BEAM_YET")
+        elif b.name not in NO_BEAM_YET and not lands:
+            found.append(f"the plate's boss '{b.name}' has only {wood:.1f} mm of wood beside its bolt")
+    return found
+
+
+def waiting(at: FrameAt) -> list[str]:
+    """What the checks let through until another issue is done, to be said each time they run."""
+    return [f"the plate's boss '{b.name}' at ({b.at[0]:.1f}, {b.at[1]:.1f}) has no beam under it yet: waiting on #450"
+            for b in bosses(at) if b.name in NO_BEAM_YET]  # fmt: skip
 
 
 def clearance(at: FrameAt) -> float:
@@ -725,7 +757,7 @@ def tops(at: FrameAt) -> list[tuple[float, float, float]]:
 
 def problems(at: FrameAt) -> list[str]:
     """The plate's design checks."""
-    found = boss_problems(at)
+    found = boss_problems(at) + beam_problems(at)
     for b in buckling():
         if b.margin < BUCKLING_MARGIN:
             found.append(f"the plate's {b.strut.name} has a margin against buckling of {b.margin:.2f}, under "
@@ -929,4 +961,5 @@ def measured(at: FrameAt) -> list[list[object]]:
     every = bosses(at)
     for family in FAMILIES:
         rows.append([f"Plate: bosses, {family}", len([b for b in every if b.family == family]), ""])
+    rows.append(["Plate: nose bolts with no beam under them yet (waiting on #450)", len(waiting(at)), ""])
     return rows

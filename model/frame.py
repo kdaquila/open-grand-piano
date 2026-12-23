@@ -78,9 +78,9 @@ def parts(at: FrameAt) -> dict[str, Part]:
                 )
             ),
             PTG_NOSE,
-            f"{len(noses)}: where the two bass struts cross (PTG), at the middle strut's end and beside the first "
-            f"treble strut, each over a beam and between two ribs. Their size ({plate.NOSE_BOLT:g} mm, 3/8 in) and "
-            "places are designs; their nuts are drawn round.",
+            f"{len(noses)}: where the two bass struts cross (PTG), and where the middle and the first treble strut "
+            "meet the hitch plate, each between two ribs; the beams follow them (#450). Their size "
+            f"({plate.NOSE_BOLT:g} mm, 3/8 in) and places are designs; their nuts are drawn round.",
         ),
         "75": Part(
             "75", "Plate bolt", "", "strings", "plate",

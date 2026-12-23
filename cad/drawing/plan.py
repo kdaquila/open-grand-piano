@@ -33,7 +33,7 @@ STRING, WOOD = "#1f4e9e", "#b98552"
 # Each family's colour, letter and what holds it, in plate.FAMILIES' order.
 FAMILY = {
     plate.FRONT_EDGE: ("#c0392b", "F", "on the front edge: bolts into the pinblock"),
-    plate.ON_STRUTS: ("#7d3c98", "N", "on or beside the struts: nose bolts into the beams"),
+    plate.ON_STRUTS: ("#7d3c98", "N", "on the struts: nose bolts, for the beams to follow (#450)"),
     plate.ON_RIM: ("#1e7d4f", "R", "on the rim flange: plate bolts through their dowels into the inner rim"),
     plate.ON_WEB: ("#1a5fb4", "W", "on the web: slotted screws into the pinblock"),
 }

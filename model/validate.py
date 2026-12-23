@@ -237,6 +237,8 @@ def main() -> None:
     found = problems() + glossary_problems()
     for line in found:
         print(line)
+    for line in plate.waiting(string_path.frame_at(string_path.defaults())):
+        print(f"Waiting: {line}")
     print(f"Model data: {len(PARTS)} parts, " + (f"{len(found)} problems" if found else "no problems"))
     sys.exit(1 if found else 0)
 

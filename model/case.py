@@ -11,9 +11,9 @@ The beams are the braces under the soundboard, drawn in plan.
 A Steinway D has five solid spruce braces, 2,907 cubic inches together (Steinway's specification).
 They run from the belly rail back to the rim and carry the strings' pull from the front of the plate
 to the rim at the back (Igrec, pp. 20-21, 27-28). Their layout and section are designs, since no maker
-publishes them: one runs straight back under middle C, where a nose bolt through the
-plate's middle strut screws into it, two fan out to the spine and two to the bent side; each starts against the belly
-rail's back face and stops against the inner rim's face. Their tops are flat, under the soundboard's
+publishes them: one runs straight back under middle C, two fan out to the spine and two to the bent
+side (#450 redraws them to follow the plate's struts); each starts against the belly rail's
+back face and stops against the inner rim's face. Their tops are flat, under the soundboard's
 ribs, their feet at the rim's foot; their width makes the five together about Steinway's volume.
 Sources: docs/research/shell.md.
 """

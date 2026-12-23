@@ -50,8 +50,7 @@ def test_the_families(at: plate.FrameAt) -> None:
         ("web 5", {"at": (332.0, -46.0)}, "of wood beside its bolt"),
         ("web 5", {"at": (462.0, -46.0)}, "out of the casting"),
         ("web 8", {"at": (253.7, 230.0)}, "into 'front edge 4'"),
-        ("middle strut's end", {"at": (1715.0, -14.0)}, "from a soundboard rib"),
-        ("middle strut's end", {"at": (1633.7, -60.0)}, "of wood beside its bolt"),
+        ("middle strut's foot", {"at": (1505.0, -61.2)}, "from a soundboard rib"),
         ("bass struts' crossing", {"at": (1800.0, -450.0)}, "out of the casting"),
         ("bass struts' crossing", {"seat": 870.0}, "weaker at its hole"),
         ("rim flange 6", {"at": (1740.4, 205.0)}, "its dowel needing"),
@@ -66,6 +65,25 @@ def test_a_misplaced_boss_is_found(
         assert any(says.removeprefix("into ") in p or "into 'web 8'" in p for p in plate.boss_problems(at))
     else:
         assert any(says in p for p in found), found
+
+
+def test_nose_bolts_stand_on_their_struts() -> None:
+    crossing, middle, treble = (p for _, p in plate.NOSE_AT)
+    for (x, z), strut in ((crossing, 0), (crossing, 1), (middle, 2), (treble, 3)):
+        assert z == pytest.approx(plate.STRUTS[strut].z(x), abs=0.1)
+
+
+def test_a_missed_beam_is_reported(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
+    """Only the bolts waiting on #450 may miss a beam, each said aloud; one that lands must come off the list."""
+    assert plate.beam_problems(at) == []
+    assert [name for name in plate.NO_BEAM_YET if any(name in w and "#450" in w for w in plate.waiting(at))] == [
+        *plate.NO_BEAM_YET
+    ]
+    monkeypatch.setattr(plate, "NO_BEAM_YET", ("bass struts' crossing", "middle strut's foot"))
+    found = plate.beam_problems(at)
+    assert len(found) == 2
+    assert any("crossing' lands in a beam now" in p for p in found)
+    assert any("first treble strut's foot' has only" in p for p in found)
 
 
 def test_a_slimmer_strut_buckles(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
