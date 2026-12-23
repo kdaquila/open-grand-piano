@@ -102,6 +102,19 @@ def test_a_notes_pins_stand_in_one_column_and_its_strings_run_down_their_treble_
     assert across[1] - across[0] == across[1] - across[2] == string_path.PIN_PITCH / 2
 
 
+@pytest.mark.parametrize("change", [{}, {"frontLength": 121.0}, {"frontLength": 126.0}, {"wireDiameter": 1.3}])
+def test_the_gaps_within_a_column_are_equal(change: dict[str, float]) -> None:
+    """The owner's call (2026-12-23): one pitch for every note's column, in the layout and between the pins as built
+    (their eyes follow the coils, which moves them a few thousandths of a millimetre)."""
+    v = string_path.defaults() | change
+    for n in range(-4, 5):
+        a, b, c = (string_path.pin_place(3 * n + k, v["frontLength"]).front for k in range(3))
+        assert b - a == pytest.approx(string_path.PIN_PITCH)
+        assert c - b == pytest.approx(b - a)
+    near, middle, far = (p.eye for p in wire_path.tuning_pins(v))
+    assert math.dist(middle, far) == pytest.approx(math.dist(near, middle), abs=0.01)
+
+
 def test_the_pin_field_is_six_even_rows_round_its_middle() -> None:
     front = string_path.defaults()["frontLength"]
     rows = sorted({round(string_path.pin_place(s, front).front, 9) for s in range(-6, 9)})
