@@ -137,16 +137,22 @@ BACKCHECK_LEATHER = (
     "https://www.howardpianoindustries.com/piano-action-leather-buckskin/), or 1.0-1.5 mm (a hobbyist's advice, "
     "https://www.mmdigest.com/archives/Digests/199812/1998.12.26.09.html); all read 2026-12-22"
 )
-BACKCHECK_BELOW = 16.0  # mm: the catching face, down from where the tail meets it at let-off (the owner's design)
-BACKCHECK_ABOVE = 2.0  # mm: and up from there (the owner's design)
+CHECKING = (
+    "1/2 to 5/8 in from the hammer's top to the string (Howard Piano Industries, "
+    "https://www.howardpianoindustries.com/adjusting-a-grand-pianos-backcheck-distance/), preferably 5/8 (a "
+    "technician, PTG forum, https://my.ptg.org/discussion/1933-schiller-grand-regulation-specs); both read 2026-12-22"
+)
+BACKCHECK_CATCH = 15.9  # mm: the crown under the string where the tail first touches the catching face, the key at its
+# dip (5/8 in, CHECKING); with BACKCHECK_CLEAR it sets the face's lean
+BACKCHECK_BELOW = 24.0  # mm: the catching face, down from its top (design: the tail meets it 15 mm down)
 BACKCHECK_THICK = 10.0  # mm: the block and its covering together, square to the catching face (the owner's design)
 BACKCHECK_COVER = 2.5  # mm: the covering's share of it (design: 1.5 of leather over 1.0 of felt, as one piece)
 BACKCHECK_WIRE = 1.8  # mm: the wire's diameter (the owner's design)
 BACKCHECK_FOOT = 482.0  # where the wire stands in the key, along it (the owner's design)
 BACKCHECK_IN_KEY = 15.0  # mm: how deep it stands in the key (design: it leaves 2.2 mm of wood under it, as WNG's
 # hole stops 1.5-3 mm short of the key's underside); the key's hole, for #328 to cut: this deep, the wire across
-BACKCHECK_IN_BLOCK = 11.0  # mm: how far it runs up the block's middle, 2 mm past halfway (design)
-BACKCHECK_NECK = 2.5  # mm: it comes into line with the block this far below it, a bend between (design)
+BACKCHECK_IN_BLOCK = 14.0  # mm: how far it runs up the block's middle, 2 mm past halfway (design)
+BACKCHECK_NECK = 4.0  # mm: it comes into line with the block this far below it, a bend between (design)
 BACKCHECK_BEND = 5.0  # mm: its two bends' radius, of its centre line, where there's room (design)
 BACKCHECK_STRAIGHT = 0.5  # mm: the least straight wire left either side of a bend (design)
 BACKCHECK_UNDER = 2.0  # mm: the wire's knee under the hammer head's lowest corner at rest, and the wire's surface
@@ -308,8 +314,7 @@ def knuckle_hits(rig: Rig, swing: float, loop: Loop) -> bool:
 def crown_gap(rig: Rig, swing: float) -> float:
     """The hammer's crown below the string (the string's underside), at a swing."""
     v = dict(rig.v)
-    hp = string_path.hammer_profile(v)
-    x, y = replace(rig.g, swing=swing).hammer(v["hammerDistance"], hp.centre + hp.radius + hp.felt)
+    x, y = replace(rig.g, swing=swing).hammer(v["hammerDistance"], v["bore"])
     return rig.g.speaking_y(x) - rig.g.r - y
 
 
@@ -831,7 +836,7 @@ class Backcheck:
     """The backcheck and its wire with the key at rest, in the keyboard anchor's frame as drawn: the maple block's
     and its covering's corners, each its catching (or glued) face's lower and upper corner, then its back's upper and
     lower one; the wire's path in middle C's plane, from its end in the key to its end in the block, each segment
-    tangent to the last; and the tail's corner as the jack trips, BACKCHECK_CLEAR from the catching face."""
+    tangent to the last; and the tail's corner as the jack trips, BACKCHECK_CLEAR from the catching face's top."""
 
     block: tuple[Point, Point, Point, Point]
     cover: tuple[Point, Point, Point, Point]
@@ -844,35 +849,46 @@ class Backcheck:
         return tuple(s.radius for s in self.path if isinstance(s, Bend))
 
 
-def head_tail(rig: Rig, swing: float) -> tuple[Point, Point]:
-    """The hammer head's rear face's two corners (its lowest, at rest), front and rear, swung down by swing: the
-    rear one is the tail the backcheck catches."""
+def head_tail(rig: Rig, swing: float) -> tuple[Point, Point, Point, Point]:
+    """The hammer head's tail's corners, front to rear, swung down by swing: its front face's lower end, its chamfers'
+    two ends along the tail, and its rear face's lower end, which is the tail the backcheck catches."""
     v = dict(rig.v)
-    hp = string_path.hammer_profile(v)
-    d = v["hammerDistance"]
-    return hammer_at(rig, swing, d - hp.radius, hp.rear), hammer_at(rig, swing, d + hp.radius, hp.rear)
+    core, d = string_path.hammer_core(v), v["hammerDistance"]
+    r, k = core.tail_half, core.chamfer
+    front, first, last, rear = (
+        hammer_at(rig, swing, d + u, core.tail + n) for u, n in ((-r, k), (k - r, 0.0), (r - k, 0.0), (r, k))
+    )
+    return front, first, last, rear
+
+
+def caught(rig: Rig) -> Pose:
+    """The hammer in check: the key held at its dip, the hammer fallen back from the string onto the backcheck, its
+    crown BACKCHECK_CATCH under the string. Only the key and the hammer are placed: the repetition lever, which the
+    knuckle holds down then, is as the slow press leaves it."""
+    return replace(pose(rig, DIP), swing=swing_at_gap(rig, BACKCHECK_CATCH))
 
 
 @lru_cache(maxsize=256)
 def backcheck(rig: Rig) -> Backcheck:
-    """The backcheck, its catching face BACKCHECK_CLEAR behind the hammer's tail as the jack trips, and its wire
-    from the key. Drawn with the key at rest, so the tail's path is taken back into the key's frame."""
+    """The backcheck, its catching face leaning so that its top stands BACKCHECK_CLEAR from the hammer's tail as the
+    jack trips and the tail meets it where the hammer is caught; and its wire from the key. Drawn with the key at rest,
+    so the tail's two places are taken back into the key's frame."""
 
     def tail(p: Pose) -> Point:
-        return turn(head_tail(rig, p.swing)[1], BALANCE, -p.key)
+        return turn(head_tail(rig, p.swing)[-1], BALANCE, -p.key)
 
-    t1, t0 = tail(pose_with(rig, rig.escape - 1e-6, False)), tail(pose_with(rig, rig.escape - 1.0, False))
-    length = math.dist(t0, t1)
-    ux, uy = (t1[0] - t0[0]) / length, (t1[1] - t0[1]) / length
-    nx, ny = (uy, -ux) if uy > 0 else (-uy, ux)  # square to the tail's path, away from the hammer
+    t1, t0 = tail(pose_with(rig, rig.escape - 1e-6, False)), tail(caught(rig))
+    # The face's line runs through t0 and passes t1 that far off, on the side away from the hammer.
+    lean = math.atan2(t1[1] - t0[1], t1[0] - t0[0]) - math.asin(BACKCHECK_CLEAR / math.dist(t0, t1))
+    ux, uy = math.cos(lean), math.sin(lean)
+    nx, ny = uy, -ux
 
     def at(up: float, back: float) -> Point:
-        """A point up the catching face from where the tail's path meets it, and back from it."""
+        """A point up the catching face from its top, and back from it."""
         return t1[0] + ux * up + nx * (BACKCHECK_CLEAR + back), t1[1] + uy * up + ny * (BACKCHECK_CLEAR + back)
 
     def slab(front: float, rear: float) -> tuple[Point, Point, Point, Point]:
-        lo, hi = -BACKCHECK_BELOW, BACKCHECK_ABOVE
-        return at(lo, front), at(hi, front), at(hi, rear), at(lo, rear)
+        return at(-BACKCHECK_BELOW, front), at(0.0, front), at(0.0, rear), at(-BACKCHECK_BELOW, rear)
 
     middle = (BACKCHECK_COVER + BACKCHECK_THICK) / 2  # the maple's middle, back from the catching face
     neck = at(-BACKCHECK_BELOW - BACKCHECK_NECK, middle)
@@ -882,8 +898,8 @@ def backcheck(rig: Rig) -> Backcheck:
     return Backcheck(slab(BACKCHECK_COVER, BACKCHECK_THICK), slab(0.0, BACKCHECK_COVER), path, t1)
 
 
-def backcheck_wire(head: tuple[Point, Point], neck: Point, entry: Point, end: Point) -> tuple[Run | Bend, ...]:
-    """The wire's path: up from the key to its knee, under the hammer head's rear corners (at rest) to the neck, and
+def backcheck_wire(head: tuple[Point, ...], neck: Point, entry: Point, end: Point) -> tuple[Run | Bend, ...]:
+    """The wire's path: up from the key to its knee, under the hammer head's tail (at rest) to the neck, and
     into the block along its middle. The knee stands BACKCHECK_UNDER under the head's lowest corner, or as much lower
     as the run back from it needs to pass the head that far off (a strike point further back brings the head over the
     wire), and never under BACKCHECK_LOW over the key."""
@@ -951,7 +967,7 @@ BODY: dict[str, str] = {
     **{i: "wippen" for i in ("28", "29", "32", "32A", "33", "34", "36A", "37")},
     **{i: "jack" for i in ("30", "31")},
     **{i: "rep" for i in ("35", "36", "38", "39")},
-    **{i: "hammer" for i in ("46", "47", "48", "48A")},
+    **{i: "hammer" for i in ("46", "46A", "47A", "47B", "47C", "48", "48A", "48B")},
 }
 BODY_PARENT: dict[str, str | None] = {"key": None, "wippen": None, "jack": "wippen", "rep": "wippen", "hammer": None}
 
@@ -1055,7 +1071,8 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "33": part("33", on(wip, Rect(*at(*SPOON[:2]), 5.0, SPOON[2], "steel")), "design",
                    f"{OWNER}: under the wippen's back; unused, since the key's tail lifts the damper."),
         "22": part("22", on(key, cover, block), "design",
-                   f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368). A maple "
+                   f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368), and "
+                   f"leaning to catch it with the crown {BACKCHECK_CATCH:g} mm under the string ({CHECKING}). A maple "
                    f"block, its catching face covered in leather over felt, {BACKCHECK_COVER:g} mm in all as one piece "
                    f"(the agent's design, #432; the materials: {BACKCHECK_LEATHER})."),
         "23": part("23", on(key, wire), "design",

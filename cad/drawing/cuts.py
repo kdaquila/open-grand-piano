@@ -36,6 +36,8 @@ class Cut:
     # The anchor (section.ANCHORS) whose drawn frame the plane is written in; parts hanging from another are lifted
     # to where they stand from it.
     anchor: str = "plate"
+    # The pose it's drawn in, the action's parts moved with their bodies; None: at rest.
+    pose: action.Pose | None = None
 
 
 def middle_c(v: dict[str, float]) -> Cut:
@@ -81,7 +83,7 @@ def middle_c_at_the_counter_bearing(v: dict[str, float]) -> Cut:
 
 def middle_c_at_the_backcheck(v: dict[str, float]) -> Cut:
     """ "middle C"'s plane, framed on the backcheck: from the key its wire stands in to the hammer head's tail, at
-    rest, over the wire's bend. The hammer head and the key are outlined from their profiles until they're CAD."""
+    rest, over the wire's bend. The key is outlined from its profile until it's CAD."""
     rig = section.posed_rig(v)[0]
     b = action.backcheck(rig)
     head = action.head_tail(rig, rig.g.swing)
@@ -89,7 +91,18 @@ def middle_c_at_the_backcheck(v: dict[str, float]) -> Cut:
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     around = (min(xs) - 12.0, min(ys) - 4.0, max(xs) + 4.0, max(ys) + 14.0)
     return replace(middle_c(v), name="middle C at the backcheck", around=around,
-                   outlined=("15", "48", "48A"), anchor="keyboard")  # fmt: skip
+                   outlined=("15",), anchor="keyboard")  # fmt: skip
+
+
+def middle_c_in_check(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane with the hammer in check (action.caught): the key at its dip and the hammer's tail on the
+    backcheck, framed from the key to the string."""
+    rig = section.posed_rig(v)[0]
+    p = action.caught(rig)
+    foot = action.backcheck(rig).path[0].at(0)
+    x, crown = action.hammer_at(rig, p.swing, v["hammerDistance"], v["bore"])
+    around = (x - 32.0, foot[1] - 4.0, x + 52.0, crown + action.BACKCHECK_CATCH + 4.0)
+    return replace(middle_c(v), name="middle C in check", around=around, outlined=("15",), anchor="keyboard", pose=p)
 
 
 def across_the_agraffe(v: dict[str, float]) -> Cut:
@@ -163,12 +176,51 @@ def along_the_bridge(v: dict[str, float]) -> Cut:
     return Cut("along the bridge", plane, "the keyboard's side", "tail", frame=("79", "80"))
 
 
+def across_the_hammers_hinge(v: dict[str, float]) -> Cut:
+    """The plane square to the hammer's shank at rest, through its centre pin's axis, seen from the keyboard: the
+    shank's fork, its bushings and the slot between for the flange's tongue, the bass on the left. Its origin is the
+    pin, so the drawing's x is the model's z and its y the height above the pin, square to the shank."""
+    u = shank_direction(v)
+    w, top = string_path.YOKE_WIDTH / 2, max(v["shankThickness"] / 2, string_path.FLANGE_HALF)
+    low = string_path.knuckle_at(v["shankThickness"])[1] - string_path.KNUCKLE  # the knuckle, beyond
+    return Cut("across the hammer's hinge", Plane(origin=(*string_path.geometry(v).pivot, 0), x_dir=(0, 0, 1),
+               z_dir=(-u[0], -u[1], 0)), "the keyboard", "tail", around=(-w, low, w, top))  # fmt: skip
+
+
+def along_the_hammers_shank(v: dict[str, float]) -> Cut:
+    """The plane along the hammer's shank at rest and across it, through its centre pin's axis, seen from above: the
+    fork's two arms, their bushings and the slot, its yoke narrowing to the shank, and the tenon through the head on its
+    pin. Its origin is the pin, so the drawing's x runs out along the shank from there and its y is the model's -z (the
+    bass at the top)."""
+    u = shank_direction(v)
+    w, end = string_path.YOKE_WIDTH / 2, v["hammerDistance"] + string_path.HEAD_THICK / 2
+    return Cut("along the hammer's shank", Plane(origin=(*string_path.geometry(v).pivot, 0), x_dir=(*u, 0),
+               z_dir=(-u[1], u[0], 0)), "above", "below", around=(-v["shankThickness"] / 2, -w, end, w))  # fmt: skip
+
+
+def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane at the hammer's knuckle, seen from the treble: its core, the strip up through its covering
+    into the shank, and the slot's floor in front of it."""
+    k = string_path.geometry(v).hammer(*string_path.knuckle_at(v["shankThickness"]))
+    r = string_path.KNUCKLE
+    return replace(middle_c(v), name="middle C at the knuckle",
+                   around=(k[0] - 1.6 * r, k[1] - 1.1 * r, k[0] + 1.6 * r, k[1] + 3.0 * r))  # fmt: skip
+
+
+def shank_direction(v: dict[str, float]) -> tuple[float, float]:
+    """The hammer's shank's direction at rest, in the section, from its centre pin towards the head."""
+    g = string_path.geometry(v)
+    a = g.slope - math.radians(g.swing)
+    return math.cos(a), math.sin(a)
+
+
 CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C": middle_c,
     "across the agraffe": across_the_agraffe,
     "middle C behind the bridge": middle_c_behind_the_bridge,
     "middle C at the counter-bearing": middle_c_at_the_counter_bearing,
     "middle C at the backcheck": middle_c_at_the_backcheck,
+    "middle C in check": middle_c_in_check,
     "plan at the hitch pins": plan_at_the_hitch_pins,
     "across the rear felt": across_the_rear_felt,
     "plan at the bridge": plan_at_the_bridge,
@@ -176,6 +228,9 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "middle C through its bridge pins": middle_c_through_its_bridge_pins,
     "along the bridge": along_the_bridge,
     "across the front notch": across_the_front_notch,
+    "across the hammer's hinge": across_the_hammers_hinge,
+    "along the hammer's shank": along_the_hammers_shank,
+    "middle C at the knuckle": middle_c_at_the_knuckle,
 }
 
 

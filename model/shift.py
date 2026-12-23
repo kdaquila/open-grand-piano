@@ -60,7 +60,7 @@ REACH_Y = 668.0  # how high the crank and the spring reach up the frame's ends
 # action's brackets and rails, the let-off button and the hammer's flange. The dags stay (p. 152).
 RIDERS = (
     "2", "3", "4", "5", "5A", "6", "7", "8", "9", "9A", "10", "11", "11A", "12", "12A", "13", "17",
-    "25", "26", "27", "40", "41", "42", "42A", "43", "44", "45",
+    "25", "26", "27", "40", "41", "42", "42A", "43", "44", "44A", "45",
 )  # fmt: skip
 
 # The lever, the crank and the return spring: drawn from the side (z, y), in the key bed's frame, all

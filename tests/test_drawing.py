@@ -124,7 +124,7 @@ def test_open_outlines_are_caught_and_closed(drawings: dict[str, draw.Drawing]) 
 
 
 def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
-    """Each drawing has its cut faces filled, hidden lines (if any) dashed and the strings drawn; its PNG renders."""
+    """Each drawing: cut faces filled, hidden lines dashed, the strings it meets drawn; its PNG renders."""
     for d in drawings.values():
         text = picture.svg(d)
         groups = {g.get("id"): g for g in ET.fromstring(text).iter(f"{SVG_NS}g") if g.get("id")}
@@ -133,7 +133,8 @@ def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
         assert len(faces) == sum(len(s.faces) for s in d.sections)
         assert all(p.get("fill", "none") != "none" for p in faces)
         assert not d.hidden or groups["hidden"].get("stroke-dasharray")  # the plan at the hitch pins hides nothing
-        assert "strings" in groups or "crossings" in groups
+        meets = any(line.edges or line.crossings for line in d.strings)  # the hammer's own cuts meet no string
+        assert meets == ("strings" in groups or "crossings" in groups)
         assert picture.png(text, 200).startswith(b"\x89PNG")
 
 
@@ -165,7 +166,7 @@ def test_a_solid_cut_into_pieces_beyond(monkeypatch: pytest.MonkeyPatch) -> None
         .fuse(Box(2, 10, 10).moved(Location((x - 4, y, -1))), Box(2, 10, 10).moved(Location((x + 4, y, -1))))
     )
     (solid,) = u.solids()
-    monkeypatch.setattr(draw, "bodies", lambda anchor: [draw.Body("99", "99 Test U", "", "steel", solid)])
+    monkeypatch.setattr(draw, "bodies", lambda anchor, pose: [draw.Body("99", "99 Test U", "", "steel", solid)])
     d = draw.draw("middle C")
     assert len(d.faces("99 Test U")) == 2  # each leg's cut
     assert d.beyond == ["99 Test U"]
@@ -177,7 +178,7 @@ def test_a_part_of_several_solids(monkeypatch: pytest.MonkeyPatch) -> None:
     each pin's cut is drawn and labelled on its own. The block, beside them and below the plane, falls outside the
     window round the cut pins, and comes in when the frame names the part."""
     original = draw.bodies
-    monkeypatch.setattr(draw, "bodies", lambda anchor="plate": original(artifacts.TEST_PARTS, anchor))
+    monkeypatch.setattr(draw, "bodies", lambda anchor="plate", pose=None: original(artifacts.TEST_PARTS, anchor, pose))
     plane = Plane(origin=(0, 6, 0), x_dir=(0, 0, 1), z_dir=(0, 1, 0))
     monkeypatch.setitem(CUTS, "across the pins", lambda v: cuts.Cut("across the pins", plane, "above", "lower"))
     d = draw.draw("across the pins")
@@ -203,14 +204,3 @@ def test_a_bend_seen_edge_on_is_drawn_straight() -> None:
         v,
     )
     assert lines[1].edges
-
-
-def test_middle_c_at_the_backcheck_outlines_the_head_and_the_key(drawings: dict[str, draw.Drawing]) -> None:
-    d = drawings["middle C at the backcheck"]
-    assert [(s.label, s.material) for s in d.sections] == [
-        ("22 Backcheck [0]", "leather"), ("22 Backcheck [1]", "maple"), ("23 Backcheck wire", "steel")]  # fmt: skip
-    # The head's outline, lifted from the plate's frame to the keyboard's: its lowest point over the wire's knee.
-    head = [n for n in d.notes if n.startswith("part 48 ")]
-    assert head and d.outlined
-    (wire,) = d.faces("23 Backcheck wire")
-    assert min(wire.distance_to(e) for e in d.outlined if e.center().Y > 730) > 2.0

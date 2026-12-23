@@ -34,7 +34,9 @@ class Tessellated:
 def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float) -> Tessellated:
     """Tessellates the solid's faces to a linear deflection (mm) and an angular one (radians), one face at
     a time and in one thread, so the same solid always gives the same triangles. `names` are its faces'
-    feature names in TopExp_Explorer's order (cad/solids.py's Body.faces), the order the faces come here in."""
+    feature names in TopExp_Explorer's order (cad/solids.py's Body.faces), the order the faces come here in.
+    A triangle with two corners in one place is left out: OpenCascade makes one at a sphere's pole (a rounded
+    corner's, where three rounds meet), with no area."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.RWMesh import RWMesh_FaceIterator
 
@@ -62,7 +64,8 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float)
         for e in range(it.ElemLower(), it.ElemUpper() + 1):
             t = it.TriangleOriented(e)
             a, b, c = (t.Value(k) - lower + base for k in (1, 2, 3))
-            triangles.append((a, b, c))
+            if len({positions[a], positions[b], positions[c]}) == 3:
+                triangles.append((a, b, c))
         it.Next()
     if len(faces) != len(names):
         raise ValueError(f"the solid has {len(faces)} faces, not the {len(names)} named")

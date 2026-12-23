@@ -27,7 +27,7 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Pin field:** the tuning pins in the pinblock, standing in rows (four in this piano's tenor, a design) so each string can reach its agraffe past the pins of the strings nearer it; the strings fan through it towards the agraffes. **Coil:** the turns of wire round a tuning pin.
 - **Counter-bearing:** a raised ridge or bar of the plate between the tuning pin and the front termination that the front segment bears on (through felt, when it's muted). Here it's a feature of the plate (73), not a part of its own (no 73B since #409): the rounded top edge of the bank where the plate rises from the agraffe's level to the raised flat under the tuning pins; the string comes down from it into the agraffe.
 - **Strike point:** where the hammer meets the string. The **strike line** is the line of strike points across the keyboard.
-- **Hammer:** a felt-covered wooden **head** (*also* molding), glued on a **shank** that swings on its **flange's centre pin**. Commercial hammers have a teardrop of **top felt** over a firmer **underfelt**; this piano's is a rectangular head, half-round at its end, with one strip of felt wrapped round that end in a U. The felt's top is the hammer's **crown** (not the soundboard's). Its **bore** is how far the crown is from the shank's centre; the **blow distance** is how far the crown rests below the string.
+- **Hammer:** a felt-covered wooden **head** (*also* molding), glued on a **shank** that swings on its **flange's centre pin**. Commercial hammers have a teardrop of **top felt** over a firmer **underfelt**; this piano's is a thin core, half-round at its end, in one pear-shaped felt, with no underfelt. The felt's top is the hammer's **crown** (not the soundboard's). Its **bore** is how far the crown is from the shank's centre; the **blow distance** is how far the crown rests below the string.
 - **String height** (*also* string plane): the strings' height above the key bed, measured to their underside at the strike point (7⅝ in on a Steinway C or D). The Plate anchor measures the plate's top, a little lower.
 - **Action spread** (*also* spread): the distance between the hammer flange's centre pin and the wippen's, in a straight line (about 112 mm; Igrec, p. 282). The **stack** is the action's rails and parts between the key and the hammer.
 - **Touch point:** where the key's dip and leverage are measured, 13 mm in from the key's front. The **key ratio** is the balance point to the capstan over the touch point to the balance point (about 0.5).
@@ -38,6 +38,8 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Hitch pin:** the pin in the plate that the string's far end is looped round or tied to.
 - **Eye:** the loop in a tied string's end, round its hitch pin. The **twist** is the wire's tail wound round the string itself in front of the eye, which holds it closed; the string inside it and on to the bridge is the **standing wire**. The eye and twist together are the **tie**.
 - **Downbearing:** how hard the strings press down on the bridge, set by the small angle they bend through over it; the **composite** downbearing adds the front and rear bends.
+- **Knuckle:** the leather-covered roller under the hammer shank that the jack and the repetition lever push. Three parts here (47A its core, 47B its covering, 47C the strip that glues it into the shank); 47, the knuckle as one, no longer used (#431).
+- **Yoke:** the hammer shank's wide end, forked round its flange, narrowing to the slender shank behind the knuckle.
 - **Crown:** the soundboard's upward arch (and, on a hammer, the top of its felt).
 
 ## Registers
@@ -166,11 +168,16 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 42A | Let off button |  |
 | 43 | Hammer rail |  |
 | 44 | Hammer shank flange |  |
+| 44A | Hammer centre pin |  |
 | 45 | Drop screw |  |
 | 46 | Hammer shank |  |
-| 47 | Knuckle |  |
+| 46A | Hammer shank bushing |  |
+| 47A | Knuckle core |  |
+| 47B | Knuckle covering |  |
+| 47C | Knuckle strip |  |
 | 48 | Hammer head |  |
 | 48A | Hammer felt |  |
+| 48B | Hammer head pin |  |
 
 ### Dampers
 

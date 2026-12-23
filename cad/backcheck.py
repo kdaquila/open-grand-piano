@@ -4,8 +4,8 @@ BACKCHECK_ constants); axes and units are the model's (mm, x towards the tail, y
 the keyboard anchor's frame as drawn, the key at rest.
 
 - **Backcheck:** two solids, front first: its covering (leather over felt, one piece), whose catching face stands
-  BACKCHECK_CLEAR behind the hammer's tail at let-off, and the maple block it's glued to, bored up its middle from
-  below for the wire. Both are slabs across one note's share, every edge sharp.
+  BACKCHECK_CLEAR behind the hammer's tail at let-off and leans to catch it, and the maple block it's glued
+  to, bored up its middle from below for the wire. Both are slabs across one note's share, every edge sharp.
 - **Backcheck wire:** one solid, a round wire swept along its path (cad/string.py's `swept`): up from its end in the
   key, bent back at its knee under the hammer's head, bent again into line with the block, and up into it. Its end and
   its side share the hole's bottom and bore."""
