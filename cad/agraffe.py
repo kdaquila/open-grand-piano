@@ -223,6 +223,7 @@ class Measured:
     bearing: tuple[float, ...]  # each wire's gap to its bore (negative: they overlap)
     edges: tuple[float, ...]  # each bearing round's radius, front then rear, hole by hole
     rims: tuple[float, ...]  # each rim round's smallest radius of curvature, front then rear, hole by hole
+    slants: tuple[float, ...]  # each countersink's slant left between its two rounds, front then rear, hole by hole
     walls: tuple[float, float]  # the outer holes to the body's side, bass and treble
     diameter: float  # the body's side
     thickness: float  # the flats apart
@@ -264,6 +265,14 @@ def measure(body: Solid, i: Inputs, paths: list[list[Vector]], r: float) -> Meas
                 out.append(min(min_radius(f) for f in fs))
         return out
 
+    def slant(k: int, end: str) -> float:
+        """The least of a countersink's slant left between its bearing round and its rim round: 0 where they meet,
+        or where no slant is left at all."""
+        if not faces(f"hole {k} countersink {end}"):
+            return 0.0
+        rims = faces(f"hole {k} rim round {end}")
+        return min(b.distance_to(r) for b in faces(f"hole {k} bearing round {end}") for r in rims)
+
     lo = i.bottom
     return Measured(
         tuple(b.Z - a.Z for a, b in pairwise(crossing)),
@@ -273,6 +282,7 @@ def measure(body: Solid, i: Inputs, paths: list[list[Vector]], r: float) -> Meas
         tuple(b.distance_to(Polyline(*w)) - r for b, w in zip(bores, paths, strict=True)),
         tuple(rounds("bearing")),
         tuple(rounds("rim")),
+        tuple(slant(k, end) for k in range(n) for end in ("front", "rear")),
         (walls(0), walls(n - 1)),
         2 * radius(side),
         abs(flats[1].center().X - flats[0].center().X),
