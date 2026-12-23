@@ -313,6 +313,10 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
         (x0, _), (x1, _) = p.under[-2:]
         strip = polygon([(x0 - 60.0, -900.0), (x1 + 5.0, -900.0), (x1 + 5.0, 900.0), (x0 - 60.0, 900.0)])
         landing = both(both(base, hitch_plan, s.name), strip, f"{s.name}'s landing")
+        if long:
+            tip = min(v.center().X for v in landing.vertices()) + plate.TIP
+            back = polygon([(tip, -900.0), (tip + 900.0, -900.0), (tip + 900.0, 900.0), (tip, 900.0)])
+            landing = both(landing, back, f"{s.name}'s landing")
         fill = between(((0.0, LOW),), tuple((x, y + 4.0) for x, y in p.under), 0.0, FAR)
         out.append(met(raised(landing, at.hitch_top - plate.HITCH_THICK / 2, HIGH), fill, f"{s.name}'s landing"))
     return out
@@ -429,7 +433,8 @@ SHORT = {INNER: 0.0, ROOTS: 0.0, EDGES: 15.0, OUTER: 5.0, TOPS: 15.0}
 @dataclass(frozen=True)
 class Odd:
     """A chain of edges that isn't rounded with its group: what it is, a point one of its edges' middles is at, its
-    radius (none: it can't be rounded, so it's left sharp) and whether it goes before the group (-1) or after (1)."""
+    radius (none: it can't be rounded, so it's left sharp) and its turn: before the group (below 0, the lowest first),
+    with it (0) or after (1)."""
 
     group: str
     what: str
@@ -438,28 +443,29 @@ class Odd:
     turn: int = 0
 
     def of(self, chain: rounds.Chain) -> bool:
-        return any(math.dist(f.at, self.at) < 4 for f in chain)
+        return any(math.dist(f.at, self.at) < 1 for f in chain)
 
 
 ODD = (
     # Where an edge runs out to nothing, or into a face it's almost flush with, there's no room for a round.
     Odd(INNER, "the hollow's corner at the step", (1837.6, 849.8, 165.0)),
     Odd(ROOTS, "the treble wall's underside at the web's end", (612.6, 837.1, 781.0)),
-    Odd(ROOTS, "the middle strut's underside at the hitch plate's front edge", (1368.9, 855.1, -95.8)),
     Odd(ROOTS, "the crossing strut's foot, underneath, along the bass strut", (1870.6, 893.6, -436.1)),
     Odd(ROOTS, "the crossing strut's end over the panel's opening", (2212.6, 867.2, -380.5)),
     Odd(ROOTS, "the bass strut's underside at the panel's front edge", (2253.0, 868.4, -517.6)),
+    Odd(ROOTS, "the bass strut's landing, its blunt front under the foot", (2164.5, 859.6, -353.0)),
     Odd(EDGES, "the crossing strut's foot, its lower edge past the crossing", (1866.6, 893.6, -471.6)),
-    Odd(EDGES, "the hitch plate's underside along the step", (1803.8, 836.1, 86.8)),
+    Odd(EDGES, "the hitch plate's underside along the step", (1803.0, 837.1, 87.6)),
     Odd(EDGES, "the panel opening's lower edge under the crossing strut", (2219.5, 866.6, -413.6), 1.0, 1),
-    Odd(EDGES, "the panel's lower edge along the bass strut", (2318.8, 865.6, -546.1)),
+    Odd(EDGES, "the panel's lower edge along the bass strut", (2320.2, 866.6, -546.8)),
     Odd(EDGES, "the treble wall's lower edge", (535.0, 849.1, 775.0)),
-    Odd(EDGES, "the bar's lower front edge in the middle", (444.7, 881.1, -152.9)),
+    Odd(EDGES, "the bar's lower front edge between the bass struts", (429.2, 881.1, -472.6), 2.8),
+    Odd(EDGES, "the bar's lower front edge in the middle", (444.7, 881.1, -152.9), 2.8),
     Odd(OUTER, "the rim flange's corner by the bass strut", (2566.0, 816.0, -624.0)),
-    Odd(OUTER, "the opening's corner at the step", (1787.0, 850.0, -48.8)),
-    Odd(OUTER, "the opening's corner by the crossing strut", (2181.0, 848.0, -359.5)),
-    Odd(OUTER, "the opening's far corner at the step", (2370.0, 851.0, -308.0)),
+    Odd(OUTER, "the opening's corner by the crossing strut", (2176.9, 855.9, -358.2)),
+    Odd(OUTER, "the hitch plate's corner at the bass strut's landing", (2162.3, 852.8, -353.8)),
     # Two that meet in one place, one after the other.
+    Odd(ROOTS, "the middle strut's landing, its front", (1375.9, 857.5, -98.6), 3.0, 1),
     Odd(ROOTS, "the second treble strut's foot", (722.0, 862.8, 498.3), plate.SHORT_ROOT, -1),
     Odd(ROOTS, "the first treble strut's foot", (649.9, 871.6, 199.6), plate.WEB_ROOT, -1),
     Odd(ROOTS, "the treble wall's end on the rim flange", (710.0, 842.6, 780.9), plate.ROOT, 1),
@@ -474,17 +480,21 @@ ODD = (
     Odd(ROOTS, "the web's ribs in the treble", (239.7, 873.1, 357.2), plate.SHORT_ROOT, 1),
     Odd(ROOTS, "the web's ribs in the middle", (239.7, 873.1, -24.1), plate.WEB_ROOT, 1),
     # Three that meet at the tail opening's corner by the step: together, and small.
-    Odd(EDGES, "the hitch plate's lower edge behind the opening", (2275.3, 837.1, -333.5), 1.0),
-    Odd(EDGES, "the opening's lower edge in the panel", (2098.0, 865.6, -60.7), 1.0),
-    Odd(EDGES, "the opening's lower edge in the hitch plate", (2003.1, 837.1, -197.4), 1.0),
-    Odd(EDGES, "the crossing strut's foot, its lower edge", (2095.0, 876.6, -449.9), 0.75, 1),
-    Odd(EDGES, "the rim flange's edge at the bass corner", (2606.8, 825.1, -633.2), 1.5, 1),
+    Odd(EDGES, "the hitch plate's lower edge behind the opening", (2253.4, 837.1, -330.9)),
+    Odd(EDGES, "the opening's lower edge in the panel", (2098.0, 865.6, -60.7), 1.5, -1),
+    Odd(EDGES, "the opening's lower edge in the hitch plate", (2003.1, 837.1, -197.4)),
+    Odd(EDGES, "the crossing strut's foot, its lower edge", (2095.0, 876.6, -449.9), 1.2, -3),
+    Odd(EDGES, "the rim flange's edge at the bass corner", (2607.2, 824.1, -633.2), 1.5, -2),
     Odd(EDGES, "the web's rear edge in the middle", (462.9, 863.1, -60.0), 1.5, 1),
-    Odd(EDGES, "the middle strut's foot, its lower edge", (1042.6, 859.6, -193.3), 1.5, 1),
+    Odd(EDGES, "the middle strut's foot, its lower edge", (1050.1, 859.6, -191.5)),
+    Odd(OUTER, "a corner of the bass strut's post", (452.7, 893.6, -647.4), 1.1, 1),
+    Odd(OUTER, "the web's corner in the treble", (231.7, 874.5, 787.0), 0.75, 1),
+    Odd(OUTER, "a corner of the bass strut's landing", (2167.8, 855.8, -349.9), 0.45, 1),
     Odd(OUTER, "a corner of the middle strut's post", (467.2, 894.6, -245.0), 1.0, 1),
     # Radii that work where the group's own fails: OpenCascade's fillets aren't all or nothing as a round grows.
     Odd(EDGES, "the bar's lower edge between the bass struts", (451.4, 881.1, -467.0), 3.0),
     Odd(EDGES, "the bass strut's foot, its top edge", (1126.2, 859.6, -555.4), 2.5),
+    Odd(EDGES, "the web's rear edge between the treble struts", (463.3, 863.1, 350.9), 2.6),
     Odd(EDGES, "the web's rear edge in the treble", (463.3, 863.1, 643.9), 2.5),
     Odd(EDGES, "the second treble strut's foot, its lower edge", (555.9, 859.6, 515.4), 2.5),
 )  # fmt: skip

@@ -19,9 +19,10 @@ from dataclasses import dataclass
 from io import BytesIO
 from itertools import groupby
 
-from build123d import Edge, Shape, Solid, export_brep, import_brep
+from build123d import Edge, Shape, Solid, Vertex, export_brep, import_brep
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from OCP.gp import gp_Pnt, gp_Vec
@@ -33,6 +34,8 @@ XYZ = tuple[float, float, float]
 FLAT = 12.0  # degrees: faces that turn less than this at an edge read as smooth, and are left as they are
 SHRINK = (1.0, 0.75, 0.5, 0.3)  # the radii tried for a chain that fails, as shares of its own
 JOINED = 0.97  # the cosine between two edges' ends that run on into one another
+REACH = 3.0  # mm: chains this near a loose corner, past the nearest, may be the one that spoils it
+LOOSE = 0.05  # mm: how far apart edges that should meet may be, at the most (loose)
 
 
 @dataclass(frozen=True)
@@ -165,17 +168,29 @@ def lasting(solid: Solid) -> Solid | None:
     return sound(import_brep(kept))
 
 
-def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
+def loose(solid: Solid) -> list[XYZ]:
+    """Where the solid's edges don't meet as they should, by more than LOOSE. Each edge and corner carries its own
+    tolerance, and OpenCascade closes a fillet that misses its neighbours by giving a corner one of several mm, then
+    calls the solid valid. A mesher finds the hole."""
+    corners = [(BRep_Tool.Tolerance_s(TopoDS.Vertex(v.wrapped)), v.center()) for v in solid.vertices()]
+    edges = [(BRep_Tool.Tolerance_s(TopoDS.Edge(e.wrapped)), e.center()) for e in solid.edges()]
+    return [(p.X, p.Y, p.Z) for size, p in (*corners, *edges) if size > LOOSE]
+
+
+def attempt(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
     """The solid with these chains rounded in one go, or none if it can't be, or comes out broken: not one valid solid,
     or with more iron gained or lost than its rounds could (OpenCascade has dropped a whole rib and called the rest
-    valid)."""
+    valid). Its corners may still be loose."""
     sized = list(sized)
-    make = BRepFilletAPI_MakeFillet(solid.wrapped)
+    # On a copy: a fillet that fails leaves the corners it touched looser on the solid it was given, spoiling the next.
+    copy = BRepBuilderAPI_Copy(solid.wrapped)
+    make = BRepFilletAPI_MakeFillet(copy.Shape())
     try:
         for chain, r in sized:
             for e in chain:
-                if make.Contour(e.edge.wrapped) == 0:
-                    make.Add(r, e.edge.wrapped)
+                edge = TopoDS.Edge(copy.ModifiedShape(e.edge.wrapped))
+                if make.Contour(edge) == 0:
+                    make.Add(r, edge)
         make.Build()
         out = sound(Shape.cast(make.Shape())) if make.IsDone() else None
     except Exception:  # OCP's exceptions share no base class of their own
@@ -186,6 +201,12 @@ def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
     # over the rounds at its ends; the volume itself is only good to about 1e-5.
     most = sum(r * r * e.long * (math.tan(a) - a) for c, r in sized for e in c for a in [math.radians(abs(e.turn)) / 2])
     return out if abs(out.volume - solid.volume) < 2 * most + 1e-4 * solid.volume else None
+
+
+def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
+    """The same, or none if any of its corners is loose."""
+    out = attempt(solid, sized)
+    return None if out is None or loose(out) else out
 
 
 def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
@@ -217,22 +238,30 @@ class Task:
 
 def staged(solid: Solid, group: str, tasks: Sequence[Task]) -> tuple[Solid, list[Left]]:
     """A group of chains rounded, each to its own radius, in their turns: those that go together in one go if they can
-    (else without those that
-    stop it), the others one by one."""
+    (else without those that stop it), the others one by one."""
     left: list[Left] = []
 
     def together(s: Solid, todo: list[Task]) -> tuple[Solid, list[Task]]:
-        """What rounds in one go, and the tasks taken out of it to be tried after: each the last of the shortest run of
-        tasks that fails."""
+        """What rounds in one go, and the tasks taken out of it to be tried after. Where the whole comes out loose, the
+        chain nearest the loose corner (the shortest of those that reach it); where it fails, the last of the shortest
+        run of tasks that does. Rounds that meet hold one another's ends, so a part of the group may be loose where the
+        whole isn't: only the whole is asked."""
         kept = [Task(c, t.radius) for c, t in zip(found_again(s, [t.chain for t in todo]), todo, strict=True) if c]
         out: list[Task] = []
         while kept:
-            if (whole := fillet(s, [(t.chain, t.radius) for t in kept])) is not None:
-                return whole, out
+            whole = attempt(s, [(t.chain, t.radius) for t in kept])
+            if whole is not None:
+                if not (spots := loose(whole)):
+                    return whole, out
+                spot = Vertex(*spots[0])
+                away = [min(spot.distance_to(e.edge) for e in t.chain) for t in kept]
+                near = [k for k, d in enumerate(away) if d < min(away) + REACH]
+                out.append(kept.pop(min(near, key=lambda k: sum(e.long for e in kept[k].chain))))
+                continue
             works, fails = 0, len(kept)
             while fails - works > 1:
                 n = (works + fails) // 2
-                if fillet(s, [(t.chain, t.radius) for t in kept[:n]]) is None:
+                if attempt(s, [(t.chain, t.radius) for t in kept[:n]]) is None:
                     fails = n
                 else:
                     works = n
@@ -250,7 +279,7 @@ def staged(solid: Solid, group: str, tasks: Sequence[Task]) -> tuple[Solid, list
         left.append(Left(group, chain))
         return s
 
-    for t in (t for t in tasks if t.turn < 0):
+    for t in sorted((t for t in tasks if t.turn < 0), key=lambda t: t.turn):
         solid = alone(solid, t)
     solid, after = together(solid, [t for t in tasks if t.turn == 0])
     for t in (*after, *(t for t in tasks if t.turn > 0)):

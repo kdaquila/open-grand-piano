@@ -165,6 +165,7 @@ SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wide
 LEAD = 40.0  # its foot starts to fall this far in front of the casting's edge, behind the bridge
 INTO = 70.0  # its underside is inside the iron this far on
 FOOT_FALL = 200.0  # its foot's top falls over this length
+TIP = 12.0  # the bass strut meets the hitch plate's slanting edge at 26°: its landing's point is cut back this far
 RIB_NOSE = 6.0  # its rib's end above the foot's, which runs on round it
 NOSE = 8.0  # what's left standing where it ends, rounded in plan and over: a cast nose, not a feather edge
 
@@ -174,7 +175,8 @@ class Strut:
     """A strut. line: its middle in plan, (x, z), from the front flange back to where its rib runs out. joints: the
     x of each place behind the bar where other iron holds it sideways, the last where it meets the casting behind.
     level: its underside and its top from the bar to `down`, (x, underside, top), above the bridge pins' tops, eased
-    from each to the next; from `down` its top falls in one long curve to the casting at the line's end (profile)."""
+    from each to the next; from `down` its top falls in one long curve to the casting at the line's end (profile).
+    lead: how far in front of the casting its foot starts down."""
 
     name: str
     line: tuple[Point, ...]
@@ -182,6 +184,7 @@ class Strut:
     joints: tuple[float, ...]
     level: tuple[tuple[float, float, float], ...]
     down: float
+    lead: float = LEAD
 
     def z(self, x: float) -> float:
         return along(self.line, x)
@@ -215,7 +218,7 @@ STRUTS: tuple[Strut, ...] = (
     ),
     Strut(
         "middle strut", ((FRONT, -374.0), (1640.0, -28.0), (1690.0, -19.0)), MIDDLE,
-        (MEETING[0], 1386.0), LEVEL, 1460.0,
+        (MEETING[0], 1386.0), LEVEL, 1460.0, 25.0,  # at LEAD it would cross the hitch plate's top right on its edge
     ),
     Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (970.0, 220.6)), SHORT,
           (790.0,), ((750.0, *LEVEL[0][1:]), (810.0, STRUT_OVER_PINS, 36.0)), 880.0),
@@ -241,7 +244,7 @@ OPENING: tuple[Point, ...] = (
 # corner rounded STEP_BEND; from the opening on it runs along the bass strut, under its foot.
 STEP: tuple[Point, ...] = ((1800.0, -75.0), (1745.0, -20.0), (1830.0, 170.0))
 STEP_BEND = 60.0
-STEP_BASS: tuple[Point, ...] = ((2050.0, -385.3), (2420.0, -285.0), (2420.0, -250.0))  # beside the bass strut
+STEP_BASS: tuple[Point, ...] = ((2100.0, -376.0), (2420.0, -262.0), (2420.0, -250.0))  # beside the bass strut
 BASS_BORDER: tuple[Point, ...] = ((2635.8, -639.8), (2420.0, -590.0), (2240.0, -512.0))
 BORDER_BEND = 300.0  # its corner, rounded
 CORNER_BEND = 30.0  # the hollow under the hitch plate, rounded in the treble corner
@@ -626,8 +629,8 @@ def panel_top(at: FrameAt) -> float:
 @cache
 def profile(strut: Strut, at: FrameAt) -> Profile:
     """A strut's curves: level over the soundboard; its foot comes down onto the hitch plate (or runs into the tail's
-    panel, which stands at its own height) from LEAD in front of the casting's edge, its underside into the iron over
-    INTO, its top over FOOT_FALL; its rib falls from `down` to the line's end, to a rounded nose NOSE high."""
+    panel, which stands at its own height) from its lead in front of the casting's edge, its underside into the iron
+    over INTO, its top over FOOT_FALL; its rib falls from `down` to the line's end, to a rounded nose NOSE high."""
     edge = strut.joints[-1]
     high = strut.section is LONG
     casting = panel_top(at) if high else at.hitch_top
@@ -638,7 +641,7 @@ def profile(strut: Strut, at: FrameAt) -> Profile:
         under, foot, top = [], [], []
     y0, y1 = at.pins_top + strut.level[-1][1], at.pins_top + strut.level[-1][2]
     into = casting - (PANEL_THICK if high else HITCH_THICK) / 2
-    starts = edge - LEAD
+    starts = edge - strut.lead
     under += [(starts, y0), (starts + INTO, into)]
     foot_top = y0 + strut.section.foot_thick
     bolts = [x for _, (x, z) in NOSE_AT if abs(strut.z(x) - z) < 1.0]
@@ -887,7 +890,9 @@ def problems(at: FrameAt) -> list[str]:
                          f"{STRUT_LOAD / 1000:g} kN it's sized for")  # fmt: skip
     for s in STRUTS:
         bar = at_bar(s)
-        low = min(strut_heights(s, at, bar + (s.joints[-1] - LEAD - bar) * i / 20)[0] for i in range(21)) - at.pins_top
+        low = (
+            min(strut_heights(s, at, bar + (s.joints[-1] - s.lead - bar) * i / 20)[0] for i in range(21)) - at.pins_top
+        )
         if low < MIN_OVER_PINS:
             found.append(f"the plate's {s.name} is {low:.1f} mm over the bridge pins, under {MIN_OVER_PINS:g}")
     room = min(x for x, _ in WEB_EDGE) - UNDER_BEFORE - at.pinblock[0]

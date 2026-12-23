@@ -298,6 +298,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     chosen, notes = framed(everything, frame)
     if frame is None or (not chosen and not notes):
         chosen = [b for b in everything if is_cut(b)]
+        # The plate runs nearly the piano's length: the window is about whatever else is cut.
+        chosen = [b for b in chosen if b.number != "73"] or chosen
     rects = [(local[b.label][0].X, local[b.label][0].Y, local[b.label][1].X, local[b.label][1].Y) for b in chosen]
     if frame is None and c.around is not None:
         rects = [c.around]  # the cut's own window: what it's about
@@ -325,7 +327,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
                 sections.append(Section(b.label, b.material, faces))
             far = b.solid.split(plane, keep=Keep.BOTTOM)
             whole = [s for s in (far if isinstance(far, list) else [far]) if s is not None and not s.is_empty]
-            reach = depth if b.number == "62" else math.inf  # a string runs on for a metre; the rest are drawn whole
+            # A string runs on for a metre, and the plate across the whole piano; the rest are drawn whole.
+            reach = depth if b.number in ("62", "73") else math.inf
             pieces = [q for s in whole for q in in_view(s, plane, window, reach)]
             halves += pieces
             if pieces:

@@ -36,7 +36,7 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float,
     a time and in one thread, so the same solid always gives the same triangles. `names` are its faces'
     feature names in TopExp_Explorer's order (cad/solids.py's Body.faces), the order the faces come here in.
     A triangle with two corners in one place is left out: OpenCascade makes one at a sphere's pole (a rounded
-    corner's, where three rounds meet), with no area.
+    corner's, where three rounds meet), with no area; so is a fold (unfolded).
     `smallest` (mm), for a big part with thousands of small rounds: no triangle's side is made shorter for the two
     deflections' sake, and a surface is divided by its edges alone, without OpenCascade's own second look inside each
     B-spline, which makes most of a cast part's triangles. The normals stay the surfaces' own."""
@@ -80,7 +80,25 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float,
         it.Next()
     if len(faces) != len(names):
         raise ValueError(f"the solid has {len(faces)} faces, not the {len(names)} named")
-    return Tessellated(positions, normals, face_ids, triangles, faces)
+    return Tessellated(positions, normals, face_ids, unfolded(triangles, positions), faces)
+
+
+def unfolded(
+    triangles: Sequence[tuple[int, int, int]], positions: Sequence[tuple[float, float, float]]
+) -> list[tuple[int, int, int]]:
+    """The triangles without the folds: two on the same three points, one each way up, which OpenCascade can make in a
+    round's smallest corner patch. The pair holds nothing, and with both gone every side still has its two triangles."""
+    waiting: dict[tuple[tuple[float, float, float], ...], list[int]] = {}
+    gone: set[int] = set()
+    for k, t in enumerate(triangles):
+        a, b, c = (positions[n] for n in t)
+        turned = min((a, b, c), (b, c, a), (c, a, b))  # the same whichever corner it starts from
+        other = (turned[0], turned[2], turned[1])  # the same triangle, the other way up
+        if waiting.get(other):
+            gone |= {k, waiting[other].pop()}
+        else:
+            waiting.setdefault(turned, []).append(k)
+    return [t for k, t in enumerate(triangles) if k not in gone]
 
 
 def to_gltf(p: tuple[float, float, float]) -> tuple[float, float, float]:

@@ -229,7 +229,7 @@ def across_a_strut(v: dict[str, float]) -> Cut:
     square = math.hypot(1.0, slope)
     around = (-strut.section.foot, under - 25.0, strut.section.foot, top + 10.0)
     return Cut("across a strut", Plane(origin=(x, 0, strut.z(x)), x_dir=(-slope / square, 0, 1 / square),
-               z_dir=(-1 / square, 0, -slope / square)), "the keyboard", "the tail", around)  # fmt: skip
+               z_dir=(-1 / square, 0, -slope / square)), "the keyboard", "tail", around)  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
