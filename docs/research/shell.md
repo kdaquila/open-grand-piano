@@ -51,7 +51,7 @@ Makers publish their pianos' size, rim thickness and braces, but no sections. Th
 | | 841 | 1562 |
 | The treble side's straight run starts | 765 | 1573 |
 
-Readings are good to about ±10 mm. The case's sides start about 140 mm behind the key slip, with the cheeks in front of them; the model runs the rim to the key slip, as the placeholder did. The spine bulges about 15–25 mm outwards near the tail, probably perspective; the model draws it straight. 
+Readings are good to about ±10 mm. The case's sides start about 140 mm behind the key slip, with the cheeks in front of them; the model runs the rim to the key slip, as the placeholder did. The spine bulges about 15–25 mm outwards near the tail, probably perspective; the model draws it straight.
 
 **The curve drawn (#459, 2026-12-23) is a design within that tolerance, not a fit through the readings.** The first, a centripetal Catmull-Rom spline through all twelve stations, came within 10.6 mm of the 50 rows and columns it was checked against (every 76 mm along the bent side and every 100 mm round the tail), but kept the readings' errors as waves: it changed the way it bends four times, and near x = 1,000 mm its bend jumped by 12° from one 60 mm step to the next. Now it's a uniform cubic B-spline steered by 15 control points (`shell.CONTROLS`), chosen for the most even bend, then rounded:
 - It turns one way round the tail, over once into the bent side (at about x = 2,160 mm) and once more towards the treble corner (1,020 mm).
