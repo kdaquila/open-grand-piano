@@ -116,9 +116,7 @@ SEAT_36A: tuple[float, float] = (411.4, 735.0)  # where the regulating button si
 POST_SEAT = 746.3
 LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
 REST_RAIL_X = 424.3  # the shank rest rail, between the repetition lever's tail and the wippen flange
-REST_RAIL_WIDE = 16.0  # along the string
-REST_FELT: tuple[float, float] = (12.0, 5.0)  # its felt along the string, down its middle, and thick
-REST_RAIL = 5.75  # the rail's height, under its felt (its underside 742.2 at the defaults, over the wippen's)
+REST_RAIL = 5.75  # its height, under its felt (its underside 742.2 at the defaults, over the wippen's)
 SPOON: tuple[float, float, float] = (
     418.0,
     707.5,
@@ -404,19 +402,6 @@ def drop_screw_loop(rig: Rig) -> Loop:
     r = string_path.DROP_SCREW / 2
     top = py + string_path.TONGUE_HALF + string_path.DROP_SCREW_UP
     return rect(px - string_path.DROP_SCREW_AT - r, rig.drop_y, 2 * r, top - rig.drop_y)
-
-
-def shank_rest(rig: Rig) -> tuple[Rect, Rect]:
-    """The shank rest felt (REST_CLEAR under the shank at rest, at the nearer of its ends) and its rail."""
-    x = stack(rig, (REST_RAIL_X, 0))[0]
-    wide, thick = REST_FELT
-    felt_x = x + (REST_RAIL_WIDE - wide) / 2
-    half = dict(rig.v)["shankThickness"] / 2
-    (ax, ay), (bx, by) = (hammer_at(rig, rig.g.swing, u, -half) for u in (0.0, 100.0))
-    bottom = min(ay + (by - ay) * (end - ax) / (bx - ax) for end in (felt_x, felt_x + wide)) - REST_CLEAR - thick
-    return Rect(felt_x, bottom, wide, thick, "felt_red"), Rect(
-        x, bottom - REST_RAIL, REST_RAIL_WIDE, REST_RAIL, "maple"
-    )
 
 
 def button_loop(rig: Rig) -> Loop:
@@ -1116,7 +1101,9 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     spring_top = (spring_bottom[0], rep_top(rig, spring_bottom[0]) - CLOTH - REP_WOOD - 0.5)
     spring = moved_shape(Line(zigzag(spring_bottom, spring_top), 1.0, "steel"), wip)
     post_x = rep_pin[0] - 4.0
-    rest_felt, rest_rail = shank_rest(rig)
+    felt_x = at(REST_RAIL_X + 2.0, 0)[0]
+    (ax, ay), (bx, by) = (hammer_at(rig, rig.g.swing, u, -v["shankThickness"] / 2) for u in (0.0, 100.0))
+    rest_top = min(ay + (by - ay) * (x - ax) / (bx - ax) for x in (felt_x, felt_x + 12.0)) - REST_CLEAR
     lx, ly, lw, lh = LET_OFF_RAIL
     rail_x, rail_y = at(lx, ly)
     button_x = at(TENDER[0], 0)[0]
@@ -1146,8 +1133,10 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "21": part("21", on(key, capstan_shape(rig)), "design",
                    f"{OWNER}: placed along the key so the hammer reaches let-off at the let-off depth; "
                    f"{rig.capstan_x - BALANCE[0]:.1f} mm behind the balance point."),
-        "40": part("40", (rest_felt, rest_rail), f"{PIO}, p. 178",
-                   f"{REST_CLEAR:.0f} mm under the shank at rest; on its own rail (design)."),
+        "40": part("40", (Rect(felt_x, rest_top - 5.0, 12.0, 5.0, "felt_red"),
+                          Rect(at(REST_RAIL_X, 0)[0], rest_top - 5.0 - REST_RAIL, 16.0, REST_RAIL, "maple")),
+                   f"{PIO}, p. 178", f"{REST_CLEAR:.0f} mm under the shank at rest; on its own rail (design). "
+                   "#329 replaces it with a felt-topped block on the wippen."),
         "34": part("34", on(wip, Rect(post_x, at(0, POST_SEAT)[1], 8.0, rep_pin[1] + 3.0 - at(0, POST_SEAT)[1],
                                       "maple")), "design", OWNER),
         "35": part("35", on(rep, Poly(tuple(wood), "maple")), "design",

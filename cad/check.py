@@ -1000,9 +1000,9 @@ def hammer_problems(v: dict[str, float], at: str) -> list[str]:
 
 
 def hinge_problems(v: dict[str, float], at: str) -> list[str]:
-    """What the hammer hangs from (parts 40, 43, 44, 44A, 44B and 45) at values v: each solid valid and closed, and what
+    """What the hammer hangs from (parts 43, 44, 44A, 44B and 45) at values v: each solid valid and closed, and what
     cad/hinge_check.py measures."""
-    where = f"the hammer's hinge (parts 40 and 43 to 45), its solids{at}"
+    where = f"the hammer's hinge (parts 43 to 45), its solids{at}"
     try:
         built = hinge_check.build(v)
     except ValueError as e:
@@ -1045,7 +1045,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("77", hitch_pin.inputs, hitch_pin_problems),
     ("79 and 80", bridge.inputs, bridge_problems),
     ("46 to 48B", hammer_check.key, hammer_problems),
-    ("40 and 43 to 45", hinge_check.key, hinge_problems),
+    ("43 to 45", hinge_check.key, hinge_problems),
 ]
 
 

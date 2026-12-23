@@ -96,7 +96,6 @@ JOINS: list[Join] = [
     Join("44", "43", "contact", "the hammer flange's foot screwed down on the hammer rail"),
     Join("44B", "44", "inserted", "the flange screw down through the flange's foot, its head in the foot's recess"),
     Join("44B", "43", "inserted", "the flange screw into the hammer rail"),
-    Join("40", "40", "contact", "the shank rest felt glued on its rail"),
     Join("45", "44", "inserted", "the drop screw through the hammer flange"),
     Join("46", "44", "hinged", "the shank's yoke on the flange's centre pin"),
     Join("44A", "44", "inserted", "the hammer's centre pin driven into the flange's tongue"),

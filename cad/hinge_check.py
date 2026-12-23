@@ -3,14 +3,14 @@ parameter's and anchor's ends that change them, against model/'s own numbers:
 
 - exactly: every flat's place and every round's axis and radius; each joined pair sharing its face without cutting into
   it (the pin in the tongue and in the shank's bushings, the foot on the rail, the flange screw in both, the drop screw
-  in the tongue's root, the rest felt on its rail);
+  in the tongue's root);
 - the flange's top: one face from the foot's front to the shoulder, level with the tongue's;
 - the room: the flange and its screw PLATE_CLEAR under the pinblock, the flange and the drop screw inside FLANGE_ROOM;
 - the shank's own solid (cad/hammer.py), swung from rest to the strike: TONGUE_CLEAR from the tongue's sides,
   SHOULDER_GAP from the body, MIN_IN_SLOT behind the tongue and MIN_BY_ARMS from the drop screw between its arms;
 - the wood round each hole;
-- the regulation: the rest felt REST_CLEAR under the shank at rest; the drop screw's tip on the repetition lever's felt
-  with the key at its dip, the crown LET_OFF + DROP under the string."""
+- the regulation: the drop screw's tip on the repetition lever's felt with the key at its dip, the crown LET_OFF + DROP
+  under the string."""
 
 import math
 from collections import defaultdict
@@ -21,8 +21,8 @@ from build123d import Face, GeomType, Vector
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 from cad import hammer, hinge, overlaps
-from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, REST, SCREW
-from cad.posing import moves_trsf, placed, shift, then
+from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, SCREW
+from cad.posing import moves_trsf, placed, then
 from cad.solids import Body, faces_of
 from model import action, section, string_path
 from model.placement import SLICE
@@ -41,7 +41,7 @@ SHARED = ((PIN, FLANGE), (SCREW, FLANGE), (SCREW, RAIL), (FLANGE, RAIL), (DROP, 
 
 @dataclass(frozen=True)
 class Built:
-    parts: dict[str, list[Body]]  # the rest felt and its rail lifted into the plate's frame, as drawn, with the rest
+    parts: dict[str, list[Body]]
 
     def solids(self) -> list[tuple[str, Body]]:
         return [(f"{n} [{k}]", b) for n, bs in self.parts.items() for k, b in enumerate(bs)]
@@ -57,8 +57,7 @@ def key(v: dict[str, float]) -> Hashable:
 
 def build(v: dict[str, float]) -> Built:
     i = hinge.inputs(v)
-    return Built({n: hinge.bodies(n, i) for n in FIXED} | {DROP: hinge.drop_bodies(hinge.drop_inputs(v)),
-                                                          REST: hinge.rest_bodies(hinge.rest_inputs(v))})  # fmt: skip
+    return Built({n: hinge.bodies(n, i) for n in FIXED} | {DROP: hinge.drop_bodies(hinge.drop_inputs(v))})
 
 
 def problems(v: dict[str, float], built: Built) -> list[str]:
@@ -199,7 +198,6 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     i = hammer.inputs(v)
     pairs = [(a, x.solid, b, built.parts[b][0].solid) for a, b in SHARED for x in built.parts[a]]
     pairs += [(PIN, built.parts[PIN][0].solid, "46A", b.solid) for b in hammer.bodies("46A", i)]
-    pairs.append((REST, built.parts[REST][0].solid, REST, built.parts[REST][1].solid))
     for a, one, b, other in pairs:
         m = overlaps.measure(one, other)
         if m.distance > EXACT or m.volume > SEATED:
@@ -220,14 +218,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
                     key=lambda f: abs((f.center() - Vector(px, py, 0)).length - string_path.SLOT_FLOOR))  # fmt: skip
         least(f"{where} its slot's floor from the tongue", floor.distance_to(flange), MIN_IN_SLOT)
 
-    # The regulation. The shank rest felt is built in the keyboard's frame, the plate's parts lifted onto it by rel.
-    resting = placed(shank, then(hammer.place(i), shift(dy=rig.rel)))
-    felt = faces[REST, 0, "top"][0].bounding_box()
-    line = [f for f in resting.faces() if f.geom_type == GeomType.PLANE and abs(f.normal_at(f.center()).Z) < EXACT]
-    below = min(line, key=lambda f: f.normal_at(f.center()).Y if f.area > 100 else 1.0)  # the shank's underside
-    c, n_ = below.center(), below.normal_at(below.center())
-    gaps = [c.Y - (x - c.X) * n_.X / n_.Y - felt.max.Y for x in (felt.min.X, felt.max.X)]
-    exact("the shank rest felt, under the shank at rest", min(gaps), action.REST_CLEAR, 1e-5)
+    # The regulation.
     pose = action.pose(rig, action.DIP)
     exact("the crown under the string at the key's dip", action.crown_gap(rig, pose.swing),
           action.LET_OFF + action.DROP, SOLVED)  # fmt: skip

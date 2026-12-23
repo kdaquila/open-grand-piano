@@ -1,8 +1,7 @@
 """The hammer's hinge and what holds it, as CAD solids (#433): the flange (part 44) with its centre pin (44A) and its
-screw (44B), the hammer rail it lies on (43), the drop screw through it (45), and the shank rest felt on its rail (40).
-Every number is model/string_path.py's (`flange` and the constants over it) or model/action.py's (the drop screw's tip,
-`shank_rest`). Axes and units are the model's (mm, x towards the tail, y up, z across towards the treble): the rest felt
-and its rail in the keyboard anchor's frame as drawn, the others in the plate's.
+screw (44B), the hammer rail it lies on (43) and the drop screw through it (45). Every number is model/string_path.py's
+(`flange` and the constants over it), but the drop screw's tip, model/action.py's. Axes and units are the model's (mm, x
+towards the tail, y up, z across towards the treble), in the plate's frame as drawn.
 
 - **The flange,** one piece of maple: a foot lying on the whole width of the rail; a body behind the rail, as wide as
   the shank's yoke, its underside relieved to the tongue's level towards the shank; and a tongue, half-round about the
@@ -28,13 +27,11 @@ from cad.hammer import NEAR, PAST, box, cut, fuse, prism, rod, side, surface
 from cad.solids import Body, own
 from model import action, section, string_path
 from model.placement import SLICE
-from model.shapes import Rect
 
-FLANGE, PIN, SCREW, RAIL, DROP, REST = "44", "44A", "44B", "43", "45", "40"
+FLANGE, PIN, SCREW, RAIL, DROP = "44", "44A", "44B", "43", "45"
 FIXED = (FLANGE, PIN, SCREW, RAIL)  # built from Inputs alone
 NAMES = {n: string_path.NAMES[n][0] for n in (FLANGE, PIN, SCREW)} | {
-    n: action.NAMES[n][0] for n in (RAIL, DROP, REST)}  # fmt: skip
-REST_MATERIALS = ("felt_red", "maple")  # the felt's, then its rail's
+    n: action.NAMES[n][0] for n in (RAIL, DROP)}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -80,22 +77,6 @@ class DropInputs:
 def drop_inputs(v: dict[str, float]) -> DropInputs:
     rig = section.posed_rig(v)[0]
     return DropInputs(inputs(v), rig.drop_y - rig.rel)
-
-
-@dataclass(frozen=True)
-class RestInputs:
-    """The shank rest felt's and its rail's sections, and their band across."""
-
-    felt: Rect
-    rail: Rect
-    band: tuple[float, float] = SLICE
-
-    def key(self) -> dict[str, object]:
-        return {k: repr(v) for k, v in asdict(self).items()}
-
-
-def rest_inputs(v: dict[str, float]) -> RestInputs:
-    return RestInputs(*action.shank_rest(section.posed_rig(v)[0]))
 
 
 # Building.
@@ -258,14 +239,6 @@ def drop_feature(f: Face, d_: DropInputs) -> str:
     return slot_feature(f, i.drop_x)
 
 
-def bar_feature(f: Face, x: float) -> str:
-    """A plain bar's: "top", "underside", "front", "rear", "bass|treble end"."""
-    _, d, p = surface(f)
-    if abs(d.Z) > 0.99:
-        return f"{side(p.Z)} end"
-    return wall(f, x) if abs(d.X) > 0.99 else "top" if d.Y > 0 else "underside"
-
-
 BUILD: dict[str, tuple[Callable[[Inputs], Solid], Callable[[Face, Inputs], str]]] = {
     FLANGE: (flange, flange_feature),
     PIN: (pin, pin_feature),
@@ -282,9 +255,3 @@ def bodies(number: str, i: Inputs) -> list[Body]:
 
 def drop_bodies(d: DropInputs) -> list[Body]:
     return [own(drop_screw(d), lambda f: drop_feature(f, d))]
-
-
-def rest_bodies(r: RestInputs) -> list[Body]:
-    """The felt, then its rail (one's middle over the other's)."""
-    return [own(bar(s.x, s.x + s.w, s.y, s.y + s.h, r.band), lambda f, s=s: bar_feature(f, s.x + s.w / 2))  # type: ignore[misc]
-            for s in (r.felt, r.rail)]  # fmt: skip

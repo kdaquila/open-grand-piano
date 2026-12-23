@@ -1,4 +1,4 @@
-"""What the hammer hangs from (cad/hinge.py: parts 40, 43, 44, 44A, 44B and 45) and its measures
+"""What the hammer hangs from (cad/hinge.py: parts 43, 44, 44A, 44B and 45) and its measures
 (cad/hinge_check.py)."""
 
 from dataclasses import replace
@@ -7,7 +7,7 @@ import pytest
 
 from cad import artifacts, hinge, hinge_check
 from cad.hammer import box, cut
-from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, REST, SCREW
+from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, SCREW
 from cad.solids import own
 from model import section, string_path
 
@@ -90,17 +90,13 @@ def test_a_part_built_wrong_is_found(built: hinge_check.Built, part: str, field:
 
 def test_a_wrong_regulation_is_found(built: hinge_check.Built) -> None:
     v = section.defaults()
-    d, r = hinge.drop_inputs(v), hinge.rest_inputs(v)
+    d = hinge.drop_inputs(v)
     drop = hinge.drop_bodies(replace(d, tip=d.tip + 0.1))
     found = hinge_check.problems(v, replace(built, parts=built.parts | {DROP: drop}))
     assert len(found) == 1 and "tip" in found[0]
-    rest = hinge.rest_bodies(replace(r, felt=replace(r.felt, y=r.felt.y + 0.1)))
-    found = hinge_check.problems(v, replace(built, parts=built.parts | {REST: rest}))
-    assert any("under the shank at rest" in p for p in found)
-    assert any("share a face" in p for p in found)
 
 
-@pytest.mark.parametrize("number", [*FIXED, DROP, REST])
+@pytest.mark.parametrize("number", [*FIXED, DROP])
 def test_a_part_is_built_at_the_values_given(number: str) -> None:
     (part,) = [p for p in artifacts.PARTS if p.number == number]
     d = section.defaults()

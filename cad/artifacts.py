@@ -263,8 +263,7 @@ def hammer_parts() -> list[Part]:
 
 def hinge_parts() -> list[Part]:
     """What the hammer hangs from (cad/hinge.py): its flange (44), its centre pin (44A) and screw (44B) and the hammer
-    rail (43), one fit from one Inputs; and the drop screw (45) and the shank rest felt with its rail (40), which the
-    regulation places, each from its own."""
+    rail (43), one fit from one Inputs; and the drop screw (45), whose tip the regulation places, from its own."""
 
     def key(v: Values) -> dict[str, object]:
         return hinge.inputs(v).key()
@@ -280,8 +279,6 @@ def hinge_parts() -> list[Part]:
         part(hinge.RAIL, "maple"), part(hinge.FLANGE, "maple"), part(hinge.PIN, "steel"), part(hinge.SCREW, "steel"),
         Part(hinge.DROP, hinge.NAMES[hinge.DROP], "steel", color("steel"), lambda v: hinge.drop_inputs(v).key(),
              lambda v: hinge.drop_bodies(hinge.drop_inputs(v))),
-        Part(hinge.REST, hinge.NAMES[hinge.REST], "felt_red", color("felt_red"), lambda v: hinge.rest_inputs(v).key(),
-             lambda v: hinge.rest_bodies(hinge.rest_inputs(v)), solids=2, materials=hinge.REST_MATERIALS),
     ]  # fmt: skip
 
 
