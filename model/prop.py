@@ -7,7 +7,7 @@ sticks are sold overlong and cut on the piano so each meets the lid square, its 
 let into the lid's underside, the short stick's cup nearer the lid's edge (Vintage Case Parts;
 Howard; Forté). Here the long stick is the uncut 33¾ in blank of a two-stage prop, so where its pin
 stands follows from it: square to the lid at 38°, a stick that long stands about 1,340 mm from the
-spine hinges' pin, which puts its foot some 90 mm in from the bent side's inside face, over the
+spine hinges' pin, which puts its foot some 100 mm in from the bent side's inside face, over the
 plate's edge (on which, folded, a stick rests: Steve's). The short stick is cut to meet the lid
 square at 10°.
 

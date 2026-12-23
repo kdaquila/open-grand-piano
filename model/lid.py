@@ -65,7 +65,7 @@ FLAP_KNUCKLE: Point = (602.3, 1004.5)  # the flap hinge's pin in the section (th
 
 # The spine hinges (design, but their pin): each leaf 6 in along the spine, 30 mm across (inside the
 # outer rim's 31.75), 2.4 mm thick, mortised flush; the knuckle 9 mm across round a .151 in pin.
-HINGE_XS = (700.0, 1600.0, 2500.0)  # along the spine's straight run (estimate)
+HINGE_XS = (700.0, 1550.0, 2400.0)  # evenly along the spine's straight run, which ends at 2,495 (estimate)
 LEAF_LENGTH = 152.4
 LEAF_WIDTH = 30.0
 LEAF_THICK = 2.4
@@ -177,11 +177,10 @@ def hinge_shapes(half: str) -> tuple[Plan | Side, ...]:
     """The three spine hinges' halves: on the "rim", each a leaf in the rim's top and the knuckle; on
     the "lid", each a leaf in the lid's underside."""
     z0, z1 = shell.BASS_SIDE, shell.BASS_SIDE + LEAF_WIDTH
-    spine_end = shell.station(*shell.STATIONS[0])[0]  # where the spine's straight run ends
     out: list[Plan | Side] = []
     for x in HINGE_XS:
         x0, x1 = x - LEAF_LENGTH / 2, x + LEAF_LENGTH / 2
-        if x0 < LID_FRONT or x1 > spine_end:
+        if x0 < LID_FRONT or x1 > shell.SPINE_END:
             raise ValueError(f"the spine hinge at x = {x:g} isn't under the main lid on the spine's straight run")
         leaf = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
         if half == "rim":
