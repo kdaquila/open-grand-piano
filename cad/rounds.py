@@ -21,10 +21,9 @@ from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from OCP.gp import gp_Pnt, gp_Vec
-from OCP.Standard import Standard_Failure
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_FORWARD, TopAbs_REVERSED
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_REVERSED
 from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS, TopoDS_Edge, TopoDS_Face, TopoDS_Shape
+from OCP.TopoDS import TopoDS, TopoDS_Edge, TopoDS_Face
 
 XYZ = tuple[float, float, float]
 FLAT = 12.0  # degrees: faces that turn less than this at an edge read as smooth, and are left as they are
@@ -91,14 +90,14 @@ def normal(edge: TopoDS_Edge, face: TopoDS_Face, t: float) -> gp_Vec | None:
 
 def folds(solid: Solid) -> list[Fold]:
     """Every edge between two faces that turn FLAT or more at it."""
-    faces: dict[TopoDS_Shape, list[tuple[TopoDS_Edge, TopoDS_Face]]] = {}
+    faces: dict[int, list[tuple[TopoDS_Edge, TopoDS_Face]]] = {}
     outer = TopExp_Explorer(solid.wrapped, TopAbs_FACE)
     while outer.More():
         face = TopoDS.Face(outer.Current())
         inner = TopExp_Explorer(face, TopAbs_EDGE)
         while inner.More():
             edge = TopoDS.Edge(inner.Current())
-            faces.setdefault(edge.Oriented(TopAbs_FORWARD), []).append((edge, face))
+            faces.setdefault(hash(edge), []).append((edge, face))  # OCP's hash: one for an edge, either way round
             inner.Next()
         outer.Next()
     out: list[Fold] = []
@@ -153,7 +152,10 @@ def sound(shape: Shape) -> Solid | None:
 
 
 def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
-    """The solid with these chains rounded in one go, or none if it can't be, or comes out broken."""
+    """The solid with these chains rounded in one go, or none if it can't be, or comes out broken: not one valid solid,
+    or with more iron gained or lost than its rounds could (OpenCascade has dropped a whole rib and called the rest
+    valid)."""
+    sized = list(sized)
     make = BRepFilletAPI_MakeFillet(solid.wrapped)
     try:
         for chain, r in sized:
@@ -161,13 +163,20 @@ def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
                 if make.Contour(e.edge.wrapped) == 0:
                     make.Add(r, e.edge.wrapped)
         make.Build()
-        return sound(Shape.cast(make.Shape())) if make.IsDone() else None
-    except (Standard_Failure, RuntimeError):
+        out = sound(Shape.cast(make.Shape())) if make.IsDone() else None
+    except Exception:  # OCP's exceptions share no base class of their own
         return None
+    if out is None:
+        return None
+    # A round of radius r fills or takes r² (tan(turn / 2) - turn / 2) a mm of its edge, and more where it flares out
+    # over the rounds at its ends; the volume itself is only good to about 1e-5.
+    most = sum(r * r * e.long * (math.tan(a) - a) for c, r in sized for e in c for a in [math.radians(abs(e.turn)) / 2])
+    return out if abs(out.volume - solid.volume) < 2 * most + 1e-4 * solid.volume else None
 
 
 def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
-    """Chains of an earlier solid as they are on this one, shorter perhaps where another fillet has cut them."""
+    """Chains of an earlier solid as they are on this one, in the same order: shorter perhaps where another fillet has
+    cut them, empty where nothing is left."""
     here = folds(solid)
     out: list[Chain] = []
     for chain in wanted:
@@ -178,8 +187,7 @@ def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
             if near:
                 best = min(near, key=lambda f: math.dist(f.at, e.at))
                 kept[id(best)] = best
-        if kept:
-            out.append(tuple(kept.values()))
+        out.append(tuple(kept.values()))
     return out
 
 
@@ -196,7 +204,7 @@ def rounded(solid: Solid, group: str, wanted: list[Chain], radius: Callable[[Cha
             return go(s, todo, share + 1) if share + 1 < len(SHRINK) else (s, todo)
         half = len(todo) // 2
         first, left = go(s, todo[:half], share)
-        rest = todo[half:] if first is s else found_again(first, todo[half:])
+        rest = todo[half:] if first is s else [c for c in found_again(first, todo[half:]) if c]
         second, more = go(first, rest, share)
         return second, left + more
 

@@ -1,0 +1,191 @@
+"""Outlines in plan for a cast part's solids (#447, the plate): exact lines and arcs, each tangent to the next, so what
+is extruded from them has only planes and cylinders for sides, which OpenCascade cuts, joins and rounds reliably. (A
+spline through as many points gave walls whose cut by a sloping plane came out 21 mm off, 2026-12-23.)
+
+Points are (x, z), the model's plan axes; the faces lie at y = 0, facing up."""
+
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from itertools import pairwise
+
+from build123d import Edge, Face, Plane, Shape, Solid, Vector, Wire
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
+
+from model import plate
+from model.shapes import Point
+
+Line = Sequence[Point]
+TURNED = math.radians(30)  # a curve is drawn with two arcs at least each time it turns this far (arcs)
+
+
+def at(p: Point) -> Vector:
+    return Vector(p[0], 0.0, p[1])
+
+
+def unit(p: Point) -> Point:
+    n = math.hypot(*p)
+    return (p[0] / n, p[1] / n)
+
+
+def lines(points: Line) -> list[Edge]:
+    """Straight from each point to the next."""
+    return [Edge.make_line(at(a), at(b)) for a, b in pairwise(points) if math.dist(a, b) > 1e-6]
+
+
+def bent(line: Line, r: float = plate.BEND) -> list[Edge]:
+    """A polyline with its corners rounded, each round tangent to both its sides (plate.rounds)."""
+    out: list[Edge] = []
+    last = line[0]
+    for a, m, b in plate.rounds(tuple(line), r):
+        out += lines((last, a))
+        out.append(Edge.make_three_point_arc(at(a), at(m), at(b)))
+        last = b
+    return out + lines((last, line[-1]))
+
+
+def beside(line: Line, d: float) -> list[Point]:
+    """A polyline moved d to one side (from x towards z, as it runs), mitred at its corners."""
+    if d == 0:
+        return list(line)
+    normals = [(-u[1] * d, u[0] * d) for u in (unit((b[0] - a[0], b[1] - a[1])) for a, b in pairwise(line))]
+    out = [(line[0][0] + normals[0][0], line[0][1] + normals[0][1])]
+    for p, n, m in zip(line[1:-1], normals[:-1], normals[1:], strict=True):
+        k = d * d / (d * d + n[0] * m[0] + n[1] * m[1])
+        out.append((p[0] + (n[0] + m[0]) * k, p[1] + (n[1] + m[1]) * k))
+    return [*out, (line[-1][0] + normals[-1][0], line[-1][1] + normals[-1][1])]
+
+
+def longer(line: Line, share: float = 0.2) -> list[Point]:
+    """A polyline run on past both its ends, by a share of its end sides."""
+
+    def on(p: Point, q: Point) -> Point:
+        return (q[0] + (q[0] - p[0]) * share, q[1] + (q[1] - p[1]) * share)
+
+    return [on(line[1], line[0]), *line[1:-1], on(line[-2], line[-1])]
+
+
+@dataclass(frozen=True)
+class Arc:
+    """An arc from a, heading t, to b, heading u (unit vectors): straight where the two agree."""
+
+    a: Point
+    t: Point
+    b: Point
+    u: Point
+
+    def beside(self, d: float) -> "Arc":
+        """The arc about the same centre, d to one side (as `beside`)."""
+        (ax, az), (bx, bz) = self.a, self.b
+        return Arc((ax - self.t[1] * d, az + self.t[0] * d), self.t, (bx - self.u[1] * d, bz + self.u[0] * d), self.u)
+
+    def edge(self) -> Edge:
+        if abs(self.t[0] * self.u[1] - self.t[1] * self.u[0]) < 1e-9:
+            return Edge.make_line(at(self.a), at(self.b))
+        return Edge.make_tangent_arc(at(self.a), at(self.t), at(self.b))
+
+
+def biarc(a: Point, t: Point, b: Point, u: Point) -> tuple[Arc, Arc]:
+    """Two arcs from a, heading t, to b, heading u, tangent where they meet, their ends' tangents equally long."""
+    v, w = (b[0] - a[0], b[1] - a[1]), (t[0] + u[0], t[1] + u[1])
+    vw, vv, k = v[0] * w[0] + v[1] * w[1], v[0] ** 2 + v[1] ** 2, 2 * (1 - t[0] * u[0] - t[1] * u[1])
+    d = vv / (2 * vw) if k < 1e-12 else (math.sqrt(vw * vw + k * vv) - vw) / k
+    p, q = (a[0] + t[0] * d, a[1] + t[1] * d), (b[0] - u[0] * d, b[1] - u[1] * d)
+    middle, heading = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), unit((q[0] - p[0], q[1] - p[1]))
+    return Arc(a, t, middle, heading), Arc(middle, heading, b, u)
+
+
+def arcs(points: Line, step: float, closed: bool = False) -> list[Arc]:
+    """A smooth curve given by many points, as arcs each tangent to the next: two for every `step` along it, more where
+    it turns fast."""
+    pts = [*points, points[0]] if closed else list(points)
+    n = len(points)
+
+    def beyond(j: int) -> tuple[Point, Point, Point]:
+        return (pts[(j - 1) % n], pts[j % n], pts[(j + 1) % n]) if closed else (pts[j - 1], pts[j], pts[j + 1])
+
+    def turn(j: int) -> float:
+        if not closed and j in (0, n - 1):
+            return 0.0
+        e, f, g = beyond(j)
+        x, y = (f[0] - e[0], f[1] - e[1]), (g[0] - f[0], g[1] - f[1])
+        return abs(math.atan2(x[0] * y[1] - x[1] * y[0], x[0] * y[0] + x[1] * y[1]))
+
+    def heading(j: int) -> Point:
+        """The tangent of the circle through a point and its neighbours; an open curve's end's, its last side's."""
+        if not closed and j in (0, n - 1):
+            a, b = (pts[0], pts[1]) if j == 0 else (pts[-2], pts[-1])
+            return unit((b[0] - a[0], b[1] - a[1]))
+        e, f, g = beyond(j)
+        p, q = math.dist(e, f), math.dist(f, g)
+        return unit(((f[0] - e[0]) * q / p + (g[0] - f[0]) * p / q, (f[1] - e[1]) * q / p + (g[1] - f[1]) * p / q))
+
+    run = [0.0]
+    for j, (a, b) in enumerate(pairwise(pts)):
+        run.append(run[-1] + math.dist(a, b) + step * (turn(j) + turn(j + 1)) / 2 / TURNED)
+    pieces = max(1, round(run[-1] / step))
+    picks = sorted({min(range(len(run)), key=lambda j: abs(run[j] - run[-1] * k / pieces)) for k in range(pieces + 1)})
+    return [a for j, k in pairwise(picks) for a in biarc(pts[j], heading(j), pts[k], heading(k if not closed else k % n))]
+
+
+# Faces in plan, and what's made of them.
+
+
+def region(edges: Iterable[Edge]) -> Face:
+    """A closed outline's face, facing up whichever way the outline runs."""
+    face = Face(Wire(edges))
+    if face.normal_at().Y > 0:
+        return face
+    level = gp_Pln(gp_Pnt(0, 0, 0), gp_Dir(0, 1, 0))
+    return Face(BRepBuilderAPI_MakeFace(level, face.outer_wire().wrapped, True).Face())
+
+
+def polygon(points: Line) -> Face:
+    return region(lines([*points, points[0]]))
+
+
+def disc(p: Point, r: float) -> Face:
+    return region([Edge.make_circle(r, Plane(at(p), x_dir=(1, 0, 0), z_dir=(0, -1, 0)))])
+
+
+def ribbon(line: Line, wide: float, nose: bool = False) -> Face:
+    """A bar in plan, wide across, along a line with its bends rounded (BEND); with a nose, its far end is a half
+    circle about the line's end."""
+    left, right = beside(line, wide / 2), beside(line, -wide / 2)
+    end = lines((left[-1], right[-1]))
+    if nose:
+        q, d = line[-1], unit((line[-1][0] - line[-2][0], line[-1][1] - line[-2][1]))
+        tip = (q[0] + d[0] * wide / 2, q[1] + d[1] * wide / 2)
+        end = [Edge.make_three_point_arc(at(left[-1]), at(tip), at(right[-1]))]
+    return region([*bent(left), *end, *bent(right), *lines((right[0], left[0]))])
+
+
+def one_face(shape: Shape, what: str) -> Face:
+    faces = shape.faces()
+    if len(faces) != 1:
+        raise ValueError(f"{what}: {len(faces)} pieces in plan, not one")
+    return faces[0]
+
+
+def both(a: Face, b: Face, what: str) -> Face:
+    """Where two outlines overlap."""
+    return one_face(Shape.cast(BRepAlgoAPI_Common(a.wrapped, b.wrapped).Shape()), what)
+
+
+def less(a: Face, b: Face, what: str) -> Face:
+    return one_face(Shape.cast(BRepAlgoAPI_Cut(a.wrapped, b.wrapped).Shape()), what)
+
+
+def joined(a: Face, b: Face, what: str) -> Face:
+    """Two overlapping outlines as one."""
+    merge = ShapeUpgrade_UnifySameDomain(BRepAlgoAPI_Fuse(a.wrapped, b.wrapped).Shape(), True, True, True)
+    merge.Build()
+    return one_face(Shape.cast(merge.Shape()), what)
+
+
+def raised(face: Face, y0: float, y1: float) -> Solid:
+    """An outline extruded straight up from one height to another."""
+    return Solid.extrude(face.moved(Plane((0, y0, 0)).location), Vector(0, y1 - y0, 0))

@@ -103,12 +103,22 @@ AGRAFFES_BEFORE = 53.4  # the agraffes' line in front of the web's rear edge, as
 BAR: tuple[Point, ...] = ((434.0, SPAN[0]), (446.0, -290.0), (463.0, -50.0), (463.0, 50.0), (455.0, 170.0),
                           (478.0, SPAN[1]))  # fmt: skip
 BAR_WIDE = 22.0
-POST_OUT = 5.0  # a post under the bar, at each strut, stands this far out of it, front and back
+POST_OUT = 7.0  # a post under the bar, at each strut, stands this far out of it, front and back
+POST_CORNER = 2.5  # its corners in plan, rounded
 BAR_OVER = 10.0  # its underside above the strings, in the bass and middle
 CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's 1/32-3/32 (string_path.V_BAR)
 CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge
+CAPO_ROUND = 8.0  # the round where each of the V's flanks turns up into the bar's upright side
 SIDE_WIDE = 12.0  # the treble side's upright wall, which ties the web, the bar and the hitch plate together
 SIDE_TO = 710.0  # and how far back it runs: past the hitch plate's front edge, short of the first plate bolt
+
+
+# The casting's rounds, their radii (cad/plate.py). All designs, sized to the iron they stand on: a 10 mm plate takes 4 mm
+# in its roots and 3 on its edges and keeps a flat between them.
+CORNER_IN = 6.0  # an upright inner corner
+ROOT = 4.0  # along the foot of a rib, a wall or a pad
+CORNER_OUT = 4.0  # an upright outer corner
+EDGE_ROUND = 3.0  # along the tops and undersides of the outside edges
 
 
 @dataclass(frozen=True)
@@ -170,9 +180,13 @@ class Strut:
 
 
 STRUT_OVER_PINS = 3.0  # a level strut's underside above the bridge pins' tops
+RISE_FROM, RISE_TO = FRONT + FLANGE + 15.0, 392.0  # x: over the web a strut's rib climbs between these, from the
+# front flange's top to the bar's (rise)
 MIN_OVER_PINS = 2.0  # and never less than this
 LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
-OVER_BASS = LONG.depth + STRUT_OVER_PINS - LONG.foot_thick  # its foot's top level with the bass strut's:  # the crossing strut's underside above them, where it passes over the overstrung bass strings
+# The crossing strut's underside above the pins where it passes over the overstrung bass strings: there its foot's top
+# is level with the bass strut's rib's.
+OVER_BASS = LONG.depth + STRUT_OVER_PINS - LONG.foot_thick
 BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut may start to rise
 OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
 CLIMBED = 960.0  # x: where it's up there
@@ -222,6 +236,8 @@ STEP_BEND = 60.0
 STEP_BASS: tuple[Point, ...] = ((2050.0, -385.3), (2420.0, -285.0), (2420.0, -250.0))  # beside the bass strut
 STEP_WIDE = 24.0  # the step up onto the panel, two equal rounds one over the other, along middle C's plane
 BASS_BORDER: tuple[Point, ...] = ((2636.0, -640.0), (2420.0, -590.0), (2240.0, -512.0))
+BORDER_BEND = 300.0  # its corner, rounded
+CORNER_BEND = 30.0  # the hollow under the hitch plate, rounded in the treble corner
 # The round openings along the hitch plate: so many, this far in from the rim's
 # outside, evenly spread between two places.
 HOLES = 8
@@ -240,6 +256,7 @@ NUT = 14.3  # its nut, across the flats (a 3/8 in hex nut)
 WEB_SCREW = 6.15  # the web's slotted screw: No. 14 (0.242 in), 1½ in long, a stock size (McMaster-Carr, oval-head wood
 # screws, mcmaster.com/oval-head-wood-screws, search excerpt only, 2026-12-23); the size is a design
 WEB_SCREW_HEAD = 11.1  # its head, 0.438 in (the same)
+PIN_CLEAR = 0.5  # the web's hole round a tuning pin, each side: the pin is held by the pinblock alone (a design)
 BOLT_HOLE, NOSE_HOLE, WEB_HOLE = 9.0, 10.3, 7.0  # their clearance holes in the iron (designs: 0.8-1.0 mm over)
 WRENCH = 2.0  # a pad stands at least this far out round its head's corners
 IRON_ROUND = 0.6  # the iron round a hole, at least this much of the hole's width each side (a boss about 2.2 holes
@@ -267,14 +284,20 @@ class Boss:
     end: float
 
 
+def sink(b: Boss) -> float:
+    """How deep a countersunk screw's cone goes, from its seat down to its clearance hole."""
+    return (b.head - b.hole) / 2 / math.tan(math.radians(SINK_ANGLE / 2))
+
+
 FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB = "front edge", "strut", "rim flange", "web"
 FAMILIES = (FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB)
 FRONT_PAD, FRONT_PAD_UP = 26.0, 6.0  # across, and how far its seat stands above the web's flat
-NOSE_PAD, NOSE_PAD_UP = 40.0, -0.5  # flush with its rib, the seat spot-faced into it
+NOSE_PAD, NOSE_PAD_UP = 40.0, -0.5  # flush with the iron round it, the seat spot-faced this far into it
 NOSE_SEAT = 28.0  # the spot face, across
-NOSE_ROUND = 8.0  # its strut's foot, widened to this much round it  # above the iron round it
+NOSE_ROUND = 8.0  # its strut's foot, widened to this much round it
 RIM_PAD, RIM_PAD_UP = 30.0, 3.0
 WEB_PAD = 17.0  # its seat countersunk flush with the web: the strings pass 5 mm over it
+SINK_ANGLE = 82.0  # degrees: a wood screw's countersink, across (the American standard)
 FRONT_BOLT_LONG = 45.0  # under its head
 WEB_SCREW_LONG = 38.1
 NOSE_BOLT_OVER = 10.3  # the nose bolt's nut (8.3 mm) and the 2 mm of its end above it
@@ -573,6 +596,12 @@ class Profile:
 def frame_top(at: FrameAt) -> float:
     """The bar's top, the level struts' too: one height, so they run into one another."""
     return at.pins_top + STRUT_OVER_PINS + LONG.depth
+
+
+def rise(at: FrameAt) -> tuple[Point, Point]:
+    """The top of every strut's rib over the web, and of the treble side's wall: from the front flange's up to the
+    bar's (ease)."""
+    return (RISE_FROM, at.pin_plate + FLANGE_UP), (RISE_TO, frame_top(at))
 
 
 def panel_top(at: FrameAt) -> float:
@@ -887,11 +916,6 @@ def strut_line(strut: Strut, at: FrameAt, side: int, up: float = 0.0) -> Callabl
     return lambda x: strut_heights(strut, at, x)[side] + up
 
 
-def rising(front: float, bar: float, end: float) -> Callable[[float], float]:
-    """The top of a strut's rib over the web, from the front flange's top up to the bar's."""
-    return lambda x: ease(((FRONT + FLANGE, front), (bar, end)), x)
-
-
 def solids(at: FrameAt) -> list[Solid]:
     """Everything standing on or under the slabs: the flange, walls, bar, struts, ridge and pads, their heights as
     drawn. They may overlap; mass counts the iron once."""
@@ -927,7 +951,7 @@ def solids(at: FrameAt) -> list[Solid]:
         p = profile(s, at)
         foot = cut_line(s.line, bar, p.foot_end)
         under, over = strut_line(s, at, 0), strut_line(s, at, 1)
-        out.append(Solid(ribbon(front, sec.rib), flat(at.plate_y), rising(top, bar, frame_top(at))))
+        out.append(Solid(ribbon(front, sec.rib), flat(at.plate_y), lambda x: ease(rise(at), x)))
         out.append(Solid(ribbon(foot, sec.foot), under, lambda x, p=p: ease(p.foot, x)))
         out.append(Solid(ribbon(behind, sec.rib), under, over))
     out += [Solid(disc(*b.at, b.pad / 2), flat(b.under), flat(b.seat)) for b in bosses(at)]
