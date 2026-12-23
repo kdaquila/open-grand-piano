@@ -100,7 +100,7 @@ AGRAFFES_BEFORE = 53.4  # the agraffes' line in front of the web's rear edge, as
 
 # The bar across the plate: (x, z) along its middle, from the bass side to the treble's, in the open space between the
 # agraffes and the damper heads. From the first treble strut on (capo_from), it's the capo bar.
-BAR: tuple[Point, ...] = ((434.0, SPAN[0]), (446.0, -290.0), (463.0, -50.0), (463.0, 50.0), (455.0, 201.0),
+BAR: tuple[Point, ...] = ((434.0, SPAN[0]), (446.0, -290.0), (463.0, -50.0), (463.0, 50.0), (455.0, 170.0),
                           (478.0, SPAN[1]))  # fmt: skip
 BAR_WIDE = 22.0
 BAR_OVER = 10.0  # its underside above the strings, in the bass and middle
@@ -138,7 +138,7 @@ class Section:
 
 
 LONG = Section(50.0, 16.0, 20.0, 50.0)  # the two crossing struts
-MIDDLE = Section(36.0, 14.0, 18.0, 50.0)  # the long middle strut
+MIDDLE = Section(36.0, 16.0, 18.0, 50.0)  # the long middle strut
 SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wider than the strings' break needs
 
 
@@ -171,26 +171,26 @@ STRUT_OVER_PINS = 3.0  # a level strut's underside above the bridge pins' tops
 MIN_OVER_PINS = 2.0  # and never less than this
 LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
 OVER_BASS = 39.4  # the crossing strut's underside above them, where it passes over the overstrung bass strings
-BEHIND_RACK = 603.0  # x: the folded music rack's rear edge, where that strut may start to rise
+BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut may start to rise
 OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
-CLIMBED = 800.0  # x: where it's up there
+CLIMBED = 960.0  # x: where it's up there
 CROSSING: Point = (1800.0, -438.0)  # where the two bass struts cross
 MEETING: Point = (590.0, -286.0)  # where the crossing strut and the middle strut meet, just behind the bar
 
 STRUTS: tuple[Strut, ...] = (
     Strut(
-        "bass strut", ((FRONT, -652.4), CROSSING, (2210.0, -368.0), (2400.0, -336.0)), LONG,
+        "bass strut", ((FRONT, -652.4), CROSSING, (2400.0, -335.6)), LONG,
         (CROSSING[0], 2210.0), LEVEL, 2210.0,
     ),
     Strut(
-        "crossing strut", ((FRONT, -241.0), MEETING, CROSSING, (2245.0, -494.0), (2400.0, -528.0), (2520.0, -590.0)),
+        "crossing strut", ((FRONT, -241.0), (2300.0, -500.8), (2430.0, -531.0), (2540.0, -580.0)),
         LONG, (MEETING[0], CROSSING[0], 2245.0),
         ((BEHIND_RACK, *LEVEL[0][1:]), (CLIMBED, OVER_BASS, OVER_BASS + OVER_DEEP),
          (CROSSING[0], OVER_BASS, OVER_BASS + OVER_DEEP), (2150.0, *LEVEL[0][1:])),
         2245.0,
     ),
     Strut(
-        "middle strut", ((FRONT, -374.0), MEETING, (1640.0, -28.0), (1690.0, -19.0)), MIDDLE,
+        "middle strut", ((FRONT, -374.0), (1640.0, -28.0), (1690.0, -19.0)), MIDDLE,
         (MEETING[0], 1386.0), LEVEL, 1386.0,
     ),
     Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (970.0, 220.6)), SHORT,
@@ -215,10 +215,11 @@ OPENING: tuple[Point, ...] = (
 )  # fmt: skip
 # The raised panel's front, (x, z): from the opening's tip round the middle strut's end and on to the rim flange, its
 # corner rounded STEP_BEND; from the opening on it runs along the bass strut, under its foot.
-STEP: tuple[Point, ...] = ((1800.0, -130.0), (1745.0, -20.0), (1830.0, 170.0))
+STEP: tuple[Point, ...] = ((1800.0, -75.0), (1745.0, -20.0), (1830.0, 170.0))
 STEP_BEND = 60.0
+STEP_BASS: tuple[Point, ...] = ((2050.0, -385.3), (2420.0, -285.0), (2420.0, -250.0))  # beside the bass strut
 STEP_WIDE = 24.0  # the step up onto the panel, two equal rounds one over the other, along middle C's plane
-BASS_BORDER: tuple[Point, ...] = ((2560.0, -640.0), (2520.0, -615.0), (2400.0, -553.0), (2245.0, -519.0))
+BASS_BORDER: tuple[Point, ...] = ((2636.0, -640.0), (2420.0, -590.0), (2240.0, -512.0))
 # The round openings along the hitch plate: so many, this far in from the rim's
 # outside, evenly spread between two places.
 HOLES = 8
@@ -267,7 +268,7 @@ class Boss:
 FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB = "front edge", "strut", "rim flange", "web"
 FAMILIES = (FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB)
 FRONT_PAD, FRONT_PAD_UP = 26.0, 6.0  # across, and how far its seat stands above the web's flat
-NOSE_PAD, NOSE_PAD_UP = 36.0, 4.0  # above the iron round it
+NOSE_PAD, NOSE_PAD_UP = 40.0, 4.0  # above the iron round it
 RIM_PAD, RIM_PAD_UP = 30.0, 3.0
 WEB_PAD = 17.0  # its seat countersunk flush with the web: the strings pass 5 mm over it
 FRONT_BOLT_LONG = 45.0  # under its head
@@ -474,7 +475,7 @@ def panel(at: FrameAt) -> list[Point]:
     """The raised panel's outline, inside the rim flange; it runs on over the opening, which is cut out of it."""
     inner = [p for p in rim_line()[::-1] if p[0] > STEP[-1][0]]
     corner = next(i for i, (_, z) in enumerate(inner) if z < -590.0)
-    return [*bent(STEP, STEP_BEND), *inner[:corner], *BASS_BORDER[2:], (2210.0, -368.0), (2400.0, -336.0), (2400.0, -250.0)]
+    return [*bent(STEP, STEP_BEND), *inner[:corner], *BASS_BORDER[1:], (2210.0, -368.0), (2200.0, -344.6), *STEP_BASS[1:]]
 
 
 def round_holes() -> tuple[tuple[Point, float], ...]:
@@ -596,7 +597,7 @@ def profile(strut: Strut, at: FrameAt) -> Profile:
     starts = edge - LEAD
     under += [(starts, y0), (starts + INTO, into)]
     foot_top = y0 + strut.section.foot_thick
-    foot += [(starts, foot_top), (starts + INTO + 10.0, foot_top)] if high else [(starts, foot_top), (starts + FOOT_FALL, casting + NOSE)]
+    foot += [(starts, foot_top), (starts + INTO + 30.0, foot_top)] if high else [(starts, foot_top), (starts + FOOT_FALL, casting + NOSE)]
     top += [(strut.down, y1), (strut.line[-1][0], casting + NOSE)]
     return Profile(tuple(under), tuple(foot), tuple(top))
 
