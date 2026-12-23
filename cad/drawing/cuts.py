@@ -178,10 +178,10 @@ def along_the_bridge(v: dict[str, float]) -> Cut:
 
 def across_the_hammers_hinge(v: dict[str, float]) -> Cut:
     """The plane square to the hammer's shank at rest, through its centre pin's axis, seen from the keyboard: the
-    shank's fork, its bushings and the slot between for the flange's tongue, the bass on the left. Its origin is the
-    pin, so the drawing's x is the model's z and its y the height above the pin, square to the shank."""
+    shank's fork, its bushings on the pin and the flange's tongue between its arms, the bass on the left. Its origin is
+    the pin, so the drawing's x is the model's z and its y the height above the pin, square to the shank."""
     u = shank_direction(v)
-    w, top = string_path.YOKE_WIDTH / 2, max(v["shankThickness"] / 2, string_path.FLANGE_HALF)
+    w, top = string_path.YOKE_WIDTH / 2, max(v["shankThickness"] / 2, string_path.TONGUE_HALF) + 1.0
     low = string_path.knuckle_at(v["shankThickness"])[1] - string_path.KNUCKLE  # the knuckle, beyond
     return Cut("across the hammer's hinge", Plane(origin=(*string_path.geometry(v).pivot, 0), x_dir=(0, 0, 1),
                z_dir=(-u[0], -u[1], 0)), "the keyboard", "tail", around=(-w, low, w, top))  # fmt: skip
@@ -205,6 +205,16 @@ def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
     r = string_path.KNUCKLE
     return replace(middle_c(v), name="middle C at the knuckle",
                    around=(k[0] - 1.6 * r, k[1] - 1.1 * r, k[0] + 1.6 * r, k[1] + 3.0 * r))  # fmt: skip
+
+
+def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane at the hammer's flange, at rest: its foot screwed down on the hammer rail, the drop screw
+    down through its body and its tongue round the centre pin. The pinblock and the plate over it, and the let-off rail
+    and the repetition lever with its felt under it, are outlined from their profiles until they're CAD."""
+    at = string_path.flange(v)
+    around = (at.front - 3.0, at.rail_bottom - 6.0, at.pivot[0] + 20.0, at.top + 8.0)
+    return replace(middle_c(v), name="middle C at the hammer's flange", around=around,
+                   outlined=("71", "73", "41", "35", "38"))  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
@@ -231,6 +241,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "across the hammer's hinge": across_the_hammers_hinge,
     "along the hammer's shank": along_the_hammers_shank,
     "middle C at the knuckle": middle_c_at_the_knuckle,
+    "middle C at the hammer's flange": middle_c_at_the_hammers_flange,
 }
 
 

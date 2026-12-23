@@ -413,7 +413,8 @@ TONGUE_CLEAR = 0.4  # each side of the flange's tongue in the slot (design)
 TONGUE = FORK_SLOT - 2 * TONGUE_CLEAR  # 5.5: the flange's tongue across, for part 44 (#433)
 BUSHING = 2.5  # the cloth bushing's outside diameter, its hole's in the arm (design, near STEINWAY_BUSHING's 0.097 in,
 # 2.46 mm, holes for a plastic sleeve); inside it is the pin's, so the cloth is 0.6 mm thick
-SLOT_CLEAR = 1.0  # the slot's floor behind the tongue's half-round end (FLANGE_HALF round the pin; design)
+SLOT_FLOOR = 8.7  # the slot's floor behind the centre pin: 5.2 mm past the tongue's round (design, #431, kept by #433;
+# about 4 mm scaled off RENNER_2025, p. 6)
 MIN_SLOT_WOOD = 1.0  # at least this much wood between the slot's floor and the strip's groove (design)
 TENON_STEP = 0.25  # the round tenon's radius under half the shank's thickness: its shoulder (design)
 # The knuckle: a round wooden core in a covering, hung from the shank by a flat strip that runs from the core's centre
@@ -441,12 +442,33 @@ def knuckle_at(shank: float) -> tuple[float, float]:
 
 
 def slot_floor() -> float:
-    """How far behind the centre pin the shank's slot ends: SLOT_CLEAR past the flange's tongue."""
-    return FLANGE_HALF + SLOT_CLEAR
+    """How far behind the centre pin the shank's slot ends."""
+    return SLOT_FLOOR
 
 
-FLANGE_FRONT = 20.0  # the hammer flange reaches this far in front of its centre pin (as the prototype drew it)
-FLANGE_HALF = 7.7  # and this far above and below it
+# The flange (part 44, #433), its screw (44B), its drop screw (45) and the rail under it (43): the foot lies on the
+# rail and one screw goes down through both, as in RENNER_2025's drawings (pp. 6-11). Distances are from the centre pin.
+FLANGE_FRONT = 20.0  # the flange's body reaches this far in front of it; its foot goes on over the rail (the
+# prototype's, which is also where the rail's rear face is)
+FLANGE_ROOM = 7.7  # the plate's nose stays PLATE_CLEAR over this height: the room for the flange and its drop screw
+TONGUE_HALF = 3.5  # the tongue's half-round about the pin, and the body's top: 7 mm tall, a little over the shank's 5.5
+# (design; about 6.6 mm scaled, RENNER_2025, p. 6). 2.9 mm of wood round the pin
+SHOULDER_GAP = 1.0  # the body's rear face, in front of the fork's half-round ends (design)
+RAIL_WIDE = 14.0  # the rail along the string, its rear face FLANGE_FRONT in front of the pin; the foot covers it all
+RAIL_BOTTOM = 17.0  # its underside below the pin, 1.2 mm over the let-off rail
+RAIL_TOP = 6.5  # its top, the foot's seat, below the pin where there's room for a whole foot
+MIN_RAIL = 6.0  # the rail's height, at the least (design)
+FOOT = 8.0  # the foot's thickness where there's room (design; about 8.2 mm scaled, RENNER_2025, p. 6)
+MIN_FOOT = 5.0  # and at the least, under a pinblock that comes down (design): half of it is left under the screw's head
+FLANGE_SCREW = 4.5  # its screw's diameter (RENNER_2025, p. 24: 4.5 by 17 mm); no thread drawn, the holes its own size
+SCREW_HEAD, SCREW_HEAD_HIGH = 9.0, 2.5  # its flat head (design; about 9.4 by 3.3 mm scaled, p. 24), its top flush with
+# the foot's in a recess, as on p. 6: standing proud it would meet the pinblock
+SCREW_RECESS = 9.5  # the recess across (scaled, p. 6)
+SCREW_SLOT = (1.2, 1.2)  # its slot, wide and deep (design)
+SCREW_IN_RAIL = 2.0  # the wood left in the rail under its end (design): so it's 14 mm under its head, not 17
+DROP_SCREW = 3.6  # the drop screw's diameter (the prototype's)
+DROP_SCREW_UP = 2.0  # how far it stands above the body, for a screwdriver to reach (design)
+DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
 # The pinblock (step 1.3b): 7 plies of hard maple crossed at 45-90° (Steinway's Hexagrip), 39.2 mm thick
 # as the prototype drew it, within the 35-41 mm of sold blanks (the 41.3 mm WNG blank planed to fit), its
 # top under the plate's web and its front behind the plate's flange.
@@ -458,6 +480,48 @@ PINBLOCK_FRONT, PINBLOCK_Y, PINBLOCK_TOP = PLATE_FRONT + FLANGE, 812.0 + BANK, 8
 PLIES = 7
 WEB_REAR = 463.3  # the plate's front web's rear face, as the prototype drew it
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
+
+
+@dataclass(frozen=True)
+class Flange:
+    """Where the hammer's flange, its screw and its rail stand in the section, the plate as drawn (mm)."""
+
+    pivot: Point  # the centre pin
+    front: float  # the foot's and the rail's front face
+    step: float  # the rail's rear face, where the foot ends and the body begins
+    shoulder: float  # the body's rear face, where the tongue begins
+    top: float  # the body's and the tongue's top
+    foot_top: float
+    seat: float  # the foot's and the body's underside: the rail's top
+    rail_bottom: float
+
+    @property
+    def screw_x(self) -> float:
+        """The flange screw's axis: the middle of the rail."""
+        return (self.front + self.step) / 2
+
+    @property
+    def under_head(self) -> float:
+        return self.foot_top - SCREW_HEAD_HIGH
+
+    @property
+    def screw_end(self) -> float:
+        return self.rail_bottom + SCREW_IN_RAIL
+
+
+def flange(v: dict[str, float]) -> Flange:
+    """The flange at parameters v. Its foot is FOOT thick on a rail RAIL_TOP below the pin. Where the pinblock comes
+    down on it (the pin follows the strings, the pinblock the plate) it keeps PLATE_CLEAR under it: the foot thins, to
+    MIN_FOOT, and then the rail's top goes down, its underside staying."""
+    (px, py), step = geometry(v).pivot, geometry(v).pivot[0] - FLANGE_FRONT
+    seat = py - RAIL_TOP
+    foot_top = min(seat + FOOT, PINBLOCK_Y - PLATE_CLEAR)
+    seat = min(seat, foot_top - MIN_FOOT)
+    bottom = py - RAIL_BOTTOM
+    if seat - bottom < MIN_RAIL:
+        raise ValueError(f"the hammer rail is {seat - bottom:.2f} mm tall under the pinblock, not {MIN_RAIL:g}")
+    return Flange((px, py), step - RAIL_WIDE, step, px - v["shankThickness"] / 2 - SHOULDER_GAP, py + TONGUE_HALF,
+                  foot_top, seat, bottom)  # fmt: skip
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -485,7 +549,12 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
         "Bridge pin", "", "strings",
         "Pins in the bridge that hold each string in place and pass its vibration to the bridge.",
     ),
-    "44": ("Hammer shank flange", "", "action", "Hinge that holds each hammer shank to the hammer rail."),
+    "44": (
+        "Hammer shank flange", "", "action",
+        "Hinge that holds each hammer shank to the hammer rail: a foot screwed down on the rail, and a tongue that "
+        "grips the centre pin inside the shank's fork.",
+    ),
+    "44B": ("Hammer flange screw", "", "action", "Screw down through the flange's foot into the hammer rail."),
     "46": ("Hammer shank", "", "action", "Wooden stick joining the hammer head to its flange."),
     "44A": (
         "Hammer centre pin", "", "action",
@@ -1350,7 +1419,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 
     # The plate's nose behind the pinblock, where the agraffes stand, clears the hammer flange at rest
     # and the shank both at rest and at the strike.
-    flange_x, flange_top = g.pivot[0] - FLANGE_FRONT, g.pivot[1] + FLANGE_HALF
+    flange_x, flange_top = g.pivot[0] - FLANGE_FRONT, g.pivot[1] + FLANGE_ROOM
     half = v["shankThickness"] / 2
     shank_top = max(
         g.pivot[1] + half,  # its fork's half-round ends, whatever its turn
@@ -1426,14 +1495,66 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
         "leather",
     )
     px, py = g.pivot
+    fl, half_tongue = flange(v), TONGUE / 2
 
     return across_keyboard(
         {
             "44": like(
                 "44",
-                (Rect(px - FLANGE_FRONT, py - FLANGE_HALF, 28.5, 2 * FLANGE_HALF, "maple", 1.8),),
-                "estimate",
-                "The prototype's flange, moved to the centre pin the hammer swings on.",
+                (
+                    Poly(
+                        (
+                            (fl.front, fl.seat),
+                            (fl.shoulder, fl.seat),
+                            (fl.shoulder, fl.top),
+                            (fl.step, fl.top),
+                            (fl.step, fl.foot_top),
+                            (fl.front, fl.foot_top),
+                        ),
+                        "maple",
+                    ),
+                    Poly(
+                        tuple(
+                            (px + a, py + b)
+                            for a, b in (
+                                (fl.shoulder - px, -TONGUE_HALF),
+                                *arc(0.0, 0.0, TONGUE_HALF, -90, 90),
+                                (fl.shoulder - px, TONGUE_HALF),
+                            )
+                        ),
+                        "maple",
+                        z=(-half_tongue, half_tongue),
+                    ),
+                ),
+                "design",
+                "On top of the hammer rail, screwed down through its foot, with a tongue in the shank's fork: how the "
+                f"flanges in {RENNER_2025}, pp. 6-11, are drawn. Its sizes are designs near ones scaled off those "
+                "drawings; plain sharp edges, and none of their knurls, grooves or tapers.",
+            ),
+            "44B": like(
+                "44B",
+                (
+                    Rect(
+                        fl.screw_x - SCREW_HEAD / 2,
+                        fl.under_head,
+                        SCREW_HEAD,
+                        SCREW_HEAD_HIGH,
+                        "steel",
+                        z=(-SCREW_HEAD / 2, SCREW_HEAD / 2),
+                    ),
+                    Rect(
+                        fl.screw_x - FLANGE_SCREW / 2,
+                        fl.screw_end,
+                        FLANGE_SCREW,
+                        fl.under_head - fl.screw_end,
+                        "steel",
+                        z=(-FLANGE_SCREW / 2, FLANGE_SCREW / 2),
+                    ),
+                ),
+                f"{RENNER_2025}, p. 24",
+                "4.5 mm across, as sold; 14 mm long under its head where the one sold is 17 mm, which would come out "
+                "of this rail (design). Its head's sizes are designs near ones scaled off the drawing. No thread.",
+                "44",
             ),
             "44A": like(
                 "44A",
@@ -1624,7 +1745,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 # head, middle C's felts and damper one note's share. The rest of the string path takes its system's slice
 # (placement.py).
 ACROSS = {
-    "44": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "46": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
+    "44": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "44B": (-SCREW_HEAD / 2, SCREW_HEAD / 2),
+    "46": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
     "44A": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2), "46A": (-YOKE_WIDTH / 2, YOKE_WIDTH / 2),
     **{i: (-YOKE_WIDTH / 2, YOKE_WIDTH / 2) for i in ("47A", "47B", "47C")}, "48": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2),
     "48A": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "48B": (-HEAD_WIDTH / 2, HEAD_WIDTH / 2), "62A": ONE_NOTE,
@@ -1779,6 +1901,8 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer head and felt, mass", hammer_mass(v), "g"],
         ["Hammer's centre pin, behind the key slip's face (x)", g.pivot[0], "mm"],
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
+        ["Hammer flange's foot, its thickness on the rail", flange(v).foot_top - flange(v).seat, "mm"],
+        ["Hammer flange's foot, under the pinblock", PINBLOCK_Y - flange(v).foot_top, "mm"],
         ["Tuning pin's end, above the pinblock's bottom", tuning_pin_end(v), "mm"],
         *frame.measured(frame_at(v)),
     ]

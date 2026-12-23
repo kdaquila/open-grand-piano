@@ -170,7 +170,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
                     fs = named(SHANK, 0, f"neck {side}")
                     if fs:
                         exact(f"the shank's {side} neck, from its plan", min(f.distance_to(p) for f in fs), 0.0)
-    flat(SHANK, 0, "slot floor", along, string_path.FLANGE_HALF + string_path.SLOT_CLEAR)
+    flat(SHANK, 0, "slot floor", along, string_path.SLOT_FLOOR)
     flat(SHANK, 0, "shoulder", along, d - r)
     flat(SHANK, 0, "tenon end", along, d + r)
     flat(SHANK, 0, "top", up, s / 2)

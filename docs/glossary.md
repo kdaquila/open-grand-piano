@@ -170,6 +170,7 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 43 | Hammer rail |  |
 | 44 | Hammer shank flange |  |
 | 44A | Hammer centre pin |  |
+| 44B | Hammer flange screw |  |
 | 45 | Drop screw |  |
 | 46 | Hammer shank |  |
 | 46A | Hammer shank bushing |  |

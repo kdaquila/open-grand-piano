@@ -61,6 +61,7 @@ if TYPE_CHECKING:
 MARGIN = max(gap for gap, _ in FIT.values())  # mm: boxes this close make a pair to measure, the widest reach
 CROSS = 1e-6  # mm: solids this close touch or cross, and a common is taken
 VOLUME = 1e-6  # mm³: an overlap smaller than this is the boolean's rounding, solids that only touch
+FAR = 2 * MARGIN  # mm: solids at least this far apart are no nearer meeting for it, so none is measured further
 BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 
 
@@ -238,8 +239,9 @@ def face_box(face: TopoDS_Shape) -> Bnd_Box:
 
 
 def measure(a: Solid, b: Solid) -> Meeting:
-    """How two solids meet: their distance, then (if they touch, cross or nest) their overlap."""
-    d = distance(a, b)
+    """How two solids meet: their distance (exact under FAR; else FAR), then (if they touch, cross or nest) their
+    overlap."""
+    d = distance(a, b, FAR)
     if d <= CROSS or inside(a, b) or inside(b, a):
         return overlap(a, b)
     return Meeting(d)
@@ -355,7 +357,7 @@ def check(
                 if {placed[i].piece.part, placed[j].piece.part} == {jn.a, jn.b}
             ]  # fmt: skip
             if min(near, default=float("inf")) > gap:
-                far = f"{min(near):.3f} mm apart" if near else f"more than {MARGIN:g} mm apart"
+                far = f"{min(near):.3f} mm apart" if min(near, default=FAR) < FAR else f"more than {MARGIN:g} mm apart"
                 wrong(jn, f"{at}: {said(jn)}: its parts don't meet ({far}, more than {gap:g} mm)", not k)
         report.poses += 1
     report.seconds = time.perf_counter() - start

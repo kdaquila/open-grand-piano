@@ -4,6 +4,7 @@ paths:
   - "model/action.py"
   - "model/mechanism.py"
   - "cad/backcheck.py"
+  - "cad/hinge.py"
 ---
 
 # The key and the action
@@ -38,6 +39,12 @@ Parts 22 and 23, CAD solids (`cad/backcheck.py`, #432) drawn from `action.backch
 - **Where a straight wire runs out of room** (#434; found on the profiles, so `piano check` doesn't hold them): from `strikePoint` = 82 it meets the underlever's front end at rest, and at `hammerDistance` = 119 and under the wippen rail with the key down. Past `strikePoint` = 105 (`KEY_REACHES` in `cad/check.py`) its foot nears and then leaves the key's tail, so the check stops measuring the key's wood there.
 - **In the slow press the hammer never reaches it:** it drops only 1.5 mm, 1.9 mm short of the face at the defaults (0.6 at `strikePoint` = 120). Being caught is a fast blow's, so it is no pose of `model/poses.py`; the check and the cut "middle C in check" place it.
 - **The key's hole, for #328 to cut:** on the wire's slant, in the middle of the key, the wire's own 1.8 mm across, 15 mm deep along it from the key's top (from x = 470.8, y = 696.15 down to x = 463.8, y = 682.9), with 3.7 mm of wood under it and 40 mm behind.
+
+## The rails over the stack
+CAD solids (`cad/hinge.py`, #433); the flange they hold is in [string-path.md](string-path.md):
+- **The hammer rail (43)** hangs from the Plate anchor, as the flanges it carries do: 14 mm along the string, 10.5 mm tall, its top 6.5 mm and its underside 17 mm below the hammer's centre pin, 1.2 mm over the let-off rail. Its top gives way where the pinblock leaves the flange no room.
+- **The drop screw's tip is the regulation's** (`drop_screw_for`), 13 mm below the centre pin at the defaults; everything else about the screw is the flange's.
+- **The shank rest felt on its rail (40, two solids):** red felt 12 by 5 mm down the middle of a maple rail 16 by 5.75 mm (`shank_rest`), its top level, so 3 mm under the shank at its rear edge, the nearer; both three notes wide. It stays with the keyboard's anchor.
 
 ## The stack and the key
 - **The stack from Steinway's centre-pin heights and Igrec's spread:** the wippen's centre pin 63.4 mm under the hammer's, the spread 112 mm in a straight line between the two pins (so 92.3 mm behind it). With the 54 mm bore ([string-path.md](string-path.md)) the pins come out 3 mm under Steinway's 146 and 82.6 mm. If the parameters move the hammer, the stack's drawing stretches between the knuckle and the wippen's pin.
