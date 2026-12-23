@@ -1,5 +1,5 @@
 """Part 44, the hammer shank flange: its dressing in Blender (the CAD pipeline, .claude/rules/cad.md): bare maple
-(blender/cad_hammer.py), its grain along the shank, so its front, its step, its shoulder and the tongue's round show end
+(blender/cad_hammer.py), its grain along the shank, so its front, its shoulder and the tongue's round show end
 grain."""
 
 import bpy
@@ -7,7 +7,7 @@ import bpy
 import cad_hammer
 
 NUMBER = "44"
-END_GRAIN = ("foot front", "step", "shoulder", "tongue round")
+END_GRAIN = ("foot front", "shoulder", "tongue round")
 
 
 def dress(objs: list[bpy.types.Object]) -> dict[str, object]:

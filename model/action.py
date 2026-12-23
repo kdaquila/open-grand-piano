@@ -1176,10 +1176,10 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
                    f"{RENNER_BACKCHECKS}; its {BACKCHECK_IN_KEY:g} mm in the key and {BACKCHECK_IN_BLOCK:g} mm in "
                    f"the block, the agent's (#432). WNG's wire is stouter, pressed into a hole of about 3 mm drilled "
                    f"nearly to the key's underside ({WNG_BACKCHECKS})."),
-        "43": part("43", (Rect(fl.front, fl.rail_bottom, fl.step - fl.front, fl.seat - fl.rail_bottom, "maple"),),
+        "43": part("43", (Rect(fl.front, fl.rail_bottom, fl.rail_rear - fl.front, fl.seat - fl.rail_bottom, "maple"),),
                    "design",
                    f"{OWNER}: under the flanges, which are screwed down on it (#433), 1.2 mm over the let-off rail; "
-                   "10.5 mm tall, less where the pinblock leaves the flanges' feet no room.", "plate"),
+                   "10.5 mm tall.", "plate"),
         "41": part("41", (Rect(rail_x, rail_y, lw, lh, "maple"),), "design", OWNER),
         "42": part("42", (Rect(button_x + 3.4, rig.button_y + 3.0, 3.2, rail_y + 2.0 - rig.button_y - 3.0,
                                "steel"),), "design", OWNER),

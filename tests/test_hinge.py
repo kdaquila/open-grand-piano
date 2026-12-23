@@ -6,7 +6,9 @@ from dataclasses import replace
 import pytest
 
 from cad import artifacts, hinge, hinge_check
+from cad.hammer import box, cut
 from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, REST, SCREW
+from cad.solids import own
 from model import section, string_path
 
 
@@ -17,26 +19,10 @@ def built() -> hinge_check.Built:
 
 def test_every_face_is_named_once_but_what_a_slot_splits(built: hinge_check.Built) -> None:
     names = {n: [f for b in bodies for f in b.faces] for n, bodies in built.parts.items()}
-    assert sorted(names[FLANGE]) == sorted(
-        [f"{part} {way} side" for part in ("foot", "body") for way in ("bass", "treble")]
-        + [
-            "foot front",
-            "foot top",
-            "foot seat",
-            "step",
-            "top",
-            "underside",
-            "relief",
-            "relief end",
-            "shoulder",
-            "shoulder",
-            "tongue top",
-            "tongue bass",
-            "tongue treble",
-        ]
-        + ["tongue underside", "tongue round", "pin hole", "screw hole", "screw recess", "recess floor"]
-        + ["drop screw hole"]
-    )
+    foot_and_body = ["bass side", "treble side", "foot front", "foot seat", "top", "underside", "relief", "relief end"]
+    tongue = [f"tongue {x}" for x in ("top", "bass", "treble", "underside", "round")]
+    holes = ["pin hole", "screw hole", "screw recess", "recess floor", "drop screw hole"]
+    assert sorted(names[FLANGE]) == sorted([*foot_and_body, "shoulder", "shoulder", *tongue, *holes])
     for n in (PIN, RAIL):
         assert len(names[n]) == len(set(names[n]))
     slot = ["slot front", "slot rear", "slot floor"]
@@ -50,25 +36,34 @@ def test_the_hinge_measures_as_designed(built: hinge_check.Built) -> None:
     assert hinge_check.problems(section.defaults(), built) == []
 
 
-def test_the_foot_gives_way_to_the_pinblock() -> None:
-    """The foot thins first, then the rail's top goes down; the clearance and the rail's underside stay."""
+def test_the_pinblock_gives_way_to_the_flange() -> None:
+    """The flange is the same wherever its pin stands; the pinblock's underside goes up to keep its room."""
     d = string_path.defaults()
-    at, low, lowest = (string_path.flange(d | c) for c in ({}, {"bore": 52.0}, {"agraffeHeight": 12.0}))
-    assert at.foot_top - at.seat == pytest.approx(string_path.FOOT)
-    assert string_path.PINBLOCK_Y - at.foot_top > string_path.PLATE_CLEAR
-    assert string_path.MIN_FOOT < low.foot_top - low.seat < string_path.FOOT
-    assert low.pivot[1] - low.seat == pytest.approx(string_path.RAIL_TOP)
-    assert lowest.foot_top - lowest.seat == pytest.approx(string_path.MIN_FOOT)
-    assert lowest.pivot[1] - lowest.seat > string_path.RAIL_TOP
-    for f in (low, lowest):
-        assert string_path.PINBLOCK_Y - f.foot_top == pytest.approx(string_path.PLATE_CLEAR)
-        assert f.pivot[1] - f.rail_bottom == pytest.approx(string_path.RAIL_BOTTOM)
+    for c, planed in (({}, False), ({"bore": 52.0}, True), ({"agraffeHeight": 12.0}, True)):
+        at, bottom = string_path.flange(d | c), string_path.pinblock_bottom(d | c)
+        assert at.top - at.pivot[1] == pytest.approx(string_path.TONGUE_HALF)
+        assert at.pivot[1] - at.seat == pytest.approx(string_path.RAIL_TOP)
+        if planed:
+            assert bottom - at.top == pytest.approx(string_path.PLATE_CLEAR)
+        else:
+            assert bottom - at.top > string_path.PLATE_CLEAR
+            assert string_path.PINBLOCK_TOP - bottom == pytest.approx(string_path.PINBLOCK)
+        assert string_path.tuning_pin_end(d | c) > 1.0
 
 
-def test_a_pinblock_too_low_for_the_rail_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(string_path, "PINBLOCK_Y", string_path.PINBLOCK_Y - 10.0)
-    with pytest.raises(ValueError, match="hammer rail"):
-        string_path.flange(string_path.defaults())
+def test_a_pinblock_too_thin_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(string_path, "PINBLOCK_TOP", string_path.PINBLOCK_TOP - 10.0)
+    with pytest.raises(ValueError, match="pinblock"):
+        string_path.pinblock_bottom(string_path.defaults())
+
+
+def test_a_step_in_the_flanges_top_is_found(built: hinge_check.Built) -> None:
+    v = section.defaults()
+    i = hinge.inputs(v)
+    lower = box(i.at.front - 1, i.at.rail_rear, i.at.top - 2, i.at.top + 1, i.wide)
+    stepped = own(cut(hinge.flange(i), lower, "a step"), lambda f: hinge.flange_feature(f, i))
+    found = hinge_check.problems(v, replace(built, parts=built.parts | {FLANGE: [stepped]}))
+    assert any("level top's front end" in p for p in found), found
 
 
 @pytest.mark.parametrize(("part", "field", "by", "says"), [

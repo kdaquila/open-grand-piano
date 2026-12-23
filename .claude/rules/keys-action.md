@@ -42,7 +42,7 @@ Parts 22 and 23, CAD solids (`cad/backcheck.py`, #432) drawn from `action.backch
 
 ## The rails over the stack
 CAD solids (`cad/hinge.py`, #433); the flange they hold is in [string-path.md](string-path.md):
-- **The hammer rail (43)** hangs from the Plate anchor, as the flanges it carries do: 14 mm along the string, 10.5 mm tall, its top 6.5 mm and its underside 17 mm below the hammer's centre pin, 1.2 mm over the let-off rail. Its top gives way where the pinblock leaves the flange no room.
+- **The hammer rail (43)** hangs from the Plate anchor, as the flanges it carries do: 14 mm along the string, 10.5 mm tall, its top 6.5 mm and its underside 17 mm below the hammer's centre pin, 1.2 mm over the let-off rail.
 - **The drop screw's tip is the regulation's** (`drop_screw_for`), 10.9 mm below the centre pin at the defaults; everything else about the screw is the flange's.
 - **Its place sets how still it holds the hammer after let-off.** The key goes on lifting the wippen, so the repetition lever turns about the screw's tip and its cloth, under the knuckle, still rises: the less, the nearer the screw is to the knuckle. At 4.25 mm in front of the pin the hammer falls 2.55 mm as the jack trips and creeps back up 1.05 to the 1.5 mm drop at the key's dip; at 14 mm it fell 2.87 and crept 1.37. The regulation is met at either, and the capstan doesn't move. It's also a finer adjustment further away: 0.1 mm of screw moves the drop 0.63 mm here, 0.51 at 14 mm.
 - **The repetition lever ends under it:** its nose is 6 mm in front of the screw's axis, half the 12 mm felt block (`FELT_BLOCK`) the screw meets (both still profiles, #330).
