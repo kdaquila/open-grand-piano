@@ -1,13 +1,14 @@
 """Middle C's three tuning pins (part 64) as CAD solids, bass first: one shape, placed three times as copies on the axes
 its strings' coils wind round (model/wire_path.py's tuning_pins), each turned so its eye faces its coil's end.
 
-The shape, from the top down: a domed crown, its rim blended into what's below; four flats for the tuning lever, square
-round the axis and narrowing slightly towards the top, running out into the round TUNING_PIN_FLATS below it, where the
-eye goes through from one flat to the opposite one; the round pin; and a short cone, its tip rounded onto a flat end. It
-is one profile turned about its axis, so every round of it is exact, then the flats cut, the rim blended and the eye
-cut. The side is two faces, split where the thread ends: the thread is a finish (Blender's), never geometry. Axes and
-units are the model's (mm, x towards the tail, y up, z across towards the treble), each pin in its place in the
-piano."""
+The shape, from the top down: a domed crown, rounded over a shoulder into the round pin; four flats for the tuning
+lever, square round the axis and narrowing towards the top, running out into the round TUNING_PIN_FLATS below it, where
+the eye goes through from one flat to the opposite one; the round pin; and a short cone, its tip rounded onto a flat
+end. **Its whole end is rounded first and the flats cut from it after, with no blend on their edges** (the owner's
+design): one profile turned about its axis, every round of it exact, then the flats and the eye cut. So a small piece of
+the shoulder is left between each two flats, at the top of the strip of round pin there. The side is two faces, split
+where the thread ends: the thread is a finish (Blender's), never geometry. Axes and units are the model's (mm, x towards
+the tail, y up, z across towards the treble), each pin in its place in the piano."""
 
 import math
 from dataclasses import asdict, dataclass
@@ -36,7 +37,7 @@ class Inputs:
     flats: float = string_path.TUNING_PIN_FLATS
     taper: float = string_path.TUNING_PIN_TAPER
     crown: float = string_path.TUNING_PIN_CROWN
-    rim: float = string_path.TUNING_PIN_RIM
+    shoulder: float = string_path.TUNING_PIN_SHOULDER
     nose: float = string_path.TUNING_PIN_NOSE
     tip: float = string_path.TUNING_PIN_TIP / 2
     tip_round: float = string_path.TUNING_PIN_TIP_ROUND
@@ -77,12 +78,18 @@ def shape(i: Inputs) -> Solid:
     onto = (i.tip + back * math.sin(slope), low + back * math.cos(slope))
     middle = (flat + n * math.sin(turn / 2), low + n * (1 - math.cos(turn / 2)))
     dome = i.flats - i.crown  # the crown's centre, on the axis
-    half = math.asin(r / i.crown) / 2
-    up = [onto, (r, low + i.nose), (r, low + i.thread), (r, dome + math.sqrt(i.crown**2 - r**2))]
+    q = i.shoulder  # the shoulder's round, tangent to the side and to the crown inside it
+    ring, rise = r - q, math.sqrt((i.crown - q) ** 2 - (r - q) ** 2)  # its centre: off the axis, and over the crown's
+    out = math.atan2(rise, ring)  # the way from the crown's centre through its own to where they meet
+    rounded = (ring + q * math.cos(out / 2), dome + rise + q * math.sin(out / 2))
+    meet = (i.crown * math.cos(out), dome + i.crown * math.sin(out))
+    over = (out + math.pi / 2) / 2
+    crown = (i.crown * math.cos(over), dome + i.crown * math.sin(over))
+    up = [onto, (r, low + i.nose), (r, low + i.thread), (r, dome + rise)]
     edges = [Edge.make_line((0.0, low), (flat, low)), Edge.make_three_point_arc((flat, low), middle, onto)]
     edges += [Edge.make_line(a, b) for a, b in pairwise(up)]
-    crown = (i.crown * math.sin(half), dome + i.crown * math.cos(half))
-    edges += [Edge.make_three_point_arc(up[-1], crown, (0.0, i.flats)), Edge.make_line((0.0, i.flats), (0.0, low))]
+    edges += [Edge.make_three_point_arc(up[-1], rounded, meet), Edge.make_three_point_arc(meet, crown, (0.0, i.flats))]
+    edges += [Edge.make_line((0.0, i.flats), (0.0, low))]
     whole = only(Solid.revolve(Face(Wire(edges)), 360, Axis.Y), "its profile turned")
     # Each flat's plane touches the round at the eye's level and leans in by half the taper.
     top, lean = i.flats + PAST, i.taper / 2
@@ -91,8 +98,6 @@ def shape(i: Inputs) -> Solid:
     tool = Solid.extrude(face, Vector(0, 0, 4 * r))
     for k, name in enumerate(FLATS):
         whole = cut(whole, tool.rotate(Axis.Y, 90.0 * k), name)
-    (top_face,) = whole.faces().filter_by(GeomType.SPHERE)
-    whole = only(whole.fillet(i.rim, top_face.edges()), "its rim blended")
     eye = Solid.make_cylinder(i.eye, 2 * (r + PAST), Plane(origin=(-r - PAST, 0, 0), z_dir=(1, 0, 0)))
     return cut(whole, eye, "its eye")
 
@@ -103,11 +108,12 @@ def place(p: TuningPin) -> Placement:
 
 
 def feature(f: Face, i: Inputs) -> str:
-    """A face's feature, in the shape's frame: "crown", "rim" (each piece of the blend round it), the four FLATS, "side,
-    smooth", "eye", "side, threaded", "nose", "nose round" and "end"."""
-    round_names = {GeomType.SPHERE: "crown", GeomType.CONE: "nose", GeomType.TORUS: "nose round"}
+    """A face's feature, in the shape's frame: "crown", "shoulder" (its four pieces, one between each two flats),
+    the four FLATS, "side, smooth", "eye", "side, threaded", "nose", "nose round" and "end"."""
+    if f.geom_type == GeomType.TORUS:
+        return "shoulder" if f.center().Y > 0 else "nose round"
     if f.geom_type not in (GeomType.CYLINDER, GeomType.PLANE):
-        return round_names.get(f.geom_type, "rim")
+        return {GeomType.SPHERE: "crown", GeomType.CONE: "nose"}[f.geom_type]
     box = f.bounding_box()
     if f.geom_type == GeomType.CYLINDER:
         if i.bottom + i.thread + 1e-3 > box.max.Y:

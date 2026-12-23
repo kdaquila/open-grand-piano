@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from build123d import GeomType
 
 from cad import pinblock, pinblock_check, string, tuning_pin
 from cad.solids import faces_of, own
@@ -28,7 +29,7 @@ def test_the_pins_and_the_block_measure_as_designed(built: pinblock_check.Built)
     ("flats", 0.5, "eye below its top"),
     ("taper", 0.01, "lean"),
     ("crown", 1.0, "crown's radius"),
-    ("rim", -0.1, "rim's blend's radius"),
+    ("shoulder", -0.1, "shoulder's radius"),
     ("nose", 0.5, "nose's length"),
     ("tip", 0.2, "nose's slope"),
     ("tip_round", 0.1, "nose's round's radius"),
@@ -77,22 +78,24 @@ def test_each_strings_end_lies_in_its_pins_eye(change: dict[str, float]) -> None
         assert wire.distance_to(body.solid) > 0.01
 
 
-def test_the_tops_domed_with_a_soft_rim_and_the_flats_taper_slightly() -> None:
-    """The owner's look (2026-12-23): 5.9 mm across the flats at the top, and no edge left round the dome: the blend is
-    tangent to it and to the flats."""
+def test_the_end_is_rounded_before_the_flats_are_cut() -> None:
+    """The owner's design (2026-12-23): the whole end rounded, then four flats cut from it and nothing blended after, so
+    a piece of the shoulder is left between each two flats, on a strip of the round pin 0.84 mm wide."""
     i = tuning_pin.inputs(section.defaults())
-    assert 2 * i.r - i.taper * i.flats == pytest.approx(5.9)
     shape = tuning_pin.shape(i)
-    rims = [f for f in faces_of(shape) if tuning_pin.feature(f, i) == "rim"]
-    edges = 0
-    for f in faces_of(shape):
-        if tuning_pin.feature(f, i) in ("crown", *tuning_pin.FLATS):
-            for e in f.edges():
-                for g in rims:
-                    if any(e.is_same(o) for o in g.edges()):
-                        edges += 1
-                        assert f.normal_at(e @ 0.5).dot(g.normal_at(e @ 0.5)) == pytest.approx(1.0, abs=1e-4)
-    assert edges >= 12  # the crown's eight pieces of rim, and one or more on each flat
+    kinds = {f.geom_type for f in faces_of(shape)}
+    assert kinds == {GeomType.PLANE, GeomType.CYLINDER, GeomType.CONE, GeomType.SPHERE, GeomType.TORUS}
+    named = [(tuning_pin.feature(f, i), f) for f in faces_of(shape)]
+    (crown,) = (f for name, f in named if name == "crown")
+    (side,) = (f for name, f in named if name == "side, smooth")
+    pieces = [f for name, f in named if name == "shoulder"]
+    assert len(pieces) == 4
+    for piece in pieces:
+        for other in (crown, side):
+            (e,) = (e for e in piece.edges() if any(e.is_same(o) for o in other.edges()))
+            assert piece.normal_at(e @ 0.5).dot(other.normal_at(e @ 0.5)) == pytest.approx(1.0, abs=1e-6)
+            if other is side:
+                assert e.length == pytest.approx(0.84, abs=0.01)
 
 
 def test_the_eye_joins_two_opposite_flats_where_they_start() -> None:

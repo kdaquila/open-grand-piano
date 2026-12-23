@@ -2,9 +2,10 @@
 cad/check.py at the defaults and every parameter's and anchor's ends that change them, against model/'s own numbers:
 
 - each pin exactly: on its string's coil's axis, tilted back TUNING_PIN_TILT; its diameter and length; its crown's
-  radius and its rim's blend; its nose's cone, its length and slope, and its tip's round; its thread's end up from its
-  lower end; its four flats a quarter turn apart, each leaning in by half the taper from the round at the eye's level;
-  its eye's diameter, its depth under the top, and its axis square to the pin's, along its string's end;
+  radius and its shoulder's, in four pieces round its axis; its nose's cone, its length and slope, and its tip's round;
+  its thread's end up from its lower end; its four flats a quarter turn apart, each leaning in by half the taper from
+  the round at the eye's level; its eye's diameter, its depth under the top, and its axis square to the pin's, along its
+  string's end;
 - each hole exactly: its pin's axis and diameter, its floor at the pin's end; the pin touching it without cutting in;
 - the block exactly: its faces where the plate's numbers put them (the web's level underside over it, the front flange
   in front), its ends the web's; its thickness;
@@ -28,13 +29,12 @@ from model import plate, string_path, wire_path
 from model.wire_path import Wind
 
 EXACT = 1e-6  # mm, or radians
-ROUND = 1e-3  # mm: the rim's blend (OpenCascade's rolling ball is a B-spline, its sections close to circles)
 SEATED = 1e-6  # mm³: solids that share a face overlap no more than a boolean's rounding
 BY_FLANGE = 4.0  # mm: a pin from the plate's front flange, at the least, for a tuning lever's socket (design)
 BOX = 1e-5  # mm: a bounding box's rounding
 UNDER_TOP = 5.0  # mm: a pin's top under the level of the plate's top, which the music rack stands over (design)
 WANTED = sorted(
-    [*tuning_pin.FLATS, "crown", "rim", "side, smooth", "side, threaded", "eye", "nose", "nose round", "end"]
+    [*tuning_pin.FLATS, "crown", "shoulder", "side, smooth", "side, threaded", "eye", "nose", "nose round", "end"]
 )
 
 
@@ -115,9 +115,14 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
         ball = BRepAdaptor_Surface(f["crown"].wrapped).Sphere()
         exact(f"{me}'s crown's radius", ball.Radius(), string_path.TUNING_PIN_CROWN)
         exact(f"{me}'s crown's middle, off its axis", (Vector(ball.Location()) - at).cross(up).length, 0.0)
+        exact(f"{me}'s shoulder's pieces", body.faces.count("shoulder"), len(tuning_pin.FLATS))
         for name, g in zip(body.faces, faces_of(body.solid), strict=True):
-            if name == "rim":
-                exact(f"{me}'s rim's blend's radius", agraffe.min_radius(g), string_path.TUNING_PIN_RIM, ROUND)
+            if name == "shoulder":
+                ring = BRepAdaptor_Surface(g.wrapped).Torus()
+                middle = Vector(ring.Location())
+                exact(f"{me}'s shoulder's radius", ring.MinorRadius(), string_path.TUNING_PIN_SHOULDER)
+                exact(f"{me}'s shoulder, out to its side", ring.MajorRadius() + ring.MinorRadius(), r)
+                exact(f"{me}'s shoulder's middle, off its axis", (middle - at).cross(up).length, 0.0)
         cone = BRepAdaptor_Surface(f["nose"].wrapped).Cone()
         axis = Vector(cone.Axis().Direction())
         slope = math.atan((r - string_path.TUNING_PIN_TIP / 2) / string_path.TUNING_PIN_NOSE)

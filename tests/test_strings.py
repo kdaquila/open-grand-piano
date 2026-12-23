@@ -102,7 +102,7 @@ def test_a_notes_pins_stand_in_one_column_and_its_strings_run_down_their_treble_
     assert across[1] - across[0] == across[1] - across[2] == string_path.PIN_PITCH / 2
 
 
-@pytest.mark.parametrize("change", [{}, {"frontLength": 121.0}, {"frontLength": 125.5}, {"wireDiameter": 1.3}])
+@pytest.mark.parametrize("change", [{}, {"frontLength": 121.0}, {"frontLength": 126.0}, {"wireDiameter": 1.3}])
 def test_the_gaps_within_a_column_are_equal(change: dict[str, float]) -> None:
     """The owner's call (2026-12-23): one pitch for every note's column, in the layout and between the pins as built
     (their eyes follow the coils, which moves them a few thousandths of a millimetre)."""

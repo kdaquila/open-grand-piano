@@ -121,11 +121,11 @@ PARAMS: list[Param] = [
     Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
     Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
     Param(
-        "frontLength", "Front segment, to the tuning pins", 125, 121, 125.5, "mm", "designed", POSTER,
+        "frontLength", "Front segment, to the tuning pins", 125, 121, 126, "mm", "designed", POSTER,
         "the middle of the pin field's six rows, 70 mm deep: middle C's own pins, in the nearer column, stand 90, 118 "
         "and 146 mm in front of the agraffe; 90-155 mm on a Steinway D (its three pins), 115-160 on a Bösendorfer "
         "290 and 105-145 on a Yamaha S7. From 121 mm: nearer, the nearest row has under 3 mm of the pinblock behind "
-        "it (MIN_BY_PIN). To 125.5: farther, the farthest row's tops near 4 mm from the plate's front flange, where a "
+        "it (MIN_BY_PIN). To 126: farther, the farthest row's tops near 4 mm from the plate's front flange, where a "
         "tuning lever's socket must pass (a design) (#448)",
     ),
     Param(
@@ -288,13 +288,13 @@ TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
 # coil's end goes in, coilHeight and three turns up (wire_path.tuning_pins).
 TUNING_PIN_FLATS = 16.0  # from its top down to where its four flats run out into the round, and to its eye's middle:
 # flats about 0.63 in long, a hole at their lower end (CONKLIN_PIN), joining two of them where they start (LARUDEE_PIN)
-TUNING_PIN_TAPER = 0.075  # how much narrower across its flats per mm towards the top (the owner's choice of look,
-# 2026-12-23: "a very slight almost non-visible taper"): from the round 7.1 mm it leaves 5.9 mm across the flats at the
-# top, as SHOP_PIN's 5.81 and 5.86 of 7 mm scale up to. JIS_PIANO's is steeper, 10/100-14/100 (as we read a fraction its
-# transcription scatters), so a standard tapered lever socket would seat less fully here
+TUNING_PIN_TAPER = 0.11  # how much narrower across its flats per mm towards the top (the owner's choice of look,
+# 2026-12-23, by the strip of round pin left between two flats: 0.84 mm wide at the shoulder), inside JIS_PIANO's
+# 10/100-14/100 (as we read a fraction its transcription scatters). It leaves 5.34 mm across the flats at the top and
+# 5.57 at the shoulder; SHOP_PIN's 5.81 and 5.86 of 7 mm would be 5.89 and 5.94 here
 TUNING_PIN_CROWN = 5.0  # the radius its top is domed to (design: the owner asked for a clearly domed top, 2026-12-23)
-TUNING_PIN_RIM = 0.7  # the blend round the dome's edge, onto the flats and the round between them (design, the same;
-# at 0.9 mm OpenCascade can't build it)
+TUNING_PIN_SHOULDER = 1.4  # the round from the dome into its side, turned before the flats are cut (the owner's order,
+# 2026-12-23; the size a design)
 TUNING_PIN_NOSE = 5.5  # its lower end's cone, a lead-in for driving it: its length (design, guided by SHOP_NOSE's about
 TUNING_PIN_TIP = 5.0  # 5-6 mm), and how wide it is where it would meet the end (design, about SHOP_NOSE's)
 TUNING_PIN_TIP_ROUND = 1.2  # the round between the cone and the flat end, which stands on the hole's floor (design)
@@ -1778,12 +1778,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "64",
                 (),  # its solids are built in cad/tuning_pin.py, on the axes wire_path.tuning_pins gives
                 f"{PIO}, pp. 421, 427, 452, 525 (size, length, tilt); {CONKLIN_PIN} (flats, eye, thread); "
-                f"{LARUDEE_PIN} (form); {SHOP_PIN} (across the flats)",
+                f"{LARUDEE_PIN} (form); {JIS_PIANO} (taper)",
                 f"Each note's three in one column, {PIN_PITCH:g} mm apart, the next note's half that farther out (the "
                 "owner's call, as on the poster; docs/research/string-supports.md). Each stands "
                 f"as high as its string's coil puts its eye, turned so the eye faces the coil's end. Its lower "
                 f"{TUNING_PIN_THREAD:g} mm is threaded, a finish rather than geometry, and smooth above. Its "
-                "domed top, its slight taper (the owner's choice) and its tapered nose are designs.",
+                "domed top and shoulder, its taper (the owner's choice, within JIS's) and its nose are designs.",
             ),
             "79": like(
                 "79",
