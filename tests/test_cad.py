@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from cad import agraffe, artifacts
+from cad import agraffe, artifacts, check
 from model import string_path
 from model.materials import MATERIALS
 
@@ -98,6 +98,30 @@ def test_solid_measures_its_design() -> None:
     assert all(abs(d - string_path.AGRAFFE_SPACING) < 1e-6 for d in m.spacing)
     assert all(abs(e - i.form.bearing) < 1e-6 for e in m.edges)
     assert abs(m.crest - i.head_high) < 1e-6
+
+
+def test_the_agraffes_rounds_keep_some_slant_between_them() -> None:
+    """The check passes at the defaults, each round's ends and both rounds at their most, and names the hole and the
+    end where the slant is only thin (0.7 mm) and where the rim's round has run into the bearing round (0.8)."""
+    d = string_path.defaults()
+    ends = {p.key: (p.lo, p.hi) for p in string_path.PARAMS if p.key in ("agraffeBearingRound", "agraffeRimRound")}
+    at: list[dict[str, float]] = [{}, {key: hi for key, (_, hi) in ends.items()}]
+    at += [{key: x} for key, both in ends.items() for x in both]
+    for change in at:
+        assert check.agraffe_problems(d | change, "") == [], change
+    for big, left in ((0.7, "0.01"), (0.8, "0.000")):
+        found = check.agraffe_problems(d | {"agraffeBearingRound": big}, "")
+        want = [f"hole {k}'s {end} countersink keeps {left}" for k in range(3) for end in ("front", "rear")]
+        assert len(found) == len(want), found
+        assert all(w in p for w, p in zip(want, found, strict=True)), found
+
+
+def test_a_countersink_with_no_slant_face_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    names = agraffe.face_names
+    gone = "hole 1 countersink rear"
+    monkeypatch.setattr(agraffe, "face_names", lambda b, i: ["gone" if n == gone else n for n in names(b, i)])
+    (found,) = check.agraffe_problems(string_path.defaults(), "")
+    assert "hole 1's rear countersink keeps 0.000 mm of slant" in found
 
 
 def test_step_is_z_up(exported: artifacts.Exported, tmp_path: Path) -> None:

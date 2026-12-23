@@ -40,6 +40,7 @@ EXACT = 1e-6  # mm, or radians: an exact feature against its design value
 ROUND = 1e-4  # mm: a fillet's radius (OpenCascade's rolling ball is a B-spline, within about 5e-6 of it)
 TOUCH = 0.01  # mm: a wire this close to its bore bears on it (design)
 MIN_WALL = 1.0  # mm: the outer holes' walls to the body's side, at the least (design)
+MIN_SLANT = 0.04  # mm: a countersink's slant left between its bearing and rim rounds, at the least (design)
 WOVEN = 1e-5  # mm: the rear felt is lofted through three exact sections: on its wires within 1e-7 mm
 MIN_FELT_CLEAR = 0.5  # mm: the understring felt to the agraffe, the rear felt to the bridge and hitch pins (design)
 MIN_BELOW = 0.5  # mm: a pin's hole's bottom above the bridge's base, at the least (design)
@@ -161,6 +162,10 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
         exact("a bearing round's radius", got, i.form.bearing)
     for got in m.rims:
         exact("a rim round's radius", got, i.form.rim, ROUND)
+    for n, got in enumerate(m.slants):
+        if got < MIN_SLANT:
+            what = f"hole {n // 2}'s {('front', 'rear')[n % 2]} countersink"
+            found.append(f"{where}: {what} keeps {got:.3f} mm of slant between its two rounds, under {MIN_SLANT:g}")
     exact("the body's diameter", m.diameter, i.diameter)
     exact("the flats apart", m.thickness, i.thickness)
     exact("the top's crown above the floors", m.crest, i.head_high)

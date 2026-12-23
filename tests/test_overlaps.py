@@ -73,6 +73,18 @@ def test_boxes_apart_make_no_pair_beyond_the_margin() -> None:
     assert one(body("A", cube()), body("B", cube(15.0))).pairs == set()
 
 
+def test_solids_far_apart_are_measured_no_closer_than_far() -> None:
+    """A distance from FAR up says only that: FAR is past every kind's reach, so no join meets by it."""
+    assert overlaps.FAR > overlaps.MARGIN
+    assert overlaps.measure(cube(), cube(11.05)).distance == pytest.approx(1.05)
+    assert overlaps.measure(cube(), cube(13.0)).distance == overlaps.FAR
+    # Two solids whose boxes are near and which are 3 mm apart: the join fails, its distance said exactly.
+    corner = only(Box(20, 20, 20) - Pos(5, 5, 0) * Box(20, 20, 30))  # an L, its arms 5 mm thick
+    within = body("P", only(Pos(3, 3, 0) * Box(10, 10, 20)))
+    found = one(within, body("H", corner), joins=INSERTED).problems
+    assert len(found) == 1 and "its parts don't meet (3.000 mm apart, more than 1 mm)" in found[0]
+
+
 def test_a_solid_inside_another_overlaps() -> None:
     found = one(body("A", cube()), body("B", cube(size=2.0))).problems
     assert len(found) == 1 and "B Test (8 mm³" in found[0]
@@ -331,9 +343,52 @@ def test_the_check_plays_the_strings_and_the_keyboard_anchor_s_ends() -> None:
         "with sideBearing=15, bridgePinSpacing=10", "with sideBearing=15, bridgePinSpacing=24",
         "with keyboard=40", "with keyboard=65",
     ]  # fmt: skip
-    assert [len(s.poses) for s in played] == [len(overlaps.pose_values()) - 1, 0, 0, 0, 0, 5, 5]
+    assert [len(s.poses) for s in played] == [len(overlaps.pose_values()) - 1, *[len(poses.stroke_depths())] * 4, 5, 5]
     assert [s.rest_counts for s in played] == [True] * 5 + [False] * 2
     assert all(s.values.keys() == section.defaults().keys() for s in played)
+
+
+def test_the_strings_ends_play_the_key_s_stroke_alone() -> None:
+    """Each depth, and either side of where the jack trips at that end."""
+    for s in overlaps.settings()[1:5]:
+        assert [p[section.KEY_DEPTH] for p in s.poses] == poses.stroke_depths()
+        assert all(p.keys() == {section.KEY_DEPTH} for p in s.poses)
+        trip = section.posed_rig(s.values)[0].escape
+        assert any(abs(p[section.KEY_DEPTH] - (trip - 0.01)) < 1e-6 for p in s.poses)
+        assert any(abs(p[section.KEY_DEPTH] - (trip + 0.01)) < 1e-6 for p in s.poses)
+
+
+def pressed(gap: float) -> list[artifacts.Part]:
+    """A block riding the key (22), 10 mm taller for each degree of side bearing on its top, and one on the plate (73)
+    above it, `gap` clear of it at rest where the side bearing is steepest (15 degrees; the default's is 13)."""
+    up = section.lifts(section.defaults())
+    x, y = 480.0, 750.0  # by the key's tail
+    under = y + 10.0 * 15.0 + gap + up["22"] - up["73"]  # the upper block's underside, as its anchor draws it
+    return [
+        made_of("22", lambda v: only(Pos(x, y, 0) * Box(10, 20 * v["sideBearing"], 10)), ("sideBearing",)),
+        made_of("73", lambda _: only(Pos(x, under + 5.0, 0) * Box(60, 10, 10))),
+    ]
+
+
+def test_an_overlap_only_in_the_stroke_at_a_string_s_end_is_found() -> None:
+    """At the steepest side bearing the block clears its neighbour at rest and rises into it with the key; at the
+    defaults and the least, it's still short of it at the stroke's end."""
+    parts, played = pressed(2.0), overlaps.settings()[:5]
+    at_rest = overlaps.play([replace(s, poses=()) for s in played], parts, [])
+    assert not any(r.problems for _, r in at_rest)  # all the check saw before it played the stroke here
+    found = {s.name: r.problems for s, r in overlaps.play(played, parts, []) if r.problems}
+    assert set(found) == {s.name for s in played if s.values["sideBearing"] == 15}
+    for name, problems in found.items():
+        assert all(p.startswith("the key at ") and f" mm {name}: 22 Test overlaps 73 Test" in p for p in problems)
+
+
+def test_an_overlap_at_rest_at_a_string_s_end_is_reported_and_as_it_deepens() -> None:
+    steepest = next(s for s in overlaps.settings() if s.values["sideBearing"] == 15)
+    ((_, report),) = overlaps.play([steepest], pressed(-0.5), [])
+    assert report.aside == []
+    assert len(report.problems) == 1 + len(steepest.poses)
+    assert report.problems[0].startswith(f"at rest {steepest.name}: 22 Test overlaps 73 Test")
+    assert "0.500 mm deep" in report.problems[0]
 
 
 def test_an_overlap_at_one_setting_s_end_alone_is_found_there() -> None:

@@ -4,8 +4,9 @@
 Each CAD part is one or more named solids (`Part.bodies()`, each a `Piece` here), and every pair of solids is
 taken, two of one part too.
 A pair is measured where their bounding boxes, posed, come within MARGIN of each other:
-`BRepExtrema_DistShapeShape` gives their distance first, face by face, nearest boxes first (`distance`: fast, and
-robust where faces touch, where booleans are not), and only where it's 0 (they touch or cross), or one lies
+`BRepExtrema_DistShapeShape` gives their distance first, face by face, nearest boxes first and no further than any
+kind's reach needs (`distance`, FAR: fast, and robust where faces touch, where booleans are not), and only
+where it's 0 (they touch or cross), or one lies
 wholly inside the other, a boolean `common` measures the overlap's volume and depth (model/joins.py). Then:
 
 - a pair that isn't a join fails if it overlaps by more than VOLUME;
@@ -16,7 +17,9 @@ It runs in settings (`settings()`), each building the parts at its own values (`
 
 - the defaults, through model/poses.py's poses: rest first, then the key's stroke, the pedals', the sostenuto's
   orders, the soft pedal's and the lid's sticks;
-- the side bearing and the bridge pins' spacing at their ends (poses.string_ends), at rest;
+- the side bearing and the bridge pins' spacing at their ends (poses.string_ends), through the key's stroke
+  (poses.stroke_depths): the action, the hammer and the backcheck follow the string. Rest counts there, as at the
+  defaults: nothing overlaps at these ends by the setting's own doing;
 - the keyboard anchor at its lowest and highest, with the soft pedal through its travel (poses.anchored_poses).
   Parts overlap at rest there already, the anchor's doing, so only what the pedal adds counts (Setting.rest_counts).
 
@@ -39,6 +42,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from build123d import Solid
 from OCP.Bnd import Bnd_Box
+from OCP.BRep import BRep_Tool
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
@@ -46,9 +50,9 @@ from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.BRepGProp import BRepGProp
 from OCP.gp import gp_Pnt, gp_Trsf
 from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_FACE, TopAbs_IN
+from OCP.TopAbs import TopAbs_FACE, TopAbs_IN, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS_Shape
+from OCP.TopoDS import TopoDS, TopoDS_Shape
 
 from cad import posing
 from cad.posing import Seat, Spring, Vec3
@@ -59,9 +63,9 @@ if TYPE_CHECKING:
     from cad import artifacts
 
 MARGIN = max(gap for gap, _ in FIT.values())  # mm: boxes this close make a pair to measure, the widest reach
+FAR = 1.1 * MARGIN  # mm: solids at least this far apart needn't be measured closer: beyond every kind's reach
 CROSS = 1e-6  # mm: solids this close touch or cross, and a common is taken
 VOLUME = 1e-6  # mm³: an overlap smaller than this is the boolean's rounding, solids that only touch
-FAR = 2 * MARGIN  # mm: solids at least this far apart are no nearer meeting for it, so none is measured further
 BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 
 
@@ -145,19 +149,23 @@ def box(solid: Solid) -> Bnd_Box:
     return b
 
 
-def a_point(solid: Solid) -> gp_Pnt:
-    """A point on the solid's boundary (its first vertex)."""
-    v = solid.vertices()[0]
-    return gp_Pnt(v.X, v.Y, v.Z)
+def corners(solid: Solid) -> list[gp_Pnt]:
+    """The solid's vertices: points on its boundary."""
+    found, out = TopExp_Explorer(solid.wrapped, TopAbs_VERTEX), []
+    while found.More():
+        out.append(BRep_Tool.Pnt_s(TopoDS.Vertex(found.Current())))
+        found.Next()
+    return out
 
 
 def inside(a: Solid, b: Solid) -> bool:
     """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b, and any one of
-    its points tells). A point outside b's box needs no classifier."""
-    p = a_point(a)
-    if box(b).IsOut(p):
+    its points tells). Inside, every point of a is in b's box, so one vertex outside it needs no classifier (about
+    60 ms, where the box takes none)."""
+    points, around = corners(a), box(b)
+    if any(around.IsOut(p) for p in points):
         return False
-    c = BRepClass3d_SolidClassifier(b.wrapped, p, 1e-7)
+    c = BRepClass3d_SolidClassifier(b.wrapped, points[0], 1e-7)
     return bool(c.State() == TopAbs_IN)
 
 
@@ -239,8 +247,8 @@ def face_box(face: TopoDS_Shape) -> Bnd_Box:
 
 
 def measure(a: Solid, b: Solid) -> Meeting:
-    """How two solids meet: their distance (exact under FAR; else FAR), then (if they touch, cross or nest) their
-    overlap."""
+    """How two solids meet: their distance (from FAR up, only that it's at least FAR), then (if they touch, cross or
+    nest) their overlap."""
     d = distance(a, b, FAR)
     if d <= CROSS or inside(a, b) or inside(b, a):
         return overlap(a, b)
@@ -352,12 +360,14 @@ def check(
             if k and not {jn.a, jn.b} & moved_parts:
                 continue  # as at rest
             gap, _ = FIT[jn.kind]
-            near = [
-                m.distance for (i, j), m in meetings.items()
-                if {placed[i].piece.part, placed[j].piece.part} == {jn.a, jn.b}
-            ]  # fmt: skip
-            if min(near, default=float("inf")) > gap:
-                far = f"{min(near):.3f} mm apart" if min(near, default=FAR) < FAR else f"more than {MARGIN:g} mm apart"
+            near = {
+                pair: m.distance for pair, m in meetings.items()
+                if {placed[i].piece.part for i in pair} == {jn.a, jn.b}
+            }  # fmt: skip
+            if min(near.values(), default=float("inf")) > gap:
+                # Named exactly, where measure stopped at FAR.
+                exact = [d if d < FAR else distance(placed[i].solid, placed[j].solid) for (i, j), d in near.items()]
+                far = f"{min(exact):.3f} mm apart" if near else f"more than {MARGIN:g} mm apart"
                 wrong(jn, f"{at}: {said(jn)}: its parts don't meet ({far}, more than {gap:g} mm)", not k)
         report.poses += 1
     report.seconds = time.perf_counter() - start
@@ -376,16 +386,18 @@ def pose_values() -> list[dict[str, float]]:
 
 
 def settings() -> list[Setting]:
-    """Every setting the check plays: the defaults through every pose, the strings' ends at rest, and the keyboard
-    anchor's ends with the soft pedal through its travel."""
+    """Every setting the check plays: the defaults through every pose, the strings' ends through the key's
+    stroke, and the keyboard anchor's ends with the soft pedal through its travel."""
     d = section.defaults()
+
+    stroke = tuple({section.KEY_DEPTH: depth} for depth in poses.stroke_depths())
 
     def named(at: dict[str, float]) -> str:
         return "with " + ", ".join(f"{k}={x:g}" for k, x in at.items())
 
     return [
         Setting("", d, tuple(pose_values()[1:])),
-        *(Setting(named(at), d | at) for at in poses.string_ends()),
+        *(Setting(named(at), d | at, stroke) for at in poses.string_ends()),
         *(Setting(named(at), d | at, tuple(posed), rest_counts=False) for at, posed in poses.anchored_poses()),
     ]
 
