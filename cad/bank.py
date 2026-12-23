@@ -1,5 +1,5 @@
 """The plate's bank in front of the agraffe as exact curves, shared by whatever must follow it exactly: the plate's
-top (#323 casts it) and the understring felt lying over it (#410). In middle C's plane (z = 0), front to rear: the
+top (cad/plate.py) and the understring felt lying over it (#410). In middle C's plane (z = 0), front to rear: the
 raised flat under the pin field, the round of its top edge (the counter-bearing, a true circular arc), the bank's
 face, the concave fillet at its foot (a true arc) and the low level towards the agraffe: one smooth S; or the same
 curve d off it along its normal (the felt's top, d its thickness: the round's radius grows by d, the fillet's

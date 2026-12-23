@@ -200,6 +200,9 @@ def rear_felt_part() -> Part:
 
 
 def plate_part() -> Part:
+    """Its chord is for its 2 m (.claude/rules/cad.md); its hundreds of small rounds make its triangles, and at the
+    usual 10° they take its glTF to 22 MB."""
+
     def key(v: Values) -> dict[str, object]:
         return plate.inputs(v).key()
 
@@ -211,7 +214,7 @@ def plate_part() -> Part:
         plate.casting(plate.inputs(v))
 
     return Part(plate.NUMBER, plate.NAME, "iron", linear_rgba(MATERIALS["iron"][0]), key, build,
-                chord=plate.CHORD, angle=plate.ANGLE, smallest=plate.SMALLEST,
+                chord=0.1, angle=math.radians(20.0), smallest=0.8,
                 prepare=prepare)  # fmt: skip
 
 

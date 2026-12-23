@@ -2,7 +2,7 @@
 
     python -m cad.drawing.plan [--width 2400] [--out plate.svg]
 
-Drawn from the model's numbers alone, not from solids (the plate isn't one until it's cast in cad/): the rim and the
+Drawn from the model's numbers alone, in a second, not from the plate's solid (cad/plate.py): the rim and the
 beams under it; the casting's web, hitch plate, raised panel and rim flange, its openings, struts and bar; middle C's
 strings with their agraffe, damper, bridge and hitch pins; and every boss, its pad and its hole to scale, coloured and
 numbered by family. The keyboard is on the left and the bass at the top: the piano seen from above. Millimetres

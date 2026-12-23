@@ -332,7 +332,7 @@ HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # clear by 1.06 mm at the defaults but by only 0.11 mm at the 1.3 mm wire, under EYE_CLEAR; a 17 mm stagger would
 # keep 0.62 mm there (computed 2026-12-21, #409).
 HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
-HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside its 10 mm, plate.HITCH_THICK)
+HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside its thickness, plate.HITCH_THICK)
 # The pin's top: a flat striking face with its edge rounded (design, #409, 2026-12-21: the owner sees slightly domed
 # tops in most photos of grands; the pin is driven in with a mallet or punch, so the flat takes the blow). The round
 # leaves a flat 60% of the diameter across (1.8 mm of 3.0) and keeps the side a full cylinder to HITCH_PIN_UP less

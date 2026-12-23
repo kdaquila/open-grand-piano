@@ -39,10 +39,6 @@ from model import agraffe, plate, string_path
 from model.shapes import Point
 
 NUMBER, NAME = "73", "Plate"
-CHORD = 0.1  # mm: the plate is about 2 m long (.claude/rules/cad.md)
-# Its hundreds of small rounds make its triangles, not its size: at 10° its glTF is 22 MB, with these under 4.
-ANGLE = math.radians(20)
-SMALLEST = 0.5  # mm
 FAR = 4000.0  # past everything
 LOW, HIGH = 600.0, 1100.0  # below and above it all
 STEP = 90.0  # mm: the outlines' arcs, about two to this much of their length (outline.arcs)
@@ -71,6 +67,9 @@ class Inputs:
 
 
 def inputs(v: dict[str, float]) -> Inputs:
+    """Everything the plate reads of the values. `rounded` compares them with the defaults: OpenCascade's fillets are
+    tuned edge by edge to one shape (ODD), and one a few millimetres off fails on some of them, so the plate at a
+    parameter's end keeps its edges sharp. What's cut and measured there, the fits, is the same either way."""
     front, wire, at = v["frontLength"], v["wireDiameter"], string_path.frame_at(v)
     tuning = tuple((string_path.AGRAFFE_X - string_path.lane(k, front).front, string_path.pin_z(k, front, wire))
                    for k in range(3))  # fmt: skip
