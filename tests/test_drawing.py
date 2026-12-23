@@ -124,7 +124,7 @@ def test_open_outlines_are_caught_and_closed(drawings: dict[str, draw.Drawing]) 
 
 
 def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
-    """Each drawing has its cut faces filled, hidden lines (if any) dashed and the strings drawn; its PNG renders."""
+    """Each drawing: cut faces filled, hidden lines dashed, the strings it meets drawn; its PNG renders."""
     for d in drawings.values():
         text = picture.svg(d)
         groups = {g.get("id"): g for g in ET.fromstring(text).iter(f"{SVG_NS}g") if g.get("id")}
@@ -133,7 +133,8 @@ def test_the_pictures_layers(drawings: dict[str, draw.Drawing]) -> None:
         assert len(faces) == sum(len(s.faces) for s in d.sections)
         assert all(p.get("fill", "none") != "none" for p in faces)
         assert not d.hidden or groups["hidden"].get("stroke-dasharray")  # the plan at the hitch pins hides nothing
-        assert "strings" in groups or "crossings" in groups
+        meets = any(line.edges or line.crossings for line in d.strings)  # the hammer's own cuts meet no string
+        assert meets == ("strings" in groups or "crossings" in groups)
         assert picture.png(text, 200).startswith(b"\x89PNG")
 
 

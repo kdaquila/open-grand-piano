@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf
 
-from cad import agraffe, bridge, felts, gltf, hitch_pin, sample, string
+from cad import agraffe, bridge, felts, gltf, hammer, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
 from model import section
 from model.materials import MATERIALS
@@ -55,7 +55,7 @@ ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
 # model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s (string_path.py's ties
 # and the plate's bank, which cad/bank.py's curves follow).
-MODEL_CODE = [ROOT / "model" / f"{name}.py" for name in ("agraffe", "string_path", "wire_path")]
+MODEL_CODE = [ROOT / "model" / f"{name}.py" for name in ("agraffe", "hammer_shape", "string_path", "wire_path")]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
 # tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
 # up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
@@ -219,7 +219,24 @@ def bridge_parts() -> list[Part]:
     ]  # fmt: skip
 
 
-PARTS = [string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts()]
+def hammer_parts() -> list[Part]:
+    """The moving hammer (46 to 48A): one fit, built from one Inputs (cad/hammer.py), so each
+    part's staleness key is the whole fit's."""
+
+    def key(v: Values) -> dict[str, object]:
+        return hammer.inputs(v).key()
+
+    def part(number: str, material: str, solids: int = 1) -> Part:
+        return Part(number, hammer.NAMES[number], material, linear_rgba(MATERIALS[material][0]), key,
+                    lambda v: hammer.bodies(number, hammer.inputs(v)), solids=solids)  # fmt: skip
+
+    return [part(hammer.SHANK, "maple_soft"), part(hammer.BUSHING, "cloth_red", solids=2),
+            part(hammer.CORE, "maple"), part(hammer.COVERING, "leather"), part(hammer.STRIP, "maple"),
+            part(hammer.HEAD, "maple_soft"), part(hammer.PIN, "steel"), part(hammer.FELT, "felt")]  # fmt: skip
+
+
+PARTS = [string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(), hitch_pin_part(), *bridge_parts(),
+         *hammer_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

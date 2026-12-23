@@ -18,7 +18,7 @@ from build123d import Edge, Face, GeomType, Location, Polyline, Solid, Vector, W
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
-from cad import agraffe, artifacts, bridge, felts, hitch_pin, overlaps, string
+from cad import agraffe, artifacts, bridge, felts, hammer_check, hitch_pin, overlaps, string
 from cad.solids import Body, faces_of, own, unplaced
 from model import section, string_path, wire_path
 from model.joins import CONTACT_DEPTH, FIT, join_of
@@ -762,6 +762,18 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
+def hammer_problems(v: dict[str, float], at: str) -> list[str]:
+    """The moving hammer's parts (46 to 48B) at parameters v: each solid valid and closed, and what cad/hammer_check.py
+    measures."""
+    where = f"parts 46-48B (the hammer), their solids{at}"
+    try:
+        built = hammer_check.build(v)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = [p for name, body in built.solids() for p in closed_problems(body.solid, f"{where}, {name}")]
+    return found + [f"{where}: {p}" for p in hammer_check.problems(v, built)]
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
     """The defaults, then each parameter's ends that change a part's inputs (once each)."""
     d = string_path.defaults()
@@ -793,6 +805,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("63", agraffe.inputs, agraffe_problems),
     ("77", hitch_pin.inputs, hitch_pin_problems),
     ("79 and 80", bridge.inputs, bridge_problems),
+    ("46 to 48B", hammer_check.key, hammer_problems),
 ]
 
 

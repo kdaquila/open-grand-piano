@@ -114,7 +114,7 @@ def selftest() -> None:
     blender = str(find_blender())
     meshes = cad_meshes()
     for number, glb in meshes.items():
-        args = [blender, "--background", "--factory-startup", *render_tail(number, glb, ["--report"])]
+        args = [blender, "--background", "--factory-startup", *render_tail([number], [glb], ["--report"])]
         timed(f"Self-test, CAD part {number} dressed in Blender", functools.partial(selftest_run, args))
     args = [blender, "--background", "--factory-startup", *scene_tail(scene_plan(meshes, test=True), ["--selftest"])]
     timed("Self-test, the assembly scene in Blender", functools.partial(selftest_run, args))
@@ -190,26 +190,42 @@ def open_scene(rest: Sequence[str]) -> int:
     return subprocess.run(args, check=False).returncode
 
 
-def render_tail(number: str, glb: Path, options: Sequence[str]) -> list[str]:
+def render_tail(numbers: Sequence[str], glbs: Sequence[Path], options: Sequence[str]) -> list[str]:
     script = str(ROOT / "blender" / "cad_render.py")
-    return ["--python-exit-code", "1", "--python", script, "--", number, str(glb), *options]
+    return [
+        "--python-exit-code",
+        "1",
+        "--python",
+        script,
+        "--",
+        ",".join(numbers),
+        os.pathsep.join(map(str, glbs)),
+        *options,
+    ]
 
 
 def render(rest: Sequence[str]) -> int:
-    """Runs Blender headless on a CAD part: its dressing, and with --render a beauty still."""
+    """Runs Blender headless on a CAD part, or several that fit together: their dressing, and with --render a still."""
     if not rest:
         raise Failed(
-            "uv run piano render <part number> [--render out.png] [--samples N] [--size WxH] [--report], "
+            "uv run piano render <part number>[,<part number>...] [--render out.png] [--view whole|side|top|front] "
+            "[--samples N] [--size WxH] [--report], "
             "or uv run piano render --selftest"
         )
-    number, options = rest[0], list(rest[1:])
+    numbers, options = rest[0].split(","), list(rest[1:])
     meshes = cad_meshes()
-    if number not in meshes:
-        raise Failed(f"Part {number} isn't a CAD part; the CAD parts: {', '.join(meshes)}.")
+    unknown = [n for n in numbers if n not in meshes]
+    if unknown:
+        raise Failed(f"No CAD part {', '.join(unknown)}; the CAD parts: {', '.join(meshes)}.")
     for i in range(1, len(options)):
         if options[i - 1] in PATH_OPTIONS:
             options[i] = str(Path(options[i]).resolve())
-    args = [str(find_blender()), "--background", "--factory-startup", *render_tail(number, meshes[number], options)]
+    args = [
+        str(find_blender()),
+        "--background",
+        "--factory-startup",
+        *render_tail(numbers, [meshes[n] for n in numbers], options),
+    ]
     return subprocess.run(args, check=False).returncode
 
 
