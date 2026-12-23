@@ -60,6 +60,13 @@ STANWOOD = (
     "D. C. Stanwood, US patent 5,125,309, adjustable friction grand piano action, 1992, "
     "patents.google.com/patent/US5125309 (read 2026-12-22)"
 )
+V_BAR = (
+    "H. A. Conklin Jr., US patent 3,477,331, forward termination means for piano strings, 1969, column 2, "
+    "patents.google.com/patent/US3477331A (read 2026-12-22)"
+)
+PTG_AGRAFFE = (
+    "T. Wright, PTG forum, 2026-07-30, my.ptg.org/discussion/agraffe-reaming-tools-discovered (read 2026-12-22)"
+)
 WNG_PINS = "Wessell, Nickel & Gross, FAQ, store.wessellnickelandgross.com/a/faq (read 2026-12-22)"
 YUN = "Yun's Piano Tuning & Repair, Bridge notching practice, 2024, and Bridge notching note, 2025 (read 2026-12-22)"
 
@@ -105,23 +112,27 @@ PARAMS: list[Param] = [
     ),
     Param(
         "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.15, 0.5, "mm", "designed",
-        "design; the owner's target (2026-12-16) for where it's rounded",
-        "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut the wire; "
-        "no source gives a radius. From 0.15 mm (a smaller round's facets would be slivers against the bore's "
-        "16, for the FEM's triangles) to 0.5 (it and the rim's round stay inside the countersink's slant)",
+        f"design; the owner's target (2026-12-16) for where it's rounded; {V_BAR}; {PTG_AGRAFFE}",
+        "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut the wire. No "
+        "source gives an agraffe's radius: a technician wants no sharp step there (forum), and a V-bar's edge, the "
+        "treble's counterpart, is usually 0.8-2.4 mm, which the patent still calls rather sharp and prone to wear. So "
+        "from 0.15 mm, half the default, a design: the solid builds down to 0.01, but that's a bare corner. To 0.5: it "
+        "shares the countersink's slant with the rim's round, and with both at their most 0.05 mm of slant is left",
     ),
     Param(
-        "agraffeRimRound", "Agraffe: its countersinks' rims, rounded", 0.3, 0.25, 0.4, "mm", "designed",
+        "agraffeRimRound", "Agraffe: its countersinks' rims, rounded", 0.3, 0.1, 0.4, "mm", "designed",
         "design; the owner's target (2026-12-16) for where it's rounded",
-        "where each countersink meets its flat, eased as a deburred edge. From 0.25 mm (a smaller round's "
-        "facets would be slivers) to 0.4 (its rim keeps room inside the hole's cell on the flat), for the "
-        "FEM's triangles",
+        "where each countersink meets its flat, eased as a deburred edge; no string bears on it. From 0.1 mm, a light "
+        "deburring (a design: the solid builds down to 0.001). To 0.4: it shares the countersink's slant with the "
+        "bearing edge's round, and with both at their most 0.05 mm of slant is left",
     ),
     Param(
-        "agraffeArchRise", "Agraffe: its arched top's rise", 0.65, 0.4, 0.9, "mm", "designed",
+        "agraffeArchRise", "Agraffe: its arched top's rise", 0.65, 0.2, 1.3, "mm", "designed",
         "the owner's target (2026-12-16): its crown 0.65 mm above the flats' tops",
         "the crown above where the top meets the flats, along the string; a cylinder's arc across the "
-        "keyboard. Up to 0.9 mm: a steeper arch's last facets make slivers on the sides, for the FEM's triangles",
+        "keyboard. From 0.2 mm, where the top still meets the flats 17° off square and reads as arched (a design: the "
+        "solid builds at any rise over 0). To 1.3: at 1.37, half the head's thickness, the arch is a half circle, the "
+        "edge where it meets the flats is gone, and it can rise no further",
     ),
     Param(
         "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 30, 60, "mm", "designed",
