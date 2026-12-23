@@ -128,7 +128,9 @@ def arcs(points: Line, step: float, closed: bool = False) -> list[Arc]:
         run.append(run[-1] + math.dist(a, b) + step * (turn(j) + turn(j + 1)) / 2 / TURNED)
     pieces = max(1, round(run[-1] / step))
     picks = sorted({min(range(len(run)), key=lambda j: abs(run[j] - run[-1] * k / pieces)) for k in range(pieces + 1)})
-    return [a for j, k in pairwise(picks) for a in biarc(pts[j], heading(j), pts[k], heading(k if not closed else k % n))]
+    return [
+        a for j, k in pairwise(picks) for a in biarc(pts[j], heading(j), pts[k], heading(k if not closed else k % n))
+    ]
 
 
 # Faces in plan, and what's made of them.

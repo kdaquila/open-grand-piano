@@ -13,16 +13,17 @@ It is made as a founder's pattern would be, piece by piece, then its edges are r
 - **The tail** is one block cut down to three levels from above (the rim flange, the hitch plate, the raised panel) and
   hollowed from below to the same outlines, PANEL_THICK further in, so its walls are one thickness.
 - **The rounds** (cad/rounds.py): the upright corners, then the roots, then the outside edges, in groups. What can't be
-  rounded is left sharp, and which places those are is listed in RUN_OUTS.
+  rounded is left sharp, and which places those are is listed in ODD.
 - **The holes** last, sharp-edged as a drill leaves them: every fastener's, middle C's three tuning pins', its agraffe's
   and its three hitch pins'.
 
-Every face is named for its feature (`feature`)."""
+Every face is named for its feature (cad/plate_faces.py)."""
 
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from itertools import pairwise
+from pathlib import Path
 
 from build123d import Edge, Face, GeomType, Plane, Shape, Solid, Vector, Wire
 from OCP.BRepAlgoAPI import BRepAlgoAPI_BooleanOperation, BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
@@ -32,8 +33,8 @@ from OCP.collections import List_TopoDS_Shape
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
-from cad import bank, outline, rounds
-from cad.outline import Arc, beside, bent, both, disc, joined, less, lines, longer, polygon, raised, region, ribbon
+from cad import bank, outline, rounds, stored
+from cad.outline import Arc, bent, beside, both, disc, joined, less, lines, longer, polygon, raised, region, ribbon
 from model import agraffe, plate, string_path
 from model.shapes import Point
 
@@ -54,6 +55,7 @@ class Inputs:
     bank: string_path.Bank
     tuning_pins: tuple[Point, ...]  # each of middle C's, its axis where it passes the raised flat
     hitch_pins: tuple[Point, ...]
+    rounded: bool  # whether its edges are rounded: only where the frame stands as at the defaults (inputs)
     collar: float = agraffe.DIAMETER / 2
     shank: float = agraffe.SHANK / 2
     hitch_pin: float = string_path.HITCH_PIN / 2
@@ -66,11 +68,12 @@ class Inputs:
 
 
 def inputs(v: dict[str, float]) -> Inputs:
-    front, wire = v["frontLength"], v["wireDiameter"]
+    front, wire, at = v["frontLength"], v["wireDiameter"], string_path.frame_at(v)
     tuning = tuple((string_path.AGRAFFE_X - string_path.lane(k, front).front, string_path.pin_z(k, front, wire))
                    for k in range(3))  # fmt: skip
-    return Inputs(string_path.frame_at(v), string_path.bank(v), tuning,
-                  tuple((p.x, p.z) for p in string_path.hitch_pins(v)))  # fmt: skip
+    return Inputs(at, string_path.bank(v), tuning,
+                  tuple((p.x, p.z) for p in string_path.hitch_pins(v)),
+                  at == string_path.frame_at(string_path.defaults()))  # fmt: skip
 
 
 # Booleans on several solids at once, each leaving one.
@@ -250,8 +253,8 @@ def panel_side(d: float) -> Face:
 
 def in_from_rim(d: float) -> Face:
     """Everything inside the rim flange's inner edge, d further in."""
-    line: list[Arc] = [a.beside(-d) for a in
-                       outline.arcs([p for p in plate.rim_line()[::-1] if p[0] > 811.0 and p[1] > -580.0], STEP)]  # fmt: skip
+    inner = [p for p in plate.rim_line()[::-1] if p[0] > 811.0 and p[1] > -580.0]
+    line: list[Arc] = [a.beside(-d) for a in outline.arcs(inner, STEP)]
     (ax, az), (tx, tz) = line[0].a, line[0].t
     (bx, bz), (ux, uz) = line[-1].b, line[-1].u
     z = S1 - plate.RIM_FLANGE - d
@@ -277,7 +280,7 @@ def tail(i: Inputs) -> Solid:
     body = cut(body, [level(0.0, LOW)], "the rim flange's underside")
     # Its root rounded on the cutter: on the casting it would run out where the panel's hollow crosses it.
     under = raised(in_from_rim(wall), LOW, hitch - plate.HITCH_THICK)
-    under = under.fillet(plate.ROOT, [e for e in under.edges() if e.center().Y > hitch - plate.HITCH_THICK - NEAR])
+    under = under.fillet(plate.ROOT, [e for e in under.edges() if hitch - plate.HITCH_THICK - NEAR < e.center().Y])
     body = cut(body, [under], "the hitch plate's underside")
     pocket = met(raised(in_from_rim(wall), LOW, panel - wall), raised(panel_side(wall), LOW - 10, HIGH), "the hollow")
     return cut(body, [pocket], "the panel's underside")
@@ -319,7 +322,9 @@ def post(i: Inputs, plan: Face, corner: float = 0.0) -> Solid:
     out = both(ribbon(longer(plate.BAR), plate.BAR_WIDE + 2 * plate.POST_OUT), plan, "a post")
     whole = raised(out, i.at.plate_y - plate.WEB, plate.frame_top(i.at))
     if corner:
-        whole = whole.fillet(corner, [f.edge for f in rounds.folds(whole) if f.upright and f.turn > 45 and f.at[0] < plan.center().X])
+        whole = whole.fillet(
+            corner, [f.edge for f in rounds.folds(whole) if f.upright and f.turn > 45 and f.at[0] < plan.center().X]
+        )
     return met(whole, box(0, FAR, LOW, HIGH, S0, S1), "a post")
 
 
@@ -329,7 +334,8 @@ def meeting(i: Inputs) -> list[Solid]:
     xc, xm = plate.at_bar(c), plate.at_bar(m)
     y = i.at.pins_top + plate.STRUT_OVER_PINS
     return [
-        post(i, polygon([(400.0, m.z(400.0) + 5), (500.0, m.z(500.0) + 5), (500.0, c.z(500.0) - 5), (400.0, c.z(400.0) - 5)])),
+        post(i, polygon([(400.0, m.z(400.0) + 5), (500.0, m.z(500.0) + 5),
+                         (500.0, c.z(500.0) - 5), (400.0, c.z(400.0) - 5)])),
         raised(polygon([(xm, m.z(xm)), (xc, c.z(xc)), plate.MEETING]), y, y + c.section.foot_thick),
     ]  # fmt: skip
 
@@ -409,127 +415,153 @@ def rough(i: Inputs) -> Solid:
     return merged(cut(fused(pieces, "its pieces joined"), openings(), "its openings"))
 
 
+# The rounds, group by group (cad/rounds.py).
+
+INNER, ROOTS, EDGES, OUTER, TOPS = "inner corners", "roots", "outside edges", "outer corners", "tops"
+BY_BAR = 45.0  # mm: this near the bar's middle, front or back, is at the bar
+SHARP = 40.0  # degrees: an outside edge that turns less is blunt already
+# mm: an edge no longer than this, all told, is a step where two walls run into one another: left sharp.
+SHORT = {INNER: 0.0, ROOTS: 0.0, EDGES: 15.0, OUTER: 5.0, TOPS: 15.0}
+
+
 @dataclass(frozen=True)
-class RunOut:
-    """A place where an edge runs out to nothing, so no round can be drawn along it: what it is, and the box (x, y, z)
-    its edges' middles lie in. It's left sharp."""
+class Odd:
+    """A chain of edges that isn't rounded with its group: what it is, a point one of its edges' middles is at, its
+    radius (none: it can't be rounded, so it's left sharp) and whether it goes before the group (-1) or after (1)."""
 
+    group: str
     what: str
-    root: bool
-    x: tuple[float, float]
-    y: tuple[float, float]
-    z: tuple[float, float]
+    at: rounds.XYZ
+    radius: float | None = None
+    turn: int = 0
+
+    def of(self, chain: rounds.Chain) -> bool:
+        return any(math.dist(f.at, self.at) < 4 for f in chain)
 
 
-RUN_OUTS: tuple[RunOut, ...] = ()
+ODD = (
+    # Where an edge runs out to nothing, or into a face it's almost flush with, there's no room for a round.
+    Odd(INNER, "the hollow's corner at the step", (1837.6, 849.8, 165.0)),
+    Odd(ROOTS, "the treble wall's underside at the web's end", (612.6, 837.1, 781.0)),
+    Odd(ROOTS, "the middle strut's underside at the hitch plate's front edge", (1368.9, 855.1, -95.8)),
+    Odd(ROOTS, "the crossing strut's foot, underneath, along the bass strut", (1870.6, 893.6, -436.1)),
+    Odd(ROOTS, "the crossing strut's end over the panel's opening", (2212.6, 867.2, -380.5)),
+    Odd(ROOTS, "the bass strut's underside at the panel's front edge", (2253.0, 868.4, -517.6)),
+    Odd(EDGES, "the crossing strut's foot, its lower edge past the crossing", (1866.6, 893.6, -471.6)),
+    Odd(EDGES, "the hitch plate's underside along the step", (1803.8, 836.1, 86.8)),
+    Odd(EDGES, "the panel opening's lower edge under the crossing strut", (2219.5, 866.6, -413.6), 1.0, 1),
+    Odd(EDGES, "the panel's lower edge along the bass strut", (2318.8, 865.6, -546.1)),
+    Odd(EDGES, "the treble wall's lower edge", (535.0, 849.1, 775.0)),
+    Odd(EDGES, "the bar's lower front edge in the middle", (444.7, 881.1, -152.9)),
+    Odd(OUTER, "the rim flange's corner by the bass strut", (2566.0, 816.0, -624.0)),
+    Odd(OUTER, "the opening's corner at the step", (1787.0, 850.0, -48.8)),
+    Odd(OUTER, "the opening's corner by the crossing strut", (2181.0, 848.0, -359.5)),
+    Odd(OUTER, "the opening's far corner at the step", (2370.0, 851.0, -308.0)),
+    # Two that meet in one place, one after the other.
+    Odd(ROOTS, "the second treble strut's foot", (722.0, 862.8, 498.3), plate.SHORT_ROOT, -1),
+    Odd(ROOTS, "the first treble strut's foot", (649.9, 871.6, 199.6), plate.WEB_ROOT, -1),
+    Odd(ROOTS, "the treble wall's end on the rim flange", (710.0, 842.6, 780.9), plate.ROOT, 1),
+    Odd(ROOTS, "the step", (1797.0, 846.1, 96.1), plate.ROOT, 1),
+    Odd(ROOTS, "the first treble strut at the bar", (474.3, 859.6, 205.6), plate.ROOT, 1),
+    Odd(ROOTS, "the second treble strut at the bar", (485.3, 859.6, 500.4), plate.ROOT, 1),
+    Odd(ROOTS, "the middle strut's rib on its foot", (997.2, 875.6, -176.7), plate.ROOT, 1),
+    Odd(ROOTS, "the bass strut's rib on its foot", (1118.4, 875.6, -541.3), plate.ROOT, 1),
+    Odd(ROOTS, "the second treble strut's end on the hitch plate", (655.8, 851.1, 508.5), plate.SHORT_ROOT, 1),
+    Odd(ROOTS, "the middle strut at the bar", (465.9, 859.6, -263.3), plate.ROOT, 1),
+    Odd(ROOTS, "the bass strut at the bar", (453.5, 859.6, -622.1), plate.ROOT, 1),
+    Odd(ROOTS, "the web's ribs in the treble", (239.7, 873.1, 357.2), plate.SHORT_ROOT, 1),
+    Odd(ROOTS, "the web's ribs in the middle", (239.7, 873.1, -24.1), plate.WEB_ROOT, 1),
+    # Three that meet at the tail opening's corner by the step: together, and small.
+    Odd(EDGES, "the hitch plate's lower edge behind the opening", (2275.3, 837.1, -333.5), 1.0),
+    Odd(EDGES, "the opening's lower edge in the panel", (2098.0, 865.6, -60.7), 1.0),
+    Odd(EDGES, "the opening's lower edge in the hitch plate", (2003.1, 837.1, -197.4), 1.0),
+    Odd(EDGES, "the crossing strut's foot, its lower edge", (2095.0, 876.6, -449.9), 0.75, 1),
+    Odd(EDGES, "the rim flange's edge at the bass corner", (2606.8, 825.1, -633.2), 1.5, 1),
+    Odd(EDGES, "the web's rear edge in the middle", (462.9, 863.1, -60.0), 1.5, 1),
+    Odd(EDGES, "the middle strut's foot, its lower edge", (1042.6, 859.6, -193.3), 1.5, 1),
+    Odd(OUTER, "a corner of the middle strut's post", (467.2, 894.6, -245.0), 1.0, 1),
+    # Radii that work where the group's own fails: OpenCascade's fillets aren't all or nothing as a round grows.
+    Odd(EDGES, "the bar's lower edge between the bass struts", (451.4, 881.1, -467.0), 3.0),
+    Odd(EDGES, "the bass strut's foot, its top edge", (1126.2, 859.6, -555.4), 2.5),
+    Odd(EDGES, "the web's rear edge in the treble", (463.3, 863.1, 643.9), 2.5),
+    Odd(EDGES, "the second treble strut's foot, its lower edge", (555.9, 859.6, 515.4), 2.5),
+)  # fmt: skip
 
 
-def casting(i: Inputs) -> tuple[Solid, list[rounds.Left]]:
-    """The rounded casting, before it's drilled, and any edges that wouldn't round (none, at the defaults)."""
-    whole, left = rough(i), list[rounds.Left]()
+def group_chains(whole: Solid, group: str, i: Inputs) -> list[rounds.Chain]:
+    """A group's chains: inner corners and roots fold in, the others out (an outside edge by SHARP or more)."""
+    root, upright = group in (INNER, ROOTS), group in (INNER, OUTER)
+    found = [f for f in rounds.folds(whole) if (f.root, f.upright) == (root, upright)]
+    if group in (EDGES, TOPS):
+        found = [f for f in found if f.turn > SHARP]
+    chains = [c for c in rounds.chains(found) if sum(f.long for f in c) > SHORT[group]]
+
+    def top(chain: rounds.Chain) -> bool:
+        level = max(f.at[1] for f in chain) > plate.frame_top(i.at) - 1
+        return level and min(f.at[0] - plate.bar_x(f.at[2]) for f in chain) < BY_BAR
+
+    return [c for c in chains if top(c) == (group == TOPS)] if group in (EDGES, TOPS) else chains
+
+
+def root_radius(chain: rounds.Chain, i: Inputs) -> float:
+    """A root's radius: smaller where the iron is too small for the casting's own."""
+    x, y, z = chain[0].at
+    under_bar = i.at.string_y + plate.BAR_OVER
+    if abs(x - plate.bar_x(z)) < BY_BAR and abs(y - under_bar) < 1 and len(chain) < 6:
+        return plate.BAR_ROOT
+    on_web = max(f.at[1] for f in chain) < i.at.string_y + 3 and min(f.at[0] for f in chain) < plate.WEB_REAR
+    if on_web and len(chain) > 8:
+        return plate.WEB_ROOT
+    short = z > plate.STRUTS[3].z(x) - plate.SHORT.foot and 640 < x < 1000 and y > i.at.hitch_top - 1
+    return plate.SHORT_ROOT if short else plate.ROOT
+
+
+def radius(group: str, chain: rounds.Chain, i: Inputs) -> float:
+    """The radius a chain is rounded to: its group's, or a smaller one where the iron is too small for it."""
+    x, y, z = chain[0].at
+    if group == INNER:
+        at_bar = abs(x - plate.bar_x(z)) < BY_BAR and y > i.at.string_y + plate.BAR_OVER - 1
+        return plate.BAR_CORNER if at_bar else plate.CORNER_IN
+    pads = [b for b in plate.bosses(i.at) if b.family == plate.ON_RIM]
+    if group in (ROOTS, EDGES) and len(chain) == 1 and any(math.dist((x, z), b.at) < b.pad for b in pads):
+        return plate.RIM_ROOT if group == ROOTS else plate.RIM_EDGE
+    if group == ROOTS:
+        return root_radius(chain, i)
+    return {EDGES: plate.EDGE_ROUND, OUTER: plate.CORNER_OUT, TOPS: plate.TOP_ROUND}[group]
+
+
+def stage(i: Inputs, whole: Solid, group: str) -> tuple[Solid, list[rounds.Left]]:
+    """One group's rounds."""
+    odd = [o for o in ODD if o.group == group]
+    tasks: list[tuple[int, rounds.Task]] = []
+    for chain in group_chains(whole, group, i):
+        k = next((k for k, o in enumerate(odd) if o.of(chain)), None)
+        if k is not None:
+            o = odd[k]
+            if o.radius is not None:
+                tasks.append((k, rounds.Task(chain, o.radius, o.turn)))
+        else:
+            tasks.append((-1, rounds.Task(chain, radius(group, chain, i))))
+    return rounds.staged(whole, group, [t for _, t in sorted(tasks, key=lambda t: t[0])])
+
+
+def cast(i: Inputs) -> tuple[Solid, list[str]]:
+    """The casting before it's drilled, made afresh, and any edges that should have rounded and wouldn't."""
+    whole, left = rough(i), list[str]()
+    if i.rounded:
+        for group in (INNER, ROOTS, EDGES, OUTER, TOPS):
+            whole, more = stage(i, whole, group)
+            left += [str(s) for s in more]
     return whole, left
+
+
+CODE = [Path(m.__file__ or "") for m in (plate, bank, outline, rounds)] + [Path(__file__)]
+
+
+def casting(i: Inputs) -> tuple[Solid, list[str]]:
+    """The same, kept between runs (cad/stored.py): the holes change nothing in it."""
+    return stored.keep("plate", [repr(i.at), repr(i.bank), i.rounded], CODE, lambda: cast(i))
 
 
 def solid(i: Inputs) -> Solid:
     return drilled(i, casting(i)[0])
-
-
-# Naming: each face for its feature, by where it lies.
-
-ROUND = "round"  # every blend between two faces, a founder's fillet
-
-
-def upright_hole(f: Face, i: Inputs) -> str | None:
-    """Which upright hole's wall or floor a face is."""
-    (x, _, z) = f.axis_of_rotation.position if f.axis_of_rotation else (math.inf, 0, math.inf)
-    c = f.center()
-
-    def on(p: Point, r: float) -> bool:
-        if f.geom_type == GeomType.CYLINDER:
-            return math.dist((x, z), p) < NEAR and abs(f.radius - r) < NEAR
-        return f.geom_type == GeomType.PLANE and math.dist((c.X, c.Z), p) < NEAR
-
-    for b in plate.bosses(i.at):
-        if f.geom_type == GeomType.CYLINDER and on(b.at, b.hole / 2):
-            return f"{b.name} bore"
-        if f.geom_type == GeomType.CONE and math.dist((x, z), b.at) < NEAR:
-            return f"{b.name} seat"  # a countersink: the screw's head bears on its cone
-        if b.family == plate.ON_STRUTS and f.geom_type == GeomType.CYLINDER and on(b.at, plate.NOSE_SEAT / 2):
-            return f"{b.name} spot face's side"
-        if b.family != plate.ON_WEB and f.geom_type == GeomType.PLANE and f.normal_at().Y > 0.999:
-            if abs(c.Y - b.seat) < NEAR and math.dist((c.X, c.Z), b.at) < b.pad / 2:
-                return f"{b.name} seat"
-    if on((string_path.AGRAFFE_X, 0.0), i.shank) and c.Y < i.at.plate_y - NEAR:
-        return "agraffe hole" if f.geom_type == GeomType.CYLINDER else "agraffe hole floor"
-    if on((string_path.AGRAFFE_X, 0.0), i.collar) and abs(c.Y - i.at.plate_y) < NEAR:
-        return "agraffe seat"
-    for k, p in enumerate(i.hitch_pins):
-        if on(p, i.hitch_pin):
-            return f"hitch pin hole {k}" if f.geom_type == GeomType.CYLINDER else f"hitch pin hole {k} floor"
-    return None
-
-
-def level_faces(i: Inputs) -> tuple[tuple[str, float, float], ...]:
-    """The flat faces that lie level: name, height, and which way they face (1 up, -1 down)."""
-    at = i.at
-    return (
-        ("raised flat", at.pin_plate, 1), ("low level", at.plate_y, 1), ("flange top", at.pin_plate + plate.FLANGE_UP, 1),
-        ("flange underside", at.pinblock[2] - plate.FLANGE_DOWN, -1), ("pinblock seat", at.pinblock[2], -1),
-        ("web underside", at.plate_y - plate.WEB, -1),
-        ("ridge underside", at.plate_y - at.agraffe_deep - plate.RIDGE_UNDER, -1),
-        ("bar top", plate.frame_top(at), 1), ("bar underside", at.string_y + plate.BAR_OVER, -1),
-        ("hitch rail top", at.hitch_top, 1), ("hitch plate underside", at.hitch_top - plate.HITCH_THICK, -1),
-        ("panel top", plate.panel_top(at), 1), ("panel underside", plate.panel_top(at) - plate.PANEL_THICK, -1),
-    )  # fmt: skip
-
-
-def bank_piece(f: Face, i: Inputs) -> str | None:
-    """Which piece of the bank a face is, anywhere across the web: the section follows the web's rear edge."""
-    p, b = f.position_at(0.5, 0.5), i.bank
-    if not (S0 < p.Z < S1 and i.at.plate_y + NEAR < p.Y < b.top - NEAR and p.X < plate.WEB_REAR):
-        return None
-    if f.normal_at(p).Y < 0.5:
-        return None
-    x = p.X + plate.WEB_REAR - plate.along(tuple((z, x) for x, z in plate.WEB_EDGE), p.Z)
-    if not b.cx < x < b.foot or abs(b.y(x) - p.Y) > 0.5:
-        return None
-    face_from, face_to = b.cx + b.radius * math.sin(b.slope), b.fillet_centre[0] - b.fillet * math.sin(b.slope)
-    return "counter-bearing" if x < face_from else "bank face" if x < face_to else "bank fillet"
-
-
-def feature(f: Face, i: Inputs) -> str:
-    """A face's name: its hole, its level, the bank's piece, the capo's, or which way a cast surface looks."""
-    if hole := upright_hole(f, i):
-        return hole
-    kind, c = f.geom_type, f.center()
-    if piece := bank_piece(f, i):
-        return piece
-    if kind == GeomType.CYLINDER and f.axis_of_rotation is not None:
-        d, p, r = f.axis_of_rotation.direction, f.axis_of_rotation.position, f.radius
-        if abs(r - i.tuning_hole) < NEAR and abs(d.Y) < 1 - 1e-6:
-            k = min(range(3), key=lambda k: abs(i.tuning_pins[k][1] - p.Z))
-            return f"tuning pin hole {k}"
-        if abs(r - plate.CAPO_EDGE) < NEAR and abs(d.Y) < NEAR and abs(p.Y - r - i.at.string_y) < NEAR:
-            return "capo edge"
-    if kind == GeomType.PLANE:
-        n = f.normal_at()
-        for name, y, way in level_faces(i):
-            if n.Y * way > 0.999999 and abs(c.Y - y) < NEAR:
-                return name
-        if abs(n.X) > 0.999999:
-            for name, x, way in (("flange front", plate.FRONT, -1), ("flange back", plate.FRONT + plate.FLANGE, 1)):
-                if abs(c.X - x) < NEAR and n.X * way > 0:
-                    return name
-        if abs(n.Y) > 0.99:
-            over = plate.rim_under(c.X) + (plate.RIM_THICK if n.Y > 0 else 0.0)
-            if abs(c.Y - over) < NEAR:
-                return "rim flange top" if n.Y > 0 else "rim flange underside"
-        if abs(n.Y) < NEAR:
-            return "bass side" if abs(c.Z - S0) < NEAR else "treble side" if abs(c.Z - S1) < NEAR else "wall"
-        return "bank underside" if n.Y < -0.8 else "capo flank"
-    if kind == GeomType.CYLINDER and abs(f.axis_of_rotation.direction.Y) > 0.999999:  # type: ignore[union-attr]
-        return "wall"
-    if kind == GeomType.EXTRUSION:
-        n = f.normal_at()
-        return "wall" if abs(n.Y) < NEAR else "strut top" if n.Y > 0 else "strut underside"
-    return ROUND

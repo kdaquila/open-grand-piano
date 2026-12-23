@@ -133,13 +133,19 @@ JOINS: list[Join] = [
     # The strings and the plate.
     Join("64", "71", "inserted", "the tuning pin driven into the pinblock"),
     Join("64", "73", "inserted", "the tuning pin through its hole in the plate"),
-    Join("63", "73", "inserted", "the agraffe's threaded shank screwed into its tapped hole in the plate's nose"),
+    Join(
+        "63",
+        "73",
+        "inserted",
+        "the agraffe's threaded shank screwed into its tapped hole in the plate's ridge (a seat: the shank's "
+        "own diameter), its collar on its seat",
+    ),
     Join("62", "64", "contact", "the string coiled round its tuning pin (measured once the pin is CAD, #323)"),
-    Join("62", "73", "contact", "the string's eye and twist resting on the plate (measured once it is CAD, #323)"),
+    Join("62", "73", "contact", "the string's eye and twist resting on the plate"),
     Join("62", "77", "contact", "the string's eye wrapped round its hitch pin"),
     Join("62", "62B", "contact", "the rear felt woven over and under the strings, touching each"),
     Join("62", "62A", "contact", "the string wrapping the understring felt over the counter-bearing"),
-    Join("77", "73", "inserted", "the hitch pin driven into the plate"),
+    Join("77", "73", "inserted", "the hitch pin driven into its hole in the plate (a seat: the pin's own diameter)"),
     Join(
         "62A",
         "73",

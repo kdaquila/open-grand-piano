@@ -14,10 +14,6 @@ measure it; svg() and png() picture it.
 - The strings (part 62) are CAD solids, cut like any other; over them each one's centre line (model/wire_path.py's
   straight runs and bends), so a 1 mm wire reads in a metre's drawing:
   drawn where it runs within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
-- The plate's bank (part 73, not yet a CAD solid: #323 casts it): in a vertical plane along the strings (one with
-  x along the model's x and its normal along z, as "middle C"), the plate's top from the pin field to the agraffe,
-  cad/bank.py's exact curves, drawn as a line (the bank runs across every string, so any such plane meets it).
-  The understring felt over it is a CAD solid (62A, cad/felts.py), cut like any other.
 - The parts a cut outlines (Cut.outlined) that aren't CAD yet: their profiles at rest (model/), as lines, placed as
   the cut's anchor sees them."""
 
@@ -29,7 +25,7 @@ from itertools import pairwise
 from build123d import Compound, Edge, Face, Keep, Plane, Solid, Vector, section
 from OCP.gp import gp_Pnt, gp_Trsf, gp_Vec
 
-from cad import artifacts, bank, boxes
+from cad import artifacts, boxes
 from cad.drawing import svg as svgfix
 from cad.drawing.cuts import Cut, cut
 from cad.posing import moves_trsf
@@ -179,7 +175,6 @@ class Drawing:
     hidden: list[Edge]
     strings: list[StringLine]
     wire: float  # the strings' wire's diameter
-    plate: list[Edge] = field(default_factory=list)  # the plate's top over the bank, in the plane's frame
     beyond: list[str] = field(default_factory=list)  # the labels of what's drawn beyond the cut
     notes: list[str] = field(default_factory=list)  # the frame's parts not yet in CAD
     outlined: list[Edge] = field(default_factory=list)  # the outlines of the cut's parts not yet in CAD, likewise
@@ -243,17 +238,6 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
                     crossings.append(Vector(p.X, p.Y))
         out.append(StringLine(k, edges, crossings))
     return out
-
-
-def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
-    """The plate's top over its bank, from the pin field's front to the agraffe, in the plane's frame: in a
-    vertical plane along x (else none)."""
-    if abs(abs(plane.z_dir.Z) - 1) > 1e-9 or abs(plane.x_dir.X - 1) > 1e-9:
-        return []
-    b = string_path.bank(v)
-    front = string_path.AGRAFFE_X - string_path.lane(1, v["frontLength"]).front
-    near = string_path.AGRAFFE_X - string_path.AGRAFFE_SPACING
-    return [plane.to_local_coords(e) for e in bank.edges(b, front, near)]
 
 
 def outlines(c: Cut, v: dict[str, float]) -> tuple[list[Edge], list[str]]:
@@ -356,9 +340,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             view = Compound(halves).drawing_view(plane.origin + plane.z_dir * 1000.0, plane.y_dir, plane.origin)
         visible, hidden = list(view.visible), list(view.hidden)
     wire = 2 * string_path.geometry(v).r
-    plate = bank_lines(fixed, v)
     outlined, more = outlines(c, v)
-    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes + more, outlined,
+    return Drawing(c, window, sections, visible, hidden, strings, wire, beyond, notes + more, outlined,
                    built=sum(b.stock.built for b in everything),
                    skipped=sum(not b.stock.built for b in everything),
                    unboxed=len({b.number for b in everything if not b.stock.boxed}))  # fmt: skip

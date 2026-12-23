@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from build123d import Plane
 
-from model import action, section, string_path
+from model import action, plate, section, string_path
 
 
 @dataclass(frozen=True)
@@ -209,12 +209,27 @@ def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
 
 def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
     """ "middle C"'s plane at the hammer's flange, at rest: its foot screwed down on the hammer rail, the drop screw
-    down through its tongue's root, and the tongue round the centre pin. The pinblock and the plate over it, and the
-    let-off rail and the repetition lever with its felt under it, are outlined from their profiles until they're CAD."""
+    down through its tongue's root, and the tongue round the centre pin. The pinblock over it, and
+    the let-off rail and the repetition lever with its felt under it, are outlined from their profiles until they're
+    CAD."""
     at = string_path.flange(v)
     around = (at.front - 3.0, at.rail_bottom - 6.0, at.pivot[0] + 20.0, at.top + 8.0)
     return replace(middle_c(v), name="middle C at the hammer's flange", around=around,
-                   outlined=("71", "73", "41", "35", "38"))  # fmt: skip
+                   outlined=("71", "41", "35", "38"))  # fmt: skip
+
+
+def across_a_strut(v: dict[str, float]) -> Cut:
+    """The upright plane square to the plate's middle strut, halfway between the bar and the hitch plate, seen from the
+    keyboard: the strut's slim rib standing on its wider foot, and the rounds between them."""
+    at = string_path.frame_at(v)
+    strut = next(s for s in plate.STRUTS if s.name == "middle strut")
+    x = (plate.at_bar(strut) + strut.joints[-1]) / 2
+    slope = strut.z(x + 1.0) - strut.z(x)
+    under, top = plate.strut_heights(strut, at, x)
+    square = math.hypot(1.0, slope)
+    around = (-strut.section.foot, under - 25.0, strut.section.foot, top + 10.0)
+    return Cut("across a strut", Plane(origin=(x, 0, strut.z(x)), x_dir=(-slope / square, 0, 1 / square),
+               z_dir=(-1 / square, 0, -slope / square)), "the keyboard", "the tail", around)  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
@@ -242,6 +257,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "along the hammer's shank": along_the_hammers_shank,
     "middle C at the knuckle": middle_c_at_the_knuckle,
     "middle C at the hammer's flange": middle_c_at_the_hammers_flange,
+    "across a strut": across_a_strut,
 }
 
 

@@ -34,7 +34,21 @@ from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf, gp_Vec
 
 import cad
-from cad import agraffe, backcheck, boxes, bridge, felts, gltf, hammer, hinge, hitch_pin, sample, string
+from cad import (
+    agraffe,
+    backcheck,
+    boxes,
+    bridge,
+    felts,
+    gltf,
+    hammer,
+    hinge,
+    hitch_pin,
+    plate,
+    plate_faces,
+    sample,
+    string,
+)
 from cad.solids import Body, own, transformed
 from model import section
 from model.materials import MATERIALS
@@ -55,8 +69,10 @@ LINEAR = 0.01  # mm, the default chord
 ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
 # model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s (string_path.py's ties
-# and the plate's bank, which cad/bank.py's curves follow).
-MODEL_CODE = [ROOT / "model" / f"{name}.py" for name in ("agraffe", "hammer_shape", "string_path", "wire_path")]
+# and the plate's bank, which cad/bank.py's curves follow; plate.py's outlines and curves).
+MODEL_CODE = [
+    ROOT / "model" / f"{name}.py" for name in ("agraffe", "hammer_shape", "plate", "string_path", "wire_path")
+]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
 # tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
 # up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
@@ -181,6 +197,17 @@ def rear_felt_part() -> Part:
     return Part(felts.REAR_NUMBER, felts.REAR_NAME, "felt_red", color, key, build)
 
 
+def plate_part() -> Part:
+    def key(v: Values) -> dict[str, object]:
+        return plate.inputs(v).key()
+
+    def build(v: Values) -> list[Body]:
+        i = plate.inputs(v)
+        return [own(plate.solid(i), lambda f: plate_faces.feature(f, i))]
+
+    return Part(plate.NUMBER, plate.NAME, "iron", linear_rgba(MATERIALS["iron"][0]), key, build, chord=plate.CHORD)
+
+
 def hitch_pin_part() -> Part:
     def key(v: Values) -> dict[str, object]:
         return hitch_pin.inputs(v).key()
@@ -283,7 +310,7 @@ def hinge_parts() -> list[Part]:
 
 
 PARTS = [*backcheck_parts(), *hinge_parts(), *hammer_parts(), string_part(), understring_felt_part(), rear_felt_part(),
-         agraffe_part(), hitch_pin_part(), *bridge_parts()]  # fmt: skip
+         agraffe_part(), plate_part(), hitch_pin_part(), *bridge_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

@@ -29,6 +29,9 @@ from cad import (
     hinge_check,
     hitch_pin,
     overlaps,
+    plate,
+    plate_check,
+    plate_faces,
     string,
 )
 from cad.posing import moves_trsf, placed, shift, then
@@ -1011,6 +1014,20 @@ def hinge_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in hinge_check.problems(v, built)]
 
 
+def plate_problems(v: dict[str, float], at: str) -> list[str]:
+    """The plate (part 73) at values v: its solid valid and closed, every edge rounded that should be, and what
+    cad/plate_check.py measures."""
+    where = f"the plate (part 73), its solid{at}"
+    i = plate.inputs(v)
+    try:
+        whole, sharp = plate.casting(i)
+        body = own(plate.drilled(i, whole), lambda f: plate_faces.feature(f, i))
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = [f"an edge that should be rounded is sharp, {s}" for s in sharp] + plate_check.problems(v, body)
+    return closed_problems(body.solid, where) + [f"{where}: {p}" for p in found]
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
     """The defaults, then each parameter's ends, and each anchor's, that change a part's inputs (once each)."""
     d = string_path.defaults()
@@ -1042,6 +1059,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("62A", felts.under_inputs, understring_felt_problems),
     ("62B", rear_key, rear_felt_problems),
     ("63", agraffe.inputs, agraffe_problems),
+    ("73", plate.inputs, plate_problems),
     ("77", hitch_pin.inputs, hitch_pin_problems),
     ("79 and 80", bridge.inputs, bridge_problems),
     ("46 to 48B", hammer_check.key, hammer_problems),

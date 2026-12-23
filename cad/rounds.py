@@ -4,18 +4,22 @@ corner and no sharp outside edge, but one fillet that can't be built fails the w
 - each edge of the solid is read once (`folds`): where it is, which way it runs, and whether the faces fold in
   (concave, a root) or out (convex, an outside edge) there, and by how much;
 - edges that run on smoothly into one another are rounded as one chain (`chains`), as OpenCascade does;
-- a group of chains is rounded in one go (`rounded`); only if that fails is it halved until the chains that can't be
-  are found, tried at smaller radii, and named (`Left`) if they stay sharp.
+- a group of chains is rounded in one go (`staged`), but for a few that must go before or after it; only if that fails
+  are the chains that stop it searched out, tried alone, then at smaller radii, and named (`Left`) if they stay sharp;
+- nothing is taken on trust: each step's solid must be valid, still valid once written out and read back, and have
+  gained or lost no more iron than its rounds could.
 
-The order that works on a body of ribs, plates and pads: the upright inner corners, then the outer ones, so every
-outline in plan is smooth; then the roots along the plates; then the outside edges along the tops and undersides."""
+The order that works on a body of ribs, plates and pads: the upright inner corners, so every inner outline in plan is
+smooth; the roots along the plates; the outside edges; the upright outer corners; and last the tops that lie level with
+one another, where several outlines meet."""
 
 import math
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from io import BytesIO
 from itertools import groupby
 
-from build123d import Edge, Shape, Solid
+from build123d import Edge, Shape, Solid, export_brep, import_brep
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepCheck import BRepCheck_Analyzer
@@ -151,6 +155,16 @@ def sound(shape: Shape) -> Solid | None:
     return solids[0] if len(solids) == 1 and BRepCheck_Analyzer(solids[0].wrapped).IsValid() else None
 
 
+def lasting(solid: Solid) -> Solid | None:
+    """The solid written out and read back, if it's still valid (none if not): a fillet's surfaces can pass in memory,
+    by what the kernel remembers of them, and fail in the file. Rounding goes on from the one read back, so it finds the
+    same edges each time."""
+    kept = BytesIO()
+    export_brep(solid, kept)
+    kept.seek(0)
+    return sound(import_brep(kept))
+
+
 def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
     """The solid with these chains rounded in one go, or none if it can't be, or comes out broken: not one valid solid,
     or with more iron gained or lost than its rounds could (OpenCascade has dropped a whole rib and called the rest
@@ -166,7 +180,7 @@ def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
         out = sound(Shape.cast(make.Shape())) if make.IsDone() else None
     except Exception:  # OCP's exceptions share no base class of their own
         return None
-    if out is None:
+    if out is None or (out := lasting(out)) is None:
         return None
     # A round of radius r fills or takes r² (tan(turn / 2) - turn / 2) a mm of its edge, and more where it flares out
     # over the rounds at its ends; the volume itself is only good to about 1e-5.
@@ -191,22 +205,54 @@ def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
     return out
 
 
-def rounded(solid: Solid, group: str, wanted: list[Chain], radius: Callable[[Chain], float]) -> tuple[Solid, list[Left]]:
-    """A group of chains rounded, each to its own radius: all in one go if they can be, else as many as can."""
+@dataclass(frozen=True)
+class Task:
+    """A chain to round, to what radius, and when: on its own before its group (-1), with it (0), or on its own after it
+    (1). Two that meet can fail together and work one after the other."""
 
-    def go(s: Solid, todo: list[Chain], share: int) -> tuple[Solid, list[Chain]]:
-        if not todo:
-            return s, []
-        whole = fillet(s, [(c, radius(c) * SHRINK[share]) for c in todo])
-        if whole is not None:
-            return whole, []
-        if len(todo) == 1:
-            return go(s, todo, share + 1) if share + 1 < len(SHRINK) else (s, todo)
-        half = len(todo) // 2
-        first, left = go(s, todo[:half], share)
-        rest = todo[half:] if first is s else [c for c in found_again(first, todo[half:]) if c]
-        second, more = go(first, rest, share)
-        return second, left + more
+    chain: Chain
+    radius: float
+    turn: int = 0
 
-    out, sharp = go(solid, wanted, 0)
-    return out, [Left(group, c) for c in sharp]
+
+def staged(solid: Solid, group: str, tasks: Sequence[Task]) -> tuple[Solid, list[Left]]:
+    """A group of chains rounded, each to its own radius, in their turns: those that go together in one go if they can
+    (else without those that
+    stop it), the others one by one."""
+    left: list[Left] = []
+
+    def together(s: Solid, todo: list[Task]) -> tuple[Solid, list[Task]]:
+        """What rounds in one go, and the tasks taken out of it to be tried after: each the last of the shortest run of
+        tasks that fails."""
+        kept = [Task(c, t.radius) for c, t in zip(found_again(s, [t.chain for t in todo]), todo, strict=True) if c]
+        out: list[Task] = []
+        while kept:
+            if (whole := fillet(s, [(t.chain, t.radius) for t in kept])) is not None:
+                return whole, out
+            works, fails = 0, len(kept)
+            while fails - works > 1:
+                n = (works + fails) // 2
+                if fillet(s, [(t.chain, t.radius) for t in kept[:n]]) is None:
+                    fails = n
+                else:
+                    works = n
+            out.append(kept.pop(fails - 1))
+        return s, out
+
+    def alone(s: Solid, task: Task) -> Solid:
+        (chain,) = found_again(s, [task.chain])
+        if not chain:
+            return s  # an earlier round has taken it
+        for share in SHRINK:
+            out = fillet(s, [(chain, task.radius * share)])
+            if out is not None:
+                return out
+        left.append(Left(group, chain))
+        return s
+
+    for t in (t for t in tasks if t.turn < 0):
+        solid = alone(solid, t)
+    solid, after = together(solid, [t for t in tasks if t.turn == 0])
+    for t in (*after, *(t for t in tasks if t.turn > 0)):
+        solid = alone(solid, t)
+    return solid, left

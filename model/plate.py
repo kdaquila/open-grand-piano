@@ -29,7 +29,7 @@ Imported by frame.py and string_path.py, which pass in what follows the strings 
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, partial
 from itertools import pairwise
 
 from model import case, shell, soundboard
@@ -65,11 +65,11 @@ PLATE_MASS = (160.0, 180.0)  # kg, concert-size plates (Conklin)
 CLEAR = 10.0  # the rim flange's underside above the drawn (flat) soundboard: frame.MIN_CLEAR, and room for the crown
 # that isn't drawn yet (about 4 mm under the strings, docs/research/frame-soundboard.md S7)
 WEB = 12.0  # the web, thin throughout
-HITCH_THICK = 10.0  # the hitch plate (a hitch pin goes 6 mm into it)
-PANEL_THICK = 10.0  # the tail's raised panel, and the walls it steps up by
+HITCH_THICK = 9.0  # the hitch plate (a hitch pin goes 6 mm into it)
+PANEL_THICK = 9.0  # the tail's raised panel, and the walls it steps up by
 
 RIM_FLANGE = 70.0  # the flange round the edge, across
-RIM_THICK = 12.0  # and thick; its pads stand RIM_PAD_UP proud
+RIM_THICK = 11.0  # and thick; its pads stand RIM_PAD_UP proud
 RIDGE_WIDE = 24.0  # the thicker ridge under the web where the agraffes stand, along the strings
 RIDGE_UNDER = 6.0  # the iron left under an agraffe's hole there
 FLANGE = 8.0  # the front flange, thick: up from the web and down the pinblock's front face
@@ -94,7 +94,9 @@ WEB_EDGE: tuple[Point, ...] = (
 )  # fmt: skip
 BEND = 500.0  # the round at each bend of the web's rear edge, the bar and the struts, in plan (rounds)
 BANK_BEFORE = 84.0  # the middle of the bank up to the raised flat, in front of the web's rear edge (string_path.bank)
-UNDER_BEFORE = 95.0  # where its underside starts down behind the pinblock, in front of the edge (string_path.web_section)
+UNDER_BEFORE = (
+    95.0  # where its underside starts down behind the pinblock, in front of the edge (string_path.web_section)
+)
 MIN_BLOCK_ROOM = 2.0  # that place behind the pinblock's rear face, at least
 AGRAFFES_BEFORE = 53.4  # the agraffes' line in front of the web's rear edge, as middle C's stands
 
@@ -113,12 +115,18 @@ SIDE_WIDE = 12.0  # the treble side's upright wall, which ties the web, the bar 
 SIDE_TO = 710.0  # and how far back it runs: past the hitch plate's front edge, short of the first plate bolt
 
 
-# The casting's rounds, their radii (cad/plate.py). All designs, sized to the iron they stand on: a 10 mm plate takes 4 mm
-# in its roots and 3 on its edges and keeps a flat between them.
+# The casting's rounds, their radii (cad/plate.py). All designs, sized to the iron they stand on: a 9 mm plate takes
+# 4 mm in its roots and 2 on its edges and keeps a flat between them.
 CORNER_IN = 6.0  # an upright inner corner
+BAR_CORNER = 3.0  # and at the bar's posts, which stand only POST_OUT proud
 ROOT = 4.0  # along the foot of a rib, a wall or a pad
-CORNER_OUT = 4.0  # an upright outer corner
-EDGE_ROUND = 3.0  # along the tops and undersides of the outside edges
+WEB_ROOT = 3.0  # and of the web's ribs and flange, round the pads in the angle between them
+SHORT_ROOT = 2.5  # and of the treble struts, whose foot is only SHORT.foot_thick deep
+BAR_ROOT = 2.0  # and where a post meets the bar's underside
+RIM_ROOT, RIM_EDGE = 1.5, 1.0  # a rim flange pad's, only RIM_PAD_UP high
+EDGE_ROUND = 2.0  # along the outside edges, over and under
+TOP_ROUND = 1.5  # along the level tops of the bar, its posts and the ribs that meet it
+CORNER_OUT = 1.5  # an upright outer corner
 
 
 @dataclass(frozen=True)
@@ -234,8 +242,7 @@ OPENING: tuple[Point, ...] = (
 STEP: tuple[Point, ...] = ((1800.0, -75.0), (1745.0, -20.0), (1830.0, 170.0))
 STEP_BEND = 60.0
 STEP_BASS: tuple[Point, ...] = ((2050.0, -385.3), (2420.0, -285.0), (2420.0, -250.0))  # beside the bass strut
-STEP_WIDE = 24.0  # the step up onto the panel, two equal rounds one over the other, along middle C's plane
-BASS_BORDER: tuple[Point, ...] = ((2636.0, -640.0), (2420.0, -590.0), (2240.0, -512.0))
+BASS_BORDER: tuple[Point, ...] = ((2635.8, -639.8), (2420.0, -590.0), (2240.0, -512.0))
 BORDER_BEND = 300.0  # its corner, rounded
 CORNER_BEND = 30.0  # the hollow under the hitch plate, rounded in the treble corner
 # The round openings along the hitch plate: so many, this far in from the rim's
@@ -499,7 +506,14 @@ def panel(at: FrameAt) -> list[Point]:
     """The raised panel's outline, inside the rim flange; it runs on over the opening, which is cut out of it."""
     inner = [p for p in rim_line()[::-1] if p[0] > STEP[-1][0]]
     corner = next(i for i, (_, z) in enumerate(inner) if z < -590.0)
-    return [*bent(STEP, STEP_BEND), *inner[:corner], *BASS_BORDER[1:], (2210.0, -368.0), (2200.0, -344.6), *STEP_BASS[1:]]
+    return [
+        *bent(STEP, STEP_BEND),
+        *inner[:corner],
+        *BASS_BORDER[1:],
+        (2210.0, -368.0),
+        (2200.0, -344.6),
+        *STEP_BASS[1:],
+    ]
 
 
 def round_holes() -> tuple[tuple[Point, float], ...]:
@@ -887,7 +901,7 @@ def problems(at: FrameAt) -> list[str]:
         if (d := min(margin(p, hitch_plate(at)) for p in g)) < HITCH_THICK:
             found.append(f"an opening of the plate's stands {d:.1f} mm from its edge")
         step = bent(STEP, STEP_BEND)
-        if g is not gaps[0] and (d := min(off(p, step, False) for p in g)) < STEP_WIDE / 2:
+        if g is not gaps[0] and (d := min(off(p, step, False) for p in g)) < PANEL_THICK + ROOT:
             found.append(f"a round opening of the plate's stands {d:.1f} mm from the step up to its panel")
     lo, hi = PLATE_MASS
     if not lo <= (m := mass(at)) <= hi:
@@ -951,8 +965,8 @@ def solids(at: FrameAt) -> list[Solid]:
         p = profile(s, at)
         foot = cut_line(s.line, bar, p.foot_end)
         under, over = strut_line(s, at, 0), strut_line(s, at, 1)
-        out.append(Solid(ribbon(front, sec.rib), flat(at.plate_y), lambda x: ease(rise(at), x)))
-        out.append(Solid(ribbon(foot, sec.foot), under, lambda x, p=p: ease(p.foot, x)))
+        out.append(Solid(ribbon(front, sec.rib), flat(at.plate_y), partial(ease, rise(at))))
+        out.append(Solid(ribbon(foot, sec.foot), under, partial(ease, p.foot)))
         out.append(Solid(ribbon(behind, sec.rib), under, over))
     out += [Solid(disc(*b.at, b.pad / 2), flat(b.under), flat(b.seat)) for b in bosses(at)]
     return out
