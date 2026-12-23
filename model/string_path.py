@@ -465,7 +465,7 @@ SCREW_HEAD, SCREW_HEAD_HIGH = 9.0, 2.5  # its flat head (design; about 9.4 by 3.
 # the foot's in a recess, as on p. 6: standing proud it would meet the pinblock
 SCREW_RECESS = 9.5  # the recess across (scaled, p. 6)
 SCREW_SLOT = (1.2, 1.2)  # its slot, wide and deep (design)
-SCREW_IN_RAIL = 2.0  # the wood left in the rail under its end (design): so it's 14 mm under its head, not 17
+SCREW_IN_RAIL = 2.0  # the wood left in the rail under its end (design): 14 mm under its head at the defaults
 DROP_SCREW = 3.6  # the drop screw's diameter (the prototype's)
 DROP_SCREW_UP = 2.0  # how far it stands above the body, for a screwdriver to reach (design)
 DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
@@ -1552,8 +1552,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                     ),
                 ),
                 f"{RENNER_2025}, p. 24",
-                "4.5 mm across, as sold; 14 mm long under its head where the one sold is 17 mm, which would come out "
-                "of this rail (design). Its head's sizes are designs near ones scaled off the drawing. No thread.",
+                "4.5 mm across, as sold; 14 mm long under its head at the defaults (sold at 17 mm, too long "
+                "for this rail; design). Its head's sizes are designs near ones scaled off the drawing. No thread.",
                 "44",
             ),
             "44A": like(
