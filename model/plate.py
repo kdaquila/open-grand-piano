@@ -159,6 +159,7 @@ class Strut:
 
 
 STRUT_OVER_PINS = 3.0  # a level strut's underside above the bridge pins' tops
+MIN_OVER_PINS = 2.0  # and never less than this
 LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
 OVER_BASS = 39.4  # the crossing strut's underside above them, where it passes over the overstrung bass strings
 BEHIND_RACK = 603.0  # x: the folded music rack's rear edge, where that strut may start to rise
@@ -174,7 +175,7 @@ STRUTS: tuple[Strut, ...] = (
         "crossing strut", ((FRONT, -241.0), MEETING, CROSSING, (2245.0, -494.0), (2400.0, -528.0), (2520.0, -590.0)),
         LONG, (MEETING[0], CROSSING[0], 2245.0),
         ((0.0, 23.4, 53.0), (BEHIND_RACK, 23.4, 53.0), (720.0, OVER_BASS, OVER_BASS + LONG.depth),
-         (CROSSING[0], OVER_BASS, OVER_BASS + LONG.depth), (2150.0, *LEVEL[0][1:])),
+         (CROSSING[0], OVER_BASS, OVER_BASS + LONG.depth), (2150.0, *LEVEL[0][1:]), (2245.0, *LEVEL[0][1:])),
         2245.0,
     ),
     Strut(
@@ -207,7 +208,8 @@ STEP: tuple[Point, ...] = ((1700.0, -60.0), (1735.0, -18.0), (1752.0, 0.0), (178
                            (1830.0, 170.0))  # fmt: skip
 STEP_WIDE = 18.0  # the sloped step up onto the panel, along middle C's plane
 BASS_BORDER: tuple[Point, ...] = ((2560.0, -640.0), (2520.0, -615.0), (2400.0, -553.0), (2245.0, -519.0))
-# The round openings along the hitch plate: this far in from the rim's outside, this far apart.
+# The round openings along the hitch plate: so many, this far in from the rim's
+# outside, evenly spread between two places.
 HOLES = 8
 HOLES_IN = 185.0
 HOLES_AT: Band = (930.0, 2330.0)  # x of the first and the last
@@ -664,7 +666,10 @@ def boss_problems(at: FrameAt) -> list[str]:
             if net < s.section.sideways:
                 bad(f"leaves the {s.name} weaker at its hole than along it")
         for name, iron_up in uprights():
-            if not inside(b.at, iron_up) and (gap := off(b.at, iron_up) - corner) < room:
+            if inside(b.at, iron_up):
+                if b.family != ON_STRUTS or not name.endswith("rib"):  # a nose bolt may go down through a strut
+                    bad(f"stands in {name}")
+            elif (gap := off(b.at, iron_up) - corner) < room:
                 bad(f"leaves its head {gap:.1f} mm from {name}, under {room:g}")
         for c in every[i + 1 :]:
             if (gap := math.dist(b.at, c.at) - (b.pad + c.pad) / 2) < 0:
@@ -684,11 +689,11 @@ def boss_problems(at: FrameAt) -> list[str]:
                 bad(f"has a bolt {gap:.1f} mm from a soundboard rib")
         else:  # the inner rim: the dowel wholly over it
             wood = min(off(b.at, rims[0], False), off(b.at, rims[1], False))
-            wood = (
-                wood - DOWEL / 2 - DOWEL_EDGE + b.bolt
-                if inside(b.at, [*rims[0]]) and not inside(b.at, [*rims[1]])
-                else -wood
-            )
+            if not inside(b.at, rims[0]) or inside(b.at, rims[1]):
+                wood = -wood
+            if wood < DOWEL / 2 + DOWEL_EDGE:
+                bad(f"stands {wood:.1f} mm inside the inner rim, its dowel needing {DOWEL / 2 + DOWEL_EDGE:.1f}")
+            continue
         if wood < b.bolt:
             bad(f"has only {wood:.1f} mm of wood beside its bolt")
     return found
@@ -728,6 +733,11 @@ def problems(at: FrameAt) -> list[str]:
         if b.share > STRUT_LOAD:
             found.append(f"the plate's {b.strut.name} takes {b.share / 1000:.0f} kN of the strings' load, over the "
                          f"{STRUT_LOAD / 1000:g} kN it's sized for")  # fmt: skip
+    for s in STRUTS:
+        bar = at_bar(s)
+        low = min(strut_heights(s, at, bar + (s.down - bar) * i / 20)[0] for i in range(21)) - at.pins_top
+        if low < MIN_OVER_PINS:
+            found.append(f"the plate's {s.name} is {low:.1f} mm over the bridge pins, under {MIN_OVER_PINS:g}")
     gaps = openings()
     for i, g in enumerate(gaps):
         for h in gaps[i + 1 :]:
@@ -877,7 +887,9 @@ def mass(at: FrameAt) -> float:
     pieces = [(slicer(p.outline), p) for p in solids(at)]
     holes = [slicer(h) for h in (*openings(), *(disc(*b.at, b.hole / 2) for b in bosses(at)))]
     volume, x = 0.0, FRONT + MASS_STEP / 2
-    while x < PLATE_TAIL:
+    # Past PLATE_TAIL: the rim runs further back beside middle C.
+    end = max(x for p in (slab.hitch, *solids(at)) for x, _ in p.outline)
+    while x < end:
         stand = [(cuts(x), (p.under(x), p.top(x))) for cuts, p in pieces]
         web_cuts = [(cuts(x), (p.under(x), p.top(x))) for cuts, p in webs]
         behind = (hitch(x), inner(x), panel_in(x))

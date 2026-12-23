@@ -97,7 +97,7 @@ as a pinned straight bar in grey iron class 30, E = 14 Mpsi ([Schweitzer]); the 
 P6's 8 mm bolt down its middle; P7's nose bolt 3/8 in (a design); the pinblock 39.2 mm in 7 plies (K1, K2),
 the tuning pin ending 7 mm above its bottom (K6). Planed to 37.6 mm since, for the hammer's flange (#433).
 
-**The whole plate since (#67, 2026-12-23):** laid out in plan with five struts, twelve dowels and 32 bosses, 175 kg
+**The whole plate since (#67, 2026-12-23):** laid out in plan with five struts, twelve dowels and 32 bosses, 177 kg
 against P2's 160–180, in place of the one strut beside middle C. The decisions and their sources are in
 [the frame rule](../../.claude/rules/frame-soundboard.md).
 

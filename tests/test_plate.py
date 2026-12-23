@@ -54,7 +54,8 @@ def test_the_families(at: plate.FrameAt) -> None:
         ("middle strut's end", {"at": (1633.7, -60.0)}, "of wood beside its bolt"),
         ("bass struts' crossing", {"at": (1800.0, -450.0)}, "out of the casting"),
         ("bass struts' crossing", {"seat": 870.0}, "weaker at its hole"),
-        ("rim flange 6", {"at": (1740.4, 205.0)}, "of wood beside its bolt"),
+        ("rim flange 6", {"at": (1740.4, 205.0)}, "its dowel needing"),
+        ("front edge 5", {"at": (253.7, 493.5)}, "stands in the second treble strut's rib"),
     ],
 )
 def test_a_misplaced_boss_is_found(
@@ -73,6 +74,12 @@ def test_a_slimmer_strut_buckles(monkeypatch: pytest.MonkeyPatch, at: plate.Fram
     monkeypatch.setattr(plate, "STRUTS", (bass, *plate.STRUTS[1:]))
     assert plate.buckling()[0].margin == pytest.approx(0.041, abs=0.002)
     assert any("bass strut has a margin" in p for p in plate.problems(at))
+
+
+def test_a_low_strut_is_found(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
+    low = replace(plate.STRUTS[2], level=((0.0, -1.0, 49.0),))
+    monkeypatch.setattr(plate, "STRUTS", (*plate.STRUTS[:2], low, *plate.STRUTS[3:]))
+    assert any("middle strut is -1.0 mm over the bridge pins" in p for p in plate.problems(at))
 
 
 def test_a_struts_section_by_strips() -> None:

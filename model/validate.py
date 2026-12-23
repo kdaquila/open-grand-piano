@@ -77,7 +77,8 @@ def frame_problems() -> list[str]:
     return found
 
 
-ABOVE = ("106", "105", "108", "102", "102C")  # the music rack's frame and slide, the folded lid prop, the lids
+# The music rack's frame and slide, the folded lid prop and what holds it, the lids.
+ABOVE = ("106", "105", "108", "108A", "108B", "103", "103A", "103B", "102", "102C")
 OVER = 5.0  # mm the plate keeps under them and round the damper, at the least (a design)
 
 
