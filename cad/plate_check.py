@@ -14,6 +14,7 @@ The rounded casting is measured at the defaults. At the parameters' ends the cas
 
 import math
 from collections import defaultdict
+from itertools import pairwise
 
 from build123d import Face, GeomType, Solid, Vector
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
@@ -46,16 +47,21 @@ class Probe:
         found = sorted(self.lines.WParameter(k) for k in range(1, self.lines.NbPnt() + 1))
         return [w for k, w in enumerate(found) if k == 0 or w - found[k - 1] > 1e-4]  # a line along a seam, once
 
-    def inside(self, p: tuple[float, float, float]) -> bool:
-        self.points.Perform(gp_Pnt(*p), 1e-6)
+    def iron(self, at: tuple[float, float, float], way: tuple[float, float, float]) -> list[tuple[float, float]]:
+        """The stretches of iron along a line, from one face to the next. A line crosses faces in pairs, in and out,
+        unless it runs along an edge: then each stretch is asked for by its middle, which is slower."""
+        found = self.cuts(at, way)
+        if len(found) % 2 == 0:
+            return list(zip(found[::2], found[1::2], strict=True))
+        return [(a, b) for a, b in pairwise(found) if self.inside(at, way, (a + b) / 2)]
+
+    def inside(self, at: tuple[float, float, float], way: tuple[float, float, float], w: float) -> bool:
+        self.points.Perform(gp_Pnt(*(p + w * d for p, d in zip(at, way, strict=True))), 1e-6)
         return bool(self.points.State() == TopAbs_IN)
 
     def through(self, at: tuple[float, float, float], way: tuple[float, float, float]) -> float:
         """How thick the iron is at a point inside it, along a line."""
-        if not self.inside(at):
-            return 0.0
-        found = self.cuts(at, way)
-        return min((w for w in found if w > 0), default=0.0) - max((w for w in found if w < 0), default=0.0)
+        return next((b - a for a, b in self.iron(at, way) if a < 0 < b), 0.0)
 
 
 UP, ACROSS = (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
@@ -109,16 +115,14 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
             found.append(f"{b.name}'s hole isn't open right through")
         sunk = plate.sink(b) if b.family == plate.ON_WEB else 0.0
         wide = b.hole * (0.5 + plate.IRON_ROUND) - 0.05
-        for y in (b.seat - sunk - 0.5, (b.seat - sunk + b.under) / 2, b.under + 1.0):
-            if not all(probe.inside((px, y, pz)) for r in (b.hole / 2 + 0.05, wide) for px, pz in ring(b.at, r)):
-                found.append(
-                    f"{b.name}'s hole hasn't {plate.IRON_ROUND:g} of its width of iron round it at y = {y:.1f}"
-                )
+        top, bottom = b.seat - sunk - 0.5, b.under + 1.0
+        around = [probe.iron((px, 0.0, pz), UP) for r in (b.hole / 2 + 0.05, wide) for px, pz in ring(b.at, r)]
+        if not all(any(lo < bottom and top < hi for lo, hi in spans) for spans in around):
+            found.append(f"{b.name}'s hole hasn't {plate.IRON_ROUND:g} of its width of iron round it all the way down")
         if b.family != plate.ON_WEB:
-            for px, pz in ring(b.at, b.head / 2):
-                if not probe.inside((px, b.seat - 0.01, pz)) or probe.inside((px, b.seat + 0.01, pz)):
-                    found.append(f"{b.name}'s seat isn't flat under the whole of its head")
-                    break
+            seat_over = [probe.iron((px, 0.0, pz), UP) for px, pz in ring(b.at, b.head / 2)]
+            if not all(any(abs(hi - b.seat) < 0.01 for _, hi in spans) for spans in seat_over):
+                found.append(f"{b.name}'s seat isn't flat under the whole of its head")
 
     # Middle C's holes.
     lean = math.radians(string_path.TUNING_PIN_TILT)
