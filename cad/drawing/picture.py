@@ -1,7 +1,8 @@
 """A Drawing (draw.py) as an SVG and a PNG. Layers, drawn in this order: "visible" (what lies beyond, in
 sight: black), "cut" (the cut faces, each filled with its material's colour from model/materials.py, outlined in
 black), "hidden" (beyond, out of sight: grey, dashed, drawn over the cut faces so what's behind them shows),
-"plate" (the plate's top over its bank, not yet a CAD solid: a solid line, iron grey), "strings" (centre lines
+"plate" (the plate's top over its bank, not yet a CAD solid: a solid line, iron grey; and the outlines of a cut's
+parts not yet CAD), "strings" (centre lines
 dash-dot, crossings as circles the wire's size) and the caption with a scale bar. Line weights and text scale with
 the window, so a drawing of the agraffe and one of the whole piano read alike at the PNG's width. The SVG's viewBox
 is the window, so whatever reaches beyond it is cropped."""
@@ -46,8 +47,8 @@ def svg(d: Drawing) -> str:
         for f in s.faces:
             f.color = Color(MATERIALS[s.material][0])
             out.add_shape(f, layer="cut")
-    if d.plate:
-        out.add_shape(d.plate, layer="plate")
+    if d.plate or d.outlined:
+        out.add_shape([*d.plate, *d.outlined], layer="plate")
     for line in d.strings:
         if line.edges:
             out.add_shape(line.edges, layer="strings")

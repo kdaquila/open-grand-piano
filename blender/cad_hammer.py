@@ -11,7 +11,6 @@ import cad_dress
 Color = tuple[float, float, float]  # linear RGB
 MAPLE: Color = (0.68, 0.43, 0.20)  # soft maple
 END_GRAIN: Color = (0.50, 0.30, 0.13)
-LEATHER: Color = (0.30, 0.13, 0.05)
 FELT: Color = (0.80, 0.76, 0.66)
 CLOTH: Color = (0.35, 0.03, 0.025)
 STEEL: Color = (0.30, 0.31, 0.33)

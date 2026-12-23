@@ -24,6 +24,9 @@ from mathutils import Vector
 FACE_ATTRIBUTE = "cad_face"  # each polygon's B-rep face, an index into the mesh's "faces"
 CLOSING = "cad_closing"  # 1 on each edge along a closed B-rep face's own seam
 MERGE = 1e-7  # m: vertices this close are one (each B-rep face's tessellation shares its edges' points exactly)
+# Golden buckskin, linear RGB, for looks only: the same kind of leather on the backcheck (22) and the knuckle (47B).
+BUCKSKIN = (0.69, 0.37, 0.08)
+BUCKSKIN_ROUGH = 0.9
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 

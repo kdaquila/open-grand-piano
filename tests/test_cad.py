@@ -208,7 +208,7 @@ def leaves(node: Any) -> list[Any]:
 
 @pytest.mark.parametrize("test", [False, True], ids=["piano", "test parts"])
 def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, test: bool) -> None:
-    from build123d import import_step
+    from build123d import Vector, import_step
 
     monkeypatch.setattr(artifacts, "FOLDER", tmp_path)
     artifacts.write(test=test)
@@ -224,24 +224,27 @@ def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch
         pins = ["77 Hitch pin", *[f"77 Hitch pin [{k}]" for k in range(3)]]
         felts = ["62A Understring felt", "62B Rear felt"]
         bridge_pins = ["79 Bridge pin", *[f"79 Bridge pin [{k}]" for k in range(6)]]
+        backcheck = ["22 Backcheck", *[f"22 Backcheck [{k}]" for k in range(3)]]
         bushings = ["46A Hammer shank bushing", *[f"46A Hammer shank bushing [{k}]" for k in range(2)]]
         assert tree(whole) == ["Piano",
-            ["Action", "46 Hammer shank", bushings, "47A Knuckle core", "47B Knuckle covering",
-             "47C Knuckle strip", "48 Hammer head", "48B Hammer head pin",
+            ["Action", backcheck, "23 Backcheck wire", "46 Hammer shank", bushings, "47A Knuckle core",
+             "47B Knuckle covering", "47C Knuckle strip", "48 Hammer head", "48B Hammer head pin",
              "48A Hammer felt"],
             ["Strings and soundboard", strings, *felts, "63 Agraffe", pins, bridge_pins, "80 Bridge"]]  # fmt: skip
     placed = {s.label: s for s in leaves(whole)}
     assert len(placed) == sum(p.solids for p in parts)
     for part in parts:
         own = import_step(part.files["step"])
+        lift = Vector(0, 0, artifacts.lift_of(part.number))  # the assembly stands each part on its anchor
+        materials = dict(zip(part.labels(), part.solid_materials(), strict=True))
         for solid in leaves(own):
             name = solid.label
             got = placed[name]
             assert got.volume == pytest.approx(solid.volume, rel=1e-9)
             a, b = got.bounding_box(), solid.bounding_box()
-            assert (a.min - b.min).length < 1e-6 and (a.max - b.max).length < 1e-6
+            assert (a.min - b.min - lift).length < 1e-6 and (a.max - b.max - lift).length < 1e-6
             assert got.color is not None
-            want = MATERIALS[part.material][0]
+            want = MATERIALS[materials[name]][0]
             assert [round(c * 255) for c in tuple(got.color)[:3]] == [want >> 16 & 255, want >> 8 & 255, want & 255]
     assert artifacts.stale(test=test) == []
 

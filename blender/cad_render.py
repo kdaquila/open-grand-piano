@@ -15,6 +15,8 @@ lights it and renders a still with Cycles. Options:
                           the whole part (default), the whole part from its bass side (one long from front to rear), or
                           a close-up of its top quarter (the agraffe's head) or of the end nearest the keyboard (the
                           hammer shank's fork)
+    --lifts mm,...        how far each part's anchor stands above where its mesh was built, in the parts' order (the
+                          command line gives them), so parts of different anchors stand right to each other
     --report              print what the part's script did, as JSON, and check it (cad_dress.problems)
     --save out.blend      save the scene (to look at it in Blender; never committed)
 """
@@ -43,6 +45,7 @@ class Options:
     view: str = "whole"
     report: bool = False
     save: str | None = None
+    lifts: tuple[float, ...] = ()
 
 
 def parse(argv: list[str]) -> Options:
@@ -68,6 +71,8 @@ def parse(argv: list[str]) -> Options:
             if v not in VIEWS:
                 raise SystemExit(f"--view is one of {', '.join(VIEWS)}")
             opts.view = v
+        elif a == "--lifts":
+            opts.lifts = tuple(float(x) for x in v.split(","))
         elif a == "--save":
             opts.save = v
         else:
@@ -153,10 +158,15 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs: list[bpy.types.Object] = []
     did: dict[str, object] = {}
-    for part, glb in zip(opts.part.split(","), opts.glb.split(os.pathsep), strict=True):
+    numbers = opts.part.split(",")
+    lifts = opts.lifts or (0.0,) * len(numbers)
+    for part, glb, lift in zip(numbers, opts.glb.split(os.pathsep), lifts, strict=True):
         solids = cad_dress.import_part(os.path.abspath(glb))
         did[part] = cad_dress.part_script(part).dress(solids)  # type: ignore[attr-defined]
+        for obj in solids:
+            obj.location.z += lift / 1000.0  # the model's y, in Blender's metres
         objs += solids
+    bpy.context.view_layer.update()  # type: ignore[union-attr]  # so matrix_world has the lifts
     if opts.report:
         print("CAD dress:", json.dumps(did))
         found = [p for obj in objs for p in cad_dress.problems(obj)]

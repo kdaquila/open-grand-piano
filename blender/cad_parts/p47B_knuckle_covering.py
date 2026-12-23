@@ -3,6 +3,7 @@
 
 import bpy
 
+import cad_dress
 import cad_hammer
 
 NUMBER = "47B"
@@ -10,4 +11,4 @@ NUMBER = "47B"
 
 def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
     """Joins, tags, seams, unwraps and paints the covering (one solid); returns what it did, for the report."""
-    return cad_hammer.dress(objs, [cad_hammer.material("leather", cad_hammer.LEATHER, 0.75)])
+    return cad_hammer.dress(objs, [cad_hammer.material("leather", cad_dress.BUCKSKIN, cad_dress.BUCKSKIN_ROUGH)])

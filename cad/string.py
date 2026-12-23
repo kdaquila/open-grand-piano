@@ -12,6 +12,7 @@ STEP apart, within 1e-6 mm of the winding, and the surface OpenCascade's sweep o
 Each string is its own solid, built from its own numbers (cad/solids.py's own): their lengths and paths differ."""
 
 import math
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
 from build123d import Edge, Face, GeomType, Plane, Shape, Solid, Vector, Wire
@@ -63,28 +64,34 @@ def level(s: Wind) -> bool:
     return s.rate0 == s.rate1 == 0 and s.angle < 2 * math.pi
 
 
-def spine(path: WirePath) -> Wire:
-    """A string's centre line, one edge per segment."""
+def spine(segments: Sequence[Segment]) -> Wire:
+    """A wire's centre line, one edge per segment."""
     joined = BRepBuilderAPI_MakeWire()
-    for s in path.segments:
+    for s in segments:
         joined.Add(edge(s).wrapped)
     if not joined.IsDone():
-        raise ValueError("a string's path doesn't join up")
+        raise ValueError("a wire's path doesn't join up")
     return Wire(joined.Wire())
+
+
+def swept(segments: Sequence[Segment], r: float, name: str) -> Solid:
+    """A wire of radius r swept along its path, one face a segment and its two cut ends: any part's (the backcheck's
+    wire's too, cad/backcheck.py)."""
+    first = segments[0]
+    end = Plane(origin=Vector(*first.at(0)), z_dir=Vector(*first.along(0)))
+    profile = Face(Wire(Edge.make_circle(r, end)))
+    pipe = BRepOffsetAPI_MakePipe(spine(segments).wrapped, profile.wrapped)
+    if not pipe.IsDone():
+        raise ValueError(f"{name}: its sweep failed")
+    solids = Shape.cast(pipe.Shape()).solids()
+    if len(solids) != 1:
+        raise ValueError(f"{name} is {len(solids)} solids, not 1")
+    return solids[0]
 
 
 def solid(i: Inputs, k: int) -> Solid:
     """String k (0 the bass): the wire swept along its path."""
-    first = i.paths[k].segments[0]
-    end = Plane(origin=Vector(*first.at(0)), z_dir=Vector(*first.along(0)))
-    profile = Face(Wire(Edge.make_circle(i.r, end)))
-    swept = BRepOffsetAPI_MakePipe(spine(i.paths[k]).wrapped, profile.wrapped)
-    if not swept.IsDone():
-        raise ValueError(f"string {k}: its sweep failed")
-    solids = Shape.cast(swept.Shape()).solids()
-    if len(solids) != 1:
-        raise ValueError(f"string {k} is {len(solids)} solids, not 1")
-    return solids[0]
+    return swept(i.paths[k].segments, i.r, f"string {k}")
 
 
 def solids(i: Inputs) -> list[Solid]:

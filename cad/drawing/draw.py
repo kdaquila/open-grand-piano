@@ -16,19 +16,24 @@ measure it; svg() and png() picture it.
 - The plate's bank (part 73, not yet a CAD solid: #323 casts it): in a vertical plane along the strings (one with
   x along the model's x and its normal along z, as "middle C"), the plate's top from the pin field to the agraffe,
   cad/bank.py's exact curves, drawn as a line (the bank runs across every string, so any such plane meets it).
-  The understring felt over it is a CAD solid (62A, cad/felts.py), cut like any other."""
+  The understring felt over it is a CAD solid (62A, cad/felts.py), cut like any other.
+- The parts a cut outlines (Cut.outlined) that aren't CAD yet: their profiles at rest (model/), as lines, placed as
+  the cut's anchor sees them."""
 
 import math
 from dataclasses import dataclass, field
 from itertools import pairwise
 
 from build123d import Compound, Edge, Face, Keep, Plane, Solid, Vector, section
+from OCP.gp import gp_Pnt, gp_Trsf, gp_Vec
 
 from cad import artifacts, bank
 from cad.drawing import svg as svgfix
 from cad.drawing.cuts import Cut, cut
+from cad.posing import moves_trsf
+from cad.solids import transformed
+from model import action, mechanism, shapes, string_path, wire_path
 from model import section as model_section
-from model import string_path, wire_path
 
 DEPTH = 25.0  # mm: how far beyond the plane a solid not cut is still drawn (about a key's width)
 BAND = string_path.AGRAFFE_SPACING / 2  # mm: a string within this of the plane, end to end, runs along it
@@ -50,13 +55,48 @@ class Body:
     solid: Solid
 
 
-def bodies(parts: list[artifacts.Part] | None = None) -> list[Body]:
+def bodies(
+    parts: list[artifacts.Part] | None = None, anchor: str = "plate", pose: action.Pose | None = None
+) -> list[Body]:
     """Every solid of every CAD part (by default cad/artifacts.py's PARTS), at the defaults, each drawn and
-    labelled on its own."""
+    labelled on its own, where it stands in the anchor's frame as drawn: a part of another anchor is lifted by the
+    difference (cad/artifacts.py's lift_of); a test part hangs from none, and stays. In a pose, each part moves with
+    its body first."""
+    moves = body_transforms(pose)
     systems = {p.id: p.system for p in model_section.PARTS}
-    return [Body(part.number, label, systems.get(part.number, ""), part.material, body.solid)
+    return [Body(part.number, label, systems.get(part.number, ""), material,
+                 lifted(moved(body.solid, moves.get(mechanism.BODY.get(part.number, ""))),
+                        0.0 if part.test else artifacts.lift_of(part.number) - anchor_lift(anchor)))
             for part in (artifacts.PARTS if parts is None else parts)
-            for label, body in part.bodies()]  # fmt: skip
+            for (label, body), material in zip(part.bodies(), part.solid_materials(), strict=True)]  # fmt: skip
+
+
+def body_transforms(pose: action.Pose | None) -> dict[str, gp_Trsf]:
+    """Each of the mechanism's bodies' moves from rest to the pose at the defaults, in its parts' anchor's frame as
+    drawn (none at rest)."""
+    if pose is None:
+        return {}
+    rig = model_section.posed_rig(model_section.defaults())[0]
+    return {b: moves_trsf(m) for b, m in mechanism.body_moves(rig, pose).items()}
+
+
+def moved(solid: Solid, t: gp_Trsf | None) -> Solid:
+    """The solid moved, in its geometry; itself if it doesn't move."""
+    return solid if t is None else transformed(solid, t)
+
+
+def anchor_lift(anchor: str) -> float:
+    """How far an anchor stands above where it's drawn, at the defaults."""
+    return model_section.anchor_offsets({a.key: a.value for a in model_section.ANCHORS})[anchor]
+
+
+def lifted(solid: Solid, up: float) -> Solid:
+    """The solid raised by up, in its geometry; itself if up is 0."""
+    if not up:
+        return solid
+    t = gp_Trsf()
+    t.SetTranslation(gp_Vec(0, up, 0))
+    return transformed(solid, t)
 
 
 @dataclass(frozen=True)
@@ -90,6 +130,7 @@ class Drawing:
     plate: list[Edge] = field(default_factory=list)  # the plate's top over the bank, in the plane's frame
     beyond: list[str] = field(default_factory=list)  # the labels of what's drawn beyond the cut
     notes: list[str] = field(default_factory=list)  # the frame's parts not yet in CAD
+    outlined: list[Edge] = field(default_factory=list)  # the outlines of the cut's parts not yet in CAD, likewise
 
     def faces(self, label: str) -> list[Face]:
         """A solid's cut faces, by its label."""
@@ -160,6 +201,25 @@ def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
     return [plane.to_local_coords(e) for e in bank.edges(b, front, near)]
 
 
+def outlines(c: Cut, v: dict[str, float]) -> tuple[list[Edge], list[str]]:
+    """The parts a cut outlines that aren't CAD yet, from their profiles in the cut's pose (the plane is one of
+    the model's sections, x and y its own), in the cut's anchor's frame as drawn; and a note of each."""
+    ids = [n for n in c.outlined if n not in {p.number for p in artifacts.PARTS}]
+    if not ids:
+        return [], []
+    parts = {p.id: p for p in model_section.parts(v)}
+    moves = body_transforms(c.pose)
+    edges = []
+    for n in ids:
+        up = anchor_lift(parts[n].anchor) - anchor_lift(c.anchor)
+        for loop in (lp for s in parts[n].shapes for lp in shapes.outlines(s)):
+            at = [gp_Pnt(x, y, c.plane.origin.Z).Transformed(moves.get(mechanism.BODY.get(n, ""), gp_Trsf()))
+                  for x, y in loop]  # fmt: skip
+            pts = [c.plane.to_local_coords(Vector(p.X(), p.Y() + up, p.Z())) for p in at]
+            edges += [Edge.make_line(p, q) for p, q in pairwise([*pts, pts[0]]) if (p - q).length > 1e-6]
+    return edges, [f"part {n} ({parts[n].name}) outlined from its profile: not a CAD part yet" for n in ids]
+
+
 def in_view(
     solid: Solid, plane: Plane, window: tuple[float, float, float, float], depth: float = math.inf
 ) -> list[Solid]:
@@ -186,9 +246,11 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     plane = c.plane
     if frame is None and c.frame:
         frame = list(c.frame)
-    everything = bodies()
+    everything = bodies(anchor=c.anchor, pose=c.pose)
     boxes = {b.label: local_box(plane, b.solid) for b in everything}
-    strings = string_lines(plane, v)
+    fixed = plane.offset(0)  # the strings' and the plate's lines are in the plate's frame
+    fixed.origin = plane.origin - Vector(0, anchor_lift("plate") - anchor_lift(c.anchor), 0)
+    strings = string_lines(fixed, v)
 
     def is_cut(b: Body) -> bool:
         lo, hi = boxes[b.label]
@@ -239,8 +301,9 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             view = Compound(halves).drawing_view(plane.origin + plane.z_dir * 1000.0, plane.y_dir, plane.origin)
         visible, hidden = list(view.visible), list(view.hidden)
     wire = 2 * string_path.geometry(v).r
-    plate = bank_lines(plane, v)
-    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes)
+    plate = bank_lines(fixed, v)
+    outlined, more = outlines(c, v)
+    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes + more, outlined)
 
 
 def scale_bar(span: float) -> float:

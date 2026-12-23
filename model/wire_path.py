@@ -14,8 +14,10 @@ Every support and place is string_path.py's. What's settled here is how the wire
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import pairwise
 
 from model import string_path as sp
 from model.shapes import Vec3
@@ -438,10 +440,10 @@ def wire_paths(v: dict[str, float]) -> tuple[WirePath, ...]:
     return tuple(wire_path(v, k) for k in range(3))
 
 
-def joints(path: WirePath) -> tuple[float, float]:
-    """The path's worst step (mm) and kink (radians) where one segment meets the next: both 0 but for rounding."""
+def joints(segments: Sequence[Segment]) -> tuple[float, float]:
+    """A path's worst step (mm) and kink (radians) where one segment meets the next: both 0 but for rounding."""
     step = kink = 0.0
-    for a, b in zip(path.segments, path.segments[1:], strict=False):
+    for a, b in pairwise(segments):
         step = max(step, math.dist(a.at(1), b.at(0)))
         kink = max(kink, math.hypot(*cross(a.along(1), b.along(0))) + (dot(a.along(1), b.along(0)) < 0))
     return step, kink

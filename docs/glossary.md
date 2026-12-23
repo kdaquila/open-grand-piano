@@ -39,6 +39,7 @@ From the keyboard end to the tail; [research/string-path.md](research/string-pat
 - **Eye:** the loop in a tied string's end, round its hitch pin. The **twist** is the wire's tail wound round the string itself in front of the eye, which holds it closed; the string inside it and on to the bridge is the **standing wire**. The eye and twist together are the **tie**.
 - **Downbearing:** how hard the strings press down on the bridge, set by the small angle they bend through over it; the **composite** downbearing adds the front and rear bends.
 - **Knuckle:** the leather-covered roller under the hammer shank that the jack and the repetition lever push. Three parts here (47A its core, 47B its covering, 47C the strip that glues it into the shank); 47, the knuckle as one, no longer used (#431).
+- **Backcheck** (*also* back check): the padded block on a wire at the back of the key that catches the hammer's **tail** as it falls back from the string (the hammer is then *in check*). Part 22 is three solids: the maple **block**, round on top; its **cushion**, red felt on the side the tail meets; and its **leather**, one strip up that side (the **catching face**), over the top and a little way down the back. Its wire is 23.
 - **Yoke:** the hammer shank's wide end, forked round its flange, narrowing to the slender shank behind the knuckle.
 - **Crown:** the soundboard's upward arch (and, on a hammer, the top of its felt).
 

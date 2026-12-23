@@ -145,7 +145,8 @@ def cad_meshes() -> dict[str, Path]:
 
 def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
     """Writes the assembly scene's plan (artifacts/scene.json, git-ignored): the systems, in the model's
-    order, and each CAD part's number, name, system (the model's data, model/section.py) and glTF, from the
+    order, and each CAD part's number, name, system, lift (how far its anchor stands above where the part
+    is drawn, mm; the model's data, model/section.py) and glTF, from the
     meshes cad_meshes() found. With test, the test-only parts too, as the self-test's stand-ins (no system:
     it files them in the case); without, they're left out."""
     sys.path.insert(0, str(ROOT))
@@ -159,6 +160,7 @@ def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
         if folder.name == "test":
             test_numbers = set(entries)
     systems = {p.id: p.system for p in section.PARTS}
+    lifts = section.lifts(section.defaults())
     real = {n: glb for n, glb in meshes.items() if n not in test_numbers}
     missing = sorted(n for n in real if n not in systems)
     if missing:
@@ -166,12 +168,21 @@ def scene_plan(meshes: dict[str, Path], test: bool) -> Path:
     stand_ins = {n: glb for n, glb in meshes.items() if n in test_numbers} if test else {}
     plan = {
         "systems": [list(s) for s in section.SYSTEMS],
-        "parts": [{"number": n, "name": names[n], "system": systems[n], "glb": str(glb)} for n, glb in real.items()],
+        "parts": [{"number": n, "name": names[n], "system": systems[n], "glb": str(glb), "lift": lifts[n]}
+                  for n, glb in real.items()],
         "stand_ins": [{"number": n, "name": names[n], "glb": str(glb)} for n, glb in stand_ins.items()],
-    }
+    }  # fmt: skip
     path = ROOT / "artifacts" / "scene.json"
     path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
+
+
+def anchor_lifts() -> dict[str, float]:
+    """How far each part's anchor stands above where the part is drawn, at the defaults (mm)."""
+    sys.path.insert(0, str(ROOT))
+    from model import section
+
+    return section.lifts(section.defaults())
 
 
 def scene_tail(plan: Path, options: Sequence[str]) -> list[str]:
@@ -220,6 +231,9 @@ def render(rest: Sequence[str]) -> int:
     for i in range(1, len(options)):
         if options[i - 1] in PATH_OPTIONS:
             options[i] = str(Path(options[i]).resolve())
+    if len(numbers) > 1:
+        lifts = anchor_lifts()  # a test-only part hangs from no anchor
+        options += ["--lifts", ",".join(str(lifts.get(n, 0.0)) for n in numbers)]
     args = [
         str(find_blender()),
         "--background",

@@ -99,6 +99,7 @@ class Frame:
         self.values = values
         self.rig, self.pose = section.posed_rig(values)
         self.moved = section.anchor_offsets({a.key: values.get(a.key, a.value) for a in section.ANCHORS})
+        self.lifts = section.lifts(values)
 
     @cached_property
     def moves(self) -> dict[str, LiftMoves]:
@@ -136,7 +137,7 @@ class Frame:
     def stand(self, number: str) -> gp_Trsf:
         """A part's transform from where its solids are built, in its anchor's drawn frame, to where the pose
         stands them in 3D: lifted by its anchor, then moved."""
-        return then(shift(dy=self.moved[ANCHOR.get(number, "keyboard")]), self.part(number))
+        return then(shift(dy=self.lifts.get(number, self.moved["keyboard"])), self.part(number))
 
     def seat(self, s: Seat) -> Vec3:
         """A seat's point in 3D, as the pose stands it."""
