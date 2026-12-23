@@ -174,8 +174,13 @@ SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wide
 # How a strut comes down onto the casting behind (profile). All designs.
 LEAD = 40.0  # onto the hitch plate: its foot's top starts to fall this far behind the plate's front edge
 RAMP = 80.0  # into the panel: its foot thins to the panel's thickness over this length, in front of it
-FOOT_FALL = 200.0  # its foot's top falls over this length
-RIB_NOSE = 6.0  # its rib's end above the foot's, which runs on round it
+TAPER, TAPER_ROUND = (
+    math.radians(35.0),
+    25.0,
+)  # where its foot ends, the foot's sides come in to its rib's at this angle
+# in plan, off a round of this radius, while it's still level: only the rib runs on, so one curve ends in one nose
+HEEL = 10.0, 50.0  # at the web its underside comes down to the web's own: level so far behind the web's rear edge, then
+# up to its own height over so far, in one curve, so the web meets it in a whole corner and not a 3 mm step
 NOSE = 8.0  # what's left standing where it ends, rounded in plan and over: a cast nose, not a feather edge
 
 
@@ -213,10 +218,8 @@ BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut ma
 OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
 CLIMBED = 960.0  # x: where it's up there
 CROSSING: Point = (1800.0, -438.0)  # where the two bass struts cross
-CROSS_FILL = 135.0  # and between their feet the iron is filled this far either side of the crossing, ending blunt, not
-# in the knife point where their sides meet
-CROSS_END = 4.0  # its ends' corners
-CROSS_CORNER = 5.0  # and the upright corners where the one's foot runs into the other's rib, close by
+CROSS_HUB = 37.0  # and round their nose bolt, a round hub from the one's underside to the other's top, wider than both
+# feet where their sides cross: its radius
 MEETING: Point = (590.0, -286.0)  # where the crossing strut and the middle strut meet, just behind the bar
 MEET = 150.0  # and the long round either side of them there, from the one's side into the other's, in plan
 
@@ -728,7 +731,7 @@ def panel_top(at: FrameAt) -> float:
 @cache
 def profile(strut: Strut, at: FrameAt) -> Profile:
     """A strut's curves, level over the soundboard. Onto the hitch plate: its underside stays level to the plate's front
-    edge, and turns down there (a step; cad/plate.py rounds it, ARCH), and its foot's top falls over FOOT_FALL. Into the
+    edge, and turns down there (a step; cad/plate.py rounds it, ARCH), and its foot ends, level, a little on. Into the
     tail's panel, whose top is its foot's: the foot thins to the panel's own thickness before it gets there. Its rib
     falls from `down` to the line's end, to a rounded nose NOSE high."""
     edge = strut.joints[-1]
@@ -749,9 +752,8 @@ def profile(strut: Strut, at: FrameAt) -> Profile:
     else:
         under += [(edge, y0), (edge, casting - HITCH_THICK / 2)]
         bolts = [x for _, (x, z) in NOSE_AT if abs(strut.z(x) - z) < 1.0]
-        falls = max([edge + strut.lead, *(x + NOSE_PAD / 2 + NOSE_ROUND + 6.0 for x in bolts)])  # level round its bolt
-        foot += [(falls, foot_top), (min(falls + FOOT_FALL, strut.line[-1][0] - 20.0), casting + NOSE)]
-    top += [(strut.down, y1), (strut.line[-1][0], casting + (NOSE if high else NOSE + RIB_NOSE))]
+        foot.append((max(bolts, default=edge + strut.lead), foot_top))  # the round pad about its bolt is its end
+    top += [(strut.down, y1), (strut.line[-1][0], casting + NOSE)]
     return Profile(tuple(under), tuple(foot), tuple(top))
 
 
