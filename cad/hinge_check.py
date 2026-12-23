@@ -3,11 +3,11 @@ parameter's and anchor's ends that change them, against model/'s own numbers:
 
 - exactly: every flat's place and every round's axis and radius; each joined pair sharing its face without cutting into
   it (the pin in the tongue and in the shank's bushings, the foot on the rail, the flange screw in both, the drop screw
-  in the body, the rest felt on its rail);
+  in the tongue's root, the rest felt on its rail);
 - the room: the foot and its screw PLATE_CLEAR under the pinblock, the body and the drop screw inside FLANGE_ROOM; the
   foot at least MIN_FOOT on a rail at least MIN_RAIL;
 - the shank's own solid (cad/hammer.py), swung from rest to the strike: TONGUE_CLEAR from the tongue's sides,
-  SHOULDER_GAP from the body and MIN_IN_SLOT behind the tongue;
+  SHOULDER_GAP from the body, MIN_IN_SLOT behind the tongue and MIN_BY_ARMS from the drop screw between its arms;
 - the wood round each hole;
 - the regulation: the rest felt REST_CLEAR under the shank at rest; the drop screw's tip on the repetition lever's felt
   with the key at its dip, the crown LET_OFF + DROP under the string."""
@@ -31,7 +31,8 @@ EXACT = 1e-6  # mm
 SEATED = 1e-6  # mm³: solids that share a face overlap no more than a boolean's rounding
 SOLVED = 1e-3  # mm: the drop, solved by bisection on the mechanism
 MIN_IN_SLOT = 2.0  # mm: the tongue's round from the slot's floor, whatever the hammer's swing (design)
-MIN_BY_DROP = 2.0  # mm: the wood round the drop screw (design)
+MIN_BY_DROP = 1.0  # mm: the wood round the drop screw (design: 1.35 either side of it in the tongue)
+MIN_BY_ARMS = 1.0  # mm: the drop screw from the shank's fork (design)
 MIN_BY_PIN = 2.0  # mm: the wood round the centre pin (design)
 MIN_BY_SCREW = 1.5  # mm: the wood round the flange screw's recess (design: 1.6 at its sides)
 SHARED = ((PIN, FLANGE), (SCREW, FLANGE), (SCREW, RAIL), (FLANGE, RAIL), (DROP, FLANGE))
@@ -63,7 +64,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     found: list[str] = []
     at, s = string_path.flange(v), v["shankThickness"]
     (px, py), rig = at.pivot, section.posed_rig(v)[0]
-    drop_x, drop_top = px - action.DROP_SCREW_AT, at.top + string_path.DROP_SCREW_UP
+    drop_x, drop_top = px - string_path.DROP_SCREW_AT, at.top + string_path.DROP_SCREW_UP
     faces: dict[tuple[str, int, str], list[Face]] = defaultdict(list)
     for n, bodies in built.parts.items():
         for k, body in enumerate(bodies):
@@ -108,11 +109,13 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     # The flange, along the string and up.
     half, tongue = string_path.YOKE_WIDTH / 2, string_path.TONGUE / 2
     t = string_path.TONGUE_HALF
-    for name, x in (("foot front", at.front), ("step", at.step), ("shoulder", at.shoulder)):
+    along = {"foot front": at.front, "step": at.step, "relief end": at.relief, "shoulder": at.shoulder}
+    for name, x in along.items():
         flat(FLANGE, name, 0, x)
     exact("the flange's step, in front of the centre pin", px - at.step, string_path.FLANGE_FRONT)
     exact("the fork's round ends' gap to the body", px - s / 2 - at.shoulder, string_path.SHOULDER_GAP)
     for name, y in (("foot top", at.foot_top), ("foot seat", at.seat), ("underside", at.seat), ("top", at.top),
+                    ("relief", py - t),
                     ("recess floor", at.foot_top - string_path.SCREW_HEAD_HIGH), ("tongue top", py + t),
                     ("tongue underside", py - t)):  # fmt: skip
         flat(FLANGE, name, 1, y)
@@ -172,8 +175,13 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     least("the flange's foot", between(FLANGE, "foot top", "foot seat"), string_path.MIN_FOOT)
     least("the hammer rail", between(RAIL, "top", "underside"), string_path.MIN_RAIL)
     for n, hole, walls, want in (
-        (FLANGE, "drop screw hole", ("shoulder", "step", "body bass side", "body treble side"), MIN_BY_DROP),
-        (FLANGE, "pin hole", ("tongue round", "tongue top", "tongue underside"), MIN_BY_PIN),
+        (
+            FLANGE,
+            "drop screw hole",
+            ("tongue bass", "tongue treble", "body bass side", "body treble side", "relief end"),
+            MIN_BY_DROP,
+        ),
+        (FLANGE, "pin hole", ("tongue round", "tongue top", "tongue underside", "drop screw hole"), MIN_BY_PIN),
         (FLANGE, "screw recess", ("foot front", "foot bass side", "foot treble side", "drop screw hole"), MIN_BY_SCREW),
         (FLANGE, "recess floor", ("foot seat",), string_path.MIN_FOOT - string_path.SCREW_HEAD_HIGH),
         (RAIL, "screw hole", ("front", "back"), MIN_BY_SCREW),
@@ -195,13 +203,14 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
 
     # The shank's fork round the tongue, from rest to the strike.
     shank = hammer.shank(i)
-    still = [f for n in ("shoulder", "top", "underside", "step") for f in faces[FLANGE, 0, n]]
+    still = [f for n in ("shoulder", "top", "underside", "relief", "relief end", "step") for f in faces[FLANGE, 0, n]]
     for swing in (rig.g.swing, rig.g.swing / 2, 0.0):
         turned = moves_trsf((((px, py), rig.g.swing - swing),))
         there = placed(shank, then(hammer.place(i), turned))
         where = f"the shank, {swing:.1f}° under the strike,"
         exact(f"{where} from the tongue's sides", there.distance_to(flange), string_path.TONGUE_CLEAR)
         least(f"{where} from the body", min(there.distance_to(f) for f in still), string_path.SHOULDER_GAP)
+        least(f"{where} from the drop screw", there.distance_to(drop), MIN_BY_ARMS)
         floor = min((f for f in there.faces() if f.geom_type == GeomType.PLANE),
                     key=lambda f: abs((f.center() - Vector(px, py, 0)).length - string_path.SLOT_FLOOR))  # fmt: skip
         least(f"{where} its slot's floor from the tongue", floor.distance_to(flange), MIN_IN_SLOT)

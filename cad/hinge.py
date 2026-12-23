@@ -5,12 +5,13 @@ Every number is model/string_path.py's (`flange` and the constants over it) or m
 and its rail in the keyboard anchor's frame as drawn, the others in the plate's.
 
 - **The flange,** one piece of maple: a foot lying on the whole width of the rail; a body behind the rail, as wide as
-  the shank's yoke, that the drop screw goes down through; and a tongue, half-round about the centre pin, that stands
-  between the arms of the shank's fork. Its edges are sharp.
+  the shank's yoke, its underside relieved to the tongue's level towards the shank; and a tongue, half-round about the
+  centre pin, that stands between the arms of the shank's fork. The drop screw goes down through the tongue's root. Its
+  edges are sharp.
 - **The centre pin,** held fast in the tongue (its hole is the pin's own size), its ends in the shank's two bushings.
 - **The flange screw,** down through the foot into the rail, its flat slotted head sunk flush in a recess; plain, with
   no thread, its holes its own size.
-- **The drop screw,** plain too: its tip stops the repetition lever, and its slotted top stands above the body, where
+- **The drop screw,** plain too: its tip stops the repetition lever, and its slotted top stands above the flange, where
   it's regulated from.
 
 A turned part's side is split where it passes from one neighbour to the next, and the foot's underside from the body's,
@@ -62,7 +63,7 @@ class Inputs:
 
 def inputs(v: dict[str, float]) -> Inputs:
     at = string_path.flange(v)
-    return Inputs(at, at.pivot[0] - action.DROP_SCREW_AT)
+    return Inputs(at, at.pivot[0] - string_path.DROP_SCREW_AT)
 
 
 @dataclass(frozen=True)
@@ -127,7 +128,9 @@ def slotted(whole: Solid, x: float, top: float, r: float, slot: tuple[float, flo
 def flange(i: Inputs) -> Solid:
     a, half, (px, py) = i.at, i.wide / 2, i.at.pivot
     foot = box(a.front, a.step, a.seat, a.foot_top, half)
-    body = box(a.step, a.shoulder, a.seat, a.top, half)
+    profile = [(a.step, a.seat, 0), (a.relief, a.seat, 0), (a.relief, a.under, 0), (a.shoulder, a.under, 0),
+               (a.shoulder, a.top, 0), (a.step, a.top, 0)]  # fmt: skip
+    body = prism([Edge.make_line(p, q) for p, q in pairwise([*profile, profile[0]])], half)
     t = i.tongue_half
     corners = [(px, py - t, 0), (a.shoulder, py - t, 0), (a.shoulder, py + t, 0), (px, py + t, 0)]
     outline = [Edge.make_line(p, q) for p, q in pairwise(corners)]
@@ -161,7 +164,7 @@ def rail(i: Inputs) -> Solid:
 def drop_screw(d: DropInputs) -> Solid:
     i, x = d.hinge, d.hinge.drop_x
     top = i.at.top + i.drop_up
-    whole = joined([post(x, y0, y1, i.drop) for y0, y1 in ((d.tip, i.at.seat), (i.at.seat, i.at.top), (i.at.top, top))],
+    whole = joined([post(x, y0, y1, i.drop) for y0, y1 in pairwise((d.tip, i.at.under, i.at.top, top))],
                    "the drop screw's lengths")  # fmt: skip
     return slotted(whole, x, top, i.drop, i.drop_slot, "the drop screw's slot")
 
@@ -176,7 +179,8 @@ def wall(f: Face, x: float) -> str:
 
 def flange_feature(f: Face, i: Inputs) -> str:
     """The foot's "foot seat" (on the rail), "foot top", "foot front" and two sides; the body's "underside", "top",
-    "step" (over the foot, towards the pinblock), "shoulder" (facing the shank) and two sides; the tongue's "tongue
+    "step" (over the foot, towards the pinblock), "relief end" and "relief" (where its underside comes up to the
+    tongue's), "shoulder" (facing the shank, either side of the tongue) and two sides; the tongue's "tongue
     top", "tongue underside", "tongue round" and its sides, "tongue bass|treble"; and "pin hole", "screw hole", "screw
     recess", "recess floor" and "drop screw hole"."""
     kind, d, p = surface(f)
@@ -184,19 +188,21 @@ def flange_feature(f: Face, i: Inputs) -> str:
     where = "foot" if a.step - NEAR > p.X else "body" if a.shoulder - NEAR > p.X else "tongue"
     if kind == "cylinder" and where == "foot":
         name = "screw hole" if math.hypot(p.X - a.screw_x, p.Z) < i.screw + NEAR else "screw recess"
-    elif kind == "cylinder" and where == "body":
+    elif kind == "cylinder" and math.hypot(p.X - i.drop_x, p.Z) < i.drop + NEAR:
         name = "drop screw hole"
     elif kind == "cylinder":
         name = "pin hole" if math.hypot(p.X - px, p.Y - py) < i.tongue_half - NEAR else "tongue round"
     elif abs(d.Z) > 0.99:
         name = f"tongue {side(p.Z)}" if where == "tongue" else f"{where} {side(p.Z)} side"
     elif abs(d.X) > 0.99:
-        name = "foot front" if where == "foot" else "step" if a.step + NEAR > p.X else "shoulder"
+        walls = {a.front: "foot front", a.step: "step", a.relief: "relief end", a.shoulder: "shoulder"}
+        name = walls[min(walls, key=lambda x: abs(x - p.X))]
     elif d.Y > 0:
         name = {"foot": "foot top" if abs(p.Y - a.foot_top) < NEAR else "recess floor", "body": "top"}.get(
             where, "tongue top")  # fmt: skip
     else:
-        name = {"foot": "foot seat", "body": "underside"}.get(where, "tongue underside")
+        body = "underside" if abs(p.Y - a.seat) < NEAR else "relief"
+        name = {"foot": "foot seat", "body": body}.get(where, "tongue underside")
     return name
 
 
@@ -247,7 +253,7 @@ def drop_feature(f: Face, d_: DropInputs) -> str:
     i = d_.hinge
     top = i.at.top + i.drop_up
     if kind == "cylinder":
-        return "below the flange" if i.at.seat > p.Y else "in the flange" if i.at.top > p.Y else "above the flange"
+        return "below the flange" if i.at.under > p.Y else "in the flange" if i.at.top > p.Y else "above the flange"
     if abs(d.Y) > 0.99 and abs(p.Y - (top - i.drop_slot[1])) > NEAR:
         return "tip" if d.Y < 0 else "top"
     return slot_feature(f, i.drop_x)

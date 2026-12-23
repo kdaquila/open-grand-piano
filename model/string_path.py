@@ -477,7 +477,13 @@ SCREW_HEAD, SCREW_HEAD_HIGH = 9.0, 2.5  # its flat head (design; about 9.4 by 3.
 SCREW_RECESS = 9.5  # the recess across (scaled, p. 6)
 SCREW_SLOT = (1.2, 1.2)  # its slot, wide and deep (design)
 SCREW_IN_RAIL = 2.0  # the wood left in the rail under its end (design): 14 mm under its head at the defaults
-DROP_SCREW = 3.6  # the drop screw's diameter (the prototype's)
+DROP_SCREW_AT = 4.25  # the drop screw's axis, in front of the centre pin: down through the tongue's root (the owner's
+# call, #433; about 4.2 mm scaled, RENNER_2025, p. 6, #913 001; 5 to 6 on p. 9's)
+DROP_SCREW = 2.8  # the drop screw's diameter (about 2.7 mm scaled, p. 6): 1.35 mm of the tongue either side of it
+RELIEF = (
+    12.0  # the body's underside comes up to the tongue's from here on, in front of the pin, so the drop screw comes
+)
+# out of the flange there (about 12 mm scaled, p. 6)
 DROP_SCREW_UP = 2.0  # how far it stands above the body, for a screwdriver to reach (design)
 DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
 # The pinblock (step 1.3b): 7 plies of hard maple crossed at 45-90° (Steinway's Hexagrip), 39.2 mm thick
@@ -500,10 +506,12 @@ class Flange:
     pivot: Point  # the centre pin
     front: float  # the foot's and the rail's front face
     step: float  # the rail's rear face, where the foot ends and the body begins
+    relief: float  # where the body's underside comes up to the tongue's
     shoulder: float  # the body's rear face, where the tongue begins
     top: float  # the body's and the tongue's top
     foot_top: float
     seat: float  # the foot's and the body's underside: the rail's top
+    under: float  # the relief's and the tongue's underside
     rail_bottom: float
 
     @property
@@ -531,8 +539,8 @@ def flange(v: dict[str, float]) -> Flange:
     bottom = py - RAIL_BOTTOM
     if seat - bottom < MIN_RAIL:
         raise ValueError(f"the hammer rail is {seat - bottom:.2f} mm tall under the pinblock, not {MIN_RAIL:g}")
-    return Flange((px, py), step - RAIL_WIDE, step, px - v["shankThickness"] / 2 - SHOULDER_GAP, py + TONGUE_HALF,
-                  foot_top, seat, bottom)  # fmt: skip
+    return Flange((px, py), step - RAIL_WIDE, step, px - RELIEF, px - v["shankThickness"] / 2 - SHOULDER_GAP,
+                  py + TONGUE_HALF, foot_top, seat, py - TONGUE_HALF, bottom)  # fmt: skip
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).

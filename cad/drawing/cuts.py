@@ -209,8 +209,8 @@ def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
 
 def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
     """ "middle C"'s plane at the hammer's flange, at rest: its foot screwed down on the hammer rail, the drop screw
-    down through its body and its tongue round the centre pin. The pinblock and the plate over it, and the let-off rail
-    and the repetition lever with its felt under it, are outlined from their profiles until they're CAD."""
+    down through its tongue's root, and the tongue round the centre pin. The pinblock and the plate over it, and the
+    let-off rail and the repetition lever with its felt under it, are outlined from their profiles until they're CAD."""
     at = string_path.flange(v)
     around = (at.front - 3.0, at.rail_bottom - 6.0, at.pivot[0] + 20.0, at.top + 8.0)
     return replace(middle_c(v), name="middle C at the hammer's flange", around=around,

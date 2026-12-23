@@ -109,9 +109,9 @@ NOSE_DROP = 6.0  # how far its nose falls from the cloth's front to its front en
 SPRING_X = 386.4
 SPRING_SEAT = 747.2  # the repetition spring's seat on the wippen
 JACK_SCREW_Y = 744.8  # the jack regulating screw's foot, in the wippen
-FELT_BLOCK = 14.0  # the felt block on the repetition lever's nose, long
-DROP_SCREW_AT = 14.0  # the drop screw's axis, in front of the hammer's centre pin: over the felt block's
-# middle, so it meets it wherever the wippen has carried it, and clear of the shank's fork, down through the flange
+NOSE_LONG = 22.0  # and over what length it falls so far; the lever ends sooner, under the drop screw
+FELT_BLOCK = 12.0  # the felt block on the repetition lever's nose, long: its middle under the drop screw, so the screw
+# meets it wherever the wippen has carried it
 SEAT_36A: tuple[float, float] = (411.4, 735.0)  # where the regulating button sits on the wippen
 POST_SEAT = 746.3
 LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
@@ -389,11 +389,11 @@ def rep_loops(rig: Rig) -> tuple[Loop, Loop]:
     kx = rig.knuckle[0]
     x0 = kx - 9.0
     xr = stack(rig, (REP_REAR, 0))[0]
-    xn = rig.pivot[0] - string_path.FLANGE_FRONT + 1.0  # its nose, under the drop screw
+    xn = rig.pivot[0] - string_path.DROP_SCREW_AT - FELT_BLOCK / 2  # its nose, under the drop screw
     w0, wr = rep_top(rig, x0) - CLOTH, rep_top(rig, xr) - CLOTH
-    nose = w0 - NOSE_DROP
+    slope = NOSE_DROP / NOSE_LONG
+    nose = w0 - (x0 - xn) * slope
     wood = [(xn, nose - 7.0), (x0, w0 - REP_WOOD), (xr, wr - REP_WOOD), (xr, wr), (x0, w0), (xn, nose)]
-    slope = NOSE_DROP / (x0 - xn)
     end = xn + FELT_BLOCK
     felt = [(xn, nose), (end, nose + FELT_BLOCK * slope), (end, nose + FELT_BLOCK * slope + 2.0), (xn, nose + 2.0)]
     return wood, felt
@@ -403,7 +403,7 @@ def drop_screw_loop(rig: Rig) -> Loop:
     px, py = rig.pivot
     r = string_path.DROP_SCREW / 2
     top = py + string_path.TONGUE_HALF + string_path.DROP_SCREW_UP
-    return rect(px - DROP_SCREW_AT - r, rig.drop_y, 2 * r, top - rig.drop_y)
+    return rect(px - string_path.DROP_SCREW_AT - r, rig.drop_y, 2 * r, top - rig.drop_y)
 
 
 def shank_rest(rig: Rig) -> tuple[Rect, Rect]:
