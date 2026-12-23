@@ -55,6 +55,13 @@ class Sheet:
     def area(self, pts: Iterable[Point], fill: str, stroke: str = LINE, **more: object) -> None:
         self.add("polygon", points=joined(pts), fill=fill, stroke=stroke, **({"stroke_width": 1.6} | more))
 
+    def clip(self, name: str, pts: Iterable[Point]) -> str:
+        """An outline that an area's `clip_path` cuts it off at."""
+        path = picture.element("clipPath", None, id=name)
+        path.append(picture.element("polygon", None, points=joined(pts)))
+        self.root.append(path)
+        return f"url(#{name})"
+
     def line(self, pts: Iterable[Point], stroke: str, wide: float, **more: object) -> None:
         self.add("polyline", points=joined(pts), fill="none", stroke=stroke, stroke_width=wide, **more)
 
@@ -78,7 +85,7 @@ def draw() -> str:
     for beam in case.outlines():
         s.area(beam, WOOD, BEAM_LINE, stroke_width=3.0, stroke_dasharray="14 7", fill_opacity=0.45)
     middle_c(s, v, at)
-    ironwork_above(s)
+    ironwork_above(s, at)
     bosses(s, at)
     key(s, at)
     ET.register_namespace("", SVG_NS[1:-1])
@@ -94,21 +101,28 @@ def casting(s: Sheet, at: plate.FrameAt) -> None:
     flange = plate.FRONT + plate.FLANGE
     s.line(((flange, plate.SPAN[0]), (flange, plate.SPAN[1])), LINE, 1.5)
     whole = plate.hitch_plate(at)
+    iron = s.clip("iron", whole)
     s.area(whole, IRON)
-    s.area(plate.panel(at), PANEL)
-    s.line([p for p in plate.rim_line() if plate.inside(p, whole)], LINE, 1.2)
+    s.area(plate.panel(at), PANEL, clip_path=iron)
+    s.area([*plate.edge(), *plate.rim_line()[::-1]], IRON, stroke_width=1.2, clip_path=iron)
+    s.area(whole, "none")
     for opening in plate.openings():
         s.area(opening, "white")
 
 
-def ironwork_above(s: Sheet) -> None:
+def ironwork_above(s: Sheet, at: plate.FrameAt) -> None:
     """The struts, each a rib on its foot, the treble side's wall, and the bar over them all."""
+
+    def foot(strut: plate.Strut) -> None:
+        end = max(plate.profile(strut, at).foot_end, strut.joints[-1] + 15.0)  # the bass ones run into the panel
+        on = plate.cut_line(strut.line, plate.at_bar(strut), end)
+        s.area(plate.ribbon(on, strut.section.foot), FOOT)
+
     for strut in reversed(plate.STRUTS):  # the crossing strut passes over the bass strut
-        bar, end = plate.at_bar(strut), strut.line[-1][0]
-        s.area(plate.ribbon(plate.cut_line(strut.line, bar, strut.joints[-1]), strut.section.foot), FOOT)
-        s.area(plate.ribbon(plate.cut_line(strut.line, plate.FRONT, end), strut.section.rib), RIB)
+        foot(strut)
+        s.area(plate.ribbon(plate.cut_line(strut.line, plate.FRONT, strut.line[-1][0]), strut.section.rib), RIB)
     over = plate.STRUTS[1]
-    s.area(plate.ribbon(plate.cut_line(over.line, plate.at_bar(over), over.joints[-1]), over.section.foot), FOOT)
+    foot(over)
     s.area(plate.ribbon(plate.cut_line(over.line, plate.FRONT, over.line[-1][0]), over.section.rib), RIB)
     z = plate.SPAN[1]
     s.area(((plate.FRONT, z - plate.SIDE_WIDE), (plate.SIDE_TO, z - plate.SIDE_WIDE), (plate.SIDE_TO, z),

@@ -19,7 +19,8 @@ from model import plate
 from model.shapes import Point
 
 Line = Sequence[Point]
-TURNED = math.radians(30)  # a curve is drawn with two arcs at least each time it turns this far (arcs)
+TURNED = math.radians(75)  # two arcs turn no further than this between them (arcs)
+CLOSE = 0.15  # mm: how near the arcs run to the points they're drawn through (arcs)
 
 
 def at(p: Point) -> Vector:
@@ -98,39 +99,54 @@ def biarc(a: Point, t: Point, b: Point, u: Point) -> tuple[Arc, Arc]:
     return Arc(a, t, middle, heading), Arc(middle, heading, b, u)
 
 
-def arcs(points: Line, step: float, closed: bool = False) -> list[Arc]:
-    """A smooth curve given by many points, as arcs each tangent to the next: two for every `step` along it, more where
-    it turns fast."""
-    pts = [*points, points[0]] if closed else list(points)
+def off(p: Point, a: Arc) -> float:
+    """How far a point is from an arc's circle (or its line)."""
+    v, bend = (p[0] - a.a[0], p[1] - a.a[1]), a.t[0] * a.u[1] - a.t[1] * a.u[0]
+    if abs(bend) < 1e-9:
+        return abs(v[0] * a.t[1] - v[1] * a.t[0])
+    w = (a.b[0] - a.a[0], a.b[1] - a.a[1])
+    r = (w[0] ** 2 + w[1] ** 2) / (2 * (w[1] * a.t[0] - w[0] * a.t[1]))
+    return abs(math.hypot(v[0] + a.t[1] * r, v[1] - a.t[0] * r) - abs(r))
+
+
+def arcs(points: Line, close: float = CLOSE) -> list[Arc]:
+    """A smooth curve given by many points, as few arcs as run within `close` of them, each tangent to the next: a pair
+    at a time, each pair as long as it can be, but for the last two: a last pair much shorter than the one before it
+    shares their length out evenly, so the curve never ends in a stub too short to round a corner on."""
     n = len(points)
 
-    def beyond(j: int) -> tuple[Point, Point, Point]:
-        return (pts[(j - 1) % n], pts[j % n], pts[(j + 1) % n]) if closed else (pts[j - 1], pts[j], pts[j + 1])
-
-    def turn(j: int) -> float:
-        if not closed and j in (0, n - 1):
-            return 0.0
-        e, f, g = beyond(j)
-        x, y = (f[0] - e[0], f[1] - e[1]), (g[0] - f[0], g[1] - f[1])
-        return abs(math.atan2(x[0] * y[1] - x[1] * y[0], x[0] * y[0] + x[1] * y[1]))
-
     def heading(j: int) -> Point:
-        """The tangent of the circle through a point and its neighbours; an open curve's end's, its last side's."""
-        if not closed and j in (0, n - 1):
-            a, b = (pts[0], pts[1]) if j == 0 else (pts[-2], pts[-1])
+        """The tangent of the circle through a point and its neighbours; an end's, its last side's."""
+        if j in (0, n - 1):
+            a, b = (points[0], points[1]) if j == 0 else (points[-2], points[-1])
             return unit((b[0] - a[0], b[1] - a[1]))
-        e, f, g = beyond(j)
+        e, f, g = points[j - 1 : j + 2]
         p, q = math.dist(e, f), math.dist(f, g)
         return unit(((f[0] - e[0]) * q / p + (g[0] - f[0]) * p / q, (f[1] - e[1]) * q / p + (g[1] - f[1]) * p / q))
 
-    run = [0.0]
-    for j, (a, b) in enumerate(pairwise(pts)):
-        run.append(run[-1] + math.dist(a, b) + step * (turn(j) + turn(j + 1)) / 2 / TURNED)
-    pieces = max(1, round(run[-1] / step))
-    picks = sorted({min(range(len(run)), key=lambda j: abs(run[j] - run[-1] * k / pieces)) for k in range(pieces + 1)})
-    return [
-        a for j, k in pairwise(picks) for a in biarc(pts[j], heading(j), pts[k], heading(k if not closed else k % n))
-    ]
+    headings = [heading(j) for j in range(n)]
+
+    def pair(j: int, k: int) -> tuple[Arc, Arc] | None:
+        """Two arcs from one point to a later one, if they stay near enough to those between."""
+        t, u = headings[j], headings[k]
+        if t[0] * u[0] + t[1] * u[1] < math.cos(TURNED):
+            return None
+        two = biarc(points[j], t, points[k], u)
+        m, h = two[0].b, two[0].u
+        near = all(off(p, two[(p[0] - m[0]) * h[0] + (p[1] - m[1]) * h[1] > 0]) < close for p in points[j + 1 : k])
+        return two if near else None
+
+    out: list[Arc] = []
+    j = 0
+    while j < n - 1:
+        k = next(k for k in range(n - 1, j, -1) if k == j + 1 or pair(j, k) is not None)
+        if 0 < n - 1 - k < (k - j) / 4:  # the evenest split that fits
+            middle = (j + n - 1) / 2
+            shared = [m for m in range(j + 1, k) if pair(j, m) and pair(m, n - 1)]
+            k = min(shared, key=lambda m: abs(m - middle), default=k)
+        out += pair(j, k) or biarc(points[j], headings[j], points[k], headings[k])
+        j = k
+    return out
 
 
 # Faces in plan, and what's made of them.
@@ -153,16 +169,24 @@ def disc(p: Point, r: float) -> Face:
     return region([Edge.make_circle(r, Plane(at(p), x_dir=(1, 0, 0), z_dir=(0, -1, 0)))])
 
 
-def ribbon(line: Line, wide: float, nose: bool = False) -> Face:
-    """A bar in plan, wide across, along a line with its bends rounded (BEND); with a nose, its far end is a half
-    circle about the line's end."""
+def ribbon(line: Line, wide: float, nose: bool = False, bend: float = plate.BEND) -> Face:
+    """A bar in plan, wide across, along a line with its bends rounded, `bend` on its outer side; with a nose, its far
+    end is a half circle about the line's end."""
     left, right = beside(line, wide / 2), beside(line, -wide / 2)
     end = lines((left[-1], right[-1]))
     if nose:
         q, d = line[-1], unit((line[-1][0] - line[-2][0], line[-1][1] - line[-2][1]))
         tip = (q[0] + d[0] * wide / 2, q[1] + d[1] * wide / 2)
         end = [Edge.make_three_point_arc(at(left[-1]), at(tip), at(right[-1]))]
-    return region([*bent(left), *end, *bent(right), *lines((right[0], left[0]))])
+    return region([*bent(left, bend), *end, *bent(right, bend), *lines((right[0], left[0]))])
+
+
+def eased(face: Face, corners: Iterable[tuple[Point, float]]) -> Face:
+    """An outline with its corners nearest these places rounded, each to its radius."""
+    for p, r in corners:
+        nearest = min(face.vertices(), key=lambda v: (v.center() - at(p)).length)
+        face = one_face(face.fillet_2d(r, [nearest]), "a corner")
+    return region(face.outer_wire().edges())
 
 
 def one_face(shape: Shape, what: str) -> Face:

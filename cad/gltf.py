@@ -11,13 +11,15 @@ puts the part in its place, z up: glTF (x, y, z) = model (z, y, -x) / 1000, and 
 (x, y, z) = model (z, x, y) / 1000."""
 
 import json
+import math
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from build123d import Solid
+from build123d import GeomType, Solid
 
 M = 0.001  # metres per mm
+SWEPT = (0.01, math.radians(5.0), 0.5)  # a swept face's chord (mm), angle and least side (mm) in a big part
 
 
 @dataclass(frozen=True)
@@ -39,13 +41,22 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float,
     corner's, where three rounds meet), with no area; so is a fold (unfolded).
     `smallest` (mm), for a big part with thousands of small rounds: no triangle's side is made shorter for the two
     deflections' sake, and a surface is divided by its edges alone, without OpenCascade's own second look inside each
-    B-spline, which makes most of a cast part's triangles. The normals stay the surfaces' own."""
+    B-spline, which makes most of a cast part's triangles. The normals stay the surfaces' own. But a face swept along a
+    curve (a strut's landing) is meshed first, finely and with that second look: divided by its edges alone, its long
+    triangles lie up to 27° off it, and a shiny finish shows them as crinkles (SWEPT)."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.IMeshTools import IMeshTools_Parameters
     from OCP.RWMesh import RWMesh_FaceIterator
 
     shape = body.wrapped
     if smallest:
+        for face in body.faces():
+            if face.geom_type == GeomType.EXTRUSION:
+                fine = IMeshTools_Parameters()
+                fine.Deflection = fine.DeflectionInterior = SWEPT[0]
+                fine.Angle = fine.AngleInterior = SWEPT[1]
+                fine.MinSize = SWEPT[2]
+                BRepMesh_IncrementalMesh(face.wrapped, fine)
         how = IMeshTools_Parameters()
         how.Deflection = how.DeflectionInterior = linear
         how.Angle = how.AngleInterior = angular
