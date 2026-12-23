@@ -66,7 +66,7 @@ Readings are good to about ±10 mm. The case's sides start about 140 mm behind t
 - The pattern is a Steinway D's, seen from below in a photo ([D underside], read by eye and at an angle, never measured): the long beams start close together behind the belly rail, to the bass of middle C, and fan out, two to the tail and two to the bent side; a shorter one runs to the bent side in the treble, another lies across the front bass corner, and a cross piece ties the long ones.
 - Four start at z = -385, -300, -215 and -130 mm, side by side rather than converging on a shoe. The first passes under the bass struts' crossing to the tail, the second runs to the tail, the third passes under the middle strut's foot to the bent side, the fourth runs to the bent side. The fifth starts at z = 105 and passes under the first treble strut's foot to the bent side.
 - A short brace of the same section crosses the front bass corner to the spine, where no beam ends now. It isn't counted in the five or their volume (1,675 cm³ more). The cross piece is left out: nothing here shows the long beams need it.
-- The bent side runs nearly straight back, so the two beams ending on it meet it at a slant, their ends cut along it.
+- Every end is cut along the inner rim's face. The bent side runs nearly straight back towards the tail, so the two long beams ending on it meet it at a slant; the treble one, where it curves out, meets it at about 60°.
 
 ## The belly rail and the key bed
 
