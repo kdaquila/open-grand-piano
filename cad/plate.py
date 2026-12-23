@@ -6,7 +6,8 @@ from itertools import pairwise
 from build123d import Edge, Face, Plane, Shape, Solid, Vector, Wire
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+from OCP.gp import gp_Pln, gp_Ax2, gp_Dir, gp_Pnt
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 from OCP.collections import List_TopoDS_Shape
 
@@ -62,7 +63,10 @@ def beside(line, d):
     return tuple(out)
 
 
-def region(edges): return Face(Wire(edges))
+def region(edges):
+    """a flat face in plan, always facing up"""
+    f = Face(Wire(edges))
+    return f if f.normal_at().Y > 0 else Face(BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(0, 0, 0), gp_Dir(0, 1, 0)), f.outer_wire().wrapped, True).Face())
 
 
 def ribbon(line, wide, r=plate.BEND, nose=False):
@@ -139,7 +143,10 @@ def clean(s, what):
 def flat(op, a, b, big=False):
     o = {"+": BRepAlgoAPI_Fuse, "-": BRepAlgoAPI_Cut, "&": BRepAlgoAPI_Common}[op]()
     o.SetArguments(many([a])); o.SetTools(many([b])); o.Build()
-    f = Shape.cast(o.Shape()).faces()
+    got = o.Shape()
+    if op == "+":
+        u = ShapeUpgrade_UnifySameDomain(got, True, True, True); u.Build(); got = u.Shape()
+    f = Shape.cast(got).faces()
     if big: return max(f, key=lambda q: q.area)
     if len(f) != 1: raise ValueError(f"plan {op}: {len(f)} faces")
     return f[0]
@@ -247,6 +254,8 @@ def pieces(i: Inputs):
     top, inner = at.pin_plate + plate.FLANGE_UP, plate.FRONT + plate.FLANGE
     high, hitch, panel = plate.frame_top(at), at.hitch_top, plate.panel_top(at)
     inweb = (at.pinblock[2] + at.plate_y) / 2
+    whole, zone = plan_rear(i)
+    lower = flat("-", whole, zone(plate.PANEL_THICK / 2))
     out = {"web": web(i), "flange": box(plate.FRONT, inner, at.pinblock[2] - plate.FLANGE_DOWN, top, S0, S1)}
     rise = ((inner + 15, top), (392.0, high))
     # bar
@@ -290,8 +299,16 @@ def pieces(i: Inputs):
         out[s.name + " rib"] = common(prism(ribbon(back, sec_.rib, nose=True), 700, 1000), slab(lo, p.top, 0.0, n), s.name + " rib")
         fe = p.foot_end if sec_ is not plate.LONG else p.foot_end
         long = sec_ is plate.LONG
-        foot = back if long else plate.cut_line(line, bx, fe)
-        out[s.name + " foot"] = common(prism(ribbon(foot, sec_.foot, nose=not long), 700, 1000), slab(p.under, p.foot, 0.0, fe if long else fe + 40), s.name + " foot")
+        foot = back
+        base = ribbon(foot, sec_.foot, nose=not long)
+        for b in plate.bosses(at):
+            if b.family == plate.ON_STRUTS and abs(s.z(b.at[0]) - b.at[1]) < 1 and sec_.foot / 2 < b.pad / 2 + 4:
+                k = b.pad / 2 + plate.NOSE_ROUND
+                base = flat("+", base, region([Edge.make_circle(k, Plane(V(b.at), x_dir=(1, 0, 0), z_dir=(0, -1, 0)))]))
+        if not (s is plate.STRUTS[1]):  # the landing: no wedge between the foot's underside and the hitch plate's top
+            fill = flat("&", flat("&", base, lower), region(lines(((p.under[-2][0] - 60, -900.0), (p.under[-1][0] + 5, -900.0), (p.under[-1][0] + 5, 900.0), (p.under[-2][0] - 60, 900.0), (p.under[-2][0] - 60, -900.0)))))
+            out[s.name + " landing"] = common(prism(fill, hitch - plate.HITCH_THICK / 2, 1000), slab(((0.0, 700.0),), tuple((x, y + 4) for x, y in p.under), 0.0, 3000.0), "landing")
+        out[s.name + " foot"] = common(prism(base, 700, 1000), slab(p.under, p.foot, 0.0, fe if long else n), s.name + " foot")
         # post
         out[s.name + " post"] = common(common(prism(ribbon(ext(bar), plate.BAR_WIDE), at.plate_y - plate.WEB, high), prism(ribbon(plate.cut_line(line, bx - 40, bx + 40), sec_.foot), 700, 1000), "post"), box(0, FAR, 0, 2000, S0, S1), "post")
     c, m = plate.STRUTS[1], plate.STRUTS[2]
@@ -310,7 +327,8 @@ def pieces(i: Inputs):
             free = Edge.make_tangent_arc(V((x + h, z)), Vector(0, 0, -side), V((x, z1)))
             out[b.name] = prism(region([*lines(((x, z1), (x0, z1), (x0, z0), (x + h, z0), (x + h, z))), free]), b.under, b.seat)
             continue
-        out[b.name] = Solid.make_cylinder(b.pad / 2, b.seat - b.under, Plane((b.at[0], b.under, b.at[1]), z_dir=(0, 1, 0)))
+        up = b.seat - (plate.NOSE_PAD_UP if b.family == plate.ON_STRUTS else 0.0)
+        out[b.name] = Solid.make_cylinder(b.pad / 2, up - b.under, Plane((b.at[0], b.under, b.at[1]), z_dir=(0, 1, 0)))
         if b.family == plate.ON_RIM: 
             out[b.name] = Solid.make_cylinder(b.pad / 2, b.seat - b.under-3, Plane((b.at[0], b.under+3, b.at[1]), z_dir=(0, 1, 0)))
     return out
@@ -326,13 +344,29 @@ def region_front(s, bx):
     return ribbon(l, s.section.rib)
 
 
+def plan_rear(i):
+    at = i.at
+    front = arcs(plate.front_edge(at), 90.0)
+    outer = [*(p for p in plate.edge()[::-1] if p[0] > 765.0 and p[1] > plate.BASS_BORDER[0][1] + 6), plate.BASS_BORDER[0]]
+    outer[0] = (outer[0][0], S1)
+    rim = arcs(outer, 90.0)
+    whole = region([*(e.edge() for e in front), *lines((front[0].a, rim[0].a)), *(e.edge() for e in rim), *bent(plate.BASS_BORDER, 300.0), *lines((plate.BASS_BORDER[-1], front[-1].b))])
+    def zone(d):
+        """the raised panel's side of the step, d inside it; its corner by the opening rounded, the rest under the feet sharp"""
+        a, b, c = plate.STEP
+        k = 400.0 / math.dist(b, c)
+        far = (c[0] + (c[0] - b[0]) * k, c[1] + (c[1] - b[1]) * k)
+        line = (*plate.STEP_BASS, a, b, far)
+        q = beside(line, -d)
+        front = bent(q[3:], plate.STEP_BEND - d)
+        return region([*front, *lines((q[-1], (3000.0, q[-1][1]), (3000.0, -900.0), (q[0][0], -900.0), *q[:4]))])
+    return whole, zone
+
+
 def rear(i: Inputs):
     at = i.at
     hitch, panel = at.hitch_top, plate.panel_top(at)
-    front = arcs(plate.front_edge(at), 90.0)
-    outer = [*(p for p in plate.edge()[::-1] if p[0] > 765.0 and p[1] > plate.BASS_BORDER[0][1] + 6), plate.BASS_BORDER[0]]
-    rim = arcs(outer, 90.0)
-    whole = region([*(e.edge() for e in front), *lines((front[0].a, rim[0].a)), *(e.edge() for e in rim), *bent(plate.BASS_BORDER, 300.0), *lines((plate.BASS_BORDER[-1], front[-1].b))])
+    whole, zone = plan_rear(i)
     inner = arcs([p for p in plate.rim_line()[::-1] if p[0] > 811.0 and p[1] > -580], 90.0)
     def inside(d):
         """everything inside a line d in from the rim flange's inner edge"""
@@ -345,15 +379,6 @@ def rear(i: Inputs):
         a0 = (a[0] - (a[1] - z) / t[1] * t[0], z)
         return region([*lines((a0, a)), *(e.edge() for e in k), *lines((b, end, (500.0, end[1]), (500.0, z), a0))])
     r0, r1 = inside(0.0), inside(plate.PANEL_THICK)
-    def zone(d):
-        """the raised panel's side of the step, d inside it; its corner by the opening rounded, the rest under the feet sharp"""
-        a, b, c = plate.STEP
-        k = 400.0 / math.dist(b, c)
-        far = (c[0] + (c[0] - b[0]) * k, c[1] + (c[1] - b[1]) * k)
-        line = (*plate.STEP_BASS, a, b, far)
-        q = beside(line, -d)
-        front = bent(q[3:], plate.STEP_BEND - d)
-        return region([*front, *lines((q[-1], (3000.0, q[-1][1]), (3000.0, -900.0), (q[0][0], -900.0), *q[:4]))])
     z0, z1 = zone(0.0), zone(plate.PANEL_THICK)
     everywhere = region(lines([(400.0, -950.0), (3100.0, -950.0), (3100.0, 950.0), (400.0, 950.0), (400.0, -950.0)]))
     u0, u1 = plate.rim_under(500.0), plate.rim_under(3100.0)

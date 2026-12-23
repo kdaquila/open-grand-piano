@@ -146,6 +146,7 @@ SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wide
 LEAD = 40.0  # its foot starts to fall this far in front of the casting's edge, behind the bridge
 INTO = 70.0  # its underside is inside the iron this far on
 FOOT_FALL = 200.0  # its foot's top falls over this length
+RIB_NOSE = 6.0  # its rib's end above the foot's, which runs on round it
 NOSE = 8.0  # what's left standing where it ends, rounded in plan and over: a cast nose, not a feather edge
 
 
@@ -170,7 +171,7 @@ class Strut:
 STRUT_OVER_PINS = 3.0  # a level strut's underside above the bridge pins' tops
 MIN_OVER_PINS = 2.0  # and never less than this
 LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
-OVER_BASS = 39.4  # the crossing strut's underside above them, where it passes over the overstrung bass strings
+OVER_BASS = LONG.depth + STRUT_OVER_PINS - LONG.foot_thick  # its foot's top level with the bass strut's:  # the crossing strut's underside above them, where it passes over the overstrung bass strings
 BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut may start to rise
 OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
 CLIMBED = 960.0  # x: where it's up there
@@ -186,15 +187,15 @@ STRUTS: tuple[Strut, ...] = (
         "crossing strut", ((FRONT, -241.0), (2300.0, -500.8), (2430.0, -531.0), (2540.0, -580.0)),
         LONG, (MEETING[0], CROSSING[0], 2245.0),
         ((BEHIND_RACK, *LEVEL[0][1:]), (CLIMBED, OVER_BASS, OVER_BASS + OVER_DEEP),
-         (CROSSING[0], OVER_BASS, OVER_BASS + OVER_DEEP), (2150.0, *LEVEL[0][1:])),
+         (1990.0, OVER_BASS, OVER_BASS + OVER_DEEP), (2200.0, *LEVEL[0][1:])),
         2245.0,
     ),
     Strut(
         "middle strut", ((FRONT, -374.0), (1640.0, -28.0), (1690.0, -19.0)), MIDDLE,
-        (MEETING[0], 1386.0), LEVEL, 1386.0,
+        (MEETING[0], 1386.0), LEVEL, 1460.0,
     ),
     Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (970.0, 220.6)), SHORT,
-          (790.0,), LEVEL, 790.0),
+          (790.0,), ((750.0, *LEVEL[0][1:]), (810.0, STRUT_OVER_PINS, 36.0)), 880.0),
     Strut("second treble strut", ((FRONT, 493.0), (850.0, 511.0), (930.0, 515.0)), SHORT,
           (662.0,), LEVEL, 680.0),
 )  # fmt: skip
@@ -268,7 +269,9 @@ class Boss:
 FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB = "front edge", "strut", "rim flange", "web"
 FAMILIES = (FRONT_EDGE, ON_STRUTS, ON_RIM, ON_WEB)
 FRONT_PAD, FRONT_PAD_UP = 26.0, 6.0  # across, and how far its seat stands above the web's flat
-NOSE_PAD, NOSE_PAD_UP = 40.0, 4.0  # above the iron round it
+NOSE_PAD, NOSE_PAD_UP = 40.0, -0.5  # flush with its rib, the seat spot-faced into it
+NOSE_SEAT = 28.0  # the spot face, across
+NOSE_ROUND = 8.0  # its strut's foot, widened to this much round it  # above the iron round it
 RIM_PAD, RIM_PAD_UP = 30.0, 3.0
 WEB_PAD = 17.0  # its seat countersunk flush with the web: the strings pass 5 mm over it
 FRONT_BOLT_LONG = 45.0  # under its head
@@ -597,8 +600,13 @@ def profile(strut: Strut, at: FrameAt) -> Profile:
     starts = edge - LEAD
     under += [(starts, y0), (starts + INTO, into)]
     foot_top = y0 + strut.section.foot_thick
-    foot += [(starts, foot_top), (starts + INTO + 30.0, foot_top)] if high else [(starts, foot_top), (starts + FOOT_FALL, casting + NOSE)]
-    top += [(strut.down, y1), (strut.line[-1][0], casting + NOSE)]
+    bolts = [x for _, (x, z) in NOSE_AT if abs(strut.z(x) - z) < 1.0]
+    falls = max([starts, *(x + NOSE_PAD / 2 + NOSE_ROUND + 6.0 for x in bolts)])  # level round its nose bolt
+    if high:
+        foot += [(starts, foot_top), (starts + INTO + 30.0, foot_top)]
+    else:
+        foot += [(falls, foot_top), (min(falls + FOOT_FALL, strut.line[-1][0] - 20.0), casting + NOSE)]
+    top += [(strut.down, y1), (strut.line[-1][0], casting + (NOSE if high else NOSE + RIB_NOSE))]
     return Profile(tuple(under), tuple(foot), tuple(top))
 
 
