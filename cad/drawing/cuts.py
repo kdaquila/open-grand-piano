@@ -209,12 +209,22 @@ def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
 
 def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
     """ "middle C"'s plane at the hammer's flange, at rest: its foot screwed down on the hammer rail, the drop screw
-    down through its tongue's root, and the tongue round the centre pin. The pinblock and the plate over it, and the
+    down through its tongue's root, and the tongue round the centre pin. The plate over it, and the
     let-off rail and the repetition lever with its felt under it, are outlined from their profiles until they're CAD."""
     at = string_path.flange(v)
     around = (at.front - 3.0, at.rail_bottom - 6.0, at.pivot[0] + 20.0, at.top + 8.0)
     return replace(middle_c(v), name="middle C at the hammer's flange", around=around,
-                   outlined=("71", "73", "41", "35", "38"))  # fmt: skip
+                   outlined=("73", "41", "35", "38"))  # fmt: skip
+
+
+def middle_c_at_the_tuning_pins(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane at the pin field: the middle and the treble string's tuning pins, whose axes stand 1.5 and
+    0.4 mm off it, in their holes in the pinblock, their coils round them. The plate is outlined from its profile until
+    it's CAD."""
+    rear, bottom, _ = string_path.frame_at(v).pinblock
+    top = string_path.PIN_PLATE + 31.0
+    return replace(middle_c(v), name="middle C at the tuning pins", outlined=("73",),
+                   around=(string_path.PINBLOCK_FRONT - 12.0, bottom - 4.0, rear + 8.0, top))  # fmt: skip
 
 
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
@@ -242,6 +252,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "along the hammer's shank": along_the_hammers_shank,
     "middle C at the knuckle": middle_c_at_the_knuckle,
     "middle C at the hammer's flange": middle_c_at_the_hammers_flange,
+    "middle C at the tuning pins": middle_c_at_the_tuning_pins,
 }
 
 

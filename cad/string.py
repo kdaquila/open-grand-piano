@@ -1,9 +1,9 @@
 """Middle C's three strings (part 62) as CAD solids, bass first: each one wire, a circle the wire's diameter swept
-along its whole path (model/wire_path.py) from its coil's end, round its tuning pin, over the counter-bearing's
-felt, through its agraffe hole, round its two bridge pins, and round its hitch pin in an eye to its twist's end.
-The path runs smooth through every joint, so each string is one solid whose faces meet tangent, its two ends cut
-square. Axes and units are the model's (mm, x towards the tail, y up, z across towards the treble), in place in the
-piano.
+along its whole path (model/wire_path.py) from its end in its tuning pin's eye, round the pin, over the
+counter-bearing's felt, through its agraffe hole, round its two bridge pins, and round its hitch pin in an eye to its
+twist's end. The path runs smooth through every joint, so each string is one solid whose faces meet tangent, its two
+ends cut square. Axes and units are the model's (mm, x towards the tail, y up, z across towards the treble), in place
+in the piano.
 
 The sweep's surfaces are exact where its path is: a cylinder along each straight run, a torus round each arc.
 Along a winding whose height changes (the coil, the eye's sides, the twist) the path is a spline through points
@@ -105,9 +105,9 @@ def segment_of(f: Face, path: WirePath) -> Segment:
 
 
 def feature(f: Face, path: WirePath) -> str:
-    """A face's feature: its segment's name, or "coil end" or "twist end"."""
+    """A face's feature: its segment's name, or "becket end" (in its tuning pin's eye) or "twist end"."""
     if f.geom_type == GeomType.PLANE:
         c = f.center()
-        ends = {"coil end": path.segments[0].at(0), "twist end": path.segments[-1].at(1)}
+        ends = {"becket end": path.segments[0].at(0), "twist end": path.segments[-1].at(1)}
         return min(ends, key=lambda n: math.dist((c.X, c.Y, c.Z), ends[n]))
     return segment_of(f, path).name

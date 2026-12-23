@@ -22,7 +22,7 @@ from model import agraffe, frame, hammer_shape, plate, soundboard
 from model.agraffe import AGRAFFE_HOLE
 from model.placement import NOTE_SHARE, ONE_NOTE, SLICE
 from model.section_types import Part
-from model.shapes import Band, Circle, Point, Poly, Rect, Shape, Vec3, across
+from model.shapes import Band, Circle, Point, Poly, Rect, Shape, Vec3
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -49,6 +49,18 @@ WNG_PINBLOCK = "Wessell, Nickel & Gross, Single panel 7-ply pinblock, 1.625 in (
 BOYCE_PINBLOCK = (
     "D. Boyce, The Owner's Guide to Piano Repair, wrestplank replacement, "
     "https://www.slideshare.net/slideshow/promo-15-wrestplank-replacement/12245098 (read 2026-12-13)"
+)
+CONKLIN_PIN = (
+    "H. A. Conklin Jr., US patent 4,920,847, Tuning pin for pianos, 1990, background, on conventional pins, "
+    "https://patents.google.com/patent/US4920847A/en (read 2026-12-23)"
+)
+LARUDEE_PIN = (
+    "P. S. Larudee, US patent 6,114,615, Stepped tuning pin, on the standard pin, "
+    "https://patents.google.com/patent/US6114615A/en (read 2026-12-23)"
+)
+JIS_PIANO = (
+    "Japanese Industrial Standard JIS S 8507-1992, Piano, 5 (6), as transcribed at "
+    "https://kikakurui.com/s/S8507-1992-01.html (read 2026-12-23)"
 )
 HESS_PINBLOCK = "J. N. Hess, Steinway D 411101: fitting pinblock, Hess Piano blog, 2012 (read 2026-12-13)"
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
@@ -98,10 +110,11 @@ PARAMS: list[Param] = [
     Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
     Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
     Param(
-        "frontLength", "Front segment, to the tuning pins", 122.5, 115, 200, "mm", "designed", POSTER,
+        "frontLength", "Front segment, to the tuning pins", 122.5, 119, 128, "mm", "designed", POSTER,
         "the middle of the pin field's four rows, 65 mm deep: 90-155 mm on a Steinway D (its three pins), "
-        "115-160 on a Bösendorfer 290 and 105-145 on a Yamaha S7. At least 115 mm, so the nearest row stays "
-        "behind the understring felt at its farthest",
+        "115-160 on a Bösendorfer 290 and 105-145 on a Yamaha S7. From 119 mm: nearer, the nearest row has "
+        "under 3 mm of the pinblock behind it (MIN_BY_PIN). To 128: farther, the farthest row's tops come within "
+        "5 mm of the plate's front flange, where a tuning lever's socket must pass (a design) (#448)",
     ),
     Param(
         "coilHeight", "Coil above the plate", 5, 4, 10, "mm", "sourced", f"{PIO}, p. 427",
@@ -193,9 +206,10 @@ PARAMS: list[Param] = [
         "front plus rear bend at the bridge; 0.5° in the tenor to 1.5° in the treble, about 1° on average",
     ),
     Param(
-        "strikePoint", "Strike point, behind the agraffe", 79, 50, 120, "mm", "sourced", RT425,
+        "strikePoint", "Strike point, behind the agraffe", 79, 75, 120, "mm", "sourced", RT425,
         "app. A (Steinway D, C4): 1/8.3 of the speaking length, inside Igrec's 1/8-1/15 for the middle "
-        f"({PIO}, p. 73)",
+        f"({PIO}, p. 73). From 75 mm: nearer, the hammer's flange pushes the pinblock's rear face to within 3 mm of "
+        "the nearest tuning pin (MIN_BY_PIN, #448)",
     ),
     Param(
         "blowDistance", "Blow distance, the hammer at rest", 47.6, 40, 55, "mm", "sourced",
@@ -205,9 +219,10 @@ PARAMS: list[Param] = [
         "Steinway's 1 7/8 in since step 1.5a",
     ),
     Param(
-        "hammerDistance", "Hammer, out along the shank", 131.5, 115, 150, "mm", "sourced",
+        "hammerDistance", "Hammer, out along the shank", 131.5, 115, 135, "mm", "sourced",
         f"{PIO}, pp. 170-172 (Table 6)",
-        "the flange's centre pin to the head's axis (the molding's middle)",
+        "the flange's centre pin to the head's axis (the molding's middle). To 135 mm: longer, the hammer's flange "
+        "pushes the pinblock's rear face to within 3 mm of the nearest tuning pin (MIN_BY_PIN, #448)",
     ),
     Param(
         "bore", "Hammer bore, crown to the shank", 54, 52, 55.5, "mm", "sourced", f"{RENNER_CAT}, p. 21",
@@ -255,9 +270,21 @@ AGRAFFE_X = 409.9  # mm: where the string leaves the agraffe, as the prototype d
 
 # Values not worth a slider. All in mm.
 TUNING_PIN = 7.10  # diameter: size 2/0, American originals (Igrec p. 525)
-TUNING_PIN_UP = 20.0  # how far the pin stands above the plate (estimate: room for the tuning hammer)
 TUNING_PIN_LENGTH = 64.0  # Igrec p. 421
 TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
+# The pin's shape (cad/tuning_pin.py). How far it stands above the plate isn't a number here: its eye is where the
+# coil's end goes in, coilHeight and three turns up (wire_path.tuning_pins).
+TUNING_PIN_FLATS = 16.0  # from its top down to where its four flats run out into the round, and to its eye's middle:
+# flats about 0.63 in long, a hole at their lower end (CONKLIN_PIN), joining two of them where they start (LARUDEE_PIN)
+TUNING_PIN_TAPER = 0.12  # how much narrower across its flats per mm towards the top: the middle of JIS_PIANO's
+# 10/100-14/100 (as we read a fraction its transcription scatters). From the round 7.1 mm it leaves 5.2 mm across the
+# flats at the top, where a square with full corners would be 5.0: the edges nearly meet there, as LARUDEE_PIN says
+TUNING_PIN_CROWN = 14.0  # the radius its top is rounded to (design: rounded gently, LARUDEE_PIN, which gives no size)
+TUNING_PIN_NOSE = 2.5  # the round at its lower end (design: nearly a hemisphere, 3.55 mm, LARUDEE_PIN; short of one,
+# so a flat 2.1 mm across stands on the hole's floor)
+TUNING_PIN_EYE = 1.5  # the becket hole's diameter, square through the pin (about 0.06 in, CONKLIN_PIN)
+TUNING_PIN_THREAD = 38.0  # the lower part that's threaded, nose included (about 1.5 in, CONKLIN_PIN; 30-35 mm,
+# JIS_PIANO); a finish, not geometry: it's very shallow, and no source gives its pitch or depth
 UNISON = 4.6  # between middle C's three strings at the bridge: its 13.9 mm share split evenly (design;
 # the Steinway D poster reads about 4.7 mm there)
 STRINGS = (-UNISON, 0.0, UNISON)  # the three strings' places across at the bridge, z; the middle one is the section's
@@ -494,8 +521,8 @@ DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
 # The pinblock rides up with the raised flat (#409), keeping its thickness and the plate's over it.
 PINBLOCK_FRONT, PINBLOCK_TOP = plate.FRONT + plate.FLANGE, 851.2 + BANK
 PINBLOCK = 37.6  # its thickness, where the hammer's flange leaves room (pinblock_bottom)
-MIN_UNDER_PIN = 0.5  # mm of the pinblock under the tuning pin's end, at the least (design): the block is never under
-# 32.7 mm, more than the 1 1/4 in of the thinnest replacement blanks sold (BOYCE_PINBLOCK)
+MIN_UNDER_PIN = 0.5  # mm of the pinblock under a tuning pin's hole, at the least (design)
+MIN_BY_PIN = 3.0  # mm of the pinblock between a tuning pin's hole and its front or rear face, at the least (design)
 PLIES = 7
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
 
@@ -539,14 +566,16 @@ def flange(v: dict[str, float]) -> Flange:
 
 def pinblock_bottom(v: dict[str, float]) -> float:
     """The pinblock's underside: PINBLOCK below its top, or planed higher where the hammer's flange (which follows the
-    strings, as the pinblock doesn't) needs it to keep PLATE_CLEAR over its level top."""
-    bottom = max(PINBLOCK_TOP - PINBLOCK, geometry(v).pivot[1] + TONGUE_HALF + PLATE_CLEAR)
-    if (wood := tuning_pin_tip() - bottom) < MIN_UNDER_PIN:
-        raise ValueError(
-            f"the pinblock, {PINBLOCK_TOP - bottom:.2f} mm thick over the hammer's flange, leaves {wood:.2f} mm under "
-            f"the tuning pin, not {MIN_UNDER_PIN:g}"
-        )
-    return bottom
+    strings, as the pinblock doesn't) needs it to keep PLATE_CLEAR over its level top. The wood left under and beside
+    the tuning pins there is wire_path.pinblock_problems'."""
+    return max(PINBLOCK_TOP - PINBLOCK, geometry(v).pivot[1] + TONGUE_HALF + PLATE_CLEAR)
+
+
+def pinblock_rear(v: dict[str, float]) -> float:
+    """The pinblock's rear face: PLATE_CLEAR in front of the body of the hammer's flange, or where the web's level
+    underside ends and slopes down with the bank, if that comes first."""
+    level = max(x for x, y in web_section(bank(v)).pts if y == PINBLOCK_TOP)
+    return min(geometry(v).pivot[0] - FLANGE_FRONT - PLATE_CLEAR, level)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -1236,19 +1265,6 @@ def bearing(v: dict[str, float], T: Point, A: Point) -> Bearing:
 COIL_TURNS = 3  # the coil round the tuning pin: about three turns (estimate)
 
 
-def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: float) -> Poly:
-    """A pin through (x, y) on its axis, standing up above it and down below, its top leaning
-    back (towards the keys) by tilt degrees."""
-    ax, ay = -math.sin(math.radians(tilt)), math.cos(math.radians(tilt))  # along the axis, upwards
-    nx, ny = ay * width / 2, -ax * width / 2  # across it
-    top, bottom = (x + ax * up, y + ay * up), (x - ax * down, y - ay * down)
-    return Poly(
-        ((bottom[0] - nx, bottom[1] - ny), (bottom[0] + nx, bottom[1] + ny), (top[0] + nx, top[1] + ny),
-         (top[0] - nx, top[1] - ny)),
-        "steel",
-    )  # fmt: skip
-
-
 def samples(x0: float, x1: float, keep: tuple[float, ...] = (), step: float = 1.0) -> list[float]:
     """Points from x0 to x1 about step apart, plus any in keep that fall between them."""
     n = max(1, math.ceil((x1 - x0) / step))
@@ -1393,7 +1409,7 @@ def frame_at(v: dict[str, float]) -> plate.FrameAt:
     return plate.FrameAt(
         plate_y=PLATE_Y,
         pin_plate=PIN_PLATE,
-        pinblock=(g.pivot[0] - FLANGE_FRONT - PLATE_CLEAR, pinblock_bottom(v), PINBLOCK_TOP),
+        pinblock=(pinblock_rear(v), pinblock_bottom(v), PINBLOCK_TOP),
         string_y=g.A[1],
         pins_top=g.cap + BRIDGE_PIN_UP,
         bridge_x=bridge_x(v),
@@ -1410,17 +1426,6 @@ def soft_shift() -> float:
     spacing where the hammer strikes, which centres the head between middle C's left string and C sharp's."""
     d = defaults()
     return NOTE_SHARE / 2 - unison_at(d, d["strikePoint"])
-
-
-def tuning_pin_tip() -> float:
-    """The tuning pin's lowest corner: its axis's end, less half its width where it tilts."""
-    t = math.radians(TUNING_PIN_TILT)
-    return PIN_PLATE - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t)
-
-
-def tuning_pin_end(v: dict[str, float]) -> float:
-    """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through)."""
-    return tuning_pin_tip() - pinblock_bottom(v)
 
 
 def web_section(pb: Bank) -> Poly:
@@ -1452,15 +1457,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     xA = g.A[0]
     r = g.r
 
-    # Each string has its own pin, in the pin field's lattice (lane): the bass string's farthest from the agraffe.
-    front, wire = v["frontLength"], v["wireDiameter"]
-    pins = tuple(
-        across(tilted_pin(AGRAFFE_X - lane(k, front).front, PIN_PLATE, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP,
-                          TUNING_PIN, TUNING_PIN_TILT), pin_z(k, front, wire) - TUNING_PIN / 2,
-               pin_z(k, front, wire) + TUNING_PIN / 2)
-        for k in range(3)
-    )  # fmt: skip
-
     # The counter-bearing: the plate bank's rounded top edge (bank). The understring felt lies on the plate, up the
     # bank's face, over the round and onto the raised flat; the string bears on it where it wraps the round.
     pb = bank(v)
@@ -1469,21 +1465,20 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 
     # The plate's nose behind the pinblock, where the agraffes stand, clears the hammer flange at rest
     # and the shank both at rest and at the strike.
-    flange_x, flange_top = g.pivot[0] - FLANGE_FRONT, g.pivot[1] + FLANGE_ROOM
+    flange_top = g.pivot[1] + FLANGE_ROOM
     half = v["shankThickness"] / 2
     shank_top = max(
         g.pivot[1] + half,  # its fork's half-round ends, whatever its turn
         *(pose.hammer(v["hammerDistance"], half)[1] for pose in (g, replace(g, swing=0.0))),
     )
     nose = max(flange_top, shank_top) + PLATE_CLEAR
-    pinblock_end = flange_x - PLATE_CLEAR
     if (low := PLATE_Y - agraffe.SHANK_DEPTH - plate.RIDGE_UNDER) < nose:
         raise ValueError(f"the plate's ridge under the agraffe comes {nose - low:.1f} mm too low for the hammer")
     web = web_section(pb)
     bottom = pinblock_bottom(v)
     ply = (PINBLOCK_TOP - bottom) / PLIES
     pinblock = tuple(
-        Rect(PINBLOCK_FRONT, bottom + i * ply, pinblock_end - PINBLOCK_FRONT, ply, "maple" if i % 2 else "maple_x")
+        Rect(PINBLOCK_FRONT, bottom + i * ply, pinblock_rear(v) - PINBLOCK_FRONT, ply, "maple" if i % 2 else "maple_x")
         for i in range(PLIES)
     )
     at = frame_at(v)
@@ -1768,10 +1763,13 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "64": like(
                 "64",
-                pins,
-                f"{PIO}, pp. 421, 427, 452, 525",
-                "Where they stand is the pin field's lattice (a design, docs/research/string-supports.md); how far"
-                " they stand up is an estimate.",
+                (),  # its solids are built in cad/tuning_pin.py, on the axes wire_path.tuning_pins gives
+                f"{PIO}, pp. 421, 427, 452, 525 (size, length, tilt); {CONKLIN_PIN} (flats, eye, thread); "
+                f"{LARUDEE_PIN} (form); {JIS_PIANO} (taper)",
+                "Where they stand is the pin field's lattice (a design, docs/research/string-supports.md). Each stands "
+                f"as high as its string's coil puts its eye, turned so the eye faces the coil's end. Its lower "
+                f"{TUNING_PIN_THREAD:g} mm is threaded, a finish rather than geometry, and smooth above. Its top's and "
+                "its lower end's radii are designs.",
             ),
             "79": like(
                 "79",
@@ -1949,6 +1947,5 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
         ["Pinblock's thickness", PINBLOCK_TOP - pinblock_bottom(v), "mm"],
         ["Hammer flange's top, under the pinblock", pinblock_bottom(v) - flange(v).top, "mm"],
-        ["Tuning pin's end, above the pinblock's bottom", tuning_pin_end(v), "mm"],
         *plate.measured(frame_at(v)),
     ]

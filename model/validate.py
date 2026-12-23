@@ -5,9 +5,9 @@ shapes in known materials whose outlines are real (at least three points, some a
 where its dimensions come from, at the parameters' defaults and at each one's minimum and maximum;
 the string path's parameters are well formed; at the defaults, the plate clears the soundboard by the
 retrofit guide's 6.4 mm, its struts, bosses and mass are as they must be (plate.problems), it clears what
-stands near it (plate_clearance_problems), the tuning pin stays in the pinblock and the support dowel fits
-on the inner rim, and the Plate anchor's default puts the
-strings at STRING_PLANE; every posed part is its rest shapes moved rigidly with its body, through every
+stands near it (plate_clearance_problems), the tuning pins keep wood round them in the
+pinblock (at every parameter's ends too) and the support dowel fits on the inner rim, and the Plate anchor's default
+puts the strings at STRING_PLANE; every posed part is its rest shapes moved rigidly with its body, through every
 pose (poses.py); and the glossary's parts tables list exactly the parts, with their names. A part built
 wholly in cad/ (section.IN_CAD) has no shapes here. Exits 1 and lists the problems if there are any.
 """
@@ -16,7 +16,7 @@ import math
 import sys
 from pathlib import Path
 
-from model import action, frame, lid, plate, poses, prop, string_path
+from model import action, frame, lid, plate, poses, prop, string_path, wire_path
 from model.materials import MATERIALS
 from model.section import ANCHORS, IN_CAD, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
 from model.section_types import Part
@@ -41,6 +41,7 @@ def problems() -> list[str]:
                 found.append(f"the string path{at}: {e}")
                 continue
             found.extend(part_problems(ps, at))
+            found.extend(f"{p}{at}" for p in wire_path.pinblock_problems(string_path.defaults() | {prm.key: v}))
     keys = [prm.key for prm in string_path.PARAMS]
     if len(set(keys)) != len(keys) or set(keys) & {a.key for a in ANCHORS}:
         found.append("the string path's parameters repeat a key")
@@ -63,8 +64,7 @@ def frame_problems() -> list[str]:
     if (gap := string_path.bridge_to_plate(v)) < plate.CLEAR:
         found.append(f"the bridge stands {gap:.1f} mm from the hitch plate, closer than {plate.CLEAR:g} mm")
     found += plate_clearance_problems()
-    if (e := string_path.tuning_pin_end(v)) <= 0:
-        found.append(f"the tuning pin comes {-e:.1f} mm out of the pinblock's bottom")
+    found += wire_path.pinblock_problems(v)
     wire = next(p for p in string_path.PARAMS if p.key == "wireDiameter")
     for d in (wire.lo, wire.value, wire.hi):
         clear, apart = string_path.pin_field(v | {"wireDiameter": d})

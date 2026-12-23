@@ -1,7 +1,7 @@
-"""Middle C's three strings' wire paths (part 62): each one's centre line from its coil's end, round its tuning pin,
-over the counter-bearing, through its agraffe hole, round its bridge pins, and round its hitch pin in an eye to the
-end of its twist, as plain data any program can read: straight runs, circular arcs and windings on a cylinder, each
-starting where the last ended and running the same way there (tangent-continuous). cad/string.py sweeps the wire
+"""Middle C's three strings' wire paths (part 62): each one's centre line from its end in its tuning pin's eye, round
+the pin, over the counter-bearing, through its agraffe hole, round its bridge pins, and round its hitch pin in an eye
+to the end of its twist, as plain data any program can read: straight runs, circular arcs and windings on a cylinder,
+each starting where the last ended and running the same way there (tangent-continuous). cad/string.py sweeps the wire
 along it; nothing here needs a CAD library.
 
 Every support and place is string_path.py's. What's settled here is how the wire bends between them:
@@ -32,6 +32,10 @@ COIL_GAP = 0.05  # mm between the coil's turns (design: touching turns would mak
 # The coil and the eye stand this far off their pins, a tenth of what counts as touching (joins.TOUCH): surfaces shared
 # along a whole wrap leave OpenCascade's booleans a sliver of rounding to call an overlap.
 WRAP_GAP = 0.001  # mm
+BECKET_EASE = 0.97  # the bend into the eye, of the widest that clears the eye's edge (becket_bend; design)
+BECKET_SHORT = 0.5  # mm: the wire's end stops this far inside the pin's far side (design: it goes through the pin and
+# doesn't stand out of it, Piano Tuning Matters, a technician's blog, October 2015,
+# https://pianotuningmatters.blogspot.com/2015/10/, read 2026-12-23)
 COIL_LEAD = math.pi / 2  # the coil's last quarter turn, where its pitch eases into the run's slope (design)
 INTO_EYE = 4.0  # mm: the bend's radius where the standing wire leaves the twist for the eye (design)
 EYE_LEAD = math.radians(60.0)  # round the hitch pin, how far each of the eye's sides takes to come level (design)
@@ -151,8 +155,9 @@ Segment = Run | Bend | Wind
 
 @dataclass(frozen=True)
 class WirePath:
-    """One string's centre line, coil end to twist end. `corners` are where its straight runs would meet at the
-    counter-bearing, the agraffe, the front and the rear bridge pin; `touches` the middles of the bends there."""
+    """One string's centre line, from its end in its tuning pin's eye (the becket) to its twist's end. `corners` are
+    where its straight runs would meet at the counter-bearing, the agraffe, the front and the rear bridge pin;
+    `touches` the middles of the bends there."""
 
     segments: tuple[Segment, ...]
     corners: tuple[Vec3, Vec3, Vec3, Vec3]
@@ -252,6 +257,112 @@ def leave_coil(v: dict[str, float], k: int, to: Vec3) -> tuple[Vec3, Vec3, Vec3,
     return origin, axis, out, p, -down / math.hypot(*add(d, axis, -down)) * radius
 
 
+def becket_bend(v: dict[str, float]) -> float:
+    """The radius of the wire's bend off its coil into the pin's eye: a little under the widest that lets it leave the
+    pin's side only once it's over the eye, whose edge would cut into it otherwise."""
+    eye, coil = sp.TUNING_PIN_EYE / 2, coil_radius(v)
+    return BECKET_EASE * eye * coil / (sp.TUNING_PIN / 2 + eye)
+
+
+@dataclass(frozen=True)
+class TuningPin:
+    """String k's tuning pin: `eye` its eye's middle, on its axis; `axis` the unit vector up it; `mouth` the unit vector
+    square to it, out along the eye to where the wire goes in; `up` how far its top stands above the plate's raised
+    flat, along the axis."""
+
+    k: int
+    eye: Vec3
+    axis: Vec3
+    mouth: Vec3
+    up: float
+
+    def on(self, above: float) -> Vec3:
+        """The point on its axis `above` its eye."""
+        return add(self.eye, self.axis, above)
+
+    @property
+    def end(self) -> Vec3:
+        return self.on(sp.TUNING_PIN_FLATS - sp.TUNING_PIN_LENGTH)
+
+    @property
+    def lowest(self) -> float:
+        """How high its hole's lowest corner is: the hole as long and as wide as the pin, its floor square to it."""
+        return self.end[1] - sp.TUNING_PIN / 2 * math.sqrt(1 - self.axis[1] ** 2)
+
+
+def tuning_pins(v: dict[str, float]) -> tuple[TuningPin, ...]:
+    """Middle C's three tuning pins, bass first: each on its string's coil's axis, its eye where the wire's end goes."""
+    out = []
+    for k, path in enumerate(wire_paths(v)):
+        (run,), coil = path.named("becket"), path.named("coil")[0]
+        assert isinstance(run, Run) and isinstance(coil, Wind)
+        mouth = run.along(0)
+        eye = add(run.b, mouth, -dot(sub(run.b, coil.origin), mouth))
+        out.append(TuningPin(k, eye, coil.axis, mouth, (eye[1] - sp.PIN_PLATE) / coil.axis[1] + sp.TUNING_PIN_FLATS))
+    return tuple(out)
+
+
+def wood_round_pins(v: dict[str, float]) -> tuple[float, float, float]:
+    """The least wood the pinblock keeps round middle C's tuning pins' holes (mm): under them, in front and behind."""
+    pins, half = tuning_pins(v), sp.TUNING_PIN / 2
+    square = half * pins[0].axis[1]  # half a hole's width along the string, at the ends of its walls
+    top = [p.eye[0] + (sp.PINBLOCK_TOP - p.eye[1]) * p.axis[0] / p.axis[1] - half / p.axis[1] for p in pins]
+    return (min(p.lowest for p in pins) - sp.pinblock_bottom(v), min(top) - sp.PINBLOCK_FRONT,
+            sp.pinblock_rear(v) - max(p.end[0] for p in pins) - square)  # fmt: skip
+
+
+def pinblock_problems(v: dict[str, float]) -> list[str]:
+    """Where the pinblock, planed or cut back for the hammer's flange, leaves a tuning pin too little wood."""
+    least = (sp.MIN_UNDER_PIN, sp.MIN_BY_PIN, sp.MIN_BY_PIN)
+    return [f"the pinblock keeps {wood:.2f} mm of wood {where} the tuning pins, under {want:g}"
+            for wood, want, where in zip(wood_round_pins(v), least, ("under", "in front of", "behind"), strict=True)
+            if wood < want]  # fmt: skip
+
+
+def tuning_pin_rows(v: dict[str, float]) -> list[list[object]]:
+    """The tuning pins' figures, as [label, value, unit] rows."""
+    pins, (under, front, behind) = tuning_pins(v), wood_round_pins(v)
+    into = [sp.TUNING_PIN_LENGTH - p.up - (sp.PIN_PLATE - sp.PINBLOCK_TOP) / p.axis[1] for p in pins]
+    names = ("bass", "middle", "treble")
+    return [
+        *([f"Tuning pin, {n} string's: its top above the plate, along it", p.up, "mm"]
+          for n, p in zip(names, pins, strict=True)),
+        ["Tuning pins, in the pinblock, at the least", min(into), "mm"],
+        ["Tuning pin's end, above the pinblock's bottom", under, "mm"],
+        ["Pinblock's wood in front of the tuning pins", front, "mm"],
+        ["Pinblock's wood behind the tuning pins", behind, "mm"],
+    ]  # fmt: skip
+
+
+def becket(v: dict[str, float], coil: Wind) -> list[Segment]:
+    """The wire's end, in the pin's eye and out of it onto the coil's start: straight out along the eye, square to the
+    pin's axis through it, then a bend (becket_bend) onto the coil, tangent to both."""
+    p, t, rho = coil.at(0), coil.along(0), becket_bend(v)
+
+    def mouth(back: float) -> Vec3:
+        return add(add((0.0, 0.0, 0.0), coil.out, math.cos(back)), coil.on, -math.sin(back))
+
+    def bend(back: float) -> Corner:
+        u = mouth(back)
+        turn = math.acos(dot(u, t))
+        return Corner(add(p, t, -rho * math.tan(turn / 2)), u, t, rho, turn)
+
+    def aside(back: float) -> float:
+        """How far the bend starts to one side of the pin's axis, looking along the eye."""
+        start = sub(bend(back).bend("").at(0), coil.origin)
+        return dot(start, cross(coil.axis, mouth(back)))
+
+    lo, hi = 0.0, math.pi / 3
+    if aside(lo) * aside(hi) >= 0:
+        raise ValueError("the wire's end finds no way into its tuning pin's eye")
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if aside(lo) * aside(mid) > 0 else (lo, mid)
+    u, arc = mouth(lo), bend(lo).bend("becket bend")
+    out = dot(sub(arc.at(0), coil.origin), u)
+    return [Run("becket", add(arc.at(0), u, BECKET_SHORT - sp.TUNING_PIN / 2 - out), arc.at(0)), arc]
+
+
 def land_gap(v: dict[str, float], c: Corner, end: str) -> float:
     """How far a bridge pin's bend stands above resting on the land (negative: cut into it): over the land's flat,
     and round its rounded edge beside the pin."""
@@ -339,7 +450,7 @@ def wire_path(v: dict[str, float], k: int) -> WirePath:
         return add(add((0.0, 0.0, 0.0), out, co), on, -si), add(add((0.0, 0.0, 0.0), on, co), out, si)
 
     lead_top = COIL_LEAD * (pitch + fall) / 2
-    coil = [
+    coil = [  # from its end at the top
         Wind("coil", origin, axis, *round_coil(COIL_LEAD + helix), radius, helix, lead_top + helix * pitch, -pitch,
              -pitch),
         Wind("coil", origin, axis, *round_coil(COIL_LEAD), radius, COIL_LEAD, lead_top, -pitch, -fall),
@@ -348,6 +459,7 @@ def wire_path(v: dict[str, float], k: int) -> WirePath:
     twist_from = add(tip, unit(sub(tip, R)), -sp.twist_length(v))
     tie = eye_and_twist(v, pin, tip, unit(sub(tip, R)))
     segments: list[Segment] = [
+        *becket(v, coil[0]),
         *coil,
         Run("to the counter-bearing", L, bends[0].at(0)), bends[0],
         Run("to the agraffe", bends[0].at(1), bends[1].at(0)), bends[1],

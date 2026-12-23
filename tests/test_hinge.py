@@ -9,7 +9,7 @@ from cad import artifacts, hinge, hinge_check
 from cad.hammer import box, cut
 from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, SCREW
 from cad.solids import own
-from model import section, string_path
+from model import section, string_path, wire_path
 
 
 @pytest.fixture(scope="module")
@@ -48,14 +48,7 @@ def test_the_pinblock_gives_way_to_the_flange() -> None:
         else:
             assert bottom - at.top > string_path.PLATE_CLEAR
             assert string_path.PINBLOCK_TOP - bottom == pytest.approx(string_path.PINBLOCK)
-        assert string_path.tuning_pin_end(d | c) >= string_path.MIN_UNDER_PIN
-
-
-def test_a_pinblock_the_tuning_pin_would_come_through_is_refused() -> None:
-    d = string_path.defaults() | {"agraffeHeight": 12.0}
-    assert string_path.tuning_pin_end(d) > string_path.MIN_UNDER_PIN
-    with pytest.raises(ValueError, match="tuning pin"):
-        string_path.pinblock_bottom(d | {"bore": 52.5})
+        assert wire_path.pinblock_problems(d | c) == []
 
 
 def test_a_step_in_the_flanges_top_is_found(built: hinge_check.Built) -> None:

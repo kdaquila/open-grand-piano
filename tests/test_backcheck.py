@@ -92,7 +92,7 @@ def test_the_hammer_is_caught_five_eighths_of_an_inch_under_the_string() -> None
     assert gaps == sorted(gaps, reverse=True) and gaps[-1] > 0.05
 
 
-@pytest.mark.parametrize("ends", [{}, {"strikePoint": 50.0}, {"strikePoint": 120.0}, {"keyboard": 65.0}])
+@pytest.mark.parametrize("ends", [{}, {"strikePoint": 75.0}, {"strikePoint": 120.0}, {"keyboard": 65.0}])
 def test_the_wire_is_straight_from_the_key_into_the_block(ends: dict[str, float]) -> None:
     b = action.backcheck(section.posed_rig(ends)[0])
     low, foot, entry, end = b.path[0].at(0), b.path[1].at(0), b.path[2].at(0), b.path[2].at(1)

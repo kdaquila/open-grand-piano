@@ -8,7 +8,7 @@ and how many parts are cited and designed.
 import io
 import sys
 
-from model import action, case, damper, lid, pedals, poses, prop, section, shift, sostenuto, string_path
+from model import action, case, damper, lid, pedals, poses, prop, section, shift, sostenuto, string_path, wire_path
 from model.section import ANCHORS, IN_CAD
 from model.shapes import Rod, outlines
 
@@ -30,6 +30,7 @@ def rows(values: dict[str, float]) -> list[list[object]]:
     for a in ANCHORS:
         out.append([f"{a.label}, above the floor", drawn_height(a.key) + moved[a.key], "mm"])
     out.extend(string_path.measured(values))
+    out.extend(wire_path.tuning_pin_rows(values))
     rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
     out.extend(action.report(rig))
     out.extend(action.stack_report(rig, drawn_height("keyBed") + moved["keyBed"] - moved["keyboard"]))

@@ -20,7 +20,7 @@ def test_the_path_runs_smooth_from_coil_to_twist(setting: dict[str, float]) -> N
         step, kink = wire_path.joints(path.segments)
         assert step < 1e-9
         assert kink < 1e-9
-        assert path.segments[0].name == "coil"
+        assert path.segments[0].name == "becket"
         assert path.segments[-1].name == "twist"
 
 
@@ -69,7 +69,7 @@ def test_the_strings_are_three_solids_bass_first_with_named_faces() -> None:
     assert [n for n, _ in named] == ["62 String [0]", "62 String [1]", "62 String [2]"]
     for (_, body), path in zip(named, wire_path.wire_paths(string_path.defaults()), strict=True):
         assert body.copy is None
-        assert set(body.faces) == {"coil end", "twist end"} | {s.name for s in path.segments}
+        assert set(body.faces) == {"becket end", "twist end"} | {s.name for s in path.segments}
         area = math.pi * (string_path.defaults()["wireDiameter"] / 2) ** 2
         assert body.solid.volume == pytest.approx(area * path.length, rel=1e-3)
 
