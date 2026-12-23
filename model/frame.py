@@ -35,10 +35,10 @@ def casting(at: FrameAt) -> tuple[Shape, ...]:
     the tail's panel and down again to the rim flange, one piece; and the rim flange's pad."""
     bar = plate.bar_x(0.0)
     low = at.string_y + plate.BAR_OVER
-    over = Rect(bar - plate.BAR_WIDE / 2, low, plate.BAR_WIDE, plate.FRAME_TOP - low, "iron")
+    over = Rect(bar - plate.BAR_WIDE / 2, low, plate.BAR_WIDE, plate.frame_top(at) - low, "iron")
 
     front = at.hitch_x - plate.HITCH_BEFORE
-    top, panel = at.hitch_top, at.hitch_top + plate.PANEL_UP
+    top, panel = at.hitch_top, plate.panel_top(at)
     s0, s1 = (plate.step_x(0.0) + side * plate.STEP_WIDE / 2 for side in (-1, 1))
     tail, end = plate.tail_front(), PLATE_TAIL
     wall, thick = plate.PANEL_THICK, plate.RIM_THICK
