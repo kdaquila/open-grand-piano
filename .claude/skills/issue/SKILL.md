@@ -32,7 +32,7 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 ```
 
 - Every command prints the issue as it stands afterwards (`list`, `tree` and `sync` print their own); check it says what you meant.
-- `create` takes `--parent` (the workstream or epic it goes under; the parent's type is left alone; refused under a level-3 issue), or none for a level-1 issue (a new workstream, or a lone issue), the type (Task, Feature or Bug; Task by default; a parent is any issue with sub-issues, usually a Feature), the status (Backlog by default; Draft if it's wanted but still hazy, its spec's open questions saying what's unknown) and fields. It checks every name first, then makes the issue, sets its status and fields, adds it to its parent, and prints it. Write the body in the template's sections (Goal, Approach, Acceptance checks, Open questions, Out of scope; `.github/ISSUE_TEMPLATE/step.yml`), and follow [sources.md](../../rules/sources.md): issues are public. An issue that waits on another gets `block` right after.
+- `create` takes `--parent` (the workstream or epic it goes under; the parent's type is left alone; refused under a level-3 issue), or none for a level-1 issue (a new workstream, or a lone issue), the type (Task, Feature or Bug; Task by default; a parent is any issue with sub-issues, usually a Feature), the status (Backlog by default; Draft if it's wanted but still hazy, its spec's open questions saying what's unknown) and fields. It checks every name first, then makes the issue, sets its status and fields, adds it to its parent, and prints it. Write the body in the template's sections (Goal, Approach, Acceptance checks, Open questions, Out of scope; `.github/ISSUE_TEMPLATE/step.yml`), and follow [sources.md](../../rules/sources.md): issues are public. Place it with care: *Placing a new issue*, below.
 - Component is multi-select: give every part the issue touches. Priority is High, Medium or Low. Its workstream is its level-1 ancestor, the goal it works toward.
 - `list` marks an issue that waits (its own, its parent's or its grandparent's open blocker: "waiting: #p blocked by #m"); `--ready` leaves those out. A parent's status in `list`, `tree` and `show` is derived from its sub-issues; `sync` stores it, deepest first, closing a finished parent and reopening a closed one that has an open sub-issue; `sync <n>` does n and the parents beneath it.
 - `sub --add` refuses anything that would pass three levels (the parent's level plus the child's own height), a child that's the parent's ancestor, a child with another parent unless `--move`, and more than 100 sub-issues. `block` refuses a link between an issue and its own ancestor or descendant, and past 50 links in either direction, and leaves links already there alone; a link means the issue needs the other's code or result, or comes after it. Links across workstreams and epics are fine.
@@ -42,4 +42,16 @@ uv run python .claude/skills/issue/issue.py create --title "..." --body-file spe
 
 - There's no Workstream field: a workstream is a level-1 issue with sub-issues (today's ten are #379–#388), so an issue joins one with `sub --add` or `create --parent`. The retired field was deleted on 2026-12-19.
 
-Its tests are `tests/test_issue_helper.py`, run by `uv run piano check`.
+## Placing a new issue
+
+A parent alone doesn't place an issue: with no links it reads as ready now, and shows as a first step in the issue graph. Take the time to work out where it belongs, before `create` or right after:
+
+1. **Look at its neighbours,** open and closed: the issue it came from, the parent's other sub-issues (`show <p>` lists the closed ones too, `list --under <p>` the open ones with what they wait on), and a search by its subject across parents (`gh issue list --state all --search "..."`). See which are done, in progress or waiting. If one already covers it, add to that one instead.
+2. **What does it need?** Each issue whose code, result or decision it builds on is a blocker: `block <new> --by <m>`. Link a finished one too when it's the step this one directly follows, such as the issue a follow-up came from: it holds nothing up and keeps the order readable.
+3. **What needs it?** If a waiting issue should come after it, link that one: `block <that> --by <new>`. If one in progress would be changed by it, tell that session or the owner now, rather than link work that has already started.
+4. **Is the parent still right?** An open sub-issue keeps its parent open, and with it everything that waits on the parent. If the parent's goal is met without this issue, put it under the workstream or epic whose goal it serves.
+5. **Say where it sits** when reporting it: its parent, what it waits on, what waits on it, or "nothing, it can start now". Having no links is fine when it's a conclusion, not an omission.
+
+Which links are allowed, and at which level: [workstreams.md](../../rules/workstreams.md).
+
+The helper's tests are `tests/test_issue_helper.py`, run by `uv run piano check`.

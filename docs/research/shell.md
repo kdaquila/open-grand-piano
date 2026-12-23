@@ -59,13 +59,14 @@ Readings are good to about ±10 mm. The case's sides start about 140 mm behind t
 |---|---|---|---|---|
 | E1 | How many, and their wood | found | ✔ Steinway D: 5 solid spruce braces, 2,907 cu in (47,637 cm³) together (a venue's spec page gives 4,052 cu in; Steinway's own is preferred). B: 4, 1,995 cu in. M: 3, 1,196 cu in. Technically braces (Kirkland, of Steinway, in Igrec) | A: [Steinway D], [Steinway M]; B: [PIO] p. 27; C: [Troy] |
 | E2 | Layout and joints | partial | jointed to the rim and to the belly rail; in longer grands they converge on a metal shoe behind the belly rail, joined to the plate's horn (Igrec). Some are parallel (Steinway O). Yamaha's patent: four radial and one treble brace, 65 mm wide. Maple dowels to the rim (Steinway; snippet) | B: [PIO] pp. 21, 27–29; B: [US 3,415,151] |
-| E3 | Section | gap | none published. **Design:** 88.9 × 78.6 mm (3½ in wide; deep from the rim's foot to 5 mm under the ribs), so the five come to 47,784 cm³, Steinway's volume (47,618 cm³ with 1.4b's smaller rim) | |
+| E3 | Section | gap | none published. **Design:** 80 × 77.9 mm (deep from the rim's foot to 5 mm under the ribs), so the five come to 47,595 cm³, Steinway's volume within 0.1% (#450; 88.9 mm wide in the first layout, whose beams were shorter) | |
 
 **Design (layout):**
-- One beam runs straight back under middle C to the tail, where the nose bolt under the plate's strut screws into it.
-- Two fan to the spine (ending at 1600 and 2450 mm) and two to the bent side (2000 and 1150 mm).
-- At the belly rail they are 100 mm apart, side by side rather than converging on a shoe.
-- The bent side runs nearly straight back, so the two beams ending on it meet it at a slant, their ends cut along it.
+- The beams follow the plate's struts, so each nose bolt screws into the middle of one (#450, 2026-12-23; before the plate had its struts, one ran straight back under middle C and two fanned to each side).
+- The pattern is a Steinway D's, seen from below in a photo ([D underside], read by eye and at an angle, never measured): the long beams start close together behind the belly rail, to the bass of middle C, and fan out, two to the tail and two to the bent side; a shorter one runs to the bent side in the treble, another lies across the front bass corner, and a cross piece ties the long ones.
+- Four start at z = -385, -300, -215 and -130 mm, side by side rather than converging on a shoe. The first passes under the bass struts' crossing to the tail, the second runs to the tail, the third passes under the middle strut's foot to the bent side, the fourth runs to the bent side. The fifth starts at z = 105 and passes under the first treble strut's foot to the bent side.
+- A short brace of the same section crosses the front bass corner to the spine, where no beam ends now. It isn't counted in the five or their volume (1,675 cm³ more). The cross piece is left out: nothing here shows the long beams need it.
+- Every end is cut along the inner rim's face. The bent side runs nearly straight back towards the tail, so the two long beams ending on it meet it at a slant; the treble one, where it curves out, meets it at about 60°.
 
 ## The belly rail and the key bed
 
@@ -97,6 +98,7 @@ A D's strings are 194 mm above the key bed, quoted as Steinway's figure (some Ds
 - [Steinway D]: Steinway & Sons, *Model D*, specifications. https://www.steinway.com/pianos/steinway/grand/model-d (read 2026-12-13).
 - [Steinway M]: Steinway & Sons, *Model M*, specifications. https://www.steinway.com/pianos/steinway/grand/model-m (read 2026-12-13).
 - [Steinway UK M]: Steinway & Sons UK, *Model M-170*, its section's legend; read from a search excerpt only (2026-12-13).
+- [D underside]: a photo of a Steinway D from below, Facebook post, linked by the owner. https://www.facebook.com/100057472097331/posts/something-you-dont-get-to-see-often-the-underside-of-a-steinway-style-d-9-foot-c/2886928288030571/ (looked at 2026-12-23; linked only).
 - [Boston]: Steinway & Sons UK, *Boston GP-163*. https://steinway.co.uk/?p=1786 (read 2026-12-13).
 - [Bösendorfer]: Bösendorfer, *Concert Grand 280VC* and *290 Imperial*. https://www.boesendorfer.com/en/pianos/pianos (read 2026-12-13).
 - [Kawai]: Kawai, *Shigeru Kawai SK-EX*. https://kawaius.com/shigeru/models/sk-ex (read 2026-12-13).

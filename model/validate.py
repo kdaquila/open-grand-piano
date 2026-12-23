@@ -5,9 +5,10 @@ shapes in known materials whose outlines are real (at least three points, some a
 where its dimensions come from, at the parameters' defaults and at each one's minimum and maximum;
 the string path's parameters are well formed; at the defaults, the plate clears the soundboard by the
 retrofit guide's 6.4 mm, its struts, bosses and mass are as they must be (plate.problems), it clears what
-stands near it (plate_clearance_problems), the tuning pins keep wood round them in the
-pinblock (at every parameter's ends too) and the support dowel fits on the inner rim, and the Plate anchor's default
-puts the strings at STRING_PLANE; every posed part is its rest shapes moved rigidly with its body, through every
+stands near it (plate_clearance_problems), the beams stand apart with about Steinway's volume
+(beam_problems), the tuning pins keep wood round them in the pinblock (at every parameter's ends too) and the
+support dowel fits on the inner rim, and the Plate anchor's default puts the strings at STRING_PLANE; every posed
+part is its rest shapes moved rigidly with its body, through every
 pose (poses.py); and the glossary's parts tables list exactly the parts, with their names. A part built
 wholly in cad/ (section.IN_CAD) has no shapes here. Exits 1 and lists the problems if there are any.
 """
@@ -16,11 +17,11 @@ import math
 import sys
 from pathlib import Path
 
-from model import action, frame, lid, plate, poses, prop, string_path, wire_path
+from model import action, case, frame, lid, plate, poses, prop, string_path, wire_path
 from model.materials import MATERIALS
-from model.section import ANCHORS, IN_CAD, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, parts, posed_rig
+from model.section import ANCHORS, IN_CAD, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, board_offset, parts, posed_rig
 from model.section_types import Part
-from model.shapes import Band, Line, Loop, Plan, Rod, Shape, Side, loop_area, outlines
+from model.shapes import Band, Line, Loop, Plan, Point, Rod, Shape, Side, loop_area, outlines
 
 # The parts drawn wholly out of middle C's cut, each module saying why: in 3D only.
 OFF_CUT = lid.OFF_CUT | prop.OFF_CUT | frame.OFF_CUT
@@ -63,7 +64,7 @@ def frame_problems() -> list[str]:
     found += plate.problems(at)
     if (gap := string_path.bridge_to_plate(v)) < plate.CLEAR:
         found.append(f"the bridge stands {gap:.1f} mm from the hitch plate, closer than {plate.CLEAR:g} mm")
-    found += plate_clearance_problems()
+    found += plate_clearance_problems() + beam_problems()
     found += wire_path.pinblock_problems(v)
     wire = next(p for p in string_path.PARAMS if p.key == "wireDiameter")
     for d in (wire.lo, wire.value, wire.hi):
@@ -111,6 +112,36 @@ def plate_clearance_problems() -> list[str]:
                         found.append(f"the {p.name.lower()} is {under - y:.1f} mm over the plate, {x:.0f}, {z:.0f}, "
                                      f"with the Plate anchor at {value:g} mm, under {OVER:g}")  # fmt: skip
                         break
+    return found
+
+
+def crosses(a: Point, b: Point, c: Point, d: Point) -> bool:
+    """Whether the segments a-b and c-d cross."""
+
+    def turn(p: Point, q: Point, r: Point) -> float:
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return turn(a, b, c) * turn(a, b, d) < 0 and turn(c, d, a) * turn(c, d, b) < 0
+
+
+def beam_problems() -> list[str]:
+    """What's wrong with the case's beams: two that run into each other, or a volume far from Steinway's. That each of
+    the plate's nose bolts lands in one is the plate's check (plate.beam_problems)."""
+    found: list[str] = []
+    beams = case.outlines()
+    sides = [list(zip(b, b[1:] + b[:1], strict=True)) for b in beams]
+    for i, a in enumerate(beams):
+        for j in range(i + 1, len(beams)):
+            b = beams[j]
+            if (
+                any(crosses(*s, *t) for s in sides[i] for t in sides[j])
+                or any(plate.inside(p, b) for p in a)
+                or any(plate.inside(p, a) for p in b)
+            ):
+                found.append(f"beams {i + 1} and {j + 1}, counted from the bass, run into each other")
+    share = case.volume(board_offset(anchor_offsets({a.key: a.value for a in ANCHORS}))) / case.BRACES_VOLUME
+    if abs(share - 1) > case.VOLUME_WITHIN:
+        found.append(f"the five beams have {share:.1%} of the volume of Steinway's")
     return found
 
 
@@ -237,8 +268,6 @@ def main() -> None:
     found = problems() + glossary_problems()
     for line in found:
         print(line)
-    for line in plate.waiting(string_path.frame_at(string_path.defaults())):
-        print(f"Waiting: {line}")
     print(f"Model data: {len(PARTS)} parts, " + (f"{len(found)} problems" if found else "no problems"))
     sys.exit(1 if found else 0)
 

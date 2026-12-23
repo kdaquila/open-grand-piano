@@ -52,7 +52,7 @@ uv run piano drawing --list
 ```powershell
 uv run piano plan
 ```
-The whole plate from above, lying in the rim, as an SVG and a PNG (`artifacts/drawings/plate-plan.svg`, or `--out path.svg`; `--width 2400` pixels): its outline, openings, struts and bar, the beams under it, middle C's strings with their agraffe, damper, bridge and hitch pins, and every boss numbered by family, its pad and hole to scale. The keyboard is left and the bass at the top. It's drawn from `model/plate.py`'s numbers (`cad/drawing/plan.py`), as the plate isn't a CAD solid yet (#323). From Python: `from model import plate, string_path; at = string_path.frame_at(string_path.defaults())`, then `plate.bosses(at)`, `plate.buckling()`, `plate.mass(at)` and `plate.problems(at)`.
+The whole plate from above, lying in the rim, as an SVG and a PNG (`artifacts/drawings/plate-plan.svg`, or `--out path.svg`; `--width 2400` pixels): its outline, openings, struts and bar, the case's beams and corner brace under it, middle C's strings with their agraffe, damper, bridge and hitch pins, and every boss numbered by family, its pad and hole to scale. The keyboard is left and the bass at the top. It's drawn from `model/plate.py`'s numbers (`cad/drawing/plan.py`), as the plate isn't a CAD solid yet (#323). From Python: `from model import plate, string_path; at = string_path.frame_at(string_path.defaults())`, then `plate.bosses(at)`, `plate.buckling()`, `plate.mass(at)` and `plate.problems(at)`.
 
 ## What the model measures
 ```powershell
@@ -71,7 +71,7 @@ uv run piano report --set keyBed=660 --set keyDepth=5
 - **The sustain pedal:** its free play and travel, the tray's free play, the damper's lift with the pedal held down, the wedges' clearance over the strings.
 - **The sostenuto:** its pedal's free play and travel, the blade's clearance over an idle tab and under a held one, a held damper's lift, where the dampers drop as the pedal comes up.
 - **The soft pedal:** its free play and travel, the shift, and the hammer's clearance to middle C's left string and to C♯'s.
-- **The shell and lid:** where middle C's plane meets the rim, the beams' volume against the D's, the plate dowel's room on the inner rim, the closed lid's and the rim's size, the overhang, the lid's mass; the prop's fit in its cups and its folded clearance, and the lid's treble edge at full stick.
+- **The shell and lid:** where middle C's plane meets the rim, the five beams' volume against the D's, how far each nose bolt stands inside its beam, the plate dowel's room on the inner rim, the closed lid's and the rim's size, the overhang, the lid's mass; the prop's fit in its cups and its folded clearance, and the lid's treble edge at full stick.
 
 ## The poses and the joins
 - `model/poses.py`: the poses the mechanisms press to (`poses()`, `anchored_poses()`, `sequences()`, `lid_poses()`, `string_ends()`), and `label(values)` for a pose in words. `model/mechanism.py` gives each body's moves at a pose (`body_moves`, `body_turns`, `body_lifts`, `slides`, `side_turns`, `turns`).
