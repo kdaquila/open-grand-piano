@@ -29,11 +29,11 @@ WINDOW = (-20.0, -790.0, 2780.0, 1000.0)  # x0, z0, x1, z1: the rim, with room f
 
 IRON, PANEL, FOOT, RIB, BAR = "#ead9ad", "#d9bf7c", "#c79f45", "#8f6a1d", "#7c5a14"
 LINE = "#5c4a22"
-STRING, WOOD = "#1f4e9e", "#b98552"
+STRING, WOOD, BEAM_LINE = "#1f4e9e", "#b98552", "#7a4a1c"
 # Each family's colour, letter and what holds it, in plate.FAMILIES' order.
 FAMILY = {
     plate.FRONT_EDGE: ("#c0392b", "F", "on the front edge: bolts into the pinblock"),
-    plate.ON_STRUTS: ("#7d3c98", "N", "on the struts: nose bolts, for the beams to follow (#450)"),
+    plate.ON_STRUTS: ("#7d3c98", "N", "on the struts: nose bolts into the beams"),
     plate.ON_RIM: ("#1e7d4f", "R", "on the rim flange: plate bolts through their dowels into the inner rim"),
     plate.ON_WEB: ("#1a5fb4", "W", "on the web: slotted screws into the pinblock"),
 }
@@ -76,7 +76,7 @@ def draw() -> str:
         s.line(shell.inset(ring), "#999", 1.5)
     casting(s, at)
     for beam in case.outlines():
-        s.area(beam, "none", WOOD, stroke_width=2.0, stroke_dasharray="14 9")
+        s.area(beam, WOOD, BEAM_LINE, stroke_width=3.0, stroke_dasharray="14 7", fill_opacity=0.45)
     middle_c(s, v, at)
     ironwork_above(s)
     bosses(s, at)
@@ -179,8 +179,9 @@ def key(s: Sheet, at: plate.FrameAt) -> None:
         s.text((x + 24.0, z), f"{letter}  {len(mine)} {what}, {mine[0].hole:g} mm holes in "
                f"{mine[0].pad:g} mm pads", 24.0)  # fmt: skip
         z += 40.0
-    s.line(((x - 12.0, z - 8.0), (x + 12.0, z - 8.0)), WOOD, 2.0, stroke_dasharray="8 5")
-    s.text((x + 24.0, z), "the case's beams, under the soundboard", 24.0)
+    s.area(((x - 14.0, z - 18.0), (x + 14.0, z - 18.0), (x + 14.0, z + 2.0), (x - 14.0, z + 2.0)), WOOD, BEAM_LINE,
+           stroke_width=2.0, stroke_dasharray="8 5", fill_opacity=0.45)  # fmt: skip
+    s.text((x + 24.0, z), "the case's five beams and its corner brace, under the soundboard", 24.0)
     z += 40.0
     s.line(((x - 12.0, z - 8.0), (x + 12.0, z - 8.0)), LINE, 1.5, stroke_dasharray="8 5")
     s.text((x + 24.0, z), "the pinblock's rear edge, under the web", 24.0)
