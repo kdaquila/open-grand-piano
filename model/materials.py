@@ -23,7 +23,7 @@ MATERIALS: dict[str, tuple[int, str]] = {
     "felt_red": (0xC4554A, "red felt or cloth"),
     "felt_green": (0x5D8E65, "green felt or cloth"),
     "cloth_red": (0xB54A43, "red woven cloth"),
-    "leather": (0xA5714A, "leather"),
+    "leather": (0xD9A441, "golden buckskin"),
     "ivory": (0xFBFBF7, "the white keys' tops"),
     "ebony": (0x2A2622, "the black keys' tops"),
     "paper": (0xF4F0E6, "paper"),

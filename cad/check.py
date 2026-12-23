@@ -14,7 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 
 import numpy as np
-from build123d import Edge, Face, GeomType, Location, Polyline, Solid, Vector, Wire
+from build123d import Edge, Face, GeomType, Location, Matrix, Polyline, Solid, Vector, Wire
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
@@ -42,6 +42,8 @@ SELF_STEP = 0.04  # mm: how finely a string's centre line is sampled for its gap
 MIN_STRINGS_APART = 0.3  # mm: middle C's strings from each other, coils too (design; the ties keep EYE_CLEAR, in plan)
 MIN_SELF_CLEAR = 0.012  # mm: between the turns of a string's coil and twist, at the least (design)
 MIN_STRING_NOTCH = 0.01  # mm: a string's solid clear of the bridge's facets, slopes and step walls, at least (design)
+MIN_BY_WIRE = 1.5  # mm: the wood between the backcheck's wire and the block's front or back, at the least (design)
+MIN_UNDER_TAIL = 1.0  # mm: the cushion below where the hammer's tail lands, at the least (design)
 MIN_UNDER_WIRE = 1.5  # mm: the key's wood left under the backcheck wire's hole, at the least (WNG's 1/16 in)
 MIN_ON_FACE = 5.0  # mm: where the tail lands in check, from the catching face's top and bottom edges (design)
 IN_CHECK = 1e-3  # mm³: the tail's edge laid on the face overlaps it no more than this, the catch being solved
@@ -786,19 +788,25 @@ def backcheck_key(v: dict[str, float]) -> Hashable:
 
 
 def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
-    """Parts 22 and 23's solids at parameters v: the covering, the block and the wire each valid and closed, their
-    faces named once; the covering's thickness and the two together, square to the catching face; the covering flush
-    on the block; the wire's diameter along every piece, its bends' radius (the model's, BACKCHECK_BEND where there's
-    room) and its ends' depth in the key and the block; the hole the wire's own size, round it and its end; the top
-    one flat across the two, its front and rear edges' rounds; the catching face's plane BACKCHECK_CLEAR from the
-    hammer's tail at let-off, and the covering itself action.let_off_gap(); the tail touching the face, clear of its
-    ends, with the hammer in check (action.caught) and not before; and through the key's stroke the wire at least
-    BACKCHECK_UNDER from the head, and the block and its covering clear of it; and all of it within one note's share,
-    so clear of the neighbouring notes'."""
+    """Parts 22 and 23's solids at parameters v: the leather, the cushion, the block and the wire each valid and closed,
+    their faces named once, touching one another and never overlapping. The leather one even thickness up the catching
+    face, round the top and down the back, its round and the one under it on one axis; the cushion's thickness at both
+    ends and its blunt lower end; the block's depth behind the face, its front sloping back behind the cushion. The
+    wire's diameter along every piece, its bends' radius (the model's, BACKCHECK_BEND where there's room), its ends'
+    depth in the key and the block, its hole, and the wood left either side of it. The catching face's plane
+    BACKCHECK_CLEAR from the hammer's tail at let-off, and the leather itself action.let_off_gap(); in check
+    (action.caught) and not before, the tail touching the flat face, clear of its ends and over the cushion. Through the
+    key's stroke, the wire at least BACKCHECK_UNDER from the head and the leather clear of it. All of it within one
+    note's share, so clear of the neighbouring notes'."""
     where = f"parts 22 and 23 (Backcheck and its wire){at}"
     try:
         i = backcheck.inputs(v)
-        solids = {"covering": backcheck.cover(i), "block": backcheck.block(i), "wire": backcheck.wire(i)}
+        solids = {
+            "leather": backcheck.leather(i),
+            "cushion": backcheck.cushion(i),
+            "block": backcheck.block(i),
+            "wire": backcheck.wire(i),
+        }
     except ValueError as e:
         return [f"{where}: {e}"]
     found = [p for name, s in solids.items() for p in closed_problems(s, f"{where}, the {name}")]
@@ -811,10 +819,13 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
         if got < want - EXACT:
             found.append(f"{where}: {what} is {got:.4f} mm, under {want:g}")
 
-    feature = {"covering": backcheck.cover_feature, "block": backcheck.block_feature, "wire": backcheck.wire_feature}
-    sides = {"top", "top round", "bottom", "bass side", "treble side"}
-    want = {"covering": sides | {"catching face", "glued face"},
-            "block": sides | {"glued face", "back", "wire hole", "wire hole end"},
+    feature = {"leather": backcheck.leather_feature, "cushion": backcheck.cushion_feature,
+               "block": backcheck.block_feature, "wire": backcheck.wire_feature}  # fmt: skip
+    sides = {"bass side", "treble side"}
+    want = {"leather": sides | {"catching face", "top round", "back", "back end", "inside back", "inside round",
+                                "inside face", "bottom"},
+            "cushion": sides | {"front", "top round", "rear", "lower end"},
+            "block": sides | {"front", "step", "slope", "top round", "back", "bottom", "wire hole", "wire hole end"},
             "wire": {"end in the key", *(s.name for s in i.path), "end in the block"}}  # fmt: skip
     faces: dict[str, dict[str, Face]] = {}
     for name, body in solids.items():
@@ -823,36 +834,58 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
         if sorted(n for n, _ in named) != sorted(want[name]):
             return [*found, f"{where}: the {name}'s faces are {[n for n, _ in named]}"]
 
-    cover, block, wire = faces["covering"], faces["block"], faces["wire"]
-    catching = cover["catching face"]
+    leather, cushion, block, wire = faces["leather"], faces["cushion"], faces["block"], faces["wire"]
+    catching = leather["catching face"]
     n = catching.normal_at(catching.center())
+    up = -leather["bottom"].normal_at(leather["bottom"].center())  # up the face
+
+    def back_of(p: Vector) -> float:
+        """How far a point lies behind the catching face."""
+        return float((catching.center() - p).dot(n))
 
     def behind(f: Face) -> float:
         """How far a face lies behind the catching face, which it must be parallel to."""
         if abs(abs(f.normal_at(f.center()).dot(n)) - 1) > EXACT:
             found.append(f"{where}: a face isn't parallel to the catching face")
-        return float((catching.center() - f.center()).dot(n))
+        return back_of(f.center())
 
-    exact("the covering's thickness", behind(cover["glued face"]), action.BACKCHECK_COVER)
-    exact("the block's glued face behind the catching face", behind(block["glued face"]), action.BACKCHECK_COVER)
-    exact("the block and its covering's thickness", behind(block["back"]), action.BACKCHECK_THICK)
-    exact("the glued faces' areas apart", cover["glued face"].area - block["glued face"].area, 0.0, SAME * 100)
-    exact("the covering from the block", solids["covering"].distance_to(solids["block"]), 0.0)
-    flat = action.BACKCHECK_BELOW - action.BACKCHECK_FRONT_ROUND
-    exact("the catching face's area", catching.area, flat * (i.band[1] - i.band[0]), SAME * 100)
-    # The top: one flat across the joint, its front edge rounded into the catching face and its rear into the back.
-    top = cover["top"]
-    up = top.normal_at(top.center())
-    exact("the covering's top off the block's", float((top.center() - block["top"].center()).dot(up)), 0.0)
-    rounds = (("covering", cover["top round"], action.BACKCHECK_FRONT_ROUND, catching),
-              ("block", block["top round"], action.BACKCHECK_REAR_ROUND, block["back"]))  # fmt: skip
-    for name, round_, r, wall in rounds:
-        axis = round_.axis_of_rotation
+    skin, thick, width = action.BACKCHECK_LEATHER, action.BACKCHECK_THICK, i.band[1] - i.band[0]
+    exact("the leather's thickness on the face", behind(leather["inside face"]), skin)
+    exact("the cushion's front behind the catching face", behind(cushion["front"]), skin)
+    exact("the block's front behind the catching face", behind(block["front"]), skin)
+    exact("the block's back behind the catching face", behind(block["back"]), thick)
+    exact("the leather's inside down the back, behind the catching face", behind(leather["inside back"]), thick)
+    exact("the leather's outside down the back, behind the catching face", behind(leather["back"]), thick + skin)
+    exact("the leather's length down the back", leather["back"].area / width, action.BACKCHECK_WRAP)
+    # The rounds, all on one axis, the leather's inside the cushion's and the wood's.
+    tail0 = Vector(*action.backcheck(section.posed_rig(v)[0]).tail, 0.0)  # its level the key at rest
+    radius, above = action.backcheck_round()
+    for name, f, want_r in (("leather's outside", leather["top round"], radius),
+                            ("leather's inside", leather["inside round"], radius - skin),
+                            ("cushion's", cushion["top round"], radius - skin),
+                            ("block's", block["top round"], radius - skin)):  # fmt: skip
+        axis = f.axis_of_rotation
         assert axis is not None
-        exact(f"the {name}'s top round's radius", agraffe.radius(round_), r)
-        exact(f"the {name}'s top round's axis under its top", float((top.center() - axis.position).dot(up)), r)
-        exact(f"the {name}'s top round's axis inside its face",
-              float((wall.center() - axis.position).dot(wall.normal_at(wall.center()))), r)  # fmt: skip
+        exact(f"the {name} round's radius", agraffe.radius(f), want_r)
+        exact(f"the {name} round's axis behind the catching face", back_of(axis.position), radius)
+        exact(f"the {name} round's axis up from the tail's level at let-off", (axis.position - tail0).dot(up), above)
+    exact("the catching face's length", catching.area / width, above + action.BACKCHECK_BELOW)
+    # The cushion: its lower end square to the face, its rear on the block's slope.
+    low, slope = cushion["lower end"], cushion["rear"]
+    exact("the cushion's lower end, square to the face", abs(low.normal_at(low.center()).dot(up)), 1.0)
+    exact("the cushion's thickness at its lower end", low.area / width, action.BACKCHECK_FELT_LOW)
+    exact("the cushion's lower end down from the tail's level", (tail0 - low.center()).dot(up),
+          action.BACKCHECK_FELT_DOWN)  # fmt: skip
+    m, on = slope.normal_at(slope.center()), slope.center()
+    at_round = tail0 + up * above
+    at_round += n * back_of(at_round)  # moved onto the catching face's plane
+    exact("the cushion's thickness where the round begins", (on - at_round).dot(m) / -n.dot(m) - skin,
+          action.BACKCHECK_FELT_HIGH)  # fmt: skip
+    pairs = [("leather", "cushion"), ("leather", "block"), ("cushion", "block")]
+    for a, b in pairs:
+        exact(f"the {a} from the {b}", solids[a].distance_to(solids[b]), 0.0)
+        exact(f"the {a}'s overlap with the {b} (mm³)", sum(s.volume for s in solids[a].intersect(solids[b]) or []), 0.0)
+    exact("the block's slope from the cushion's rear, their areas", block["slope"].area - slope.area, 0.0, SAME * 100)
 
     r = action.BACKCHECK_WIRE / 2
     for s in i.path:
@@ -879,8 +912,10 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
           action.BACKCHECK_IN_BLOCK)  # fmt: skip
     exact("the wire hole's radius", agraffe.radius(block["wire hole"]), r)
     exact("the wire hole's end from the wire's", (block["wire hole end"].center() - end).length, 0.0)
-    exact("the wire's end behind the catching face", float((catching.center() - end).dot(n)),
-          (action.BACKCHECK_COVER + action.BACKCHECK_THICK) / 2)  # fmt: skip
+    exact("the wire's end behind the catching face", back_of(end), action.BACKCHECK_LINE)
+    bore = block["wire hole"]
+    for side in ("slope", "back"):
+        least(f"the wood between the wire and the block's {side}", bore.distance_to(block[side]), MIN_BY_WIRE)
 
     for name, body in solids.items():
         box = body.bounding_box()
@@ -895,31 +930,33 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
         return placed(solids[name], moves_trsf(mechanism.body_moves(rig, p)["key"]))
 
     let_off = action.pose_with(rig, trip - 1e-6, False)
-    there = pressed(let_off, "covering")
+    there = pressed(let_off, "leather")
     head = head_solid(rig, let_off.swing)
-    face = dict((backcheck.cover_feature(f, i), g) for f, g in zip(faces_of(solids["covering"]), faces_of(there),
-                                                                 strict=True))["catching face"]  # fmt: skip
+    face = next(g for f, g in zip(faces_of(solids["leather"]), faces_of(there), strict=True)
+                if backcheck.leather_feature(f, i) == "catching face")  # fmt: skip
     tail = Vector(*action.head_tail(rig, let_off.swing)[-1], 0.0)
     exact("the catching face's plane from the hammer's tail at let-off",
           float((tail - face.center()).dot(face.normal_at(face.center()))), action.BACKCHECK_CLEAR,
           LET_OFF)  # fmt: skip
-    exact("the covering from the hammer's tail at let-off", there.distance_to(tail), action.let_off_gap(), LET_OFF)
+    exact("the leather from the hammer's tail at let-off", there.distance_to(tail), action.let_off_gap(), LET_OFF)
     # The head's flats either side of the tail may come a hair nearer the round than the tail itself.
-    least("the covering from the hammer head at let-off", head.distance_to(there), action.let_off_gap() - 0.01)
+    least("the leather from the hammer head at let-off", head.distance_to(there), action.let_off_gap() - 0.01)
     # In check: the tail on the catching face, clear of its ends, and off it until the hammer has fallen that far.
     check = action.caught(rig)
-    head, cover_there = head_solid(rig, check.swing), pressed(check, "covering")
+    head, cover_there = head_solid(rig, check.swing), pressed(check, "leather")
     exact("the hammer's tail in check from the catching face", head.distance_to(cover_there), 0.0, LET_OFF)
     common = head.intersect(cover_there)
-    exact("the hammer's tail in check, its overlap with the covering (mm³)", sum(s.volume for s in common or []), 0.0,
+    exact("the hammer's tail in check, its overlap with the leather (mm³)", sum(s.volume for s in common or []), 0.0,
           IN_CHECK)  # fmt: skip
     turned = moves_trsf(mechanism.body_moves(rig, check)["key"])
     tail = Vector(*action.head_tail(rig, check.swing)[-1], 0.0)
     for side in ("top round", "bottom"):
-        edge = min(cover[side].edges(), key=lambda e: catching.distance_to(e.center()))
+        edge = min(leather[side].edges(), key=lambda e: catching.distance_to(e.center()))
         there = edge.center().to_pnt().Transformed(turned)
         least(f"the tail in check from the catching face's {side} edge",
               math.dist((there.X(), there.Y()), (tail.X, tail.Y)), MIN_ON_FACE)  # fmt: skip
+    lands = (tail0 - tail.transform(Matrix(turned.Inverted()))).dot(up)
+    least("the cushion below where the tail lands", action.BACKCHECK_FELT_DOWN - lands, MIN_UNDER_TAIL)
     early = action.swing_at_gap(rig, action.BACKCHECK_CATCH - 1.0)
     least("the tail from the catching face with the hammer 1 mm above check",
           head_solid(rig, early).distance_to(cover_there), LET_OFF)  # fmt: skip
@@ -928,9 +965,9 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
         head = head_solid(rig, p.swing)
         least(f"the wire from the hammer head, the key at {depth:.2f} mm,", head.distance_to(pressed(p, "wire")),
               action.BACKCHECK_UNDER)  # fmt: skip
-        for name in ("covering", "block"):
-            least(f"the {name} from the hammer head, the key at {depth:.2f} mm,",
-                  head.distance_to(pressed(p, name)), MIN_HEAD_CLEAR)  # fmt: skip
+        # The leather covers the front and the top, so what's behind it is further.
+        least(f"the leather from the hammer head, the key at {depth:.2f} mm,",
+              head.distance_to(pressed(p, "leather")), MIN_HEAD_CLEAR)  # fmt: skip
     return found
 
 

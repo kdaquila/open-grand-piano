@@ -130,7 +130,7 @@ WNG_BACKCHECKS = (
     "Wessell, Nickel & Gross, How to install backchecks, rev. 7, 2009, "
     "https://technicians.wessellnickelandgross.com/media/pdfs/install_backchecks.pdf (read 2026-12-22)"
 )
-BACKCHECK_LEATHER = (
+BACKCHECK_LEATHERS = (
     "buckskin over felt on WNG's (https://technicians.wessellnickelandgross.com/action-parts/back-checks); leather "
     "glued over an under-felt on older grands (PTG forum, https://my.ptg.org/discussion/gluing-backcheck-leather); the "
     "leather about 0.0725 in, 1.8 mm, as sold for grands (Howard Piano Industries, "
@@ -144,12 +144,18 @@ CHECKING = (
 )
 BACKCHECK_CATCH = 15.9  # mm: the crown under the string where the tail first touches the catching face, the key at its
 # dip (5/8 in, CHECKING); with BACKCHECK_CLEAR it sets the face's lean
-BACKCHECK_BELOW = 24.0  # mm: the catching face, down from its top (design: the tail meets it 15 mm down)
-BACKCHECK_THICK = 10.0  # mm: the block and its covering together, square to the catching face (the owner's design)
-BACKCHECK_FRONT_ROUND = 2.0  # mm: the radius of the top's front edge, wholly in the covering (design, #432: the owner
-# asked for the top rounded a little)
-BACKCHECK_REAR_ROUND = 3.0  # mm: the radius of the top's rear edge, in the maple (design, likewise)
-BACKCHECK_COVER = 2.5  # mm: the covering's share of it (design: 1.5 of leather over 1.0 of felt, as one piece)
+RENNER_BACKCHECKS = f"{string_path.RENNER_2025}, pp. 24 and 30 (backchecks with wires, backcheck leather)"
+BACKCHECK_BELOW = 24.0  # mm: the head, down from the tail's level at let-off (design: the tail lands 15 mm down)
+BACKCHECK_ABOVE = 3.0  # mm: its round top, up from there (design: higher, and it nears the hammer's felt at rest;
+# lower, and the round takes the leather further from the tail at let-off, let_off_gap)
+BACKCHECK_THICK = 10.0  # mm: from the catching face to the wood's back, square to the face (the owner's design)
+BACKCHECK_LEATHER = 1.5  # mm: the leather, one strip of even thickness (design, within BACKCHECK_LEATHERS)
+BACKCHECK_WRAP = 6.0  # mm: how far the leather runs down the back below the round (design)
+BACKCHECK_FELT_DOWN = 19.0  # mm: the cushion's blunt lower end, down from the tail's level at let-off (design: the
+# tail lands over felt, with about 4 mm of it below)
+BACKCHECK_FELT_LOW = 1.5  # mm: the cushion's thickness at its lower end (design)
+BACKCHECK_FELT_HIGH = 2.5  # mm: and where the round top begins (design)
+BACKCHECK_LINE = 6.25  # mm: the wire's end in the wood, back from the catching face (design)
 BACKCHECK_WIRE = 1.8  # mm: the wire's diameter (the owner's design)
 BACKCHECK_FOOT = 482.0  # where the wire stands in the key, along it (the owner's design)
 BACKCHECK_IN_KEY = 15.0  # mm: how deep it stands in the key (design: it leaves 2.2 mm of wood under it, as WNG's
@@ -781,8 +787,8 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
     ),
     "22": (
         "Backcheck", "", "action",
-        "Block faced with leather over felt that catches the hammer tail on its rebound so it can't bounce back to "
-        "the string.",
+        "Block with a round top, leather over a felt cushion on its face, that catches the hammer tail on its "
+        "rebound so it can't bounce back to the string.",
     ),
     "23": (
         "Backcheck wire", "", "action",
@@ -835,16 +841,50 @@ def zigzag(a: Point, b: Point, teeth: int = 4, amp: float = 3.0) -> tuple[Point,
 
 
 @dataclass(frozen=True)
-class Backcheck:
-    """The backcheck and its wire with the key at rest, in the keyboard anchor's frame as drawn: the maple block's
-    and its covering's corners, each its catching (or glued) face's lower and upper corner, then its back's upper and
-    lower one, all before the top's front and rear edges are rounded (BACKCHECK_FRONT_ROUND, BACKCHECK_REAR_ROUND);
-    the wire's path in middle C's plane, from its end in the key to its end in the block, each segment
-    tangent to the last; and the tail's corner as the jack trips, level with the top and BACKCHECK_CLEAR from
-    the catching face's plane."""
+class Stretch:
+    """One side of an outline in the section, named for the face it makes: straight from a to b, or an arc through
+    mid."""
 
-    block: tuple[Point, Point, Point, Point]
-    cover: tuple[Point, Point, Point, Point]
+    name: str
+    a: Point
+    b: Point
+    mid: Point | None = None
+
+    def chords(self, steps: int = 12) -> list[Point]:
+        """Points along it, from a up to but not including b."""
+        if self.mid is None:
+            return [self.a]
+        (cx, cy), r = circle_through(self.a, self.mid, self.b)
+        start, half, end = (math.atan2(y - cy, x - cx) for x, y in (self.a, self.mid, self.b))
+        turn_ = (end - start) % math.tau
+        if (half - start) % math.tau > turn_:
+            turn_ -= math.tau
+        angles = [start + turn_ * k / steps for k in range(steps)]
+        return [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in angles]
+
+
+Outline = tuple[Stretch, ...]
+
+
+def circle_through(p: Point, q: Point, s: Point) -> tuple[Point, float]:
+    """The circle through three points: its centre and radius."""
+    bx, by, cx, cy = q[0] - p[0], q[1] - p[1], s[0] - p[0], s[1] - p[1]
+    d = 2 * (bx * cy - by * cx)
+    b2, c2 = bx * bx + by * by, cx * cx + cy * cy
+    x, y = (cy * b2 - by * c2) / d, (bx * c2 - cx * b2) / d
+    return (p[0] + x, p[1] + y), math.hypot(x, y)
+
+
+@dataclass(frozen=True)
+class Backcheck:
+    """The backcheck and its wire with the key at rest, in the keyboard anchor's frame as drawn: the outlines of its
+    leather, its felt cushion and its wood, each side named for its face, in order round; the wire's path in middle C's
+    plane, from its end in the key to its end in the wood, each segment tangent to the last; and the tail's corner as
+    the jack trips, BACKCHECK_CLEAR from the catching face's plane."""
+
+    leather: Outline
+    felt: Outline
+    wood: Outline
     path: tuple[Run | Bend, ...]
     tail: Point
 
@@ -876,8 +916,8 @@ def caught(rig: Rig) -> Pose:
 @lru_cache(maxsize=256)
 def backcheck(rig: Rig) -> Backcheck:
     """The backcheck, its catching face leaning so that its plane stands BACKCHECK_CLEAR from the hammer's tail as the
-    jack trips, the tail level with its top, and the tail meets it where the hammer is caught; and its wire from the
-    key. Drawn with the key at rest, so the tail's two places are taken back into the key's frame."""
+    jack trips and the tail meets it where the hammer is caught; and its wire from the key. Drawn with the key at rest,
+    so the tail's two places are taken back into the key's frame."""
 
     def tail(p: Pose) -> Point:
         return turn(head_tail(rig, p.swing)[-1], BALANCE, -p.key)
@@ -889,18 +929,85 @@ def backcheck(rig: Rig) -> Backcheck:
     nx, ny = uy, -ux
 
     def at(up: float, back: float) -> Point:
-        """A point up the catching face from its top, and back from it."""
+        """A point up the catching face from the tail's level at let-off, and back from its plane."""
         return t1[0] + ux * up + nx * (BACKCHECK_CLEAR + back), t1[1] + uy * up + ny * (BACKCHECK_CLEAR + back)
 
-    def slab(front: float, rear: float) -> tuple[Point, Point, Point, Point]:
-        return at(-BACKCHECK_BELOW, front), at(0.0, front), at(0.0, rear), at(-BACKCHECK_BELOW, rear)
-
-    middle = (BACKCHECK_COVER + BACKCHECK_THICK) / 2  # the maple's middle, back from the catching face
-    neck = at(-BACKCHECK_BELOW - BACKCHECK_NECK, middle)
-    end = at(-BACKCHECK_BELOW + BACKCHECK_IN_BLOCK, middle)
-    entry = at(-BACKCHECK_BELOW, middle)
+    neck = at(-BACKCHECK_BELOW - BACKCHECK_NECK, BACKCHECK_LINE)
+    end = at(-BACKCHECK_BELOW + BACKCHECK_IN_BLOCK, BACKCHECK_LINE)
+    entry = at(-BACKCHECK_BELOW, BACKCHECK_LINE)
     path = backcheck_wire(head_tail(rig, rig.g.swing), neck, entry, end)
-    return Backcheck(slab(BACKCHECK_COVER, BACKCHECK_THICK), slab(0.0, BACKCHECK_COVER), path, t1)
+    return Backcheck(*backcheck_layers(at), path, t1)
+
+
+def backcheck_round() -> tuple[float, float]:
+    """The round top: its outside's radius, half the head's thickness with the leather on both sides, and how far up
+    from the tail's level at let-off its axis stands (below it, so negative)."""
+    r = (BACKCHECK_THICK + BACKCHECK_LEATHER) / 2
+    return r, BACKCHECK_ABOVE - r
+
+
+def let_off_gap() -> float:
+    """How near the hammer's tail comes to the leather as the jack trips: BACKCHECK_CLEAR from the catching face's
+    plane, a little more from the leather itself, whose round top begins just below the tail there."""
+    r, up = backcheck_round()
+    return math.hypot(BACKCHECK_CLEAR + r, up) - r
+
+
+def cushion_thickness(up: float) -> float:
+    """The felt cushion's thickness at a height from the tail's level at let-off: BACKCHECK_FELT_LOW at its lower end,
+    BACKCHECK_FELT_HIGH where the round begins, and on along the same slope."""
+    _, axis = backcheck_round()
+    slope = (BACKCHECK_FELT_HIGH - BACKCHECK_FELT_LOW) / (axis + BACKCHECK_FELT_DOWN)
+    return BACKCHECK_FELT_LOW + slope * (up + BACKCHECK_FELT_DOWN)
+
+
+def backcheck_layers(at: Callable[[float, float], Point]) -> tuple[Outline, Outline, Outline]:
+    """The leather's, the cushion's and the wood's outlines, from at(up, back): up the catching face from the tail's
+    level at let-off, back from its plane. The leather is one strip, up the face, over the round top and BACKCHECK_WRAP
+    down the back. Under it the cushion lies on the wood's front, which slopes back towards the top to make room for it
+    and steps out to the leather at the cushion's blunt lower end; the cushion's top and the wood's lie on one round,
+    concentric with the leather's."""
+    r, axis = backcheck_round()
+    inner, skin, back = r - BACKCHECK_LEATHER, BACKCHECK_LEATHER, BACKCHECK_THICK
+    low, step, wrap = -BACKCHECK_BELOW, -BACKCHECK_FELT_DOWN, axis - BACKCHECK_WRAP
+
+    def on_round(up: float) -> float:
+        """How far a point of the cushion's sloping back lies outside the inner round."""
+        return math.hypot(up - axis, skin + cushion_thickness(up) - r) - inner
+
+    up = boundary(lambda u: on_round(u) > 0, axis, axis + inner, 60)[0]
+    meet = at(up, skin + cushion_thickness(up))
+    a0, a1 = math.pi, math.atan2(up - axis, skin + cushion_thickness(up) - r)  # from the front, over the top
+
+    def over(a: float) -> Point:
+        return at(axis + inner * math.sin(a), r + inner * math.cos(a))
+
+    ledge = at(step, skin + BACKCHECK_FELT_LOW)
+    leather = (
+        Stretch("catching face", at(low, 0.0), at(axis, 0.0)),
+        Stretch("top round", at(axis, 0.0), at(axis, 2 * r), at(axis + r, r)),
+        Stretch("back", at(axis, 2 * r), at(wrap, 2 * r)),
+        Stretch("back end", at(wrap, 2 * r), at(wrap, back)),
+        Stretch("inside back", at(wrap, back), at(axis, back)),
+        Stretch("inside round", at(axis, back), at(axis, skin), at(axis + inner, r)),
+        Stretch("inside face", at(axis, skin), at(low, skin)),
+        Stretch("bottom", at(low, skin), at(low, 0.0)),
+    )
+    felt = (
+        Stretch("front", at(step, skin), at(axis, skin)),
+        Stretch("top round", at(axis, skin), meet, over((a0 + a1) / 2)),
+        Stretch("rear", meet, ledge),
+        Stretch("lower end", ledge, at(step, skin)),
+    )
+    wood = (
+        Stretch("front", at(low, skin), at(step, skin)),
+        Stretch("step", at(step, skin), ledge),
+        Stretch("slope", ledge, meet),
+        Stretch("top round", meet, at(axis, back), over(a1 / 2)),
+        Stretch("back", at(axis, back), at(low, back)),
+        Stretch("bottom", at(low, back), at(low, skin)),
+    )
+    return leather, felt, wood
 
 
 def backcheck_wire(head: tuple[Point, ...], neck: Point, entry: Point, end: Point) -> tuple[Run | Bend, ...]:
@@ -944,31 +1051,15 @@ def rounded(q: Vec3, p: Vec3, s: Vec3, room: float) -> Corner:
     return Corner(p, before, after, min(BACKCHECK_BEND, room / math.tan(turned / 2)), turned)
 
 
-def let_off_gap() -> float:
-    """How near the hammer's tail comes to the backcheck itself as the jack trips: BACKCHECK_CLEAR from the catching
-    face's plane, a little more from the leather, whose top edge is rounded just there."""
-    r = BACKCHECK_FRONT_ROUND
-    return math.hypot(BACKCHECK_CLEAR + r, r) - r
-
-
-def edge_rounded(corners: tuple[Point, Point, Point, Point], k: int, r: float) -> tuple[Point, ...]:
-    """A slab's corners with its square corner k rounded r, in chords."""
-    (px, py), (x, y), (qx, qy) = corners[k - 1], corners[k], corners[(k + 1) % 4]
-    a, b = math.dist((px, py), (x, y)), math.dist((qx, qy), (x, y))
-    ax, ay, bx, by = (px - x) / a, (py - y) / a, (qx - x) / b, (qy - y) / b
-    turns = [j * math.pi / 16 for j in range(9)]
-    arc = [(r * (1 - math.sin(t)), r * (1 - math.cos(t))) for t in turns]  # along the side before, and the one after
-    return (*corners[:k], *((x + ax * u + bx * w, y + ay * u + by * w) for u, w in arc), *corners[k + 1 :])
-
-
-def backcheck_shapes(b: Backcheck) -> tuple[Poly, Poly, Line]:
-    """The covering, the block and the wire (its bends in chords) as the section's shapes."""
+def backcheck_shapes(b: Backcheck) -> tuple[Poly, Poly, Poly, Line]:
+    """The leather, the cushion, the wood (their rounds in chords) and the wire (likewise) as the section's shapes."""
     pts: list[Point] = []
     for s in b.path:
         steps = 8 if isinstance(s, Bend) else 1
         pts += [s.at(j / steps)[:2] for j in range(0 if not pts else 1, steps + 1)]
-    cover, block = edge_rounded(b.cover, 1, BACKCHECK_FRONT_ROUND), edge_rounded(b.block, 2, BACKCHECK_REAR_ROUND)
-    return Poly(cover, "leather"), Poly(block, "maple"), Line(tuple(pts), BACKCHECK_WIRE, "steel")
+    leather, felt, wood = (tuple(p for side in o for p in side.chords()) for o in (b.leather, b.felt, b.wood))
+    return (Poly(leather, "leather"), Poly(felt, "felt_red"), Poly(wood, "maple"),
+            Line(tuple(pts), BACKCHECK_WIRE, "steel"))  # fmt: skip
 
 
 def front_rail(rig: Rig) -> dict[str, tuple[Shape, ...]]:
@@ -1049,7 +1140,7 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     rail_x, rail_y = at(lx, ly)
     button_x = at(TENDER[0], 0)[0]
     px, py = rig.pivot
-    cover, block, wire = backcheck_shapes(backcheck(rig))
+    bc_leather, bc_felt, bc_wood, wire = backcheck_shapes(backcheck(rig))
     drop = drop_screw_loop(rig)
 
     bracket = Poly(
@@ -1093,12 +1184,12 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
         "32A": part("32A", on(wip, Rect(kx + 3.0, at(0, TOE_TOP)[1], 2.6, 5.0, "felt")), "design", OWNER),
         "33": part("33", on(wip, Rect(*at(*SPOON[:2]), 5.0, SPOON[2], "steel")), "design",
                    f"{OWNER}: under the wippen's back; unused, since the key's tail lifts the damper."),
-        "22": part("22", on(key, cover, block), "design",
+        "22": part("22", on(key, bc_leather, bc_felt, bc_wood), "design",
                    f"{OWNER}: {BACKCHECK_CLEAR:.0f} mm behind the hammer's tail at let-off ({PIO}, p. 368), and "
                    f"leaning to catch it with the crown {BACKCHECK_CATCH:g} mm under the string ({CHECKING}). A maple "
-                   f"block, its catching face covered in leather over felt, {BACKCHECK_COVER:g} mm in all as one "
-                   f"piece, its top rounded {BACKCHECK_FRONT_ROUND:g} mm in front and {BACKCHECK_REAR_ROUND:g} mm "
-                   f"behind (the agent's design, #432; the materials: {BACKCHECK_LEATHER})."),
+                   f"block with a round top, a red felt cushion on its face and one strip of leather over both, up the "
+                   f"face, over the top and a little way down the back: the construction is {RENNER_BACKCHECKS}'s, "
+                   f"every dimension the agent's design (#432; the materials: {BACKCHECK_LEATHERS})."),
         "23": part("23", on(key, wire), "design",
                    f"{OWNER}; its bends, and its {BACKCHECK_IN_KEY:g} mm in the key and {BACKCHECK_IN_BLOCK:g} mm in "
                    f"the block, the agent's (#432). WNG's wire is stouter, pressed into a hole of about 3 mm drilled "

@@ -230,7 +230,7 @@ def bridge_parts() -> list[Part]:
 
 
 def backcheck_parts() -> list[Part]:
-    """The backcheck (22: its covering and its block) and its wire (23): one fit, built from one Inputs
+    """The backcheck (22: its leather, its cushion and its block) and its wire (23): one fit, built from one Inputs
     (cad/backcheck.py), so each part's staleness key is the whole fit's."""
 
     def key(v: Values) -> dict[str, object]:
@@ -239,7 +239,7 @@ def backcheck_parts() -> list[Part]:
     maple, steel = (linear_rgba(MATERIALS[m][0]) for m in ("maple", "steel"))
     return [
         Part(backcheck.NUMBER, backcheck.NAME, "maple", maple, key,
-             backcheck.build_backcheck, solids=2, materials=backcheck.MATERIALS),
+             backcheck.build_backcheck, solids=3, materials=backcheck.MATERIALS),
         Part(backcheck.WIRE, backcheck.WIRE_NAME, "steel", steel, key, backcheck.build_wire),
     ]  # fmt: skip
 

@@ -224,7 +224,7 @@ def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch
         pins = ["77 Hitch pin", *[f"77 Hitch pin [{k}]" for k in range(3)]]
         felts = ["62A Understring felt", "62B Rear felt"]
         bridge_pins = ["79 Bridge pin", *[f"79 Bridge pin [{k}]" for k in range(6)]]
-        backcheck = ["22 Backcheck", *[f"22 Backcheck [{k}]" for k in range(2)]]
+        backcheck = ["22 Backcheck", *[f"22 Backcheck [{k}]" for k in range(3)]]
         bushings = ["46A Hammer shank bushing", *[f"46A Hammer shank bushing [{k}]" for k in range(2)]]
         assert tree(whole) == ["Piano",
             ["Action", backcheck, "23 Backcheck wire", "46 Hammer shank", bushings, "47A Knuckle core",

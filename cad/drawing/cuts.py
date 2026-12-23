@@ -87,7 +87,7 @@ def middle_c_at_the_backcheck(v: dict[str, float]) -> Cut:
     rig = section.posed_rig(v)[0]
     b = action.backcheck(rig)
     head = action.head_tail(rig, rig.g.swing)
-    points = [*b.block, *b.cover, *head, b.path[0].at(0)[:2]]
+    points = [*(p for s in b.leather for p in s.chords()), *head, b.path[0].at(0)[:2]]
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     around = (min(xs) - 12.0, min(ys) - 4.0, max(xs) + 4.0, max(ys) + 14.0)
     return replace(middle_c(v), name="middle C at the backcheck", around=around,
