@@ -1,0 +1,204 @@
+"""Rounding a cast part's edges in groups, with OpenCascade's fillets (#447, the plate). A casting has no sharp inner
+corner and no sharp outside edge, but one fillet that can't be built fails the whole body, so:
+
+- each edge of the solid is read once (`folds`): where it is, which way it runs, and whether the faces fold in
+  (concave, a root) or out (convex, an outside edge) there, and by how much;
+- edges that run on smoothly into one another are rounded as one chain (`chains`), as OpenCascade does;
+- a group of chains is rounded in one go (`rounded`); only if that fails is it halved until the chains that can't be
+  are found, tried at smaller radii, and named (`Left`) if they stay sharp.
+
+The order that works on a body of ribs, plates and pads: the upright inner corners, then the outer ones, so every
+outline in plan is smooth; then the roots along the plates; then the outside edges along the tops and undersides."""
+
+import math
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from itertools import groupby
+
+from build123d import Edge, Shape, Solid
+from OCP.BRep import BRep_Tool
+from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet
+from OCP.gp import gp_Pnt, gp_Vec
+from OCP.Standard import Standard_Failure
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_FORWARD, TopAbs_REVERSED
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopoDS import TopoDS, TopoDS_Edge, TopoDS_Face, TopoDS_Shape
+
+XYZ = tuple[float, float, float]
+FLAT = 12.0  # degrees: faces that turn less than this at an edge read as smooth, and are left as they are
+SHRINK = (1.0, 0.75, 0.5, 0.3)  # the radii tried for a chain that fails, as shares of its own
+JOINED = 0.97  # the cosine between two edges' ends that run on into one another
+
+
+@dataclass(frozen=True)
+class Fold:
+    """An edge and how the solid folds along it, at its middle."""
+
+    edge: Edge
+    at: XYZ
+    along: XYZ
+    turn: float  # degrees: positive where the solid folds out (convex), negative where it folds in (a root)
+    ends: tuple[tuple[XYZ, XYZ], tuple[XYZ, XYZ]]  # each end's point and direction
+    long: float
+
+    @property
+    def root(self) -> bool:
+        return self.turn < 0
+
+    @property
+    def upright(self) -> bool:
+        return abs(self.along[1]) > 0.999
+
+
+Chain = tuple[Fold, ...]
+
+
+@dataclass(frozen=True)
+class Left:
+    """A chain left sharp."""
+
+    group: str
+    chain: Chain
+
+    def __str__(self) -> str:
+        lo, hi = (tuple(round(f(e.at[k] for e in self.chain)) for k in range(3)) for f in (min, max))
+        return f"{self.group}: {len(self.chain)} edges, {sum(e.long for e in self.chain):.0f} mm, {lo} to {hi}"
+
+
+def coords(v: gp_Vec | gp_Pnt) -> XYZ:
+    return (v.X(), v.Y(), v.Z())
+
+
+def direction(curve: BRepAdaptor_Curve, t: float) -> tuple[XYZ, XYZ]:
+    p, d = gp_Pnt(), gp_Vec()
+    curve.D1(t, p, d)
+    return coords(p), coords(d.Normalized())
+
+
+def normal(edge: TopoDS_Edge, face: TopoDS_Face, t: float) -> gp_Vec | None:
+    """A face's outward normal at a parameter of one of its edges (none where its surface is degenerate)."""
+    uv = BRep_Tool.CurveOnSurface_s(edge, face, 0.0, 0.0).Value(t)
+    p, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
+    BRepAdaptor_Surface(face).D1(uv.X(), uv.Y(), p, du, dv)
+    n = du.Crossed(dv)
+    if n.Magnitude() < 1e-12:
+        return None
+    n.Normalize()
+    return n.Reversed() if face.Orientation() == TopAbs_REVERSED else n
+
+
+def folds(solid: Solid) -> list[Fold]:
+    """Every edge between two faces that turn FLAT or more at it."""
+    faces: dict[TopoDS_Shape, list[tuple[TopoDS_Edge, TopoDS_Face]]] = {}
+    outer = TopExp_Explorer(solid.wrapped, TopAbs_FACE)
+    while outer.More():
+        face = TopoDS.Face(outer.Current())
+        inner = TopExp_Explorer(face, TopAbs_EDGE)
+        while inner.More():
+            edge = TopoDS.Edge(inner.Current())
+            faces.setdefault(edge.Oriented(TopAbs_FORWARD), []).append((edge, face))
+            inner.Next()
+        outer.Next()
+    out: list[Fold] = []
+    for sides in faces.values():
+        if len(sides) != 2 or BRep_Tool.Degenerated_s(sides[0][0]):
+            continue
+        edge, first = sides[0]
+        curve = BRepAdaptor_Curve(edge)
+        t0, t1 = curve.FirstParameter(), curve.LastParameter()
+        mid = (t0 + t1) / 2
+        n, m = normal(edge, first, mid), normal(*sides[1], mid)
+        if n is None or m is None:
+            continue
+        at, along = direction(curve, mid)
+        side = gp_Vec(*along).Reversed() if edge.Orientation() == TopAbs_REVERSED else gp_Vec(*along)
+        turn = math.degrees(math.atan2(n.Crossed(m).Dot(side), n.Dot(m)))
+        if FLAT < abs(turn) < 180 - FLAT:
+            kept = Edge(edge)
+            out.append(Fold(kept, at, along, turn, (direction(curve, t0), direction(curve, t1)), kept.length))
+    return out
+
+
+def chains(found: Iterable[Fold]) -> list[Chain]:
+    """Edges that run smoothly on into one another, together."""
+    edges = list(found)
+    group = list(range(len(edges)))
+
+    def of(i: int) -> int:
+        while group[i] != i:
+            i = group[i]
+        return i
+
+    ends = sorted(
+        ((tuple(round(c, 2) for c in p), d, i) for i, e in enumerate(edges) for p, d in e.ends), key=lambda q: q[0]
+    )
+    for _, here in groupby(ends, key=lambda q: q[0]):
+        met = list(here)
+        for k, (_, d, i) in enumerate(met):
+            for _, w, j in met[:k]:
+                if abs(sum(a * b for a, b in zip(d, w, strict=True))) > JOINED:
+                    group[of(i)] = of(j)
+    out: dict[int, list[Fold]] = {}
+    for i, e in enumerate(edges):
+        out.setdefault(of(i), []).append(e)
+    return [tuple(c) for c in out.values()]
+
+
+def sound(shape: Shape) -> Solid | None:
+    """The one valid solid a shape is, or none."""
+    solids = shape.solids()
+    return solids[0] if len(solids) == 1 and BRepCheck_Analyzer(solids[0].wrapped).IsValid() else None
+
+
+def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
+    """The solid with these chains rounded in one go, or none if it can't be, or comes out broken."""
+    make = BRepFilletAPI_MakeFillet(solid.wrapped)
+    try:
+        for chain, r in sized:
+            for e in chain:
+                if make.Contour(e.edge.wrapped) == 0:
+                    make.Add(r, e.edge.wrapped)
+        make.Build()
+        return sound(Shape.cast(make.Shape())) if make.IsDone() else None
+    except (Standard_Failure, RuntimeError):
+        return None
+
+
+def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
+    """Chains of an earlier solid as they are on this one, shorter perhaps where another fillet has cut them."""
+    here = folds(solid)
+    out: list[Chain] = []
+    for chain in wanted:
+        kept: dict[int, Fold] = {}
+        for e in chain:
+            near = [f for f in here if f.root == e.root and math.dist(f.at, e.at) < max(1.0, 0.3 * e.long)
+                    and abs(sum(a * b for a, b in zip(f.along, e.along, strict=True))) > 0.99]  # fmt: skip
+            if near:
+                best = min(near, key=lambda f: math.dist(f.at, e.at))
+                kept[id(best)] = best
+        if kept:
+            out.append(tuple(kept.values()))
+    return out
+
+
+def rounded(solid: Solid, group: str, wanted: list[Chain], radius: Callable[[Chain], float]) -> tuple[Solid, list[Left]]:
+    """A group of chains rounded, each to its own radius: all in one go if they can be, else as many as can."""
+
+    def go(s: Solid, todo: list[Chain], share: int) -> tuple[Solid, list[Chain]]:
+        if not todo:
+            return s, []
+        whole = fillet(s, [(c, radius(c) * SHRINK[share]) for c in todo])
+        if whole is not None:
+            return whole, []
+        if len(todo) == 1:
+            return go(s, todo, share + 1) if share + 1 < len(SHRINK) else (s, todo)
+        half = len(todo) // 2
+        first, left = go(s, todo[:half], share)
+        rest = todo[half:] if first is s else found_again(first, todo[half:])
+        second, more = go(first, rest, share)
+        return second, left + more
+
+    out, sharp = go(solid, wanted, 0)
+    return out, [Left(group, c) for c in sharp]

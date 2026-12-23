@@ -103,6 +103,7 @@ AGRAFFES_BEFORE = 53.4  # the agraffes' line in front of the web's rear edge, as
 BAR: tuple[Point, ...] = ((434.0, SPAN[0]), (446.0, -290.0), (463.0, -50.0), (463.0, 50.0), (455.0, 170.0),
                           (478.0, SPAN[1]))  # fmt: skip
 BAR_WIDE = 22.0
+POST_OUT = 5.0  # a post under the bar, at each strut, stands this far out of it, front and back
 BAR_OVER = 10.0  # its underside above the strings, in the bass and middle
 CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's 1/32-3/32 (string_path.V_BAR)
 CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge

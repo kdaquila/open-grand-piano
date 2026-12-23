@@ -263,24 +263,22 @@ def pieces(i: Inputs):
     b0 = beside(bar, plate.BAR_WIDE / 2), beside(bar, -plate.BAR_WIDE / 2)
     on = lambda p, q: (q[0] + (q[0] - p[0]) * 0.2, q[1] + (q[1] - p[1]) * 0.2)
     ext = lambda l: (on(l[1], l[0]), *l[1:-1], on(l[-2], l[-1]))
-    across, low, deep = prism(ribbon(ext(bar), plate.BAR_WIDE), 700, high), at.string_y + plate.BAR_OVER, at.string_y + plate.CAPO_DEEP
-    out["bar"] = common(across, box(0, FAR, deep, 2000, S0, S1), "bar")
-    out["bass bar"] = common(across, box(0, FAR, low, deep + 5, S0, plate.capo_from()), "bass bar")
-    # capo
+    low = at.string_y + plate.BAR_OVER
+    out["bar"] = common(prism(ribbon(ext(bar), plate.BAR_WIDE), low, high), box(0, FAR, 0, 2000, S0, plate.capo_from()), "bar")
+    # capo: the bar and its V in one section, square to its line
     (ax, az), (bx, bz) = bar[-2], bar[-1]
     L = math.dist((ax, az), (bx, bz)); d = Vector((bx - ax) / L, 0, (bz - az) / L)
     k = (plate.capo_from() - az) / (bz - az)
     L *= 1 - k; ax, az = ax + (bx - ax) * k, plate.capo_from()
-    pl = Plane(origin=(ax, at.string_y, az), x_dir=Vector(0, 1, 0).cross(d), z_dir=d)
-    r, w, dp = plate.CAPO_EDGE, plate.BAR_WIDE / 2, plate.CAPO_DEEP
-    # tangent from (w, dp) to circle centre (0,r)
+    pl = Plane(origin=(ax, at.string_y, az) , x_dir=Vector(0, 1, 0).cross(d), z_dir=d)
+    r, w, dp, up = plate.CAPO_EDGE, plate.BAR_WIDE / 2, plate.CAPO_DEEP, high - at.string_y
     dx, dy = w, dp - r; D = math.hypot(dx, dy); base = math.atan2(dy, dx); al = math.acos(r / D)
     t = (r * math.cos(base - al), r + r * math.sin(base - al))
-    e = [Edge.make_three_point_arc((-t[0], t[1], 0), (0, 0, 0), (*t, 0)), Edge.make_line((*t, 0), (w, dp, 0)),
-         Edge.make_line((w, dp, 0), (w - 4, dp + 6, 0)), Edge.make_line((w - 4, dp + 6, 0), (4 - w, dp + 6, 0)), Edge.make_line((4 - w, dp + 6, 0), (-w, dp, 0)),
-         Edge.make_line((-w, dp, 0), (-t[0], t[1], 0))]
+    side_ = lambda s: [Edge.make_line((s * a[0], a[1], 0), (s * b[0], b[1], 0)) for a, b in ((t, q0), (q2, (w, up)))] + [Edge.make_three_point_arc(*((s * q[0], q[1], 0) for q in (q0, q1, q2)))]
+    ((q0, q1, q2),) = plate.rounds((t, (w, dp), (w, up)), 8.0)
+    e = [Edge.make_three_point_arc((-t[0], t[1], 0), (0, 0, 0), (*t, 0)), *side_(1), *side_(-1), Edge.make_line((w, up, 0), (-w, up, 0))]
     sec = pl.from_local_coords(Face(Wire(e)))
-    out["capo"] = common(Solid.extrude(sec, d * (L + 40)), box(0, FAR, 0, 2000, S0, S1), "capo")
+    out["capo"] = common(Solid.extrude(sec, d * (L + 40)), box(0, FAR, 0, 2000, plate.capo_from(), S1), "capo")
     # side wall
     wall = region(lines(((plate.FRONT, S1 - plate.SIDE_WIDE), (plate.SIDE_TO, S1 - plate.SIDE_WIDE), (plate.SIDE_TO, S1), (plate.FRONT, S1), (plate.FRONT, S1 - plate.SIDE_WIDE))))
     barend = bar[-1][0] + w + 20
@@ -310,12 +308,12 @@ def pieces(i: Inputs):
             out[s.name + " landing"] = common(prism(fill, hitch - plate.HITCH_THICK / 2, 1000), slab(((0.0, 700.0),), tuple((x, y + 4) for x, y in p.under), 0.0, 3000.0), "landing")
         out[s.name + " foot"] = common(prism(base, 700, 1000), slab(p.under, p.foot, 0.0, fe if long else n), s.name + " foot")
         # post
-        out[s.name + " post"] = common(common(prism(ribbon(ext(bar), plate.BAR_WIDE), at.plate_y - plate.WEB, high), prism(ribbon(plate.cut_line(line, bx - 40, bx + 40), sec_.foot), 700, 1000), "post"), box(0, FAR, 0, 2000, S0, S1), "post")
+        out[s.name + " post"] = common(common(prism(ribbon(ext(bar), plate.BAR_WIDE + 2 * plate.POST_OUT), at.plate_y - plate.WEB, high), prism(ribbon(plate.cut_line(line, bx - 40, bx + 40), sec_.foot), 700, 1000), "post"), box(0, FAR, 0, 2000, S0, S1), "post")
     c, m = plate.STRUTS[1], plate.STRUTS[2]
     xc, xm = plate.at_bar(c), plate.at_bar(m)
     # one post under the bar for the two struts that meet just behind it, no slit between
     a1, b1, a2, b2 = ((x, t.z(x) + 5 * k) for x, t, k in ((400.0, m, 1), (500.0, m, 1), (500.0, c, -1), (400.0, c, -1)))
-    out["post between"] = common(prism(ribbon(ext(bar), plate.BAR_WIDE), at.plate_y - plate.WEB, high - 20), prism(region(lines((a1, b1, a2, b2, a1))), 700, 1000), "post between")
+    out["post between"] = common(prism(ribbon(ext(bar), plate.BAR_WIDE + 2 * plate.POST_OUT), at.plate_y - plate.WEB, high), prism(region(lines((a1, b1, a2, b2, a1))), 700, 1000), "post between")
     out["between"] = prism(region(lines(((xm, m.z(xm)), (xc, c.z(xc)), plate.MEETING, (xm, m.z(xm))))), at.pins_top + plate.STRUT_OVER_PINS, at.pins_top + plate.STRUT_OVER_PINS + plate.MIDDLE.foot_thick)
     out.update(rear(i))
     for b in plate.bosses(at):
@@ -377,7 +375,7 @@ def rear(i: Inputs):
         # back along the first arc's heading to the side's own edge
         a, t = k[0].a, k[0].t
         a0 = (a[0] - (a[1] - z) / t[1] * t[0], z)
-        return region([*lines((a0, a)), *(e.edge() for e in k), *lines((b, end, (500.0, end[1]), (500.0, z), a0))])
+        return region([*bent(((500.0, z), a0, a), 30.0 - d), *(e.edge() for e in k), *lines((b, end, (500.0, end[1]), (500.0, z)))])
     r0, r1 = inside(0.0), inside(plate.PANEL_THICK)
     z0, z1 = zone(0.0), zone(plate.PANEL_THICK)
     everywhere = region(lines([(400.0, -950.0), (3100.0, -950.0), (3100.0, 950.0), (400.0, 950.0), (400.0, -950.0)]))
