@@ -290,9 +290,6 @@ RIM_BOLTS_FROM, RIM_BOLTS_TO = 735.0, -585.0  # the treble corner's place along 
 # ribs.
 NOSE_AT: tuple[tuple[str, Point], ...] = (("bass struts' crossing", CROSSING), ("middle strut's foot", (1424.0, -81.1)),
                                           ("first treble strut's foot", (844.0, 215.8)))  # fmt: skip
-# The nose bolts with no beam under them yet: #450 redraws the beams (case.LAYOUT) to follow the bolts, and takes each
-# off this list as it lands in one (beam_problems says when).
-NO_BEAM_YET = ("middle strut's foot", "first treble strut's foot")
 # The web's screws, (x, z), in the pin field's gaps and either side of the struts' ribs, over the pinblock.
 WEB_AT: tuple[Point, ...] = (
     (300.0, -560.0), (300.0, -440.0), (300.0, -300.0), (265.4, -120.4), (308.6, -46.3), (308.6, 64.9), (265.4, 138.9),
@@ -806,23 +803,9 @@ def beam_wood(b: Boss) -> float:
 
 
 def beam_problems(at: FrameAt) -> list[str]:
-    """Each nose bolt needs wood round it in a beam, but those waiting on #450 (NO_BEAM_YET), which must still miss."""
-    found: list[str] = []
-    for b in bosses(at):
-        if b.into != "101":
-            continue
-        lands = (wood := beam_wood(b)) >= b.bolt
-        if b.name in NO_BEAM_YET and lands:
-            found.append(f"the plate's boss '{b.name}' lands in a beam now: take it off plate.NO_BEAM_YET")
-        elif b.name not in NO_BEAM_YET and not lands:
-            found.append(f"the plate's boss '{b.name}' has only {wood:.1f} mm of wood beside its bolt")
-    return found
-
-
-def waiting(at: FrameAt) -> list[str]:
-    """What the checks let through until another issue is done, to be said each time they run."""
-    return [f"the plate's boss '{b.name}' at ({b.at[0]:.1f}, {b.at[1]:.1f}) has no beam under it yet: waiting on #450"
-            for b in bosses(at) if b.name in NO_BEAM_YET]  # fmt: skip
+    """Each nose bolt needs wood round it in a beam: at least its own width from its middle to the beam's side."""
+    return [f"the plate's boss '{b.name}' has only {wood:.1f} mm of wood beside its bolt, under {b.bolt:g}"
+            for b in bosses(at) if b.into == "101" and (wood := beam_wood(b)) < b.bolt]  # fmt: skip
 
 
 def clearance(at: FrameAt) -> float:
@@ -1059,5 +1042,6 @@ def measured(at: FrameAt) -> list[list[object]]:
     every = bosses(at)
     for family in FAMILIES:
         rows.append([f"Plate: bosses, {family}", len([b for b in every if b.family == family]), ""])
-    rows.append(["Plate: nose bolts with no beam under them yet (waiting on #450)", len(waiting(at)), ""])
+    rows += [[f"Nose bolt, {b.name}: its middle inside its beam's side", beam_wood(b), "mm"]
+             for b in every if b.into == "101"]  # fmt: skip
     return rows

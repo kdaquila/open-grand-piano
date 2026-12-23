@@ -8,7 +8,7 @@ from itertools import pairwise
 import pytest
 
 from cad.drawing import plan
-from model import plate, shell, string_path, validate
+from model import case, plate, shell, string_path, validate
 from model.placement import PLATE_TAIL, TAIL_CLEAR
 from model.shapes import Point
 
@@ -73,17 +73,40 @@ def test_nose_bolts_stand_on_their_struts() -> None:
         assert z == pytest.approx(plate.STRUTS[strut].z(x), abs=0.1)
 
 
-def test_a_missed_beam_is_reported(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
-    """Only the bolts waiting on #450 may miss a beam, each said aloud; one that lands must come off the list."""
+def test_every_nose_bolt_lands_in_the_middle_of_a_beam(at: plate.FrameAt) -> None:
+    """Three beams aim at the bolts, so each bolt has half a beam's width of wood either side; and none is let off."""
     assert plate.beam_problems(at) == []
-    assert [name for name in plate.NO_BEAM_YET if any(name in w and "#450" in w for w in plate.waiting(at))] == [
-        *plate.NO_BEAM_YET
-    ]
-    monkeypatch.setattr(plate, "NO_BEAM_YET", ("bass struts' crossing", "middle strut's foot"))
-    found = plate.beam_problems(at)
-    assert len(found) == 2
-    assert any("crossing' lands in a beam now" in p for p in found)
-    assert any("first treble strut's foot' has only" in p for p in found)
+    noses = [b for b in plate.bosses(at) if b.family == plate.ON_STRUTS]
+    assert len(noses) == 3
+    for b in noses:
+        assert plate.beam_wood(b) == pytest.approx(case.WIDTH / 2, abs=0.1)
+
+
+@pytest.mark.parametrize(("beam", "bolt"), [(0, "bass struts' crossing"), (2, "middle strut's foot"),
+                                            (4, "first treble strut's foot")])  # fmt: skip
+def test_a_bolt_that_misses_its_beam_is_found(
+    monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt, beam: int, bolt: str
+) -> None:
+    """Take a bolt's beam away, or turn it until the bolt is too near its side, and the plate's checks fail."""
+    whole = case.LAYOUT
+    monkeypatch.setattr(case, "LAYOUT", (*whole[:beam], *whole[beam + 1 :]))
+    assert [p for p in plate.problems(at) if bolt in p and "of wood beside its bolt" in p]
+    start, (x, z) = whole[beam]
+    turned = (start, (x, z + case.WIDTH / 2 - 1.0))
+    monkeypatch.setattr(case, "LAYOUT", (*whole[:beam], turned, *whole[beam + 1 :]))
+    assert [p for p in plate.problems(at) if bolt in p and "of wood beside its bolt" in p]
+
+
+def test_the_beams_stand_apart_with_steinways_volume(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert validate.beam_problems() == []
+    first, second, *rest = case.LAYOUT
+    monkeypatch.setattr(case, "LAYOUT", (first, (first[0] + 60.0, second[1]), *rest))  # overlapping at the front
+    assert "beams 1 and 2, counted from the bass, run into each other" in validate.beam_problems()
+    monkeypatch.setattr(case, "LAYOUT", (first, (second[0], (2000.0, 170.0)), *rest))  # crossing further back
+    assert "beams 2 and 3, counted from the bass, run into each other" in validate.beam_problems()
+    monkeypatch.setattr(case, "LAYOUT", (first, second, *rest))
+    monkeypatch.setattr(case, "WIDTH", 76.0)
+    assert any("of the volume of Steinway's" in p for p in validate.beam_problems())
 
 
 def test_a_slimmer_strut_buckles(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
