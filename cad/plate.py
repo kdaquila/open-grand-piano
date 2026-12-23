@@ -247,7 +247,7 @@ def front(i: Inputs) -> list[Solid]:
     # Seen from the side: its lower edge under everything (plate.side_low), then inside the rim flange, where its top
     # comes down to end.
     (x0, y0), *_, (x3, y3) = low = plate.side_low(at)
-    end = (plate.SIDE_DIVE, plate.rim_under(plate.SIDE_DIVE) + plate.RIM_THICK / 2)
+    end = (plate.SIDE_DIVE, plate.rim_under(plate.SIDE_DIVE) + plate.SIDE_DEEP)
     inside = plate.rim_under(plate.SIDE_DIVE) + 2.0
     behind = plate.BAR[-1][0] + plate.BAR_WIDE / 2 + 20.0
     foot = [(x3, y3), (x3 + 10.0, plate.rim_under(x3 + 10.0)), (x3 + 10.0, inside), (end[0], inside), end]
@@ -562,7 +562,7 @@ ODD: tuple[Odd, ...] = (
         (1919.3, 892.6, -427.8),
         plate.CROSS_CORNER,
     ),
-    Odd(ROOTS, "under the crossing foot, beside the iron between the two", (1871.8, 893.6, -451.1), 3.0),
+    Odd(ROOTS, "under the crossing foot, beside the iron between the two", (1871.8, 893.6, -451.1)),
     Odd(EDGES, "the panel's hollow, along the step", (1823.7, 837.1, 52.9), 1.8, -2),
     Odd(EDGES, "the hitch plate's hollow, along the rim flange", (1786.4, 837.1, -242.4), 2.0, -1),
     Odd(EDGES, "the front pad to the bass of the crossing strut", (249.7, 879.1, -333.0), 2.5, 1),

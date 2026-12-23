@@ -111,17 +111,13 @@ CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's
 CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge
 CAPO_ROUND = 8.0  # the round where each of the V's flanks turns up into the bar's upright side
 SIDE_WIDE = 12.0  # the treble side's upright wall, which ties the web, the bar and the hitch plate together
-SIDE_TO = 702.0  # and how far back it runs: past the hitch plate's front edge, short of the first plate bolt
-SIDE_DIVE = 745.0  # its top falls in one curve that would end here, inside the rim flange: it runs out into the
-# flange's top at SIDE_TO at about 17°, with no blunt end
-SIDE_LOW = (
-    -4.0,
-    4.0,
-    392.0,
-    470.0,
-)  # its lower edge (side_low): one curve from this far behind the pinblock's rear and
-# above its top, so it comes out of the web at an angle with no feather edge, below all the web's underside, to its
-# ridge's at the third (x); from the fourth it eases onto the hitch plate's edge
+SIDE_TO = 682.0  # and how far back it runs: past the hitch plate's front edge, short of the first plate bolt
+SIDE_DIVE, SIDE_DEEP = 730.0, 2.2  # its top falls in one curve that would end here (x), this far above the rim flange's
+# underside: it runs out into the flange's top at SIDE_TO at about 19°, steeply enough for its rounds, with no blunt end
+# Its lower edge (side_low): one curve from this far behind the pinblock's rear and above its top, so it comes out of
+# the web at an angle with no feather edge, below all the web's underside, to its ridge's at the third (x); from the
+# fourth it eases onto the hitch plate's edge.
+SIDE_LOW = (-4.0, 4.0, 392.0, 470.0)
 
 
 # The casting's rounds, their radii (cad/plate.py). All designs, sized to the iron they stand on: a 9 mm plate takes
