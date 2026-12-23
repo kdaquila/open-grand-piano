@@ -280,7 +280,10 @@ def tail(i: Inputs) -> Solid:
     body = raised(tail_outline(i), LOW + 50, panel)
     body = cut(body, [met(over_rim, level(plate.RIM_THICK, HIGH - 20), "over the rim")], "the rim flange's top")
     body = cut(body, [raised(less(everywhere, panel_side(0.0), "off the panel"), hitch, HIGH)], "the hitch plate's top")
-    body = cut(body, [level(0.0, LOW)], "the rim flange's underside")
+    below = level(0.0, LOW)
+    if hitch - plate.HITCH_THICK < plate.rim_under(x0):  # a low bridge: the hitch plate hangs below the flange, whole
+        below = cut(below, [raised(in_from_rim(0.0), hitch - plate.HITCH_THICK, HIGH)], "the hitch plate, kept whole")
+    body = cut(body, [below], "the rim flange's underside")
     # Its root rounded on the cutter: on the casting it would run out where the panel's hollow crosses it.
     under = raised(in_from_rim(wall), LOW, hitch - plate.HITCH_THICK)
     under = under.fillet(plate.ROOT, [e for e in under.edges() if hitch - plate.HITCH_THICK - NEAR < e.center().Y])
