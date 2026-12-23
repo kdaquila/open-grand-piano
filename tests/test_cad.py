@@ -251,8 +251,9 @@ def test_assembly_names_every_solid_in_its_place(monkeypatch: pytest.MonkeyPatch
         backcheck = ["22 Backcheck", *[f"22 Backcheck [{k}]" for k in range(3)]]
         bushings = ["46A Hammer shank bushing", *[f"46A Hammer shank bushing [{k}]" for k in range(2)]]
         assert tree(whole) == ["Piano",
-            ["Action", backcheck, "23 Backcheck wire", "46 Hammer shank", bushings, "47A Knuckle core",
-             "47B Knuckle covering", "47C Knuckle strip", "48 Hammer head", "48B Hammer head pin",
+            ["Action", backcheck, "23 Backcheck wire", "43 Hammer rail", "44 Hammer shank flange",
+             "44A Hammer centre pin", "44B Hammer flange screw", "45 Drop screw", "46 Hammer shank", bushings,
+             "47A Knuckle core", "47B Knuckle covering", "47C Knuckle strip", "48 Hammer head", "48B Hammer head pin",
              "48A Hammer felt"],
             ["Strings and soundboard", strings, *felts, "63 Agraffe", pins, bridge_pins, "80 Bridge"]]  # fmt: skip
     placed = {s.label: s for s in leaves(whole)}

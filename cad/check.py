@@ -18,7 +18,19 @@ from build123d import Edge, Face, GeomType, Location, Matrix, Polyline, Solid, V
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
-from cad import agraffe, artifacts, backcheck, bridge, felts, hammer, hammer_check, hitch_pin, overlaps, string
+from cad import (
+    agraffe,
+    artifacts,
+    backcheck,
+    bridge,
+    felts,
+    hammer,
+    hammer_check,
+    hinge_check,
+    hitch_pin,
+    overlaps,
+    string,
+)
 from cad.posing import moves_trsf, placed, shift, then
 from cad.solids import Body, faces_of, own, unplaced
 from model import action, keys, mechanism, poses, section, string_path, wire_path
@@ -987,6 +999,18 @@ def hammer_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in hammer_check.problems(v, built)]
 
 
+def hinge_problems(v: dict[str, float], at: str) -> list[str]:
+    """What the hammer hangs from (parts 43, 44, 44A, 44B and 45) at values v: each solid valid and closed, and what
+    cad/hinge_check.py measures."""
+    where = f"the hammer's hinge (parts 43 to 45), its solids{at}"
+    try:
+        built = hinge_check.build(v)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = [p for name, body in built.solids() for p in closed_problems(body.solid, f"{where}, {name}")]
+    return found + [f"{where}: {p}" for p in hinge_check.problems(v, built)]
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
     """The defaults, then each parameter's ends, and each anchor's, that change a part's inputs (once each)."""
     d = string_path.defaults()
@@ -1021,6 +1045,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("77", hitch_pin.inputs, hitch_pin_problems),
     ("79 and 80", bridge.inputs, bridge_problems),
     ("46 to 48B", hammer_check.key, hammer_problems),
+    ("43 to 45", hinge_check.key, hinge_problems),
 ]
 
 

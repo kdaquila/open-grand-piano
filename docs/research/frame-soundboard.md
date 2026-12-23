@@ -95,7 +95,7 @@ held in place by what's around them. Along middle C's string, from the bottom up
 room for the crown); its strut beside middle C 26 × 35 mm, sized for a third of P1's load with P4's 1.25 margin,
 as a pinned straight bar in grey iron class 30, E = 14 Mpsi ([Schweitzer]); the plate on a 5/8 in dowel with
 P6's 8 mm bolt down its middle; P7's nose bolt 3/8 in (a design); the pinblock 39.2 mm in 7 plies (K1, K2),
-the tuning pin ending 7 mm above its bottom (K6).
+the tuning pin ending 7 mm above its bottom (K6). Planed to 37.6 mm since, for the hammer's flange (#433).
 
 ## Sources
 - [Conklin plate]: H. A. Conklin, "The cast iron frame", in A. Askenfelt (ed.), *Five Lectures on the Acoustics of the Piano*, KTH, 1990. https://www.speech.kth.se/music/5_lectures/conklin/thecastiron.html (read 2026-12-13).

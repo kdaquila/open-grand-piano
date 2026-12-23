@@ -34,7 +34,7 @@ from build123d import Color, Compound, Solid, export_step
 from OCP.gp import gp_Trsf, gp_Vec
 
 import cad
-from cad import agraffe, backcheck, boxes, bridge, felts, gltf, hammer, hitch_pin, sample, string
+from cad import agraffe, backcheck, boxes, bridge, felts, gltf, hammer, hinge, hitch_pin, sample, string
 from cad.solids import Body, own, transformed
 from model import section
 from model.materials import MATERIALS
@@ -261,8 +261,29 @@ def hammer_parts() -> list[Part]:
             part(hammer.HEAD, "maple_soft"), part(hammer.PIN, "steel"), part(hammer.FELT, "felt")]  # fmt: skip
 
 
-PARTS = [*backcheck_parts(), *hammer_parts(), string_part(), understring_felt_part(), rear_felt_part(), agraffe_part(),
-         hitch_pin_part(), *bridge_parts()]  # fmt: skip
+def hinge_parts() -> list[Part]:
+    """What the hammer hangs from (cad/hinge.py): its flange (44), its centre pin (44A) and screw (44B) and the hammer
+    rail (43), one fit from one Inputs; and the drop screw (45), whose tip the regulation places, from its own."""
+
+    def key(v: Values) -> dict[str, object]:
+        return hinge.inputs(v).key()
+
+    def color(material: str) -> tuple[float, float, float, float]:
+        return linear_rgba(MATERIALS[material][0])
+
+    def part(number: str, material: str) -> Part:
+        return Part(number, hinge.NAMES[number], material, color(material), key,
+                    lambda v: hinge.bodies(number, hinge.inputs(v)))  # fmt: skip
+
+    return [
+        part(hinge.RAIL, "maple"), part(hinge.FLANGE, "maple"), part(hinge.PIN, "steel"), part(hinge.SCREW, "steel"),
+        Part(hinge.DROP, hinge.NAMES[hinge.DROP], "steel", color("steel"), lambda v: hinge.drop_inputs(v).key(),
+             lambda v: hinge.drop_bodies(hinge.drop_inputs(v))),
+    ]  # fmt: skip
+
+
+PARTS = [*backcheck_parts(), *hinge_parts(), *hammer_parts(), string_part(), understring_felt_part(), rear_felt_part(),
+         agraffe_part(), hitch_pin_part(), *bridge_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

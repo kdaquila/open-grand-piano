@@ -109,9 +109,9 @@ NOSE_DROP = 6.0  # how far its nose falls from the cloth's front to its front en
 SPRING_X = 386.4
 SPRING_SEAT = 747.2  # the repetition spring's seat on the wippen
 JACK_SCREW_Y = 744.8  # the jack regulating screw's foot, in the wippen
-FELT_BLOCK = 14.0  # the felt block on the repetition lever's nose, long
-DROP_SCREW_AT = 14.0  # the drop screw's axis, in front of the hammer's centre pin: over the felt block's
-# middle, so it meets it wherever the wippen has carried it, and clear of the shank's yoke in the flange
+NOSE_LONG = 22.0  # and over what length it falls so far; the lever ends sooner, under the drop screw
+FELT_BLOCK = 12.0  # the felt block on the repetition lever's nose, long: its middle under the drop screw, so the screw
+# meets it wherever the wippen has carried it
 SEAT_36A: tuple[float, float] = (411.4, 735.0)  # where the regulating button sits on the wippen
 POST_SEAT = 746.3
 LET_OFF_RAIL: tuple[float, float, float, float] = (318.0, 768.5, 17.5, 8.0)  # under the hammer rail
@@ -387,11 +387,11 @@ def rep_loops(rig: Rig) -> tuple[Loop, Loop]:
     kx = rig.knuckle[0]
     x0 = kx - 9.0
     xr = stack(rig, (REP_REAR, 0))[0]
-    xn = rig.pivot[0] - string_path.FLANGE_FRONT + 1.0  # its nose, under the drop screw
+    xn = rig.pivot[0] - string_path.DROP_SCREW_AT - FELT_BLOCK / 2  # its nose, under the drop screw
     w0, wr = rep_top(rig, x0) - CLOTH, rep_top(rig, xr) - CLOTH
-    nose = w0 - NOSE_DROP
+    slope = NOSE_DROP / NOSE_LONG
+    nose = w0 - (x0 - xn) * slope
     wood = [(xn, nose - 7.0), (x0, w0 - REP_WOOD), (xr, wr - REP_WOOD), (xr, wr), (x0, w0), (xn, nose)]
-    slope = NOSE_DROP / (x0 - xn)
     end = xn + FELT_BLOCK
     felt = [(xn, nose), (end, nose + FELT_BLOCK * slope), (end, nose + FELT_BLOCK * slope + 2.0), (xn, nose + 2.0)]
     return wood, felt
@@ -399,9 +399,9 @@ def rep_loops(rig: Rig) -> tuple[Loop, Loop]:
 
 def drop_screw_loop(rig: Rig) -> Loop:
     px, py = rig.pivot
-    x = px - DROP_SCREW_AT - 1.8
-    top = py - string_path.FLANGE_HALF + 4.0
-    return rect(x, rig.drop_y, 3.6, top - rig.drop_y)
+    r = string_path.DROP_SCREW / 2
+    top = py + string_path.TONGUE_HALF + string_path.DROP_SCREW_UP
+    return rect(px - string_path.DROP_SCREW_AT - r, rig.drop_y, 2 * r, top - rig.drop_y)
 
 
 def button_loop(rig: Rig) -> Loop:
@@ -820,7 +820,7 @@ def part(part_id: str, shapes: tuple[Shape, ...], src: str, note: str, anchor: s
     return Part(part_id, name, aka, system, anchor, desc, shapes, src, note, across=ACROSS.get(part_id))
 
 
-ACROSS = {"45": (-2.0, 2.0)}  # the drop screw, as thick as itself
+ACROSS = {"45": (-string_path.DROP_SCREW / 2, string_path.DROP_SCREW / 2)}  # the drop screw, as thick as itself
 
 
 def zigzag(a: Point, b: Point, teeth: int = 4, amp: float = 3.0) -> tuple[Point, ...]:
@@ -1110,6 +1110,7 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
     px, py = rig.pivot
     bc_leather, bc_felt, bc_wood, wire = backcheck_shapes(backcheck(rig))
     drop = drop_screw_loop(rig)
+    fl = string_path.flange(v)
 
     bracket = Poly(
         (
@@ -1134,7 +1135,8 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
                    f"{rig.capstan_x - BALANCE[0]:.1f} mm behind the balance point."),
         "40": part("40", (Rect(felt_x, rest_top - 5.0, 12.0, 5.0, "felt_red"),
                           Rect(at(REST_RAIL_X, 0)[0], rest_top - 5.0 - REST_RAIL, 16.0, REST_RAIL, "maple")),
-                   f"{PIO}, p. 178", f"{REST_CLEAR:.0f} mm under the shank at rest; on its own rail (design)."),
+                   f"{PIO}, p. 178", f"{REST_CLEAR:.0f} mm under the shank at rest; on its own rail (design). "
+                   "#329 replaces it with a felt-topped block on the wippen."),
         "34": part("34", on(wip, Rect(post_x, at(0, POST_SEAT)[1], 8.0, rep_pin[1] + 3.0 - at(0, POST_SEAT)[1],
                                       "maple")), "design", OWNER),
         "35": part("35", on(rep, Poly(tuple(wood), "maple")), "design",
@@ -1163,16 +1165,17 @@ def parts(rig: Rig, p: Pose) -> dict[str, Part]:
                    f"{RENNER_BACKCHECKS}; its {BACKCHECK_IN_KEY:g} mm in the key and {BACKCHECK_IN_BLOCK:g} mm in "
                    f"the block, the agent's (#432). WNG's wire is stouter, pressed into a hole of about 3 mm drilled "
                    f"nearly to the key's underside ({WNG_BACKCHECKS})."),
-        "43": part("43", (Rect(px - string_path.FLANGE_FRONT - 14.0, py - 17.0, 14.0, 10.5, "maple"),), "design",
-                   f"{OWNER}: in front of the flanges, which are screwed to its back, under the pinblock; 10.5 mm "
-                   "tall (12 until #121 raised the strings, and the action with them, 1 mm above the plate), "
-                   "its top 0.45 mm under the pinblock at the defaults."),
+        "43": part("43", (Rect(fl.front, fl.rail_bottom, fl.rail_rear - fl.front, fl.seat - fl.rail_bottom, "maple"),),
+                   "design",
+                   f"{OWNER}: under the flanges, which are screwed down on it (#433), 1.2 mm over the let-off rail; "
+                   "10.5 mm tall.", "plate"),
         "41": part("41", (Rect(rail_x, rail_y, lw, lh, "maple"),), "design", OWNER),
         "42": part("42", (Rect(button_x + 3.4, rig.button_y + 3.0, 3.2, rail_y + 2.0 - rig.button_y - 3.0,
                                "steel"),), "design", OWNER),
         "42A": part("42A", (Rect(button_x, rig.button_y, TENDER[1], 4.0, "felt_red"),), "design",
                     f"{OWNER}: set so the jack trips with the crown {LET_OFF} mm from the string ({PIO}, p. 171)."),
-        "45": part("45", (Rect(drop[0][0], drop[0][1] - rig.rel, 3.6, drop[2][1] - drop[0][1], "steel"),), "design",
+        "45": part("45", (Rect(drop[0][0], drop[0][1] - rig.rel, string_path.DROP_SCREW, drop[2][1] - drop[0][1],
+                               "steel"),), "design",
                    f"{OWNER}: set so the hammer drops {DROP} mm after let-off ({PIO}, p. 173).", "plate"),
     }  # fmt: skip
     return out
