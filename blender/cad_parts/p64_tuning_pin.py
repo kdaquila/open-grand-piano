@@ -1,5 +1,5 @@
 """Part 64, middle C's tuning pins: their dressing in Blender (the CAD pipeline, .claude/rules/cad.md). Steel, in the
-two finishes a tuning pin has: its threaded length ("side, threaded" and the rounded end below it) dark and dull, its
+two finishes a tuning pin has: its threaded length ("side, threaded" and the tapered nose below it) dark and dull, its
 smooth length, flats and crown bright. The thread itself, very fine and shallow, is drawn as a bump on the dark length,
 never as geometry; its pitch is for looks only (no source gives one). UV seams on every feature's edge, then
 unwrapped."""
@@ -40,5 +40,5 @@ def threaded() -> bpy.types.Material:
 def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
     """Dresses every pin; returns what it did per pin, for the report."""
     smooth = cad_hammer.material("tuning pin steel, smooth", BRIGHT, 0.25, 1.0)
-    dark = ("side, threaded", "end round", "end")
+    dark = ("side, threaded", "nose", "nose round", "end")
     return cad_hammer.dress(objs, [smooth, threaded()], lambda name: int(name in dark))

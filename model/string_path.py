@@ -62,6 +62,17 @@ JIS_PIANO = (
     "Japanese Industrial Standard JIS S 8507-1992, Piano, 5 (6), as transcribed at "
     "https://kikakurui.com/s/S8507-1992-01.html (read 2026-12-23)"
 )
+SHOP_PIN = (
+    "COOPHYA piano tuning pins, a seller's listing, "
+    "https://www.walmart.com/ip/COOPHYA-5Pcs-Plated-Silver-Piano-Tuning-Pins-Replace-Parts-Strong-Hardness-Easy-Use-"
+    "Tools/21392967039 (the sizes marked on its picture, read 2026-12-23, the page itself not opened): one generic "
+    "pin, 7 by 63.5 mm, a 1.2 mm hole, 5.81 and 5.86 mm across its two pairs of flats, where along them not said"
+)
+SHOP_NOSE = (
+    "a seller's product picture of a tuning pin, https://m.media-amazon.com/images/W/"
+    "BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/51Zr1nJkqML._AC_SL1000_.jpg (read 2026-12-23): marked 63 mm long, "
+    "6.95 to 7.50 mm across; its nose scaled off the picture, about ±0.5 mm"
+)
 HESS_PINBLOCK = "J. N. Hess, Steinway D 411101: fitting pinblock, Hess Piano blog, 2012 (read 2026-12-13)"
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
 DAIN_PINS = "R. J. Dain, US patent 7,884,271, 2011, background (read 2026-12-14)"
@@ -110,11 +121,11 @@ PARAMS: list[Param] = [
     Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
     Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
     Param(
-        "frontLength", "Front segment, to the tuning pins", 125, 121, 126, "mm", "designed", POSTER,
+        "frontLength", "Front segment, to the tuning pins", 125, 121, 125.5, "mm", "designed", POSTER,
         "the middle of the pin field's six rows, 70 mm deep: middle C's own pins, in the nearer column, stand 90, 118 "
         "and 146 mm in front of the agraffe; 90-155 mm on a Steinway D (its three pins), 115-160 on a Bösendorfer "
         "290 and 105-145 on a Yamaha S7. From 121 mm: nearer, the nearest row has under 3 mm of the pinblock behind "
-        "it (MIN_BY_PIN). To 126: farther, the farthest row's tops near 4 mm from the plate's front flange, where a "
+        "it (MIN_BY_PIN). To 125.5: farther, the farthest row's tops near 4 mm from the plate's front flange, where a "
         "tuning lever's socket must pass (a design) (#448)",
     ),
     Param(
@@ -277,13 +288,16 @@ TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
 # coil's end goes in, coilHeight and three turns up (wire_path.tuning_pins).
 TUNING_PIN_FLATS = 16.0  # from its top down to where its four flats run out into the round, and to its eye's middle:
 # flats about 0.63 in long, a hole at their lower end (CONKLIN_PIN), joining two of them where they start (LARUDEE_PIN)
-TUNING_PIN_TAPER = 0.12  # how much narrower across its flats per mm towards the top: the middle of JIS_PIANO's
-# 10/100-14/100 (as we read a fraction its transcription scatters). From the round 7.1 mm it leaves 5.2 mm across the
-# flats at the top, where a square with full corners would be 5.0: the edges nearly meet there, as LARUDEE_PIN says
-TUNING_PIN_CROWN = 14.0  # the radius its top is rounded to (design: rounded gently, LARUDEE_PIN, which gives no size)
-TUNING_PIN_NOSE = 4.0  # the radius its lower end is rounded to, a sphere's (design: nearly a hemisphere, which would be
-# 3.55 mm, LARUDEE_PIN)
-TUNING_PIN_END = 2.0  # the flat across that round's tip, standing on the hole's floor (design)
+TUNING_PIN_TAPER = 0.075  # how much narrower across its flats per mm towards the top (the owner's choice of look,
+# 2026-12-23: "a very slight almost non-visible taper"): from the round 7.1 mm it leaves 5.9 mm across the flats at the
+# top, as SHOP_PIN's 5.81 and 5.86 of 7 mm scale up to. JIS_PIANO's is steeper, 10/100-14/100 (as we read a fraction its
+# transcription scatters), so a standard tapered lever socket would seat less fully here
+TUNING_PIN_CROWN = 5.0  # the radius its top is domed to (design: the owner asked for a clearly domed top, 2026-12-23)
+TUNING_PIN_RIM = 0.7  # the blend round the dome's edge, onto the flats and the round between them (design, the same;
+# at 0.9 mm OpenCascade can't build it)
+TUNING_PIN_NOSE = 5.5  # its lower end's cone, a lead-in for driving it: its length (design, guided by SHOP_NOSE's about
+TUNING_PIN_TIP = 5.0  # 5-6 mm), and how wide it is where it would meet the end (design, about SHOP_NOSE's)
+TUNING_PIN_TIP_ROUND = 1.2  # the round between the cone and the flat end, which stands on the hole's floor (design)
 TUNING_PIN_EYE = 1.5  # the becket hole's diameter, square through the pin (about 0.06 in, CONKLIN_PIN)
 TUNING_PIN_THREAD = 38.0  # the lower part that's threaded, nose included (about 1.5 in, CONKLIN_PIN; 30-35 mm,
 # JIS_PIANO); a finish, not geometry: it's very shallow, and no source gives its pitch or depth
@@ -1764,12 +1778,12 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "64",
                 (),  # its solids are built in cad/tuning_pin.py, on the axes wire_path.tuning_pins gives
                 f"{PIO}, pp. 421, 427, 452, 525 (size, length, tilt); {CONKLIN_PIN} (flats, eye, thread); "
-                f"{LARUDEE_PIN} (form); {JIS_PIANO} (taper)",
+                f"{LARUDEE_PIN} (form); {SHOP_PIN} (across the flats)",
                 f"Each note's three in one column, {PIN_PITCH:g} mm apart, the next note's half that farther out (the "
                 "owner's call, as on the poster; docs/research/string-supports.md). Each stands "
                 f"as high as its string's coil puts its eye, turned so the eye faces the coil's end. Its lower "
-                f"{TUNING_PIN_THREAD:g} mm is threaded, a finish rather than geometry, and smooth above. Its top's and "
-                "its lower end's radii are designs.",
+                f"{TUNING_PIN_THREAD:g} mm is threaded, a finish rather than geometry, and smooth above. Its "
+                "domed top, its slight taper (the owner's choice) and its tapered nose are designs.",
             ),
             "79": like(
                 "79",

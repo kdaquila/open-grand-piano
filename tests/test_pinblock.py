@@ -28,7 +28,10 @@ def test_the_pins_and_the_block_measure_as_designed(built: pinblock_check.Built)
     ("flats", 0.5, "eye below its top"),
     ("taper", 0.01, "lean"),
     ("crown", 1.0, "crown's radius"),
-    ("nose", 0.2, "end round's radius"),
+    ("rim", -0.1, "rim's blend's radius"),
+    ("nose", 0.5, "nose's length"),
+    ("tip", 0.2, "nose's slope"),
+    ("tip_round", 0.1, "nose's round's radius"),
     ("eye", 0.05, "eye's radius"),
     ("thread", 1.0, "thread's end"),
 ])  # fmt: skip
@@ -72,6 +75,24 @@ def test_each_strings_end_lies_in_its_pins_eye(change: dict[str, float]) -> None
         assert math.dist(tip, pin.eye) == pytest.approx(string_path.TUNING_PIN / 2 - wire_path.BECKET_SHORT)
         wire = string.swept(path.segments[:2], v["wireDiameter"] / 2, "the becket")
         assert wire.distance_to(body.solid) > 0.01
+
+
+def test_the_tops_domed_with_a_soft_rim_and_the_flats_taper_slightly() -> None:
+    """The owner's look (2026-12-23): 5.9 mm across the flats at the top, and no edge left round the dome: the blend is
+    tangent to it and to the flats."""
+    i = tuning_pin.inputs(section.defaults())
+    assert 2 * i.r - i.taper * i.flats == pytest.approx(5.9)
+    shape = tuning_pin.shape(i)
+    rims = [f for f in faces_of(shape) if tuning_pin.feature(f, i) == "rim"]
+    edges = 0
+    for f in faces_of(shape):
+        if tuning_pin.feature(f, i) in ("crown", *tuning_pin.FLATS):
+            for e in f.edges():
+                for g in rims:
+                    if any(e.is_same(o) for o in g.edges()):
+                        edges += 1
+                        assert f.normal_at(e @ 0.5).dot(g.normal_at(e @ 0.5)) == pytest.approx(1.0, abs=1e-4)
+    assert edges >= 12  # the crown's eight pieces of rim, and one or more on each flat
 
 
 def test_the_eye_joins_two_opposite_flats_where_they_start() -> None:
