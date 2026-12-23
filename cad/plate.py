@@ -40,6 +40,9 @@ from model.shapes import Point
 
 NUMBER, NAME = "73", "Plate"
 CHORD = 0.1  # mm: the plate is about 2 m long (.claude/rules/cad.md)
+# Its hundreds of small rounds make its triangles, not its size: at 10° its glTF is 22 MB, with these under 4.
+ANGLE = math.radians(20)
+SMALLEST = 0.5  # mm
 FAR = 4000.0  # past everything
 LOW, HIGH = 600.0, 1100.0  # below and above it all
 STEP = 90.0  # mm: the outlines' arcs, about two to this much of their length (outline.arcs)

@@ -111,9 +111,11 @@ class Part:
     build: Callable[[Values], list[Body]]
     chord: float = LINEAR
     angle: float = ANGULAR
+    smallest: float = 0.0  # mm: the least side of its triangles, for a big part of many small rounds (cad/gltf.py)
     solids: int = 1
     test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
     spring: "Callable[[Values], Spring] | None" = None
+    prepare: Callable[[Values], None] | None = None  # makes what `build` keeps between runs (cad/stored.py), if missing
     materials: tuple[str, ...] = ()  # each solid's material, if they differ (else every solid's is `material`)
 
     @property
@@ -205,7 +207,12 @@ def plate_part() -> Part:
         i = plate.inputs(v)
         return [own(plate.solid(i), lambda f: plate_faces.feature(f, i))]
 
-    return Part(plate.NUMBER, plate.NAME, "iron", linear_rgba(MATERIALS["iron"][0]), key, build, chord=plate.CHORD)
+    def prepare(v: Values) -> None:
+        plate.casting(plate.inputs(v))
+
+    return Part(plate.NUMBER, plate.NAME, "iron", linear_rgba(MATERIALS["iron"][0]), key, build,
+                chord=plate.CHORD, angle=plate.ANGLE, smallest=plate.SMALLEST,
+                prepare=prepare)  # fmt: skip
 
 
 def hitch_pin_part() -> Part:
@@ -352,7 +359,7 @@ def input_hash(part: Part, code: str | None = None) -> str:
         "code": code_hash() if code is None else code,
         "build123d": version("build123d"),
         "ocp": version("cadquery-ocp-novtk"),
-        "tessellation": [repr(part.chord), repr(part.angle)],
+        "tessellation": [repr(part.chord), repr(part.angle), repr(part.smallest)],
         "step date": STEP_DATE,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -497,7 +504,9 @@ def export(part: Part, bodies: list[tuple[str, Body]] | None = None) -> Exported
     start = time.perf_counter()
     bodies = part.bodies() if bodies is None else bodies
     step = step_bytes(part_shape(part, bodies), part.stem)
-    meshes = [(name, gltf.tessellate(body.solid, body.faces, part.chord, part.angle)) for name, body in bodies]
+    meshes = [
+        (name, gltf.tessellate(body.solid, body.faces, part.chord, part.angle, part.smallest)) for name, body in bodies
+    ]
     glb = gltf.glb(meshes, part.material, part.color)
     if len(glb) > MESH_BUDGET:
         raise ValueError(

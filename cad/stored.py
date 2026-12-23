@@ -2,12 +2,14 @@
 casting takes over a minute, and the checks, the export and the drawings each want it.
 
 A solid is stored under a hash of everything it's made from: what its maker is given, the code that makes it and the
-libraries' versions. So a stale one is never read, only left behind (delete the folder whenever you like). The solid
+libraries' versions. So a stale one is never read; one not read for a week is deleted when the next is made (delete the
+folder whenever you like). The solid
 handed back is always the one read from the file, just made or not, so its faces and edges come in one order."""
 
 import hashlib
 import json
 import os
+import time
 from collections.abc import Callable, Iterable
 from importlib.metadata import version
 from pathlib import Path
@@ -15,6 +17,7 @@ from pathlib import Path
 from build123d import Solid, export_brep, import_brep
 
 FOLDER = Path(__file__).resolve().parents[1] / "artifacts" / "stored"
+WEEK = 7 * 24 * 3600.0  # s
 
 
 def keep(
@@ -31,12 +34,16 @@ def keep(
     if not (solid.exists() and notes.exists()):
         made, said = make()
         FOLDER.mkdir(parents=True, exist_ok=True)
-        mine = (
-            FOLDER / f"{stem}.{os.getpid()}"
-        )  # another process may be making it too: each writes its own, then swaps it in
+        for old in FOLDER.glob(f"{name}-*"):
+            if time.time() - old.stat().st_mtime > WEEK:
+                old.unlink(missing_ok=True)
+        # Another process may be making it too: each writes its own, then swaps it in.
+        mine = FOLDER / f"{stem}.{os.getpid()}"
         export_brep(made, str(mine))
         os.replace(mine, solid)
         mine.write_text(json.dumps(said), encoding="utf-8")
         os.replace(mine, notes)
+    os.utime(solid)
+    os.utime(notes)
     (read,) = import_brep(str(solid)).solids()
     return read, list(json.loads(notes.read_text(encoding="utf-8")))

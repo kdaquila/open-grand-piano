@@ -31,17 +31,28 @@ class Tessellated:
     faces: list[str]  # each B-rep face's feature name, by its index
 
 
-def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float) -> Tessellated:
+def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float, smallest: float = 0.0) -> Tessellated:
     """Tessellates the solid's faces to a linear deflection (mm) and an angular one (radians), one face at
     a time and in one thread, so the same solid always gives the same triangles. `names` are its faces'
     feature names in TopExp_Explorer's order (cad/solids.py's Body.faces), the order the faces come here in.
     A triangle with two corners in one place is left out: OpenCascade makes one at a sphere's pole (a rounded
-    corner's, where three rounds meet), with no area."""
+    corner's, where three rounds meet), with no area.
+    `smallest` (mm), for a big part with thousands of small rounds: no triangle's side is made shorter for the two
+    deflections' sake, and a surface is divided by its edges alone, without OpenCascade's own second look inside each
+    B-spline, which makes most of a cast part's triangles. The normals stay the surfaces' own."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.IMeshTools import IMeshTools_Parameters
     from OCP.RWMesh import RWMesh_FaceIterator
 
     shape = body.wrapped
-    BRepMesh_IncrementalMesh(shape, linear, False, angular, False)
+    if smallest:
+        how = IMeshTools_Parameters()
+        how.Deflection = how.DeflectionInterior = linear
+        how.Angle = how.AngleInterior = angular
+        how.MinSize, how.ControlSurfaceDeflection = smallest, False
+        BRepMesh_IncrementalMesh(shape, how)
+    else:
+        BRepMesh_IncrementalMesh(shape, linear, False, angular, False)
     positions: list[tuple[float, float, float]] = []
     normals: list[tuple[float, float, float]] = []
     face_ids: list[int] = []

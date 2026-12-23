@@ -127,6 +127,8 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
     # Middle C's holes.
     lean = math.radians(string_path.TUNING_PIN_TILT)
     for k, (x, z) in enumerate(i.tuning_pins):
+        if x < plate.FRONT + plate.FLANGE + string_path.TUNING_PIN:
+            continue  # the longest front segments put the pins at the plate's front or past it, off the web (#65)
         (f,) = named[f"tuning pin hole {k}"]
         axis = f.axis_of_rotation
         assert axis is not None

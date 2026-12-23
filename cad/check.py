@@ -1089,6 +1089,9 @@ def problems(workers: int | None = None) -> list[str]:
     shares = 2 * workers  # more shares than workers, so none waits long on the last
     jobs = [(m, k, shares) for m in range(len(MEASURES)) for k in range(shares)]
     parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
+    for part in parts:
+        if part.prepare:  # once, before the processes would each make their own
+            part.prepare(section.defaults())
     if workers == 1:
         found = [p for part in parts for p in part_problems(part)]
         done = [r for job in jobs for r in measured(job)]
