@@ -499,7 +499,8 @@ FLANGE_DOWN = 12.0  # and how far it reaches down it (design)
 # The pinblock rides up with the raised flat (#409), keeping its thickness and the plate's over it.
 PINBLOCK_FRONT, PINBLOCK_TOP = PLATE_FRONT + FLANGE, 851.2 + BANK
 PINBLOCK = 37.6  # its thickness, where the hammer's flange leaves room (pinblock_bottom)
-MIN_PINBLOCK = 31.75  # and at the least: 1 1/4 in, the thinnest replacement blanks sold (BOYCE_PINBLOCK)
+MIN_UNDER_PIN = 0.5  # mm of the pinblock under the tuning pin's end, at the least (design): the block is never under
+# 32.7 mm, more than the 1 1/4 in of the thinnest replacement blanks sold (BOYCE_PINBLOCK)
 PLIES = 7
 WEB_REAR = 463.3  # the plate's front web's rear face, as the prototype drew it
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
@@ -546,9 +547,10 @@ def pinblock_bottom(v: dict[str, float]) -> float:
     """The pinblock's underside: PINBLOCK below its top, or planed higher where the hammer's flange (which follows the
     strings, as the pinblock doesn't) needs it to keep PLATE_CLEAR over its level top."""
     bottom = max(PINBLOCK_TOP - PINBLOCK, geometry(v).pivot[1] + TONGUE_HALF + PLATE_CLEAR)
-    if bottom > PINBLOCK_TOP - MIN_PINBLOCK:
+    if (wood := tuning_pin_tip() - bottom) < MIN_UNDER_PIN:
         raise ValueError(
-            f"the pinblock is {PINBLOCK_TOP - bottom:.2f} mm thick over the hammer's flange, not {MIN_PINBLOCK:g}"
+            f"the pinblock, {PINBLOCK_TOP - bottom:.2f} mm thick over the hammer's flange, leaves {wood:.2f} mm under "
+            f"the tuning pin, not {MIN_UNDER_PIN:g}"
         )
     return bottom
 
@@ -1416,16 +1418,15 @@ def note_side(v: dict[str, float]) -> float:
     return max(shifted, NOTE_SHARE / 2, pins)
 
 
-def tuning_pin_end(v: dict[str, float]) -> float:
-    """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through):
-    its axis's end, less half its width where it tilts."""
+def tuning_pin_tip() -> float:
+    """The tuning pin's lowest corner: its axis's end, less half its width where it tilts."""
     t = math.radians(TUNING_PIN_TILT)
-    return (
-        PIN_PLATE
-        - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t)
-        - TUNING_PIN / 2 * math.sin(t)
-        - pinblock_bottom(v)
-    )
+    return PIN_PLATE - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t)
+
+
+def tuning_pin_end(v: dict[str, float]) -> float:
+    """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through)."""
+    return tuning_pin_tip() - pinblock_bottom(v)
 
 
 def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
@@ -1688,8 +1689,9 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 pinblock,
                 f"{HEXAGRIP} (plies)",
                 f"{PLIES} plies of hard maple, drawn alternately; {PINBLOCK_TOP - bottom:.1f} mm thick, a design "
-                f"(a sold blank, {WNG_PINBLOCK}, is 41.3 mm; planed, and never under {MIN_PINBLOCK:g} mm, "
-                f"{BOYCE_PINBLOCK}), its underside at least {PLATE_CLEAR:g} mm over the hammer's flange. Fitted to the "
+                f"(a sold blank, {WNG_PINBLOCK}, is 41.3 mm, the thinnest 1 1/4 in, "
+                f"{BOYCE_PINBLOCK}; planed), its underside at least {PLATE_CLEAR:g} mm over "
+                "the hammer's flange. Fitted to the "
                 "plate's web and its flange "
                 f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design).",
             ),

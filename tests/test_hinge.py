@@ -48,13 +48,14 @@ def test_the_pinblock_gives_way_to_the_flange() -> None:
         else:
             assert bottom - at.top > string_path.PLATE_CLEAR
             assert string_path.PINBLOCK_TOP - bottom == pytest.approx(string_path.PINBLOCK)
-        assert string_path.tuning_pin_end(d | c) > 1.0
+        assert string_path.tuning_pin_end(d | c) >= string_path.MIN_UNDER_PIN
 
 
-def test_a_pinblock_too_thin_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(string_path, "PINBLOCK_TOP", string_path.PINBLOCK_TOP - 10.0)
-    with pytest.raises(ValueError, match="pinblock"):
-        string_path.pinblock_bottom(string_path.defaults())
+def test_a_pinblock_the_tuning_pin_would_come_through_is_refused() -> None:
+    d = string_path.defaults() | {"agraffeHeight": 12.0}
+    assert string_path.tuning_pin_end(d) > string_path.MIN_UNDER_PIN
+    with pytest.raises(ValueError, match="tuning pin"):
+        string_path.pinblock_bottom(d | {"bore": 52.5})
 
 
 def test_a_step_in_the_flanges_top_is_found(built: hinge_check.Built) -> None:
