@@ -1024,7 +1024,7 @@ def plate_problems(v: dict[str, float], at: str) -> list[str]:
         body = own(plate.drilled(i, whole), lambda f: plate_faces.feature(f, i))
     except ValueError as e:
         return [f"{where}: {e}"]
-    found = [f"an edge that should be rounded is sharp, {s}" for s in sharp] + plate_check.problems(v, body)
+    found = sharp + plate_check.problems(v, body)
     return closed_problems(body.solid, where) + [f"{where}: {p}" for p in found]
 
 

@@ -228,8 +228,8 @@ def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
 
 @dataclass(frozen=True)
 class Task:
-    """A chain to round, to what radius, and when: on its own before its group (-1), with it (0), or on its own after it
-    (1). Two that meet can fail together and work one after the other."""
+    """A chain to round, to what radius, and when: on its own before its group (below 0, the lowest first), with it (0),
+    or on its own after it (1). Two that meet can fail together and work one after the other."""
 
     chain: Chain
     radius: float

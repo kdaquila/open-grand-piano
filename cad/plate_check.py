@@ -10,7 +10,8 @@
   bar and every strut's rib and foot, never thinner than designed.
 
 The rounded casting is measured at the defaults. At the parameters' ends the casting is built with its edges sharp
-(plate.Inputs.rounded): the rounds are the same there, and take most of the time."""
+(plate.Inputs.rounded): the fits are the same without its rounds, which are tuned to the
+defaults' shape alone."""
 
 import math
 from collections import defaultdict

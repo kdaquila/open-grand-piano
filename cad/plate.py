@@ -63,7 +63,14 @@ class Inputs:
     tilt: float = string_path.TUNING_PIN_TILT
 
     def key(self) -> dict[str, object]:
-        return {k: repr(v) for k, v in asdict(self).items()}
+        return {**{k: repr(v) for k, v in asdict(self).items()}, "laid out": self.laid_out()}
+
+    def laid_out(self) -> str:
+        """What model/plate.py works out from other modules (the shell, the soundboard, the string path): a change in
+        one of those must make this plate, and its kept casting, stale."""
+        slope = [plate.rim_under(x) for x in (0.0, FAR)]
+        return repr([plate.edge(), plate.rim_line(), slope, plate.bosses(self.at),
+                     string_path.web_section(self.bank).pts])  # fmt: skip
 
 
 def inputs(v: dict[str, float]) -> Inputs:
@@ -546,19 +553,23 @@ def radius(group: str, chain: rounds.Chain, i: Inputs) -> float:
     return {EDGES: plate.EDGE_ROUND, OUTER: plate.CORNER_OUT, TOPS: plate.TOP_ROUND}[group]
 
 
-def stage(i: Inputs, whole: Solid, group: str) -> tuple[Solid, list[rounds.Left]]:
-    """One group's rounds."""
+def stage(i: Inputs, whole: Solid, group: str) -> tuple[Solid, list[str]]:
+    """One group's rounds; what should have rounded and wouldn't, and any entry of ODD that fits no edge any more."""
     odd = [o for o in ODD if o.group == group]
     tasks: list[tuple[int, rounds.Task]] = []
+    fits: set[int] = set()
     for chain in group_chains(whole, group, i):
         k = next((k for k, o in enumerate(odd) if o.of(chain)), None)
         if k is not None:
             o = odd[k]
+            fits.add(k)
             if o.radius is not None:
                 tasks.append((k, rounds.Task(chain, o.radius, o.turn)))
         else:
             tasks.append((-1, rounds.Task(chain, radius(group, chain, i))))
-    return rounds.staged(whole, group, [t for _, t in sorted(tasks, key=lambda t: t[0])])
+    out, left = rounds.staged(whole, group, [t for _, t in sorted(tasks, key=lambda t: t[0])])
+    lost = [f"ODD's {o.what!r} has no edge at {o.at}" for k, o in enumerate(odd) if k not in fits]
+    return out, [*(f"an edge that should be rounded is sharp, {s}" for s in left), *lost]
 
 
 def cast(i: Inputs) -> tuple[Solid, list[str]]:
@@ -567,7 +578,7 @@ def cast(i: Inputs) -> tuple[Solid, list[str]]:
     if i.rounded:
         for group in (INNER, ROOTS, EDGES, OUTER, TOPS):
             whole, more = stage(i, whole, group)
-            left += [str(s) for s in more]
+            left += more
     return whole, left
 
 
@@ -576,7 +587,7 @@ CODE = [Path(m.__file__ or "") for m in (plate, bank, outline, rounds)] + [Path(
 
 def casting(i: Inputs) -> tuple[Solid, list[str]]:
     """The same, kept between runs (cad/stored.py): the holes change nothing in it."""
-    return stored.keep("plate", [repr(i.at), repr(i.bank), i.rounded], CODE, lambda: cast(i))
+    return stored.keep("plate", [repr(i.at), repr(i.bank), i.laid_out(), i.rounded], CODE, lambda: cast(i))
 
 
 def solid(i: Inputs) -> Solid:

@@ -1,10 +1,10 @@
 """Solids that take long to make, kept between runs in artifacts/stored/ (local, git-ignored): the plate's rounded
-casting takes over a minute, and the checks, the export and the drawings each want it.
+casting takes over two minutes, and the checks, the export and the drawings each want it.
 
 A solid is stored under a hash of everything it's made from: what its maker is given, the code that makes it and the
 libraries' versions. So a stale one is never read; one not read for a week is deleted when the next is made (delete the
-folder whenever you like). The solid
-handed back is always the one read from the file, just made or not, so its faces and edges come in one order."""
+folder whenever you like). The solid handed back is always the one read from the file, just made or not, so its faces
+and edges come in one order."""
 
 import hashlib
 import json
