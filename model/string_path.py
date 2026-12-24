@@ -1697,7 +1697,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "middle C's plane cuts it. No source gives a plate's sections, so every size is a design: "
                 f"{plate.CLEAR:g} mm above the drawn soundboard, the retrofit guide's {frame.MIN_CLEAR:g} mm "
                 f"({frame.WNG_PLATE}) and room for the crown; its struts are sized for a third of the strings' "
-                f"{plate.STRING_LOAD / 1000:g} kN each ({plate.CONKLIN}) with a {plate.BUCKLING_MARGIN:g} margin "
+                f"{plate.STRING_LOAD / 1000:g} kN each ({plate.CONKLIN}), the crossing strut for its own share, "
+                f"{plate.CROSS_LOAD / 1000:g} kN (an estimate until #65), with a {plate.BUCKLING_MARGIN:g} margin "
                 f"against buckling ({plate.STRAND7}), in grey iron class 30 ({plate.SCHWEITZER}).",
             ),
             "71": like(

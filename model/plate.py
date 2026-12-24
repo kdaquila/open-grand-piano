@@ -57,6 +57,9 @@ MATMATCH = (
 # they can't all carry that at once; it covers the most any one takes if the load falls to the nearest strut (shares).
 STRING_LOAD = 210_000.0  # N, a modern concert grand (Conklin)
 STRUT_LOAD = STRING_LOAD / 3  # N
+CROSS_LOAD = 45_000.0  # N: the crossing strut's own share, the strings nearest it at the bar (44.9 kN by shares()). An
+# estimate until every note is laid out (#65), and the FEM study's to check: it's shallow where the bass strings pass
+# under it, and 70 kN, the third, was the criterion for a plate of three equal struts.
 BUCKLING_MARGIN = 1.25  # the longest strut buckled first at 1.25 times the design tension (Strand7)
 E_IRON = 96_500.0  # N/mm²: grey iron, ASTM A48 class 30, 14 Mpsi (Schweitzer); the plate's class is a design
 MASS_STEP = 10.0  # mm: the slices the mass is summed in (within 0.1 % of 1 mm slices)
@@ -123,7 +126,6 @@ BAR_OVER = 10.0  # its underside above the strings, in the bass and middle
 CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's 1/32-3/32 (string_path.V_BAR)
 CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge
 CAPO_ROUND = 8.0  # the round where each of the V's flanks turns up into the bar's upright side
-SIDE_STRAIGHT = shell.outline()[-3][0]  # the treble side is straight as far back as this, and bends in from there (x)
 SIDE_WIDE = 12.0  # the treble side's upright wall over the web, across
 SIDE_BEHIND = 30.0  # and behind the bar, where it runs on along the plate's edge, bending in with it
 SIDE_DOWN, SIDE_TO = (
@@ -221,7 +223,8 @@ class Strut:
     lead: onto the hitch plate, how far behind its edge the foot's top starts down; into the panel, how far in front of
     it the foot has the panel's own thickness, so the two are one plate there. bend: the rounds at its line's bends.
     onto: what it comes down onto: the "hitch" plate, the tail's "panel", or the "step" between them, which it becomes.
-    swell: its rib's width along it, (x, across), eased from each to the next, where it isn't the section's."""
+    swell: its rib's width along it, (x, across), eased from each to the next, where it isn't the section's. load: the
+    tension it's sized for, N."""
 
     name: str
     line: tuple[Point, ...]
@@ -233,6 +236,7 @@ class Strut:
     bend: float = BEND
     onto: str = "hitch"
     swell: tuple[Knot, ...] = ()
+    load: float = STRUT_LOAD
 
     def z(self, x: float) -> float:
         return along(self.line, x)
@@ -264,7 +268,6 @@ BASS_BRIDGE: tuple[Point, Point] = ((1900.0, -90.0), (2300.0, -220.0))  # and wh
 BASS_WIRE = 1.6, 3.0  # and its radius
 BASS_OVER_PANEL = 6.5
 BASS_SWING = 5.0
-BASS_CLEAR = 1.0  # and the iron at least this much over that
 # The underside over the pins, where the first string comes under the strut and where the last leaves it: straight
 # between them, along the strings, so the room is even.
 UNDER_BASS = ((725.0, 25.0), (1536.0, 30.5))
@@ -289,7 +292,7 @@ STRUTS: tuple[Strut, ...] = (
         WIDE, (MEETING[0], CROSSING[0], 2245.0),
         ((CROSS_LEVEL[0], *LEVEL[0][1:]), *((x, u, LEVEL[0][2]) for x, u in UNDER_BASS),
          (CROSS_LEVEL[1], *LEVEL[0][1:]), (2120.0, *LEVEL[0][1:]), (2200.0, *LEVEL[0][1:])),
-        2245.0, 45.0, 750.0, "panel", CROSS_RIB,
+        2245.0, 45.0, 750.0, "panel", CROSS_RIB, CROSS_LOAD,
     ),
     Strut(
         "middle strut", ((FRONT, -374.0), (1800.0, 11.27), (2004.9, 142.0)), MIDDLE,
@@ -336,7 +339,6 @@ BORDER_FROM = 2262.0
 BASS_CORNER: Point = (2628.8, -639.8)  # on the plate's edge
 HOLLOW_FROM = 1790.0  # x: it starts here, square to the step, behind the opening's front end
 HOLLOW_END = 12.0  # its corner there
-HOLLOW_CORNER = 16.0  # the hollow under the panel, rounded where the step meets the rim flange's wall
 # The round openings along the hitch plate: so many, this far in from the rim's
 # outside, evenly spread between two places.
 HOLES = 8
@@ -1005,9 +1007,17 @@ def section_at(strut: Strut, at: FrameAt, x: float) -> Section:
     return Section(s.foot, min(s.foot_thick, hi - lo), strut.rib(x), hi - lo)
 
 
-def carried(strut: Strut, at: FrameAt) -> float:
+def bass_spring() -> float:
+    """How hard the bass strut holds the crossing strut up and down where they cross (N/mm): a bar from the front bar to
+    the casting behind, free to turn at both. (The nose bolt there isn't counted.)"""
+    bass = STRUTS[0]
+    a, b = (math.dist(CROSSING, (x, bass.z(x))) for x in (at_bar(bass), bass.joints[-1]))
+    return 3 * E_IRON * bass.section.vertical * (a + b) / (a * a * b * b)
+
+
+def carried(strut: Strut, at: FrameAt, spring: float) -> float:
     """The load that buckles a strut whose depth changes, up or down (N): one bar from the front bar to the casting
-    behind, held up and down at both and by the nose bolt where the two bass struts cross, free to turn at each, with
+    behind, held up and down at both, and by a spring (N/mm) where the two bass struts cross, free to turn at each, with
     its own section all along. (Where it meets the middle strut isn't counted as held, nor the web in front of the bar,
     which would keep it from turning.) Beam elements of 30 mm or so; the load is found by halving: under the lowest
     that buckles it, the bar's stiffness less the load's share of it stays positive."""
@@ -1018,7 +1028,7 @@ def carried(strut: Strut, at: FrameAt) -> float:
     xs += [CROSSING[0] + (b - CROSSING[0]) * i / m for i in range(1, m + 1)]
     bars = [(math.dist((p, strut.z(p)), (q, strut.z(q))), section_at(strut, at, (p + q) / 2).vertical)
             for p, q in pairwise(xs)]  # fmt: skip
-    held = {0, 2 * n, 2 * (n + m)}
+    held = {0: 1e12, 2 * n: spring, 2 * (n + m): 1e12}
 
     def stands(load: float) -> bool:
         size = 2 * len(xs)
@@ -1031,8 +1041,8 @@ def carried(strut: Strut, at: FrameAt) -> float:
             for i, row in enumerate(rows):
                 for j, value in enumerate(row):
                     k[2 * e + i][j] += value
-        for i in held:
-            k[i][0] += 1e12
+        for i, stiff in held.items():
+            k[i][0] += stiff
         for i in range(size):
             if k[i][0] <= 0:
                 return False
@@ -1042,7 +1052,7 @@ def carried(strut: Strut, at: FrameAt) -> float:
                     k[i + j][q - j] -= share * k[i][q]
         return True
 
-    lo, hi = 0.0, 100 * STRUT_LOAD
+    lo, hi = 0.0, 100 * strut.load
     while hi - lo > 1.0:
         lo, hi = ((lo + hi) / 2, hi) if stands((lo + hi) / 2) else (lo, (lo + hi) / 2)
     return lo
@@ -1062,7 +1072,7 @@ class Buckling:
 
     @property
     def margin(self) -> float:
-        return min(self.sideways, self.vertical) / STRUT_LOAD
+        return min(self.sideways, self.vertical) / self.strut.load
 
 
 def shares() -> tuple[float, ...]:
@@ -1083,7 +1093,7 @@ def buckling(at: FrameAt) -> tuple[Buckling, ...]:
         ends = (at_bar(s), *s.joints)
         free = max(sum(math.dist(p, q) for p, q in pairwise(cut_line(s.line, a, b))) for a, b in pairwise(ends))
         euler = math.pi**2 * E_IRON / free**2
-        up = carried(s, at) if s.swell else euler * s.section.vertical
+        up = carried(s, at, bass_spring()) if s.swell else euler * s.section.vertical
         out.append(Buckling(s, free, euler * s.section.sideways, up, share))
     return tuple(out)
 
@@ -1274,9 +1284,9 @@ def problems(at: FrameAt) -> list[str]:
         if b.margin < BUCKLING_MARGIN:
             found.append(f"the plate's {b.strut.name} has a margin against buckling of {b.margin:.2f}, under "
                          f"{BUCKLING_MARGIN:g}")  # fmt: skip
-        if b.share > STRUT_LOAD:
+        if b.share > b.strut.load:
             found.append(f"the plate's {b.strut.name} takes {b.share / 1000:.0f} kN of the strings' load, over the "
-                         f"{STRUT_LOAD / 1000:g} kN it's sized for")  # fmt: skip
+                         f"{b.strut.load / 1000:g} kN it's sized for")  # fmt: skip
     for s in STRUTS:
         bar = at_bar(s)
         low = (
@@ -1470,13 +1480,12 @@ def measured(at: FrameAt) -> list[list[object]]:
         ["Plate: its mass, the whole casting (concert-size plates weigh 160-180)", mass(at), "kg"],
         ["Plate support dowel: its room along middle C's plane, on the inner rim", hi - lo, "mm"],
         ["Plate's underside above the soundboard, at its closest", clearance(at), "mm"],
-        [f"Plate struts: the load each is sized for, a third of the strings' {STRING_LOAD / 1000:g} kN",
-         STRUT_LOAD / 1000, "kN"],
     ]  # fmt: skip
     for b in buckling(at):
         name = b.strut.name
         rows += [
             [f"Plate, {name}: its longest free length", b.free, "mm"],
+            [f"Plate, {name}: the load it's sized for", b.strut.load / 1000, "kN"],
             [f"Plate, {name}: the strings' load nearest it at the bar", b.share / 1000, "kN"],
             [f"Plate, {name}: its margin against buckling (at least {BUCKLING_MARGIN:g})", b.margin, "x"],
         ]

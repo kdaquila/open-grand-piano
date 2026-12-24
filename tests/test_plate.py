@@ -118,6 +118,16 @@ def test_a_slimmer_strut_buckles(monkeypatch: pytest.MonkeyPatch, at: plate.Fram
     assert any("bass strut has a margin" in p for p in plate.problems(at))
 
 
+def test_the_crossing_strut_carries_its_own_share(at: plate.FrameAt) -> None:
+    """It's sized for the strings nearest it, not a third of them, and leans on the bass strut, which gives: held as if
+    by a rigid one, its margin would read too well."""
+    strut, found = plate.STRUTS[1], plate.buckling(at)[1]
+    assert found.strut.load == plate.CROSS_LOAD >= found.share
+    assert plate.bass_spring() == pytest.approx(614, abs=2)
+    assert found.margin == pytest.approx(1.66, abs=0.01)
+    assert plate.carried(strut, at, 1e12) / plate.CROSS_LOAD == pytest.approx(2.27, abs=0.01)
+
+
 def test_a_low_strut_is_found(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
     low = replace(plate.STRUTS[2], level=((0.0, -1.0, 49.0),))
     monkeypatch.setattr(plate, "STRUTS", (*plate.STRUTS[:2], low, *plate.STRUTS[3:]))
