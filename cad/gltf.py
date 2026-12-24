@@ -11,13 +11,16 @@ puts the part in its place, z up: glTF (x, y, z) = model (z, y, -x) / 1000, and 
 (x, y, z) = model (z, x, y) / 1000."""
 
 import json
+import math
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from build123d import Solid
+from build123d import Face, GeomType, Solid
+from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 M = 0.001  # metres per mm
+SWEPT = (0.01, math.radians(5.0), 0.5)  # a swept face's chord (mm), angle and least side (mm) in a big part
 
 
 @dataclass(frozen=True)
@@ -31,17 +34,43 @@ class Tessellated:
     faces: list[str]  # each B-rep face's feature name, by its index
 
 
-def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float) -> Tessellated:
+def upright(face: Face) -> bool:
+    """Whether an extruded face stands straight up (y)."""
+    return bool(abs(BRepAdaptor_Surface(face.wrapped).Direction().Y()) > 0.999)
+
+
+def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float, smallest: float = 0.0) -> Tessellated:
     """Tessellates the solid's faces to a linear deflection (mm) and an angular one (radians), one face at
     a time and in one thread, so the same solid always gives the same triangles. `names` are its faces'
     feature names in TopExp_Explorer's order (cad/solids.py's Body.faces), the order the faces come here in.
     A triangle with two corners in one place is left out: OpenCascade makes one at a sphere's pole (a rounded
-    corner's, where three rounds meet), with no area."""
+    corner's, where three rounds meet), with no area; so is a fold (unfolded).
+    `smallest` (mm), for a big part with thousands of small rounds: no triangle's side is made shorter for the two
+    deflections' sake, and a surface is divided by its edges alone, without OpenCascade's own second look inside each
+    B-spline, which makes most of a cast part's triangles. The normals stay the surfaces' own. But a face swept along a
+    curve (a strut's landing) is meshed first, finely and with that second look: divided by its edges alone, its long
+    triangles lie up to 27° off it, and a shiny finish shows them as crinkles (SWEPT). An upright wall that follows a
+    curve in plan is well enough divided by its edges."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.IMeshTools import IMeshTools_Parameters
     from OCP.RWMesh import RWMesh_FaceIterator
 
     shape = body.wrapped
-    BRepMesh_IncrementalMesh(shape, linear, False, angular, False)
+    if smallest:
+        for face in body.faces():
+            if face.geom_type == GeomType.EXTRUSION and not upright(face):
+                fine = IMeshTools_Parameters()
+                fine.Deflection = fine.DeflectionInterior = SWEPT[0]
+                fine.Angle = fine.AngleInterior = SWEPT[1]
+                fine.MinSize = SWEPT[2]
+                BRepMesh_IncrementalMesh(face.wrapped, fine)
+        how = IMeshTools_Parameters()
+        how.Deflection = how.DeflectionInterior = linear
+        how.Angle = how.AngleInterior = angular
+        how.MinSize, how.ControlSurfaceDeflection = smallest, False
+        BRepMesh_IncrementalMesh(shape, how)
+    else:
+        BRepMesh_IncrementalMesh(shape, linear, False, angular, False)
     positions: list[tuple[float, float, float]] = []
     normals: list[tuple[float, float, float]] = []
     face_ids: list[int] = []
@@ -69,7 +98,25 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float)
         it.Next()
     if len(faces) != len(names):
         raise ValueError(f"the solid has {len(faces)} faces, not the {len(names)} named")
-    return Tessellated(positions, normals, face_ids, triangles, faces)
+    return Tessellated(positions, normals, face_ids, unfolded(triangles, positions), faces)
+
+
+def unfolded(
+    triangles: Sequence[tuple[int, int, int]], positions: Sequence[tuple[float, float, float]]
+) -> list[tuple[int, int, int]]:
+    """The triangles without the folds: two on the same three points, one each way up, which OpenCascade can make in a
+    round's smallest corner patch. The pair holds nothing, and with both gone every side still has its two triangles."""
+    waiting: dict[tuple[tuple[float, float, float], ...], list[int]] = {}
+    gone: set[int] = set()
+    for k, t in enumerate(triangles):
+        a, b, c = (positions[n] for n in t)
+        turned = min((a, b, c), (b, c, a), (c, a, b))  # the same whichever corner it starts from
+        other = (turned[0], turned[2], turned[1])  # the same triangle, the other way up
+        if waiting.get(other):
+            gone |= {k, waiting[other].pop()}
+        else:
+            waiting.setdefault(turned, []).append(k)
+    return [t for k, t in enumerate(triangles) if k not in gone]
 
 
 def to_gltf(p: tuple[float, float, float]) -> tuple[float, float, float]:

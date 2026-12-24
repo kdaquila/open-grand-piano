@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from build123d import Plane
 
-from model import action, agraffe, section, string_path, wire_path
+from model import action, agraffe, plate, section, string_path, wire_path
 
 
 @dataclass(frozen=True)
@@ -209,22 +209,37 @@ def middle_c_at_the_knuckle(v: dict[str, float]) -> Cut:
 
 def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
     """ "middle C"'s plane at the hammer's flange, at rest: its foot screwed down on the hammer rail, the drop screw
-    down through its tongue's root, and the tongue round the centre pin. The plate over it, and the
-    let-off rail and the repetition lever with its felt under it, are outlined from their profiles until they're CAD."""
+    down through its tongue's root, and the tongue round the centre pin. The plate and the pinblock over
+    it are cut; the let-off rail, and the repetition lever with its felt under it, are outlined from their profiles
+    until they're CAD."""
     at = string_path.flange(v)
     around = (at.front - 3.0, at.rail_bottom - 6.0, at.pivot[0] + 20.0, at.top + 8.0)
     return replace(middle_c(v), name="middle C at the hammer's flange", around=around,
-                   outlined=("73", "41", "35", "38"))  # fmt: skip
+                   outlined=("41", "35", "38"))  # fmt: skip
+
+
+def across_a_strut(v: dict[str, float]) -> Cut:
+    """The upright plane square to the plate's middle strut, halfway between the bar and the hitch plate, seen from the
+    keyboard: the strut's slim rib standing on its wider foot, and the rounds between them."""
+    at = string_path.frame_at(v)
+    strut = next(s for s in plate.STRUTS if s.name == "middle strut")
+    x = (plate.at_bar(strut) + strut.joints[-1]) / 2
+    slope = strut.z(x + 1.0) - strut.z(x)
+    under, top = plate.strut_heights(strut, at, x)
+    square = math.hypot(1.0, slope)
+    around = (-strut.section.foot, under - 25.0, strut.section.foot, top + 10.0)
+    return Cut("across a strut", Plane(origin=(x, 0, strut.z(x)), x_dir=(-slope / square, 0, 1 / square),
+               z_dir=(-1 / square, 0, -slope / square)), "the keyboard", "tail", around)  # fmt: skip
 
 
 def middle_c_at_the_tuning_pins(v: dict[str, float]) -> Cut:
     """The upright plane along the strings through the middle string's tuning pin's axis, seen from the treble: middle
-    C's column of three pins, the outer two's axes PIN_LEAN off it, in their holes in the pinblock, their coils round
-    them. The plate is outlined from its profile until it's CAD."""
+    C's column of three pins, the outer two's axes PIN_LEAN off it, in their holes in the pinblock and through the
+    plate's web, their coils round them."""
     axis = wire_path.tuning_pins(v)[1]
     rear, bottom, _ = string_path.frame_at(v).pinblock
     top = string_path.PIN_PLATE + 31.0
-    return replace(middle_c(v), name="middle C at the tuning pins", outlined=("73",),
+    return replace(middle_c(v), name="middle C at the tuning pins",
                    plane=Plane(origin=(0, 0, axis.eye[2]), x_dir=(1, 0, 0), z_dir=(0, 0, 1)),
                    around=(string_path.PINBLOCK_FRONT - 12.0, bottom - 4.0, rear + 8.0, top))  # fmt: skip
 
@@ -266,6 +281,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "along the hammer's shank": along_the_hammers_shank,
     "middle C at the knuckle": middle_c_at_the_knuckle,
     "middle C at the hammer's flange": middle_c_at_the_hammers_flange,
+    "across a strut": across_a_strut,
     "middle C at the tuning pins": middle_c_at_the_tuning_pins,
     "plan at the tuning pins": plan_at_the_tuning_pins,
 }

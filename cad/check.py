@@ -30,6 +30,9 @@ from cad import (
     hitch_pin,
     overlaps,
     pinblock_check,
+    plate,
+    plate_check,
+    plate_faces,
     string,
     tuning_pin,
 )
@@ -275,6 +278,9 @@ def eye_problems(v: dict[str, float], where: str) -> list[str]:
 GAP = 1e-6  # mm: a tie's gap, measured on exact faces, against model/'s golden-section search
 
 
+SLANTED = 2e-4  # mm: a string and the round it wraps aren't quite square to each other where the bank slants
+
+
 def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     """Part 62A's solid at parameters v: valid, one closed solid, every face named; its span and band exact, its
     thickness square to its underside where that lies flat, its underside on the counter-bearing the bank's round
@@ -321,6 +327,7 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     rounds = [t for t in tops if t.geom_type == GeomType.CYLINDER]
     over = [t for t in rounds if b.breaks(i.thickness)[1] + EXACT > t.center().X]
     fx, fy = b.fillet_centre
+    fx = b.cx + (fx - b.cx) * math.hypot(1.0, i.slant)  # true square to the slant, so a hair farther along the string
     for what, fs, want, (ax, ay) in (
         ("its underside on the counter-bearing", on_round, b.radius, (b.cx, b.cy)),
         ("its top over the counter-bearing", over, b.radius + i.thickness, (b.cx, b.cy)),
@@ -333,14 +340,16 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
                 found.append(f"{where}: {what} isn't a cylinder")
                 continue
             exact(f"{what}'s radius", f.radius, want)
-            exact(f"{what}'s axis along the string", a.position.X, ax)
-            exact(f"{what}'s axis's height", a.position.Y, ay)
+            across, on = a.direction, a.position  # it slants with the bank; at middle C it's the round's own
+            exact(f"{what}'s axis along the string", on.X - on.Z * across.X / across.Z, ax)
+            exact(f"{what}'s axis's height", on.Y - on.Z * across.Y / across.Z, ay)
+            exact(f"{what}'s axis's slant", across.X / across.Z, i.slant)
     if i.on_felt:
         g = string_path.geometry(v)
         wrap = string_path.bearing(v, g.T, g.A)
         for what, (p, q) in (("from the coil", (g.T, wrap.front)), ("to the agraffe", (wrap.rear, g.A))):
             run = Edge.make_line((p[0], p[1], 0.0), (q[0], q[1], 0.0))
-            exact(f"the middle string's run {what}, from its top", run.distance_to(body), g.r)
+            exact(f"the middle string's run {what}, from its top", run.distance_to(body), g.r, SLANTED)
         for k, (_, c, _, _) in enumerate(string_path.strings_3d(v)):
             if not i.z0 + g.r <= c[2] <= i.z1 - g.r:
                 found.append(f"{where}: string {k} crosses the counter-bearing at z={c[2]:.3f}, off the felt's band")
@@ -1027,6 +1036,20 @@ def hinge_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in hinge_check.problems(v, built)]
 
 
+def plate_problems(v: dict[str, float], at: str) -> list[str]:
+    """The plate (part 73) at values v: its solid valid and closed, every edge rounded that should be, and what
+    cad/plate_check.py measures."""
+    where = f"the plate (part 73), its solid{at}"
+    i = plate.inputs(v)
+    try:
+        whole, sharp = plate.casting(i)
+        body = own(plate.drilled(i, whole), lambda f: plate_faces.feature(f, i))
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = sharp + plate_check.problems(v, body)
+    return closed_problems(body.solid, where) + [f"{where}: {p}" for p in found]
+
+
 def pinblock_problems(v: dict[str, float], at: str) -> list[str]:
     """Middle C's tuning pins (part 64) and the pinblock (71) at values v: each solid valid and closed, and what
     cad/pinblock_check.py measures."""
@@ -1070,6 +1093,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("62A", felts.under_inputs, understring_felt_problems),
     ("62B", rear_key, rear_felt_problems),
     ("63", agraffe.inputs, agraffe_problems),
+    ("73", plate.inputs, plate_problems),
     ("77", hitch_pin.inputs, hitch_pin_problems),
     ("79 and 80", bridge.inputs, bridge_problems),
     ("46 to 48B", hammer_check.key, hammer_problems),
@@ -1100,6 +1124,9 @@ def problems(workers: int | None = None) -> list[str]:
     shares = 2 * workers  # more shares than workers, so none waits long on the last
     jobs = [(m, k, shares) for m in range(len(MEASURES)) for k in range(shares)]
     parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
+    for part in parts:
+        if part.prepare:  # once, before the processes would each make their own
+            part.prepare(section.defaults())
     if workers == 1:
         found = [p for part in parts for p in part_problems(part)]
         done = [r for job in jobs for r in measured(job)]

@@ -45,6 +45,8 @@ from cad import (
     hinge,
     hitch_pin,
     pinblock,
+    plate,
+    plate_faces,
     sample,
     string,
     tuning_pin,
@@ -69,8 +71,10 @@ LINEAR = 0.01  # mm, the default chord
 ANGULAR = math.radians(10.0)
 MESH_BUDGET = 4_000_000  # bytes: the most a part's glTF may weigh
 # model/ modules whose code, not only their numbers, shapes a solid: hashed with cad/'s (string_path.py's ties
-# and the plate's bank, which cad/bank.py's curves follow).
-MODEL_CODE = [ROOT / "model" / f"{name}.py" for name in ("agraffe", "hammer_shape", "string_path", "wire_path")]
+# and the plate's bank, which cad/bank.py's curves follow; plate.py's outlines and curves).
+MODEL_CODE = [
+    ROOT / "model" / f"{name}.py" for name in ("agraffe", "hammer_shape", "plate", "string_path", "wire_path")
+]
 # The STEP's frame: Z up, as CAD viewers expect and as Blender shows the model. model/ is y-up (x towards the
 # tail, y up, z across towards the treble); the STEP turns it to X towards the treble, Y towards the tail, Z
 # up (model (x, y, z) → STEP (z, x, y)), exactly, with no trigonometry: a cyclic swap of the axes, a rotation.
@@ -109,9 +113,11 @@ class Part:
     build: Callable[[Values], list[Body]]
     chord: float = LINEAR
     angle: float = ANGULAR
+    smallest: float = 0.0  # mm: the least side of its triangles, for a big part of many small rounds (cad/gltf.py)
     solids: int = 1
     test: bool = False  # a test-only part (TEST_PARTS), its files in artifacts/test/
     spring: "Callable[[Values], Spring] | None" = None
+    prepare: Callable[[Values], None] | None = None  # makes what `build` keeps between runs (cad/stored.py), if missing
     materials: tuple[str, ...] = ()  # each solid's material, if they differ (else every solid's is `material`)
 
     @property
@@ -193,6 +199,25 @@ def rear_felt_part() -> Part:
 
     color = linear_rgba(MATERIALS["felt_red"][0])
     return Part(felts.REAR_NUMBER, felts.REAR_NAME, "felt_red", color, key, build)
+
+
+def plate_part() -> Part:
+    """Its chord is for its 2 m (.claude/rules/cad.md); its hundreds of small rounds make its triangles, and at the
+    usual 10° they take its glTF to 22 MB."""
+
+    def key(v: Values) -> dict[str, object]:
+        return plate.inputs(v).key()
+
+    def build(v: Values) -> list[Body]:
+        i = plate.inputs(v)
+        return [own(plate.solid(i), lambda f: plate_faces.feature(f, i))]
+
+    def prepare(v: Values) -> None:
+        plate.casting(plate.inputs(v))
+
+    return Part(plate.NUMBER, plate.NAME, "iron", linear_rgba(MATERIALS["iron"][0]), key, build,
+                chord=0.1, angle=math.radians(20.0), smallest=0.8,
+                prepare=prepare)  # fmt: skip
 
 
 def hitch_pin_part() -> Part:
@@ -308,7 +333,7 @@ def hinge_parts() -> list[Part]:
 
 
 PARTS = [*backcheck_parts(), *hinge_parts(), *hammer_parts(), string_part(), understring_felt_part(), rear_felt_part(),
-         agraffe_part(), hitch_pin_part(), *bridge_parts(), *pinblock_parts()]  # fmt: skip
+         agraffe_part(), plate_part(), hitch_pin_part(), *bridge_parts(), *pinblock_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 
@@ -350,7 +375,7 @@ def input_hash(part: Part, code: str | None = None) -> str:
         "code": code_hash() if code is None else code,
         "build123d": version("build123d"),
         "ocp": version("cadquery-ocp-novtk"),
-        "tessellation": [repr(part.chord), repr(part.angle)],
+        "tessellation": [repr(part.chord), repr(part.angle), repr(part.smallest)],
         "step date": STEP_DATE,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -495,7 +520,9 @@ def export(part: Part, bodies: list[tuple[str, Body]] | None = None) -> Exported
     start = time.perf_counter()
     bodies = part.bodies() if bodies is None else bodies
     step = step_bytes(part_shape(part, bodies), part.stem)
-    meshes = [(name, gltf.tessellate(body.solid, body.faces, part.chord, part.angle)) for name, body in bodies]
+    meshes = [
+        (name, gltf.tessellate(body.solid, body.faces, part.chord, part.angle, part.smallest)) for name, body in bodies
+    ]
     glb = gltf.glb(meshes, part.material, part.color)
     if len(glb) > MESH_BUDGET:
         raise ValueError(

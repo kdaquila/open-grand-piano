@@ -1,5 +1,5 @@
 """The plate's bank in front of the agraffe as exact curves, shared by whatever must follow it exactly: the plate's
-top (#323 casts it) and the understring felt lying over it (#410). In middle C's plane (z = 0), front to rear: the
+top (cad/plate.py) and the understring felt lying over it (#410). In middle C's plane (z = 0), front to rear: the
 raised flat under the pin field, the round of its top edge (the counter-bearing, a true circular arc), the bank's
 face, the concave fillet at its foot (a true arc) and the low level towards the agraffe: one smooth S; or the same
 curve d off it along its normal (the felt's top, d its thickness: the round's radius grows by d, the fillet's
@@ -7,7 +7,7 @@ shrinks by d). model/'s string_path.Bank gives the numbers; these are its edges.
 
 import math
 
-from build123d import Edge, Vector
+from build123d import Edge, Face, Location, Plane, Solid, Vector
 
 from model import string_path
 
@@ -33,6 +33,17 @@ def edges(b: string_path.Bank, x0: float, x1: float, d: float = 0.0) -> list[Edg
         Edge.make_three_point_arc(face_end, Vector(fx - f * math.sin(c / 2), fy - f * math.cos(c / 2)), foot),
         Edge.make_line(foot, Vector(x1, b.low + d)),
     ]
+
+
+def across(profile: Face, b: string_path.Bank, slant: float, z0: float, z1: float) -> Solid:
+    """What a profile in middle C's plane becomes, run straight from side to side along the bank as it slants (x for
+    each mm of z), past z0 and z1. It stands square to that line, turned about the round's axis, so the rounds are true
+    cylinders; they pass middle C where the string path has them."""
+    lean = math.hypot(1.0, slant)
+    along = Vector(slant, 0, 1) / lean
+    square = Plane(origin=(b.cx, 0, 0), x_dir=(1 / lean, 0, -slant / lean), z_dir=along)
+    face = square.from_local_coords(profile.moved(Location((-b.cx, 0, 0))))
+    return Solid.extrude(face.moved(Location(along * (z0 * lean))), along * ((z1 - z0) * lean))
 
 
 def counter_bearing(b: string_path.Bank, d: float = 0.0) -> Edge:

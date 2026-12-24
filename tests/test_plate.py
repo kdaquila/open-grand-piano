@@ -2,6 +2,7 @@
 
 import math
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import replace
 from itertools import pairwise
 
@@ -113,8 +114,18 @@ def test_a_slimmer_strut_buckles(monkeypatch: pytest.MonkeyPatch, at: plate.Fram
     """The bass strut as a plain 11 by 55 mm bar has almost no margin, and the check says so."""
     bass = replace(plate.STRUTS[0], section=plate.Section(11.0, 16.0, 11.0, 55.0))
     monkeypatch.setattr(plate, "STRUTS", (bass, *plate.STRUTS[1:]))
-    assert plate.buckling()[0].margin == pytest.approx(0.041, abs=0.002)
+    assert plate.buckling(at)[0].margin == pytest.approx(0.044, abs=0.002)
     assert any("bass strut has a margin" in p for p in plate.problems(at))
+
+
+def test_the_crossing_strut_carries_its_own_share(at: plate.FrameAt) -> None:
+    """It's sized for the strings nearest it, not a third of them, and leans on the bass strut, which gives: held as if
+    by a rigid one, its margin would read too well."""
+    strut, found = plate.STRUTS[1], plate.buckling(at)[1]
+    assert found.strut.load == plate.CROSS_LOAD >= found.share
+    assert plate.bass_spring() == pytest.approx(614, abs=2)
+    assert found.margin == pytest.approx(1.66, abs=0.01)
+    assert plate.carried(strut, at, 1e12) / plate.CROSS_LOAD == pytest.approx(2.27, abs=0.01)
 
 
 def test_a_low_strut_is_found(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt) -> None:
@@ -189,3 +200,31 @@ def test_the_plan_marks_every_boss(at: plate.FrameAt) -> None:
     for family, (_, letter, _) in plan.FAMILY.items():
         n = sum(b.family == family for b in plate.bosses(at))
         assert all(f"{letter}{i + 1}" in text for i in range(n))
+
+
+def bends(line: Sequence[Point], step: float = 60.0) -> list[float]:
+    """How much an outline turns over each `step` mm along it, in degrees, one way positive."""
+    out, along, turned = [], 0.0, 0.0
+    for a, b, c in zip(line, line[1:], line[2:], strict=False):
+        ways = [math.atan2(q[1] - p[1], q[0] - p[0]) for p, q in ((a, b), (b, c))]
+        turned += math.degrees(math.remainder(ways[1] - ways[0], math.tau))
+        along += math.dist(a, b)
+        if along >= step:
+            out.append(turned)
+            along, turned = 0.0, 0.0
+    return out
+
+
+def test_the_hitch_plates_front_edge_is_one_even_curve(at: plate.FrameAt) -> None:
+    """It bends one way all along, never abruptly: no wave, no kink (the owner, on #447's review)."""
+    turns = bends(plate.front_edge(at))
+    way = 1.0 if sum(turns) > 0 else -1.0
+    assert min(way * t for t in turns) > -0.05, turns  # nowhere back the other way
+    assert max(way * t for t in turns) < 7.0, turns
+    assert max(abs(a - b) for a, b in pairwise(turns)) < 2.5, turns  # its bend grows and shrinks evenly
+
+
+def test_waves_are_found() -> None:
+    wavy = [(10.0 * i, 3.0 * math.sin(i / 3)) for i in range(100)]
+    turns = bends(wavy)
+    assert min(turns) < -0.05 < 0.05 < max(turns)

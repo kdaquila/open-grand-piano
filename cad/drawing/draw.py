@@ -14,10 +14,6 @@ measure it; svg() and png() picture it.
 - The strings (part 62) are CAD solids, cut like any other; over them each one's centre line (model/wire_path.py's
   straight runs and bends), so a 1 mm wire reads in a metre's drawing:
   drawn where it runs within BAND of the plane, and as a crossing (a circle the wire's size) where it passes through it.
-- The plate's bank (part 73, not yet a CAD solid: #323 casts it): in a vertical plane along the strings (one with
-  x along the model's x and its normal along z, as "middle C"), the plate's top from the pin field to the agraffe,
-  cad/bank.py's exact curves, drawn as a line (the bank runs across every string, so any such plane meets it).
-  The understring felt over it is a CAD solid (62A, cad/felts.py), cut like any other.
 - The parts a cut outlines (Cut.outlined) that aren't CAD yet: their profiles at rest (model/), as lines, placed as
   the cut's anchor sees them."""
 
@@ -29,7 +25,7 @@ from itertools import pairwise
 from build123d import Compound, Edge, Face, Keep, Plane, Solid, Vector, section
 from OCP.gp import gp_Pnt, gp_Trsf, gp_Vec
 
-from cad import artifacts, bank, boxes
+from cad import artifacts, boxes
 from cad.drawing import svg as svgfix
 from cad.drawing.cuts import Cut, cut
 from cad.posing import moves_trsf
@@ -179,7 +175,6 @@ class Drawing:
     hidden: list[Edge]
     strings: list[StringLine]
     wire: float  # the strings' wire's diameter
-    plate: list[Edge] = field(default_factory=list)  # the plate's top over the bank, in the plane's frame
     beyond: list[str] = field(default_factory=list)  # the labels of what's drawn beyond the cut
     notes: list[str] = field(default_factory=list)  # the frame's parts not yet in CAD
     outlined: list[Edge] = field(default_factory=list)  # the outlines of the cut's parts not yet in CAD, likewise
@@ -245,18 +240,6 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
     return out
 
 
-def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
-    """The plate's top over its bank, from the pin field's front to the agraffe, in the plane's frame: in a
-    vertical plane along x (else none), wherever across it stands, as the bank runs across every string."""
-    if abs(abs(plane.z_dir.Z) - 1) > 1e-9 or abs(plane.x_dir.X - 1) > 1e-9:
-        return []
-    b = string_path.bank(v)
-    front = string_path.AGRAFFE_X - string_path.pin_place(1, v["frontLength"]).front
-    near = string_path.AGRAFFE_X - string_path.AGRAFFE_SPACING
-    there = Vector(0, 0, plane.origin.Z)
-    return [plane.to_local_coords(e.translate(there)) for e in bank.edges(b, front, near)]
-
-
 def outlines(c: Cut, v: dict[str, float]) -> tuple[list[Edge], list[str]]:
     """The parts a cut outlines that aren't CAD yet, from their profiles in the cut's pose (the plane is one of
     the model's sections, x and y its own), in the cut's anchor's frame as drawn; and a note of each."""
@@ -315,6 +298,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
     chosen, notes = framed(everything, frame)
     if frame is None or (not chosen and not notes):
         chosen = [b for b in everything if is_cut(b)]
+        # The plate runs nearly the piano's length: the window is about whatever else is cut.
+        chosen = [b for b in chosen if b.number != "73"] or chosen
     rects = [(local[b.label][0].X, local[b.label][0].Y, local[b.label][1].X, local[b.label][1].Y) for b in chosen]
     if frame is None and c.around is not None:
         rects = [c.around]  # the cut's own window: what it's about
@@ -342,7 +327,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
                 sections.append(Section(b.label, b.material, faces))
             far = b.solid.split(plane, keep=Keep.BOTTOM)
             whole = [s for s in (far if isinstance(far, list) else [far]) if s is not None and not s.is_empty]
-            reach = depth if b.number == "62" else math.inf  # a string runs on for a metre; the rest are drawn whole
+            # A string runs on for a metre, and the plate across the whole piano; the rest are drawn whole.
+            reach = depth if b.number in ("62", "73") else math.inf
             pieces = [q for s in whole for q in in_view(s, plane, window, reach)]
             halves += pieces
             if pieces:
@@ -357,9 +343,8 @@ def draw(name: str, frame: list[str] | None = None, depth: float = DEPTH) -> Dra
             view = Compound(halves).drawing_view(plane.origin + plane.z_dir * 1000.0, plane.y_dir, plane.origin)
         visible, hidden = list(view.visible), list(view.hidden)
     wire = 2 * string_path.geometry(v).r
-    plate = bank_lines(fixed, v)
     outlined, more = outlines(c, v)
-    return Drawing(c, window, sections, visible, hidden, strings, wire, plate, beyond, notes + more, outlined,
+    return Drawing(c, window, sections, visible, hidden, strings, wire, beyond, notes + more, outlined,
                    built=sum(b.stock.built for b in everything),
                    skipped=sum(not b.stock.built for b in everything),
                    unboxed=len({b.number for b in everything if not b.stock.boxed}))  # fmt: skip

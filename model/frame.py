@@ -31,24 +31,24 @@ OFF_CUT = {"74"}  # none of the nose bolts stands in middle C's plane
 
 
 def casting(at: FrameAt) -> tuple[Shape, ...]:
-    """The plate in middle C's plane behind the web: the bar over the strings; the hitch plate, the sloped step up to
+    """The plate in middle C's plane behind the web: the bar over the strings; the hitch plate, the step up to
     the tail's panel and down again to the rim flange, one piece; and the rim flange's pad."""
     bar = plate.bar_x(0.0)
     low = at.string_y + plate.BAR_OVER
-    over = Rect(bar - plate.BAR_WIDE / 2, low, plate.BAR_WIDE, plate.FRAME_TOP - low, "iron")
+    over = Rect(bar - plate.BAR_WIDE / 2, low, plate.BAR_WIDE, plate.frame_top(at) - low, "iron")
 
     front = at.hitch_x - plate.HITCH_BEFORE
-    top, panel = at.hitch_top, at.hitch_top + plate.PANEL_UP
-    s0, s1 = (plate.step_x(0.0) + side * plate.STEP_WIDE / 2 for side in (-1, 1))
+    top, panel = at.hitch_top, plate.panel_top(at)
+    step = plate.step_x(0.0)
     tail, end = plate.tail_front(), PLATE_TAIL
     wall, thick = plate.PANEL_THICK, plate.RIM_THICK
     upper: list[Point] = [
-        (front, top), (s0, top), (s1, panel), (tail, panel), (tail, plate.rim_under(tail) + thick),
+        (front, top), (step, top), (step, panel), (tail, panel), (tail, plate.rim_under(tail) + thick),
         (end, plate.rim_under(end) + thick),
     ]  # fmt: skip
     under: list[Point] = [
         (end, plate.rim_under(end)), (tail - wall, plate.rim_under(tail - wall)), (tail - wall, panel - wall),
-        (s1, panel - wall), (s0, top - plate.HITCH_THICK), (front, top - plate.HITCH_THICK),
+        (step + wall, panel - wall), (step + wall, top - plate.HITCH_THICK), (front, top - plate.HITCH_THICK),
     ]  # fmt: skip
     pads = [b for b in plate.bosses(at) if b.family == plate.ON_RIM and b.at[1] == 0.0]
     return (

@@ -32,6 +32,7 @@ Each setting's and each pair's time is kept, and the check stops itself past BUD
 stop rule, .claude/rules/overlaps-joins.md): it fails, so the owner chooses how to make it fast enough.
 """
 
+import functools
 import itertools
 import json
 import sys
@@ -40,18 +41,24 @@ from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
+import numpy as np
 from build123d import Solid
+from numpy.typing import NDArray
 from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.BRepGProp import BRepGProp
+from OCP.BRepMesh import BRepMesh_IncrementalMesh
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 from OCP.gp import gp_Pnt, gp_Trsf
 from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_FACE, TopAbs_IN, TopAbs_VERTEX
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_IN, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
+from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS, TopoDS_Shape
 
 from cad import posing
@@ -66,6 +73,12 @@ MARGIN = max(gap for gap, _ in FIT.values())  # mm: boxes this close make a pair
 FAR = 1.1 * MARGIN  # mm: solids at least this far apart needn't be measured closer: beyond every kind's reach
 CROSS = 1e-6  # mm: solids this close touch or cross, and a common is taken
 VOLUME = 1e-6  # mm³: an overlap smaller than this is the boolean's rounding, solids that only touch
+MANY = 30  # a face with more edges than this may lie round a solid, its box round the solid's (nearby)
+LONG = 300.0  # mm: nor does the box of a face this long, corner to corner, say much of where its iron is (nearby)
+MESH, SPARE = (
+    1.0,
+    5.0,
+)  # mm: how closely such a face is meshed to look where it is, and the room left for what that misses
 BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 
 
@@ -149,9 +162,11 @@ def box(solid: Solid) -> Bnd_Box:
     return b
 
 
-def corners(solid: Solid) -> list[gp_Pnt]:
+# What a solid's measures ask of it again and again, kept while it stands where it does: the plate has 1,500 faces.
+@functools.lru_cache(maxsize=128)
+def corners(shape: TopoDS_Shape) -> list[gp_Pnt]:
     """The solid's vertices: points on its boundary."""
-    found, out = TopExp_Explorer(solid.wrapped, TopAbs_VERTEX), []
+    found, out = TopExp_Explorer(shape, TopAbs_VERTEX), []
     while found.More():
         out.append(BRep_Tool.Pnt_s(TopoDS.Vertex(found.Current())))
         found.Next()
@@ -162,11 +177,23 @@ def inside(a: Solid, b: Solid) -> bool:
     """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b, and any one of
     its points tells). Inside, every point of a is in b's box, so one vertex outside it needs no classifier (about
     60 ms, where the box takes none)."""
-    points, around = corners(a), box(b)
+    points, around = corners(a.wrapped), whole_box(b.wrapped)
     if any(around.IsOut(p) for p in points):
         return False
-    c = BRepClass3d_SolidClassifier(b.wrapped, points[0], 1e-7)
+    c = classifier(b.wrapped)
+    c.Perform(points[0], 1e-7)
     return bool(c.State() == TopAbs_IN)
+
+
+@functools.lru_cache(maxsize=128)
+def whole_box(shape: TopoDS_Shape) -> Bnd_Box:
+    """box(), kept: 20 ms on the plate, which every part near it in every pose is held against."""
+    return box(Solid(shape))
+
+
+@functools.lru_cache(maxsize=128)
+def classifier(shape: TopoDS_Shape) -> BRepClass3d_SolidClassifier:
+    return BRepClass3d_SolidClassifier(shape)
 
 
 def faces(shape: TopoDS_Shape) -> list[TopoDS_Shape]:
@@ -214,13 +241,91 @@ def overlap(a: Solid, b: Solid) -> Meeting:
     return Meeting(0.0, volume, volume / bound if bound > 0 else float("inf"))
 
 
+@functools.lru_cache(maxsize=1024)
+def triangle_boxes(face: TopoDS_Shape) -> NDArray[np.float64]:
+    """The boxes of a face's triangles, a row each (its least x, y, z, then its greatest), meshed on a copy."""
+    copy = BRepBuilderAPI_Copy(face).Shape()
+    BRepMesh_IncrementalMesh(copy, MESH, False, 0.5, False)
+    there = TopLoc_Location()
+    mesh = BRep_Tool.Triangulation_s(TopoDS.Face(copy), there)
+    if mesh is None:
+        raise RuntimeError("OpenCascade meshed none of a face")
+    at = there.Transformation()
+    nodes = [mesh.Node(k + 1).Transformed(at) for k in range(mesh.NbNodes())]
+    points = np.array([(p.X(), p.Y(), p.Z()) for p in nodes])
+    corners = points[[[n - 1 for n in mesh.Triangle(k + 1).Get()] for k in range(mesh.NbTriangles())]]
+    return np.hstack([corners.min(axis=1), corners.max(axis=1)])
+
+
+def clear_of(face: TopoDS_Shape, whole: Bnd_Box, enough: float) -> bool:
+    """Whether a face is surely at least `enough` from everything in a box: every one of its triangles' boxes is, with
+    SPARE more."""
+    low, high = whole.CornerMin(), whole.CornerMax()
+    least, most = np.array([low.X(), low.Y(), low.Z()]), np.array([high.X(), high.Y(), high.Z()])
+    tri = triangle_boxes(face)
+    gaps = np.maximum(0.0, np.maximum(tri[:, :3] - most, least - tri[:, 3:]))
+    return bool(np.linalg.norm(gaps, axis=1).min() >= enough + SPARE)
+
+
+@functools.lru_cache(maxsize=128)
+def face_boxes(shape: TopoDS_Shape) -> list[tuple[TopoDS_Shape, Bnd_Box, bool, bool]]:
+    """A shape's faces, each with its box, whether it has MANY edges, and whether it's LONG."""
+    out = []
+    for f in faces(shape):
+        edges, n = TopExp_Explorer(f, TopAbs_EDGE), 0
+        while edges.More() and n <= MANY:
+            n += 1
+            edges.Next()
+        b = face_box(f)
+        out.append((f, b, n > MANY, b.CornerMin().Distance(b.CornerMax()) > LONG))
+    return out
+
+
+@functools.lru_cache(maxsize=128)
+def box_rows(shape: TopoDS_Shape) -> NDArray[np.float64]:
+    """The same boxes, a row each: the least x, y, z, then the greatest."""
+    ends = [(b.CornerMin(), b.CornerMax()) for _, b, _, _ in face_boxes(shape)]
+    return np.array([(p.X(), p.Y(), p.Z(), q.X(), q.Y(), q.Z()) for p, q in ends])
+
+
+def nearby(shape: TopoDS_Shape, other: TopoDS_Shape, enough: float) -> list[tuple[TopoDS_Shape, Bnd_Box]]:
+    """The shape's faces that may be nearer than `enough` to the other shape, by the other's whole box. A big
+    face's own box says little: the hitch plate's underside runs all round the bridge, its box over it and its iron
+    280 mm away, and measuring it, or one of the rim's long curved walls, to each of the bridge's faces takes 20 s. So
+    one with many edges, or a long one, is passed over where its triangles are all far off (clear_of), and one with
+    many edges is then measured to the box."""
+    rows, others = box_rows(shape), box_rows(other)
+    least, most = others[:, :3].min(axis=0), others[:, 3:].max(axis=0)
+    whole = Bnd_Box(gp_Pnt(*least), gp_Pnt(*most))
+    gaps = np.linalg.norm(np.maximum(0.0, np.maximum(rows[:, :3] - most, least - rows[:, 3:])), axis=1)
+    solid: TopoDS_Shape | None = None
+    out = []
+    boxed = face_boxes(shape)
+    for k in np.flatnonzero(gaps < enough):
+        f, b, many, long = boxed[k]
+        if b.Distance(whole) >= enough:
+            continue
+        if (many or long) and enough < float("inf") and clear_of(f, whole, enough):
+            continue
+        if many and enough < float("inf"):
+            solid = solid or BRepPrimAPI_MakeBox(whole.CornerMin(), whole.CornerMax()).Shape()
+            d = BRepExtrema_DistShapeShape(f, solid)
+            if d.IsDone() and d.Value() >= enough:
+                continue
+        out.append((f, b))
+    return out
+
+
 def shapes_apart(a: TopoDS_Shape, b: TopoDS_Shape, enough: float = float("inf")) -> float:
     """The least distance between two shapes' surfaces (solids or faces): the least over every pair of their faces,
     taken nearest boxes first and stopped at the first pair whose boxes stand further apart than the least found, so
     it's exact without measuring every pair (OpenCascade's own, over two whole solids, takes 12 s on a string and the
     bridge, this 0.01 s). It stops too where the solids touch or cross. Shapes at least `enough` apart may give any
     figure from `enough` up: for a caller who only asks whether they are."""
-    boxed = [[(f, face_box(f)) for f in faces(s)] for s in (a, b)]
+    first = nearby(a, b, enough)
+    if not first:
+        return enough
+    boxed = [first, nearby(b, a, enough)]
     pairs = sorted(((p.Distance(q), i, j) for i, (_, p) in enumerate(boxed[0]) for j, (_, q) in enumerate(boxed[1])))
     least = enough
     for apart, i, j in pairs:
@@ -312,7 +417,7 @@ def check(
     measured = {} if measured is None else measured
     already: set[Hashable] = set()  # the pairs and joins wrong at rest, where rest doesn't count
     rest: dict[tuple[int, int], Meeting] = {}
-    rest_stands: list[Hashable] = []
+    at_rest_placed: list[Placed] = []
     built_boxes = [box(b.solid) for b in solids]
 
     def wrong(what: Hashable, line: str, at_rest: bool) -> None:
@@ -331,7 +436,9 @@ def check(
             )
             break
         placed = [place(b, r, poser, report) for b, r in zip(solids, built_boxes, strict=True)]
-        moved = {i for i, p in enumerate(placed) if k and p.stand != rest_stands[i]}
+        moved = {i for i, p in enumerate(placed) if k and p.stand != at_rest_placed[i].stand}
+        if k:  # one that hasn't moved is the solid it was at rest, so what's kept of it serves
+            placed = [p if i in moved else at_rest_placed[i] for i, p in enumerate(placed)]
         moved_parts = {placed[i].piece.part for i in moved}
         meetings = {pair: m for pair, m in rest.items() if not set(pair) & moved}
         for i, j in itertools.combinations(range(len(placed)), 2):
@@ -355,7 +462,7 @@ def check(
             if fault:
                 wrong(names, f"{at}: {fault}", not k)
         if not k:
-            rest, rest_stands = dict(meetings), [p.stand for p in placed]
+            rest, at_rest_placed = dict(meetings), placed
         for jn in ours:
             if k and not {jn.a, jn.b} & moved_parts:
                 continue  # as at rest
@@ -491,7 +598,17 @@ def main() -> None:
     from cad import artifacts
 
     every = "--times" in sys.argv[1:]
-    found = play(settings())
+    played = settings()
+    # What a part keeps between runs is made before the budget's clock starts: the plate's casting takes minutes, once
+    # for each change to it, and isn't what the budget is there to hold.
+    start = time.perf_counter()
+    for part in artifacts.PARTS:
+        if part.prepare:
+            for s in played:
+                part.prepare(s.values)
+    if (ready := time.perf_counter() - start) > 5:
+        print(f"  the castings kept between runs made first, in {ready:.0f} s")
+    found = play(played)
     problems = [p for _, r in found for p in r.problems]
     for p in problems:
         print(f"  {p}")

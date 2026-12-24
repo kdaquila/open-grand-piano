@@ -8,7 +8,7 @@ cad/check.py at the defaults and every parameter's and anchor's ends that change
   string's end;
 - each hole exactly: its pin's axis and diameter, its floor at the pin's end; the pin touching it without cutting in;
 - the block exactly: its faces where the plate's numbers put them (the web's level underside over it, the front flange
-  in front), its ends the web's; its thickness;
+  in front), its treble end the web's, its bass end inside the lip's side; its thickness;
 - ranges: MIN_UNDER_PIN of wood under each hole and MIN_BY_PIN beside it; the block no further back than the web's
   level underside; each pin's top clear of the plate's front flange, and under the plate's top. In front, both leave
   room for the neighbours' columns, half a pitch farther out than middle C's, though only middle C's pins are built.
@@ -32,7 +32,9 @@ EXACT = 1e-6  # mm, or radians
 SEATED = 1e-6  # mm³: solids that share a face overlap no more than a boolean's rounding
 BY_FLANGE = 4.0  # mm: a pin from the plate's front flange, at the least, for a tuning lever's socket (design)
 BOX = 1e-5  # mm: a bounding box's rounding
-UNDER_TOP = 5.0  # mm: a pin's top under the level of the plate's top, which the music rack stands over (design)
+UNDER_TOP = (
+    5.0  # mm: a pin's top under the level of the plate's top as drawn, which the music rack stands over (design)
+)
 WANTED = sorted(
     [*tuning_pin.FLATS, "crown", "shoulder", "side, smooth", "side, threaded", "eye", "nose", "nose round", "end"]
 )
@@ -63,6 +65,7 @@ def cylinder(f: Face) -> tuple[Vector, Vector, float]:
 
 
 def named(body: Body) -> dict[str, Face]:
+    """Its faces by their names (one of them, where several share a name)."""
     return dict(zip(body.faces, faces_of(body.solid), strict=True))
 
 
@@ -85,13 +88,15 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
 
     block = named(built.block)
     holes = [f"hole {k} {part}" for k in range(len(built.pins)) for part in ("bore", "floor")]
-    want = sorted(["top", "underside", "front", "rear", "bass end", "treble end", *holes])
+    want = sorted(["top", "underside", "front", "rear", "bass end", "bass end", "treble end", *holes])
     if sorted(built.block.faces) != want:
         return [f"the pinblock's faces are {sorted(built.block.faces)}, not {want}"]
     r, tilt = string_path.TUNING_PIN / 2, math.radians(string_path.TUNING_PIN_TILT)
     paths = wire_path.wire_paths(v)
     web = string_path.web_section(string_path.bank(v))
     flange_rear = plate.FRONT + plate.FLANGE
+    # The plate's top as drawn: the music rack stands over that level, and stays when the bridge's height moves it.
+    rack_over = plate.frame_top(string_path.frame_at(string_path.defaults()))
 
     for k, (body, path) in enumerate(zip(built.pins, paths, strict=True)):
         me, f = f"pin {k}", named(body)
@@ -172,16 +177,23 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
             box.min.X - farther - flange_rear,
             BY_FLANGE,
         )
-        least(f"{me}'s top under the plate's own", plate.FRAME_TOP - box.max.Y, UNDER_TOP)
+        least(f"{me}'s top under the plate's own", rack_over - box.max.Y, UNDER_TOP)
 
     # The block, against the plate's numbers.
     exact("the front, on the plate's front flange", block["front"].center().X, flange_rear)
+    rear = block["rear"].center().X
     flat_x = [x for x, y in web.pts if y == string_path.PINBLOCK_TOP]
     exact("the web's level underside's front end, on the front flange", min(flat_x), flange_rear)
-    least("the web's level underside, past the block's rear", max(flat_x) - block["rear"].center().X, 0.0)
+    down = max(flat_x) + plate.WEB_SLANT * plate.SPAN[0]  # at the bass end, where the slanting bank is nearest
+    least("the web's level underside, past the block's rear", down - rear, plate.MIN_BLOCK_ROOM)
     exact("the top, on the web's level underside", block["top"].center().Y, string_path.PINBLOCK_TOP)
-    for end_, z in zip(("bass end", "treble end"), plate.SPAN, strict=True):
-        exact(f"the {end_}", block[end_].center().Z, z)
+    exact("the treble end", block["treble end"].center().Z, plate.SPAN[1])
+    # The bass end, inside the lip over it: seen from below, none of the wood shows past the iron.
+    lip = plate.lip_line(rear)
+    for name, f in zip(built.block.faces, faces_of(built.block.solid), strict=True):
+        if name == "bass end":
+            for p in f.vertices():
+                exact("the bass end, inside the lip's side", p.Z - plate.along(lip, p.X), plate.BLOCK_IN)
     thick = block["top"].center().Y - block["underside"].center().Y
     exact("the thickness", thick, string_path.PINBLOCK_TOP - string_path.pinblock_bottom(v))
     if thick > string_path.PINBLOCK + EXACT:

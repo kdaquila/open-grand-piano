@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 from build123d import GeomType
 
-from cad import pinblock, pinblock_check, string, tuning_pin
+from cad import overlaps, pinblock, pinblock_check, string, tuning_pin
+from cad import plate as cad_plate
 from cad.solids import faces_of, own
 from model import plate, report, section, string_path, wire_path
 
@@ -119,13 +120,28 @@ def test_a_block_that_leaves_a_pin_too_little_wood_is_refused(change: dict[str, 
         pinblock.inputs(section.defaults() | change)
 
 
-def test_the_block_stops_where_the_webs_level_underside_does() -> None:
+def test_the_block_stops_in_front_of_the_slanting_web() -> None:
+    """At the longest strikePoint the hammer's flange lets the block back into the web, whose bank slants: at its bass
+    end it comes down nearest the front. The block's own check and the plate's shape there."""
     v = section.defaults() | {"strikePoint": 120.0}
     rear = string_path.pinblock_rear(v)
     web = string_path.web_section(string_path.bank(v))
-    assert rear == max(x for x, y in web.pts if y == string_path.PINBLOCK_TOP)
+    down = max(x for x, y in web.pts if y == string_path.PINBLOCK_TOP) + plate.WEB_SLANT * plate.SPAN[0]
+    assert rear == pytest.approx(down - plate.MIN_BLOCK_ROOM)
     assert rear < string_path.geometry(v).pivot[0] - string_path.FLANGE_FRONT - string_path.PLATE_CLEAR
     assert pinblock.inputs(v).x == (plate.FRONT + plate.FLANGE, rear)
+    assert plate.problems(string_path.frame_at(v)) == []
+    assert pinblock_check.problems(v, pinblock_check.build(v)) == []
+    iron, block = cad_plate.web(cad_plate.inputs(v))[0], pinblock.solid(pinblock.inputs(v))
+    assert overlaps.measure(iron, block).volume < 1e-3
+
+
+def test_the_blocks_bass_end_stays_inside_the_lip() -> None:
+    v = section.defaults()
+    block = pinblock.solid(pinblock.inputs(v))
+    lip = plate.lip_line(string_path.pinblock_rear(v))
+    inside = [p.Z - plate.along(lip, p.X) for p in block.vertices() if p.Z < 0]
+    assert min(inside) == pytest.approx(plate.BLOCK_IN)
 
 
 def test_the_report_refuses_a_block_too_short_for_its_pins() -> None:

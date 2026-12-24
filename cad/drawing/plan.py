@@ -2,7 +2,7 @@
 
     python -m cad.drawing.plan [--width 2400] [--out plate.svg]
 
-Drawn from the model's numbers alone, not from solids (the plate isn't one until it's cast in cad/): the rim and the
+Drawn from the model's numbers alone, in a second, not from the plate's solid (cad/plate.py): the rim and the
 beams under it; the casting's web, hitch plate, raised panel and rim flange, its openings, struts and bar; middle C's
 strings with their agraffe, damper, bridge and hitch pins; and every boss, its pad and its hole to scale, coloured and
 numbered by family. The keyboard is on the left and the bass at the top: the piano seen from above. Millimetres
@@ -55,6 +55,13 @@ class Sheet:
     def area(self, pts: Iterable[Point], fill: str, stroke: str = LINE, **more: object) -> None:
         self.add("polygon", points=joined(pts), fill=fill, stroke=stroke, **({"stroke_width": 1.6} | more))
 
+    def clip(self, name: str, pts: Iterable[Point]) -> str:
+        """An outline that an area's `clip_path` cuts it off at."""
+        path = picture.element("clipPath", None, id=name)
+        path.append(picture.element("polygon", None, points=joined(pts)))
+        self.root.append(path)
+        return f"url(#{name})"
+
     def line(self, pts: Iterable[Point], stroke: str, wide: float, **more: object) -> None:
         self.add("polyline", points=joined(pts), fill="none", stroke=stroke, stroke_width=wide, **more)
 
@@ -78,7 +85,7 @@ def draw() -> str:
     for beam in case.outlines():
         s.area(beam, WOOD, BEAM_LINE, stroke_width=3.0, stroke_dasharray="14 7", fill_opacity=0.45)
     middle_c(s, v, at)
-    ironwork_above(s)
+    ironwork_above(s, at)
     bosses(s, at)
     key(s, at)
     ET.register_namespace("", SVG_NS[1:-1])
@@ -86,33 +93,41 @@ def draw() -> str:
 
 
 def casting(s: Sheet, at: plate.FrameAt) -> None:
-    """The flat iron: the web with the pinblock's rear edge under it, the hitch plate, the rim flange's inner edge,
-    the raised panel, and the openings."""
+    """The flat iron: the web with the pinblock's rear edge and bass end under it, the hitch plate, the rim flange's
+    inner edge, the raised panel, and the openings."""
     s.area(plate.web(), IRON)
-    block = at.pinblock[0]
-    s.line(((block, plate.SPAN[0]), (block, plate.SPAN[1])), LINE, 1.5, stroke_dasharray="10 7")
+    s.line(plate.pinblock(at)[1:-1], LINE, 1.5, stroke_dasharray="10 7")
     flange = plate.FRONT + plate.FLANGE
     s.line(((flange, plate.SPAN[0]), (flange, plate.SPAN[1])), LINE, 1.5)
     whole = plate.hitch_plate(at)
+    iron = s.clip("iron", whole)
     s.area(whole, IRON)
-    s.area(plate.panel(at), PANEL)
-    s.line([p for p in plate.rim_line() if plate.inside(p, whole)], LINE, 1.2)
+    s.area(plate.panel(at), PANEL, clip_path=iron)
+    s.area([*plate.edge(), *plate.rim_line()[::-1]], IRON, stroke_width=1.2, clip_path=iron)
+    s.area(whole, "none")
     for opening in plate.openings():
         s.area(opening, "white")
 
 
-def ironwork_above(s: Sheet) -> None:
+def ironwork_above(s: Sheet, at: plate.FrameAt) -> None:
     """The struts, each a rib on its foot, the treble side's wall, and the bar over them all."""
+
+    def foot(strut: plate.Strut) -> None:
+        end = max(plate.profile(strut, at).foot_end, strut.joints[-1] + 15.0)  # the bass ones run into the panel
+        on = plate.cut_line(strut.line, plate.at_bar(strut), end)
+        s.area(plate.ribbon(on, strut.section.foot), FOOT)
+
+    def rib(strut: plate.Strut) -> None:
+        s.area(plate.rib_plan(strut, plate.FRONT, strut.line[-1][0]), RIB)
+
     for strut in reversed(plate.STRUTS):  # the crossing strut passes over the bass strut
-        bar, end = plate.at_bar(strut), strut.line[-1][0]
-        s.area(plate.ribbon(plate.cut_line(strut.line, bar, strut.joints[-1]), strut.section.foot), FOOT)
-        s.area(plate.ribbon(plate.cut_line(strut.line, plate.FRONT, end), strut.section.rib), RIB)
-    over = plate.STRUTS[1]
-    s.area(plate.ribbon(plate.cut_line(over.line, plate.at_bar(over), over.joints[-1]), over.section.foot), FOOT)
-    s.area(plate.ribbon(plate.cut_line(over.line, plate.FRONT, over.line[-1][0]), over.section.rib), RIB)
-    z = plate.SPAN[1]
-    s.area(((plate.FRONT, z - plate.SIDE_WIDE), (plate.SIDE_TO, z - plate.SIDE_WIDE), (plate.SIDE_TO, z),
-            (plate.FRONT, z)), RIB)  # fmt: skip
+        foot(strut)
+        rib(strut)
+    foot(plate.STRUTS[1])
+    rib(plate.STRUTS[1])
+    z, behind = plate.SPAN[1], plate.bar_x(plate.SPAN[1])
+    s.area(((plate.FRONT, z - plate.SIDE_WIDE), (behind, z - plate.SIDE_WIDE), (behind, z), (plate.FRONT, z)), RIB)
+    s.area(plate.side_wall(plate.SIDE_BEHIND, behind, plate.SIDE_TO), RIB)
     s.area(plate.ribbon(plate.BAR, plate.BAR_WIDE), BAR)
 
 
@@ -184,7 +199,7 @@ def key(s: Sheet, at: plate.FrameAt) -> None:
     s.text((x + 24.0, z), "the case's five beams and its corner brace, under the soundboard", 24.0)
     z += 40.0
     s.line(((x - 12.0, z - 8.0), (x + 12.0, z - 8.0)), LINE, 1.5, stroke_dasharray="8 5")
-    s.text((x + 24.0, z), "the pinblock's rear edge, under the web", 24.0)
+    s.text((x + 24.0, z), "the pinblock's rear edge and bass end, under the web", 24.0)
     s.line(((x, 940.0), (x + 500.0, 940.0)), "black", 6.0)
     s.text((x + 512.0, 948.0), "500 mm", 24.0)
 

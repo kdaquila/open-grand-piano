@@ -372,7 +372,7 @@ HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # clear by 1.06 mm at the defaults but by only 0.11 mm at the 1.3 mm wire, under EYE_CLEAR; a 17 mm stagger would
 # keep 0.62 mm there (computed 2026-12-21, #409).
 HITCH_PIN_UP = 4.5  # how far it stands above the plate's top (estimate: docs/research/frame-soundboard.md, P8)
-HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside its 10 mm, plate.HITCH_THICK)
+HITCH_PIN_DEPTH = 6.0  # how far it's driven into the plate (design: inside its thickness, plate.HITCH_THICK)
 # The pin's top: a flat striking face with its edge rounded (design, #409, 2026-12-21: the owner sees slightly domed
 # tops in most photos of grands; the pin is driven in with a mallet or punch, so the flat takes the blow). The round
 # leaves a flat 60% of the diameter across (1.8 mm of 3.0) and keeps the side a full cylinder to HITCH_PIN_UP less
@@ -585,10 +585,12 @@ def pinblock_bottom(v: dict[str, float]) -> float:
 
 
 def pinblock_rear(v: dict[str, float]) -> float:
-    """The pinblock's rear face: PLATE_CLEAR in front of the body of the hammer's flange, or where the web's level
-    underside ends and slopes down with the bank, if that comes first."""
+    """The pinblock's rear face: PLATE_CLEAR in front of the body of the hammer's flange, or MIN_BLOCK_ROOM in front of
+    where the web's level underside ends and slopes down with the bank, if that comes first. The bank slants across the
+    plate (WEB_SLANT) and the block doesn't, so that's at the bass end, where the bank stands nearest the front."""
     level = max(x for x, y in web_section(bank(v)).pts if y == PINBLOCK_TOP)
-    return min(geometry(v).pivot[0] - FLANGE_FRONT - PLATE_CLEAR, level)
+    bass = level + plate.WEB_SLANT * plate.SPAN[0] - plate.MIN_BLOCK_ROOM
+    return min(geometry(v).pivot[0] - FLANGE_FRONT - PLATE_CLEAR, bass)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -1695,7 +1697,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "middle C's plane cuts it. No source gives a plate's sections, so every size is a design: "
                 f"{plate.CLEAR:g} mm above the drawn soundboard, the retrofit guide's {frame.MIN_CLEAR:g} mm "
                 f"({frame.WNG_PLATE}) and room for the crown; its struts are sized for a third of the strings' "
-                f"{plate.STRING_LOAD / 1000:g} kN each ({plate.CONKLIN}) with a {plate.BUCKLING_MARGIN:g} margin "
+                f"{plate.STRING_LOAD / 1000:g} kN each ({plate.CONKLIN}), the crossing strut for its own share, "
+                f"{plate.CROSS_LOAD / 1000:g} kN (an estimate until #65), with a {plate.BUCKLING_MARGIN:g} margin "
                 f"against buckling ({plate.STRAND7}), in grey iron class 30 ({plate.SCHWEITZER}).",
             ),
             "71": like(

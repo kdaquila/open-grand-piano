@@ -13,7 +13,7 @@ import pytest
 from build123d import Box, ExportSVG, Location, Plane, Unit, Vector
 
 import cad
-from cad import artifacts, boxes, solids
+from cad import artifacts, boxes, check, solids
 from cad.drawing import cuts, draw, picture
 from cad.drawing.cuts import CUTS
 from cad.drawing.svg import SVG_NS, ClosedExportSVG, open_outlines
@@ -115,11 +115,11 @@ def test_middle_c_shows_the_string_wrapping_the_felt_over_the_counter_bearing(
 ) -> None:
     """In the middle C cut the middle string wraps the understring felt over the counter-bearing (the bank's round):
     its elastic bend touches the felt's tighter arc at its middle, so its centre line stands the wire's radius from
-    the felt's cut face, exactly."""
+    the felt's cut face, but for the bank's slant, which the felt follows and the string doesn't (SLANTED)."""
     d = drawings["middle C"]
     (face,) = d.faces("62A Understring felt")
     gap = min(face.distance_to(e) for e in d.strings[1].edges)
-    assert abs(gap - d.wire / 2) < 1e-6
+    assert abs(gap - d.wire / 2) < check.SLANTED
 
 
 def cut_svg(d: draw.Drawing, exporter: type[ExportSVG]) -> str:
@@ -169,8 +169,8 @@ def test_frame_names_parts_and_systems() -> None:
         "80 Bridge",
         "79 Bridge pin [0]",
     } <= {b.label for b in by_system}
-    _, notes = draw.framed(bodies, ["73"])
-    assert notes == ["part 73 (Plate) isn't a CAD part yet: not drawn"]
+    _, notes = draw.framed(bodies, ["41"])
+    assert notes == ["part 41 (Let off rail) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):
         draw.framed(bodies, ["nonsense"])
 
