@@ -169,8 +169,8 @@ def test_frame_names_parts_and_systems() -> None:
         "80 Bridge",
         "79 Bridge pin [0]",
     } <= {b.label for b in by_system}
-    _, notes = draw.framed(bodies, ["64"])
-    assert notes == ["part 64 (Tuning pin) isn't a CAD part yet: not drawn"]
+    _, notes = draw.framed(bodies, ["41"])
+    assert notes == ["part 41 (Let off rail) isn't a CAD part yet: not drawn"]
     with pytest.raises(KeyError):
         draw.framed(bodies, ["nonsense"])
 

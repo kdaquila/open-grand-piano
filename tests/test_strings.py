@@ -1,5 +1,6 @@
 """Middle C's strings (part 62): their paths as data (model/wire_path.py) and their solids (cad/string.py)."""
 
+import itertools
 import math
 
 import pytest
@@ -20,7 +21,7 @@ def test_the_path_runs_smooth_from_coil_to_twist(setting: dict[str, float]) -> N
         step, kink = wire_path.joints(path.segments)
         assert step < 1e-9
         assert kink < 1e-9
-        assert path.segments[0].name == "coil"
+        assert path.segments[0].name == "becket"
         assert path.segments[-1].name == "twist"
 
 
@@ -69,7 +70,7 @@ def test_the_strings_are_three_solids_bass_first_with_named_faces() -> None:
     assert [n for n, _ in named] == ["62 String [0]", "62 String [1]", "62 String [2]"]
     for (_, body), path in zip(named, wire_path.wire_paths(string_path.defaults()), strict=True):
         assert body.copy is None
-        assert set(body.faces) == {"coil end", "twist end"} | {s.name for s in path.segments}
+        assert set(body.faces) == {"becket end", "twist end"} | {s.name for s in path.segments}
         area = math.pi * (string_path.defaults()["wireDiameter"] / 2) ** 2
         assert body.solid.volume == pytest.approx(area * path.length, rel=1e-3)
 
@@ -80,3 +81,43 @@ def test_the_distance_face_by_face_is_the_whole_solids() -> None:
     whole = BRepExtrema_DistShapeShape(a.wrapped, b.wrapped)
     assert overlaps.distance(a, b) == pytest.approx(whole.Value(), abs=1e-6)
     assert overlaps.distance(a, b, enough=0.1) == 0.1  # they're further apart than that
+
+
+@pytest.mark.parametrize("wire", [0.8, 1.006, 1.3])
+def test_a_notes_pins_stand_in_one_column_and_its_strings_run_down_their_treble_side(wire: float) -> None:
+    """The owner's call (2026-12-23): the farthest pin is the treble string's, so no string crosses another's pin."""
+    front = string_path.defaults()["frontLength"]
+    for n in (-1, 0, 1):
+        places = [string_path.pin_place(3 * n + k, front) for k in range(3)]
+        for near, far in itertools.pairwise(places):
+            assert far.front - near.front == pytest.approx(string_path.PIN_PITCH)
+            assert far.z - near.z == pytest.approx(string_path.PIN_LEAN)
+        for k, own in enumerate(places):
+            hole = string_path.hole(3 * n + k)
+            for j in range(k):  # the nearer pins, which this string runs past
+                x = places[j].front
+                z = hole + (own.z - hole) * x / own.front
+                assert z - string_path.pin_z(3 * n + j, front, wire) > string_path.TUNING_PIN / 2 + 1.5 * wire
+    across = [string_path.pin_place(3 * n, front).front for n in (0, 1, 2)]
+    assert across[1] - across[0] == across[1] - across[2] == string_path.PIN_PITCH / 2
+
+
+@pytest.mark.parametrize("change", [{}, {"frontLength": 121.0}, {"frontLength": 126.0}, {"wireDiameter": 1.3}])
+def test_the_gaps_within_a_column_are_equal(change: dict[str, float]) -> None:
+    """The owner's call (2026-12-23): one pitch for every note's column, in the layout and between the pins as built
+    (their eyes follow the coils, which moves them a few thousandths of a millimetre)."""
+    v = string_path.defaults() | change
+    for n in range(-4, 5):
+        a, b, c = (string_path.pin_place(3 * n + k, v["frontLength"]).front for k in range(3))
+        assert b - a == pytest.approx(string_path.PIN_PITCH)
+        assert c - b == pytest.approx(b - a)
+    near, middle, far = (p.eye for p in wire_path.tuning_pins(v))
+    assert math.dist(middle, far) == pytest.approx(math.dist(near, middle), abs=0.01)
+
+
+def test_the_pin_field_is_six_even_rows_round_its_middle() -> None:
+    front = string_path.defaults()["frontLength"]
+    rows = sorted({round(string_path.pin_place(s, front).front, 9) for s in range(-6, 9)})
+    assert len(rows) == 6
+    assert sum(rows) / 6 == pytest.approx(front)
+    assert {round(b - a, 9) for a, b in itertools.pairwise(rows)} == {string_path.PIN_PITCH / 2}

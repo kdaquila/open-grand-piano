@@ -44,10 +44,12 @@ from cad import (
     hammer,
     hinge,
     hitch_pin,
+    pinblock,
     plate,
     plate_faces,
     sample,
     string,
+    tuning_pin,
 )
 from cad.solids import Body, own, transformed
 from model import section
@@ -229,6 +231,17 @@ def hitch_pin_part() -> Part:
     return Part(hitch_pin.NUMBER, hitch_pin.NAME, "steel", linear_rgba(MATERIALS["steel"][0]), key, build, solids=3)
 
 
+def pinblock_parts() -> list[Part]:
+    """Middle C's tuning pins (64) and the pinblock (71) they're driven into."""
+    steel, maple = (linear_rgba(MATERIALS[m][0]) for m in ("steel", "maple"))
+    return [
+        Part(tuning_pin.NUMBER, tuning_pin.NAME, "steel", steel, lambda v: tuning_pin.inputs(v).key(),
+             tuning_pin.build, solids=tuning_pin.COUNT),
+        Part(pinblock.NUMBER, pinblock.NAME, "maple", maple, lambda v: pinblock.inputs(v).key(), pinblock.build,
+             chord=pinblock.CHORD),
+    ]  # fmt: skip
+
+
 def sample_part() -> Part:
     """The test-only part of several solids (cad/sample.py), never a piano part."""
 
@@ -320,7 +333,7 @@ def hinge_parts() -> list[Part]:
 
 
 PARTS = [*backcheck_parts(), *hinge_parts(), *hammer_parts(), string_part(), understring_felt_part(), rear_felt_part(),
-         agraffe_part(), plate_part(), hitch_pin_part(), *bridge_parts()]  # fmt: skip
+         agraffe_part(), plate_part(), hitch_pin_part(), *bridge_parts(), *pinblock_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

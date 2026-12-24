@@ -51,7 +51,7 @@ from cad.outline import (
     region,
     ribbon,
 )  # fmt: skip
-from model import agraffe, plate, shell, string_path
+from model import agraffe, plate, shell, string_path, wire_path
 from model.placement import TAIL_CLEAR
 from model.shapes import Point
 
@@ -95,10 +95,10 @@ def inputs(v: dict[str, float]) -> Inputs:
     """Everything the plate reads of the values. `rounded` compares them with the defaults: OpenCascade's fillets are
     tuned edge by edge to one shape (ODD), and one a few millimetres off fails on some of them, so the plate at a
     parameter's end keeps its edges sharp. What's cut and measured there, the fits, is the same either way."""
-    front, wire, at, bank = v["frontLength"], v["wireDiameter"], string_path.frame_at(v), string_path.bank(v)
+    at, bank = string_path.frame_at(v), string_path.bank(v)
     usual = string_path.defaults()
-    tuning = tuple((string_path.AGRAFFE_X - string_path.lane(k, front).front, string_path.pin_z(k, front, wire))
-                   for k in range(3))  # fmt: skip
+    tuning = tuple((q[0], q[2]) for p in wire_path.tuning_pins(v)
+                   for q in [p.on((at.pin_plate - p.eye[1]) / p.axis[1])])  # fmt: skip
     return Inputs(at, bank, tuning,
                   tuple((p.x, p.z) for p in string_path.hitch_pins(v)),
                   (at, bank) == (string_path.frame_at(usual), string_path.bank(usual)))  # fmt: skip
@@ -621,6 +621,8 @@ ODD: tuple[Odd, ...] = (
     Odd(OUTER, "the second treble strut's foot at the capo", (477.8, 881.9, 487.2), 0.8),
     Odd(EDGES, "the hitch plate's hollow, along the rim flange", (1786.4, 837.1, -242.4), 2.0, -1),
     Odd(EDGES, "the front pad to the bass of the crossing strut", (249.7, 879.1, -333.0), 2.5, 1),
+    # A seat, square by design: the pinblock's top front edge stands in it.
+    Odd(ROOTS, "the pinblock's corner, under the web behind the front flange", (239.7, 861.2, 58.8)),
     Odd(ROOTS, "the capo's flanks at the second treble strut, treble side", (462.1, 879.6, 512.7)),
     Odd(ROOTS, "the capo's flanks at the second treble strut, bass side", (461.1, 879.6, 486.7)),
     Odd(ROOTS, "the capo's flanks at the first treble strut", (462.4, 879.6, 214.6)),
