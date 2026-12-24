@@ -7,7 +7,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from build123d import Box, Cylinder, Pos, Solid
+from build123d import Box, Cylinder, Edge, Face, Pos, Solid
 from OCP.BRep import BRep_Builder
 from OCP.TopoDS import TopoDS
 
@@ -141,6 +141,15 @@ def test_a_far_solid_has_no_near_faces() -> None:
     a, b = whole(Box(10, 10, 10)), whole(Pos(30, 0, 0) * Box(10, 10, 10))
     assert nearby(a.wrapped, b.wrapped, 5.0) == []
     assert len(nearby(a.wrapped, b.wrapped, 21.0)) >= 1
+
+
+def test_a_long_curved_face_is_near_only_where_its_iron_is() -> None:
+    """A long thin wall round a corner: its box holds what stands inside the bend, 100 mm clear of it."""
+    path = Edge.make_three_point_arc((400, 0, 0), (283, 283, 0), (0, 400, 0))
+    wall = Face.extrude(path, (0, 0, 20))
+    inside, beside = (whole(Pos(x, x, 10) * Box(10, 10, 10)) for x in (200, 274))
+    assert nearby(wall.wrapped, inside.wrapped, 1.0) == []
+    assert len(nearby(wall.wrapped, beside.wrapped, 10.0)) == 1
 
 
 # The plate, its edges sharp.

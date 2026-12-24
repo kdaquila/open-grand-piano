@@ -41,19 +41,24 @@ from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
+import numpy as np
 from build123d import Solid
+from numpy.typing import NDArray
 from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.BRepGProp import BRepGProp
+from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 from OCP.gp import gp_Pnt, gp_Trsf
 from OCP.GProp import GProp_GProps
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_IN, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
+from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS, TopoDS_Shape
 
 from cad import posing
@@ -69,6 +74,11 @@ FAR = 1.1 * MARGIN  # mm: solids at least this far apart needn't be measured clo
 CROSS = 1e-6  # mm: solids this close touch or cross, and a common is taken
 VOLUME = 1e-6  # mm³: an overlap smaller than this is the boolean's rounding, solids that only touch
 MANY = 30  # a face with more edges than this may lie round a solid, its box round the solid's (nearby)
+LONG = 300.0  # mm: nor does the box of a face this long, corner to corner, say much of where its iron is (nearby)
+MESH, SPARE = (
+    1.0,
+    5.0,
+)  # mm: how closely such a face is meshed to look where it is, and the room left for what that misses
 BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 
 
@@ -225,30 +235,61 @@ def overlap(a: Solid, b: Solid) -> Meeting:
     return Meeting(0.0, volume, volume / bound if bound > 0 else float("inf"))
 
 
+@functools.lru_cache(maxsize=1024)
+def triangle_boxes(face: TopoDS_Shape) -> NDArray[np.float64]:
+    """The boxes of a face's triangles, a row each (its least x, y, z, then its greatest), meshed on a copy."""
+    copy = BRepBuilderAPI_Copy(face).Shape()
+    BRepMesh_IncrementalMesh(copy, MESH, False, 0.5, False)
+    there = TopLoc_Location()
+    mesh = BRep_Tool.Triangulation_s(TopoDS.Face(copy), there)
+    if mesh is None:
+        raise RuntimeError("OpenCascade meshed none of a face")
+    at = there.Transformation()
+    nodes = [mesh.Node(k + 1).Transformed(at) for k in range(mesh.NbNodes())]
+    points = np.array([(p.X(), p.Y(), p.Z()) for p in nodes])
+    corners = points[[[n - 1 for n in mesh.Triangle(k + 1).Get()] for k in range(mesh.NbTriangles())]]
+    return np.hstack([corners.min(axis=1), corners.max(axis=1)])
+
+
+def clear_of(face: TopoDS_Shape, whole: Bnd_Box, enough: float) -> bool:
+    """Whether a face is surely at least `enough` from everything in a box: every one of its triangles' boxes is, with
+    SPARE more."""
+    low, high = whole.CornerMin(), whole.CornerMax()
+    least, most = np.array([low.X(), low.Y(), low.Z()]), np.array([high.X(), high.Y(), high.Z()])
+    tri = triangle_boxes(face)
+    gaps = np.maximum(0.0, np.maximum(tri[:, :3] - most, least - tri[:, 3:]))
+    return bool(np.linalg.norm(gaps, axis=1).min() >= enough + SPARE)
+
+
 @functools.lru_cache(maxsize=128)
-def face_boxes(shape: TopoDS_Shape) -> list[tuple[TopoDS_Shape, Bnd_Box, bool]]:
-    """A shape's faces, each with its box and whether it has MANY edges."""
+def face_boxes(shape: TopoDS_Shape) -> list[tuple[TopoDS_Shape, Bnd_Box, bool, bool]]:
+    """A shape's faces, each with its box, whether it has MANY edges, and whether it's LONG."""
     out = []
     for f in faces(shape):
         edges, n = TopExp_Explorer(f, TopAbs_EDGE), 0
         while edges.More() and n <= MANY:
             n += 1
             edges.Next()
-        out.append((f, face_box(f), n > MANY))
+        b = face_box(f)
+        out.append((f, b, n > MANY, b.CornerMin().Distance(b.CornerMax()) > LONG))
     return out
 
 
 def nearby(shape: TopoDS_Shape, other: TopoDS_Shape, enough: float) -> list[tuple[TopoDS_Shape, Bnd_Box]]:
-    """The shape's faces that may be nearer than `enough` to the other shape, by the other's whole box. A face with
-    many edges is measured to that box, not by its own: the hitch plate's underside runs all round the bridge, its box
-    over it and its iron 280 mm away, and measuring it to each of the bridge's faces takes 25 s."""
+    """The shape's faces that may be nearer than `enough` to the other shape, by the other's whole box. A big
+    face's own box says little: the hitch plate's underside runs all round the bridge, its box over it and its iron
+    280 mm away, and measuring it, or one of the rim's long curved walls, to each of the bridge's faces takes 20 s. So
+    one with many edges, or a long one, is passed over where its triangles are all far off (clear_of), and one with
+    many edges is then measured to the box."""
     whole = Bnd_Box()
-    for _, b, _ in face_boxes(other):
+    for _, b, _, _ in face_boxes(other):
         whole.Add(b)
     solid: TopoDS_Shape | None = None
     out = []
-    for f, b, many in face_boxes(shape):
+    for f, b, many, long in face_boxes(shape):
         if b.Distance(whole) >= enough:
+            continue
+        if (many or long) and enough < float("inf") and clear_of(f, whole, enough):
             continue
         if many and enough < float("inf"):
             solid = solid or BRepPrimAPI_MakeBox(whole.CornerMin(), whole.CornerMax()).Shape()

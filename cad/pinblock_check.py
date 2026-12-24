@@ -32,7 +32,9 @@ EXACT = 1e-6  # mm, or radians
 SEATED = 1e-6  # mm³: solids that share a face overlap no more than a boolean's rounding
 BY_FLANGE = 4.0  # mm: a pin from the plate's front flange, at the least, for a tuning lever's socket (design)
 BOX = 1e-5  # mm: a bounding box's rounding
-UNDER_TOP = 5.0  # mm: a pin's top under the level of the plate's top, which the music rack stands over (design)
+UNDER_TOP = (
+    5.0  # mm: a pin's top under the level of the plate's top as drawn, which the music rack stands over (design)
+)
 WANTED = sorted(
     [*tuning_pin.FLATS, "crown", "shoulder", "side, smooth", "side, threaded", "eye", "nose", "nose round", "end"]
 )
@@ -92,6 +94,8 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     paths = wire_path.wire_paths(v)
     web = string_path.web_section(string_path.bank(v))
     flange_rear = plate.FRONT + plate.FLANGE
+    # The plate's top as drawn: the music rack stands over that level, and stays when the bridge's height moves it.
+    rack_over = plate.frame_top(string_path.frame_at(string_path.defaults()))
 
     for k, (body, path) in enumerate(zip(built.pins, paths, strict=True)):
         me, f = f"pin {k}", named(body)
@@ -172,7 +176,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
             box.min.X - farther - flange_rear,
             BY_FLANGE,
         )
-        least(f"{me}'s top under the plate's own", plate.frame_top(string_path.frame_at(v)) - box.max.Y, UNDER_TOP)
+        least(f"{me}'s top under the plate's own", rack_over - box.max.Y, UNDER_TOP)
 
     # The block, against the plate's numbers.
     exact("the front, on the plate's front flange", block["front"].center().X, flange_rear)
