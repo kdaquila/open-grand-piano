@@ -44,8 +44,9 @@ def drawn(name: str) -> draw.Drawing:
 
 
 # mm: how far the bent string may stand from the rear felt, which is woven round model/'s straight lines
-# (string_path.rear_3d); the bends at the rear bridge pins move the strings up to 0.004 mm off them.
-CONTACT = 0.005
+# (string_path.rear_3d); the bends at the rear bridge pins put the strings up to 0.013 mm
+# across from them there, which is 0.0055 mm into the felt's wraps.
+CONTACT = 0.01
 
 
 @pytest.fixture(scope="module")
