@@ -251,6 +251,11 @@ def both(a: Face, b: Face, what: str) -> Face:
     return one_face(Shape.cast(BRepAlgoAPI_Common(a.wrapped, b.wrapped).Shape()), what)
 
 
+def overlaps(a: Face, b: Face) -> list[Face]:
+    """Where two outlines overlap, in as many places as they do."""
+    return list(Shape.cast(BRepAlgoAPI_Common(a.wrapped, b.wrapped).Shape()).faces())
+
+
 def less(a: Face, b: Face, what: str) -> Face:
     return one_face(Shape.cast(BRepAlgoAPI_Cut(a.wrapped, b.wrapped).Shape()), what)
 

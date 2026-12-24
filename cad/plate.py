@@ -23,7 +23,7 @@ It is made as a founder's pattern would be, piece by piece, then its edges are r
 Every face is named for its feature (cad/plate_faces.py)."""
 
 import math
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -47,6 +47,7 @@ from cad.outline import (
     less,
     lines,
     longer,
+    overlaps,
     polygon,
     raised,
     region,
@@ -162,28 +163,30 @@ def across(edges: Iterable[Edge]) -> Solid:
     return Solid.extrude(Face(Wire(edges)).moved(Plane((0, 0, -FAR / 2)).location), Vector(0, 0, FAR))
 
 
-def curve(knots: Sequence[Point]) -> list[Edge]:
-    """A cast curve through its knots (plate.ease): each S an exact Bézier, level at both its ends."""
+def curve(knots: Sequence[plate.Knot]) -> list[Edge]:
+    """A cast curve through its knots (plate.ease): each piece an exact Bézier, or a line."""
     out: list[Edge] = []
-    for (x0, y0), (x1, y1) in pairwise(knots):
-        third = (x1 - x0) / 3
-        out.append(Edge.make_line((x0, y0, 0), (x1, y1, 0)) if abs(y1 - y0) < 1e-9 else
-                   Edge.make_bezier((x0, y0, 0), (x0 + third, y0, 0), (x1 - third, y1, 0), (x1, y1, 0)))  # fmt: skip
+    for a, b in pairwise(knots):
+        (x0, y0), (x1, y1), u, w = a[:2], b[:2], plate.slope(a), plate.slope(b)
+        third, on = (x1 - x0) / 3, (y1 - y0) / (x1 - x0) if x1 > x0 else 0.0
+        out.append(Edge.make_line((x0, y0, 0), (x1, y1, 0)) if max(abs(u - on), abs(w - on)) < 1e-9 or x1 == x0 else
+                   Edge.make_bezier((x0, y0, 0), (x0 + third, y0 + u * third, 0), (x1 - third, y1 - w * third, 0),
+                                    (x1, y1, 0)))  # fmt: skip
     return out
 
 
-def between(under: Sequence[Point], top: Sequence[Point], x0: float, x1: float) -> Solid:
+def between(under: Sequence[plate.Knot], top: Sequence[plate.Knot], x0: float, x1: float) -> Solid:
     """Everything between two cast curves from x0 to x1, each level on past its own ends."""
 
-    def full(knots: Sequence[Point]) -> list[Point]:
+    def full(knots: Sequence[plate.Knot]) -> list[plate.Knot]:
         out = [p for p in knots if p[0] < x1]
-        if out and out[-1] != knots[-1] and abs(plate.ease(tuple(knots), x1) - knots[len(out)][1]) > NEAR:
+        if out and out[-1] != knots[-1] and abs(plate.ease(knots, x1) - knots[len(out)][1]) > NEAR:
             raise ValueError(f"a strut's side view is cut through a curve at x = {x1:g}")
-        last = plate.ease(tuple(knots), x1)
+        last = plate.ease(knots, x1)
         return [*([(x0, knots[0][1])] if knots[0][0] > x0 else []), *out, (x1, last)]
 
     u, t = full(under), full(top)
-    ends = [Edge.make_line((*u[k], 0), (*t[k], 0)) for k in (0, -1)]
+    ends = [Edge.make_line((*u[k][:2], 0), (*t[k][:2], 0)) for k in (0, -1)]
     return across([*curve(u), ends[1], *curve(t), ends[0]])
 
 
@@ -296,8 +299,7 @@ def front(i: Inputs) -> list[Solid]:
         met(bar, box(0, FAR, LOW, HIGH, S0, plate.capo_from()), "the bar"),
         capo(i, top),
         wall(over_web, [rises, up]),
-        wall(along_edge(plate.SIDE_RIB, x0, plate.SIDE_TO), plate.side_top(at)),
-        wall(along_edge(plate.SIDE_FOOT, x0, plate.SIDE_FOOT_DOWN[1] + 10.0), plate.side_foot(at)),
+        wall(along_edge(plate.SIDE_BEHIND, x0, plate.SIDE_TO), plate.side_top(at)),
     ]  # fmt: skip
 
 
@@ -383,7 +385,36 @@ def tail(i: Inputs) -> Solid:
     hollow = eased(hollow, [(plate.STEP_TO, plate.HOLLOW_CORNER)])
     pocket = raised(hollow, LOW, panel - wall)
     # Both tools have the rim flange's inside for a wall: taken as one, or faces of no width are left along it.
-    return cut(body, [pocket], "the panel's underside", JOINED)
+    body = cut(body, [pocket], "the panel's underside", JOINED)
+    more, gone = arches(i)
+    whole = fused([body, *more], "the wall under the bass strut")
+    return cut(whole, gone, "the ends of the hitch plate's joint with the bass strut")
+
+
+def arches(i: Inputs) -> tuple[list[Solid], list[Solid]]:
+    """The wall under the bass strut's foot, past either end of the hitch plate's joint with it: iron added, then what's
+    cut from it, so from each end the wall's lower edge comes up to the foot's underside in one arch."""
+    s = plate.STRUTS[0]
+    low, high = i.at.hitch_top - plate.HITCH_THICK, plate.panel_top(i.at) - plate.PANEL_THICK
+    r = high - low
+    band = [plate.beside_foot(s, x, 1) for x in (1950.0, 2390.0)]
+
+    def strip(out: float, back: float) -> Solid:
+        """Along the foot's treble side, from `out` past it to `back` inside."""
+        return raised(polygon([*plate.beside(band, out), *plate.beside(band, -back)[::-1]]), LOW, HIGH)
+
+    wall, wider = strip(0.0, plate.PANEL_THICK), strip(1.0, plate.PANEL_THICK + 2.0)
+    more, gone = list[Solid](), list[Solid]()
+    for x, way in ((s.joints[-1] - plate.JOINT_BEFORE, -1), (plate.opening()[1][2][0], 1)):
+        a, b, far = (x, low), (x + way * r, high), x + way * 80.0
+        k = r * (1 - math.sqrt(0.5))
+        arch = Edge.make_three_point_arc((*a, 0), (x + way * k, high - k, 0), (*b, 0))
+        side = [arch, *(Edge.make_line((*p, 0), (*q, 0))
+                        for p, q in pairwise([b, (far, high), (far, LOW), (x, LOW), a]))]  # fmt: skip
+        gone.append(met(wider, across(side), "under an arch"))
+        ends = sorted((x - way * 5.0, x + way * r))
+        more.append(met(wall, box(ends[0], ends[1], low, high + 1.0), "an arch"))
+    return more, gone
 
 
 # The struts.
@@ -395,7 +426,6 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
     bar, end, p = plate.at_bar(s), s.line[-1][0] + 40.0, plate.profile(s, at)
     inside_web = (at.pinblock[2] + at.plate_y) / 2
     ahead = raised(ribbon(plate.cut_line(s.line, plate.FRONT + plate.FLANGE / 2, bar), sec.rib), LOW, HIGH)
-    behind = plate.cut_line(s.line, bar, s.line[-1][0])
     inside = max(p.foot_end, bar) + taper(sec) + 8.0  # its foot's tapered end stops inside its rib
     start = min(bar, rear_edge(s) - 4.0)  # over the web's rear edge, inside the bar, cut off straight across
     if step:  # it goes on as the panel's own tip
@@ -404,6 +434,11 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
     base = both(base, polygon([(start, -FAR), (FAR, -FAR), (FAR, FAR), (start, FAR)]), f"{s.name}'s foot")
     if s.onto == "hitch":
         base = tapered(base, s, p.foot_end, 1, (-1, 1))
+    if step:  # on the treble its foot ends on the hitch plate too: from there on that side of its rib is the step
+        bolt = next(
+            b.at[0] for b in plate.bosses(at) if b.family == plate.ON_STRUTS and abs(s.z(b.at[0]) - b.at[1]) < 1.0
+        )
+        base = tapered(base, s, bolt, 1, (1,), inside)
     if s is plate.STRUTS[0]:  # outside the bar's end its foot has nothing to run into: that side comes in to the rib
         base = tapered(base, s, rear_edge(s) + 2 * plate.CORNER_IN + 2.0 + taper(sec), -1, (-1,))
     for b in plate.bosses(at):
@@ -412,45 +447,69 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
             base = joined(base, disc(b.at, r), f"{s.name}'s foot round its bolt")
             x = b.at[0] - math.sqrt(r * r - (sec.foot / 2) ** 2)  # where its sides run into the round
             base = eased(base, [((x, s.z(x) + k * sec.foot / 2), plate.CORNER_IN) for k in (-1, 1)])
-    edge, rib = s.joints[-1], ribbon(behind, sec.rib, nose=True, bend=s.bend)
+    edge, rib = s.joints[-1], ribs(s, bar)
     # The rib starts inside the foot, and past the hitch plate's front edge goes down into its landing.
-    under = [(x, y + 3.0) for x, y in p.under]
-    if step:  # on over the panel, from inside it
-        under = [(bar, p.foot[-1][1] - 4.0)]
-    elif not long:
-        down = min(edge + 90.0, p.foot_end)
+    under = [*plate.lifted(p.under, 3.0)]
+    if not long:
+        down = min(edge + 90.0, p.foot_end) if not step else edge + 90.0
         under[-2:] = [(min(edge + 30.0, down - 30.0), under[-2][1]), (down, p.under[-1][1])]
     out = [
         met(ahead, between(((0.0, inside_web),), plate.rise(at), 0.0, 1000.0), f"{s.name} over the web"),
         met(raised(rib, LOW, HIGH), between(under, p.top, 0.0, end), f"{s.name}'s rib"),
         joint(i, s),
     ]
-    if s.strap:
-        out.append(strap(i, s))
+    if step:  # past the opening's front end its rib stands in the panel, whose own wall goes down behind it
+        level = p.foot[-1][1] - plate.PANEL_THICK + 1.5
+        on = polygon([(p.foot_end, -900.0), (plate.CREST_TO, -900.0), (plate.CREST_TO, 900.0), (p.foot_end, 900.0)])
+        rib = both(ribs(s, bar), on, "the step's crest")
+        out[1] = met(out[1], box(0.0, p.foot_end, LOW, HIGH), f"{s.name}'s rib")
+        out.append(met(raised(rib, LOW, HIGH), between(((0.0, level),), p.top, 0.0, end), "the step's crest"))
     if s not in plate.STRUTS[1:3]:  # those two meet, and share one (meeting)
         plan = joined(base, ribbon(plate.cut_line(s.line, bar - 20.0, bar + 120.0), sec.rib), s.name)
         out.append(heel(i, plan, s.name, rear_edge(s)))
     foot = raised(base, LOW, HIGH)
     if long:  # into the panel, which goes on from its end
         return [*out, met(foot, between(p.under, p.foot, 0.0, p.foot_end), f"{s.name}'s foot")]
-    landing = raised(both(base, hitch_plan, s.name), at.hitch_top - plate.HITCH_THICK / 2, p.foot[-1][1])
+    # Where the plate's front edge dips back across the foot (the longest rearLength), it lands in two places.
+    lands = overlaps(base, hitch_plan)
+    if not lands:
+        raise ValueError(f"{s.name}: its foot misses the hitch plate")
     return [
         *out,
         met(foot, between(p.under[:-1], p.foot, 0.0, inside), f"{s.name}'s foot"),
-        landing,
+        *(raised(f, at.hitch_top - plate.HITCH_THICK / 2, p.foot[-1][1]) for f in lands),
     ]
 
 
-def strap(i: Inputs, s: plate.Strut) -> Solid:
-    """Where a strut is shallow, one flat bar as wide as its foot, up to its top, each end coming in to its rib."""
-    assert s.strap is not None
-    x0, x1 = s.strap
-    run = taper(s.section) + 8.0
-    plan = ribbon(plate.cut_line(s.line, x0 - run, x1 + run), s.section.foot)
-    plan = tapered(tapered(plan, s, x1, 1, (-1, 1)), s, x0, -1, (-1, 1))
-    p = plate.profile(s, i.at)
-    under = [(x, y + 3.0) for x, y in p.under]
-    return met(raised(plan, LOW, HIGH), between(under, ((0.0, plate.frame_top(i.at)),), 0.0, 2400.0), "the strap")
+def ribs(s: plate.Strut, bar: float) -> Face:
+    """A strut's rib in plan from the bar to its end: where it swells, each side one curve."""
+    whole = ribbon(plate.cut_line(s.line, bar, s.line[-1][0]), s.section.rib, nose=True, bend=s.bend)
+    return joined(whole, swell(s), f"{s.name}'s rib") if s.swell else whole
+
+
+def swell(s: plate.Strut, x0: float = 0.0, x1: float = FAR) -> Face:
+    """The stretch of a strut's rib that's wider than its ends, or what of it lies between two x."""
+    (ax, az), (bx, bz) = s.line[:2]
+    fall, lean = (bz - az) / (bx - ax), math.dist((ax, az), (bx, bz)) / (bx - ax)
+
+    def side(k: int) -> list[Edge]:
+        """In plan as in section, a cubic is an exact Bézier: here the strut's own line and half its width."""
+        out: list[Edge] = []
+        for a, b in pairwise(s.swell):
+            third, on = (b[0] - a[0]) / 3, (b[1] - a[1]) / (b[0] - a[0])
+            u, w = plate.slope(a), plate.slope(b)
+            places = [(a[0], a[1]), (a[0] + third, a[1] + u * third), (b[0] - third, b[1] - w * third), (b[0], b[1])]
+            points = [outline.at((x, s.z(a[0]) + fall * (x - a[0]) + k * q / 2 * lean)) for x, q in places]
+            line = max(abs(u - on), abs(w - on)) < 1e-3
+            out.append(Edge.make_line(points[0], points[-1]) if line else Edge.make_bezier(*points))
+        return out
+
+    left, right = side(1), side(-1)
+    ends = [Edge.make_line(left[0] @ 0, right[0] @ 0), Edge.make_line(left[-1] @ 1, right[-1] @ 1)]
+    whole = region([*left, ends[1], *right, ends[0]])
+    if x0 > s.swell[0][0] or x1 < s.swell[-1][0]:
+        whole = both(whole, polygon([(x0, -FAR), (x1, -FAR), (x1, FAR), (x0, FAR)]), f"part of {s.name}'s rib")
+    return whole
 
 
 def taper(sec: plate.Section) -> float:
@@ -458,14 +517,21 @@ def taper(sec: plate.Section) -> float:
     return (sec.foot - sec.rib) / 2 / math.tan(plate.TAPER)
 
 
-def tapered(base: Face, s: plate.Strut, x: float, way: int, sides: Iterable[int]) -> Face:
+def tapered(base: Face, s: plate.Strut, x: float, way: int, sides: Iterable[int], to: float = 0.0) -> Face:
     """A foot in plan, its sides come in to its rib's from x on (`way` 1 towards the tail, -1 the keys), and past them:
-    it ends inside the rib."""
+    it ends inside the rib, or runs on so as far as `to`."""
     sec, slope = s.section, math.tan(plate.TAPER)
     for k in sides:
         line = [(x + way * d, s.z(x + way * d) + k * (sec.foot / 2 - d * slope)) for d in (-20.0, taper(sec) + 8.0)]
-        far = x + way * (taper(sec) + 90.0)
-        wedge = polygon([*line, (far, line[1][1]), (far, s.z(far) + k * sec.foot), (line[0][0], s.z(x) + k * sec.foot)])
+        far = max(x + taper(sec) + 90.0, to + 50.0) if way > 0 else x - taper(sec) - 90.0
+        wedge = polygon(
+            [
+                *line,
+                (far, line[1][1] + (s.z(far) - s.z(line[1][0]) if to else 0.0)),
+                (far, s.z(far) + k * sec.foot),
+                (line[0][0], s.z(x) + k * sec.foot),
+            ]
+        )
         base = eased(less(base, wedge, "a foot's end"), [((x, s.z(x) + k * sec.foot / 2), plate.TAPER_ROUND)])
     return base
 
@@ -512,14 +578,26 @@ def meeting(i: Inputs) -> list[Solid]:
     y, top = i.at.pins_top + plate.STRUT_OVER_PINS, plate.frame_top(i.at)
     under_bar = polygon([(400.0, m.z(400.0)), (500.0, m.z(500.0)), (500.0, c.z(500.0)), (400.0, c.z(400.0))])
 
-    def across_both(wide: Callable[[plate.Section], float], high: float) -> Solid:
-        half, x0 = (wide(c.section) - wide(m.section)) / 2, plate.MEETING[0]
-        apart = (m.z(x0 + 1.0) - m.z(x0)) - (c.z(x0 + 1.0) - c.z(x0))  # how fast their lines part, across per mm back
-        a, b = (ribbon(plate.cut_line(s.line, x + 40.0, to), wide(s.section))
-                for s, x, to in ((c, xc, plate.STRAP[0] + 15.0), (m, xm, x0 + 110.0)))  # fmt: skip
+    def across_both(foot: bool, high: float) -> Solid:
+        def wide(s: plate.Strut, x: float) -> float:
+            return s.section.foot if foot else s.rib(x)
+
+        def corner(k: int) -> Point:
+            """Where the two struts' sides cross, to the treble (k 1) or the bass (-1)."""
+            lo, hi = plate.MEETING[0] - 80.0, plate.MEETING[0] + 80.0
+            for _ in range(40):
+                x = (lo + hi) / 2
+                gap = k * (m.z(x) - c.z(x)) + (wide(m, x) - wide(c, x)) / 2
+                lo, hi = (x, hi) if (gap < 0) == (k > 0) else (lo, x)
+            return x, c.z(x) + k * wide(c, x) / 2
+
+        to = plate.CROSS_LEVEL[0] - 1.0
+        a = ribbon(plate.cut_line(c.line, xc + 40.0, to), c.section.foot if foot else c.section.rib)
+        if not foot:
+            a = joined(a, swell(c, 0.0, to), "the crossing strut where it leaves the bar")
+        b = ribbon(plate.cut_line(m.line, xm + 40.0, plate.MEETING[0] + 110.0), wide(m, 0.0))
         plan = joined(a, b, "the struts where they meet")
-        flanks = [(x0 + k * half / apart, c.z(x0 + k * half / apart) + k * wide(c.section) / 2) for k in (-1, 1)]
-        return raised(eased(plan, [(p, plate.MEET) for p in flanks]), y, high)
+        return raised(eased(plan, [(corner(k), plate.MEET) for k in (-1, 1)]), y, high)
 
     solid = polygon([(xm, m.z(xm)), (xc, c.z(xc)), plate.MEETING])
     rc, rm = rear_edge(c), rear_edge(m)
@@ -531,8 +609,46 @@ def meeting(i: Inputs) -> list[Solid]:
         heel(i, feet, "the crossing and the middle strut", max(rc, rm)),
         raised(both(bar_plan(), under_bar, "the bar between two struts"), y, top),
         raised(solid, y, top),
-        across_both(lambda s: s.rib, top),
-        across_both(lambda s: s.foot, y + plate.LONG.foot_thick),
+        across_both(False, top),
+        across_both(True, y + plate.LONG.foot_thick),
+    ]
+
+
+def crossing(i: Inputs) -> list[Solid]:
+    """Where the two bass struts cross: the four arms run into the bolt's boss, one height, each corner beside it one
+    long round, the same on all four, and the gap between two arms ends in a round of its own. Their feet too."""
+    b, c = plate.STRUTS[:2]
+    x, z = plate.CROSSING
+    r = plate.NOSE_PAD / 2 + plate.NOSE_ROUND  # round the pad, and where the two ribs' sides cross
+    p = plate.profile(c, i.at)
+    ends = 1600.0, 2000.0
+    plan = joined(swell(c, *ends), ribbon(plate.cut_line(b.line, *ends), b.section.rib), "the bass struts' ribs")
+    plan = joined(plan, disc((x, z), r), "the bass struts' boss")
+    corners = []
+    for s, way, k in ((b, -1, -1), (c, 1, -1), (c, -1, 1), (b, 1, 1)):  # the outer arm before and behind, each side
+        run = math.sqrt(r * r - (s.rib(x) / 2) ** 2)
+        corners.append(((x + way * run, s.z(x + way * run) + k * s.rib(x + way * run) / 2), plate.CROSS_ROUND))
+    for way in (-1, 1):  # the gaps, where the ribs' inner sides part
+        lo, hi = 0.0, 250.0
+        for _ in range(40):
+            d = (lo + hi) / 2
+            at = x + way * d
+            lo, hi = (d, hi) if abs(b.z(at) - c.z(at)) < (b.rib(at) + c.rib(at)) / 2 else (lo, d)
+        at = x + way * lo
+        outer = b if way > 0 else c
+        corners.append(((at, outer.z(at) - outer.rib(at) / 2), plate.CROSS_GAP))
+    ribs_plan = eased(plan, corners)
+    near = 1745.0, 1855.0
+    foot, other = (ribbon(plate.cut_line(s.line, *near), s.section.foot) for s in (b, c))
+    feet = joined(joined(foot, other, "the bass struts' feet"), disc((x, z), r + 4.0), "the feet round the boss")
+    around = []
+    for s, way, k in ((b, -1, -1), (c, 1, -1), (c, -1, 1), (b, 1, 1)):
+        run = math.sqrt((r + 4.0) ** 2 - (s.section.foot / 2) ** 2)
+        around.append(((x + way * run, s.z(x + way * run) + k * s.section.foot / 2), plate.CROSS_ROUND))
+    feet = eased(feet, around)
+    return [
+        met(raised(ribs_plan, LOW, HIGH), between(plate.lifted(p.under, 3.0), p.top, 0.0, 2200.0), "the crossing"),
+        raised(feet, p.under[0][1], p.foot[0][1]),
     ]
 
 
@@ -612,7 +728,7 @@ def rough(i: Inputs) -> Solid:
     """The casting with every edge sharp, before it's drilled."""
     behind = polygon([(400.0, 900.0), (400.0, -330.0), (2140.0, -330.0), (3000.0, -900.0), (3000.0, 900.0)])
     low = both(less(tail_outline(i), panel_side(plate.PANEL_THICK / 2), "the hitch plate"), behind, "the hitch plate")
-    pieces = [*front(i), *(p for s in plate.STRUTS for p in strut(i, s, low)), *meeting(i), tail(i)]
+    pieces = [*front(i), *(p for s in plate.STRUTS for p in strut(i, s, low)), *meeting(i), *crossing(i), tail(i)]
     pieces += [pad(b) for b in plate.bosses(i.at) if b.family != plate.ON_WEB]
     whole = rounds.lasting(merged(cut(fused(pieces, "its pieces joined"), openings(), "its openings")))
     if whole is None:  # two faces that only just touch: every round after would fail
