@@ -863,11 +863,14 @@ def rough(i: Inputs) -> Solid:
 # The rounds, group by group (cad/rounds.py).
 
 FEET, INNER, ROOTS = "the feet's edges", "inner corners", "roots"
+FIRST = "rounds that run into one another"  # IN_TURN's
 EDGES, OUTER, TOPS = "outside edges", "outer corners", "tops"
 BY_BAR = 45.0  # mm: this near the bar's middle, front or back, is at the bar
 SHARP = 40.0  # degrees: an outside edge that turns less is blunt already
 # mm: an edge no longer than this, all told, is a step where two walls run into one another: left sharp.
 SHORT = {FEET: 15.0, INNER: 0.0, ROOTS: 0.0, EDGES: 15.0, OUTER: 5.0, TOPS: 15.0}
+
+FOUND = 3.0  # mm: how far an edge's middle may shift as the rounds before it cut its ends
 
 
 @dataclass(frozen=True)
@@ -889,12 +892,7 @@ class Odd:
 ODD: tuple[Odd, ...] = (
     Odd(INNER, "the treble wall over the web's end, underneath", (476.7, 846.6, 774.9)),
     # Roots with less room than the casting's own radius takes.
-    Odd(ROOTS, "the bass struts' and the tail's", (1094.3, 875.6, -544.6), 3.2),
-    Odd(ROOTS, "the crossing strut's underside, climbing off the middle strut's foot", (671.9, 865.3, -284.4), 4.0, -3),
-    Odd(ROOTS, "the middle strut's bass side", (1060.3, 875.6, -179.7), 3.0, -2),
     Odd(ROOTS, "the first treble strut's bass side", (648.9, 871.6, 199.5), 3.0),
-    Odd(ROOTS, "the bass strut's outer side, from the bar to the tail's shoulder", (1049.9, 875.6, -530.5), 4.0, -1),
-    Odd(ROOTS, "the bass and the crossing strut's inner sides", (1050.0, 899.8, -369.0), 2.6),
     Odd(ROOTS, "the first treble strut's treble side", (648.8, 871.6, 217.5), 2.8),
     Odd(ROOTS, "the second treble strut's bass side", (579.6, 871.6, 494.1), 1.8),
     Odd(ROOTS, "the second treble strut's treble side", (579.9, 871.6, 512.1), 1.8),
@@ -909,11 +907,65 @@ ODD: tuple[Odd, ...] = (
         (1650.9, 864.1, -433.2),
     ),
     Odd(ROOTS, "the crossing strut's side over the hitch plate's arches, underneath", (2199.1, 866.6, -353.6)),
-    Odd(ROOTS, "the end of the gap between those two, under the crossing strut's foot", (709.6, 879.4, -273.9)),
+    Odd(
+        ROOTS, "the end of the gap between those two, under the crossing strut's foot", (709.6, 879.4, -273.9), 1.5, -1
+    ),
     Odd(ROOTS, "the capo's flanks at the second treble strut, treble side", (475.5, 879.6, 513.1)),
     Odd(ROOTS, "the capo's flanks at the second treble strut, bass side", (463.5, 879.6, 486.7)),
     Odd(ROOTS, "the capo's flanks at the first treble strut", (468.1, 879.6, 214.8)),
     Odd(ROOTS, "the capo's flank at the treble wall", (486.9, 900.4, 757.0)),
+    # Underneath, out of sight in the piano: long chains OpenCascade won't round at any radius, alone or in any turn.
+    Odd(EDGES, "the web's and the bass strut's outer side, underneath", (1106.8, 859.6, -507.5)),
+    Odd(EDGES, "the hitch plate's hollow along the rim flange, underneath", (1506.9, 823.9, 204.3)),
+    Odd(EDGES, "the treble wall's foot in the web, underneath", (476.7, 842.0, 766.0)),
+    Odd(EDGES, "the treble wall in front of it, underneath", (431.0, 842.1, 774.9)),
+    Odd(EDGES, "the hitch plate under the crossing strut's arch", (2199.1, 837.1, -353.6)),
+    Odd(
+        OUTER, "a 17 degree bend in the opening's wall, where the middle strut's side joins it", (1741.9, 859.8, -21.5)
+    ),
+)
+
+
+# Where three or more rounds run into one another, only one order takes them all: these go one at a time, in this order,
+# after the inner corners and before the other roots. Moving one can stop another several lines on.
+IN_TURN: tuple[Odd, ...] = (
+    Odd(ROOTS, "the bass struts' and the tail's", (1094.3, 875.6, -544.6), 3.2),
+    Odd(EDGES, "the plate's outer edge, on top", (2153.3, 827.6, 210.6), 1.5),
+    Odd(EDGES, "the treble wall's top", (580.9, 909.6, 756.9), 1.5),
+    Odd(EDGES, "the front flange's bass corner", (231.7, 885.1, -662.5), 1.5),
+    Odd(
+        EDGES,
+        "the tops of the front flange, the bar and the bass, crossing and middle struts",
+        (231.7, 874.5, 787.0),
+        1.5,
+    ),
+    Odd(EDGES, "the front flange's foot at the treble end", (239.7, 856.2, 787.0), 1.5),
+    Odd(EDGES, "the capo's corner at the first treble strut", (473.4, 882.8, 215.0), 1.5),
+    Odd(EDGES, "the capo's corner at the second treble strut", (480.2, 882.2, 487.2), 1.5),
+    Odd(EDGES, "the step's end, underneath", (1916.2, 837.1, 85.4), 2.0),
+    Odd(EDGES, "the rim of the opening for the bass strings' bridge", (1997.1, 846.1, -216.4), 2.0),
+    Odd(ROOTS, "the middle strut on the hitch plate, bass side", (1595.5, 846.1, -57.5), 5.0),
+    Odd(ROOTS, "the middle strut on the hitch plate, treble side", (1602.0, 846.1, -28.1), 5.0),
+    Odd(ROOTS, "the middle strut round its nose bolt, on the hitch plate", (1368.0, 846.1, -76.4), 4.0),
+    Odd(EDGES, "the hitch plate's edge along the rim flange", (1232.5, 846.1, 295.5), 0.8),
+    Odd(ROOTS, "the crossing strut over the opening's end", (2194.1, 846.1, -345.4), 4.0),
+    Odd(EDGES, "the hitch plate's edge beside the crossing strut", (1786.4, 846.1, -242.4), 2.0),
+    Odd(EDGES, "the web's rear edge, between the bass and the middle strut", (452.3, 851.1, -467.5), 2.0),
+    Odd(EDGES, "the crossing strut's foot beside the tail's opening, underneath", (2117.9, 866.6, -49.1), 1.8),
+    Odd(ROOTS, "the middle strut's bass side", (1060.3, 875.6, -179.7), 2.5),
+    Odd(ROOTS, "the crossing strut's underside, climbing off the middle strut's foot", (671.9, 865.3, -284.4), 1.5),
+    Odd(ROOTS, "the bass strut's outer side, from the bar to the tail's shoulder", (1049.9, 875.6, -530.5), 4.0),
+    Odd(ROOTS, "the bass and the crossing strut's inner sides", (1050.0, 899.8, -369.0), 2.0),
+    Odd(ROOTS, "the middle strut's nose bolt, bass side", (1401.0, 846.1, -105.3), 4.0),
+    Odd(ROOTS, "the step, on the hitch plate", (1894.1, 866.6, 71.3), 1.5),
+    Odd(EDGES, "the crossing strut's foot, treble side", (1130.5, 884.3, -325.7), 2.0),
+    Odd(EDGES, "the bar's underside behind, by the bass strut", (456.3, 881.1, -466.7), 2.0),
+    Odd(EDGES, "the bar's underside in front, by the bass strut", (434.2, 881.1, -471.0), 2.0),
+    Odd(EDGES, "the bar's underside behind, by the middle strut", (467.3, 881.1, -26.4), 2.0),
+    Odd(EDGES, "the bar's underside in front, by the middle strut", (445.4, 881.1, -25.4), 2.0),
+    Odd(EDGES, "the crossing strut's foot, bass side", (1130.5, 884.3, -382.1), 0.6),
+    Odd(EDGES, "the hitch plate's underside, round its openings", (1786.4, 837.1, -242.4), 1.0),
+    Odd(EDGES, "the plate's outer edge, underneath", (2153.8, 817.6, 210.6), 2.0),
 )
 
 
@@ -981,11 +1033,34 @@ def radius(group: str, chain: rounds.Chain, i: Inputs) -> float:
     if group in (FEET, EDGES) and any(abs(abs(f.at[2] - s.z(f.at[0])) - s.section.foot / 2) < 1 and x < s.line[-1][0]
                               for f in chain if f.long > 100.0 for s in slim):  # fmt: skip
         return plate.SHORT_EDGE
-    return {FEET: plate.EDGE_ROUND, EDGES: plate.EDGE_ROUND, OUTER: plate.CORNER_OUT, TOPS: plate.TOP_ROUND}[group]
+    return {
+        FEET: plate.EDGE_ROUND,
+        EDGES: plate.EDGE_ROUND,
+        OUTER: plate.CORNER_OUT,
+        TOPS: plate.TOP_ROUND,
+    }[group]
+
+
+def in_turn(whole: Solid) -> tuple[Solid, list[str]]:
+    """IN_TURN's rounds, each found on the solid the last one left; those that wouldn't, or aren't there any more."""
+    left: list[str] = []
+    for o in IN_TURN:
+        folds = [f for f in rounds.folds(whole) if (f.root if o.group == ROOTS else not f.root and f.turn > SHARP)]
+        away = [(min(math.dist(f.at, o.at) for f in chain), chain) for chain in rounds.chains(folds)]
+        near, chain = min(away, key=lambda a: a[0])
+        if near > FOUND:
+            left.append(f"IN_TURN's {o.what!r} has no edge at {o.at}")
+        elif (out := rounds.fillet(whole, [(chain, o.radius or 0.0)])) is None:
+            left.append(f"an edge that should be rounded is sharp, {rounds.Left(FIRST, chain)}")
+        else:
+            whole = out
+    return whole, left
 
 
 def stage(i: Inputs, whole: Solid, group: str) -> tuple[Solid, list[str]]:
     """One group's rounds; what should have rounded and wouldn't, and any entry of ODD that fits no edge any more."""
+    if group == FIRST:
+        return in_turn(whole)
     odd = [o for o in ODD if o.group == group]
     tasks: list[tuple[int, rounds.Task]] = []
     fits: set[int] = set()
@@ -1003,11 +1078,14 @@ def stage(i: Inputs, whole: Solid, group: str) -> tuple[Solid, list[str]]:
     return out, [*(f"an edge that should be rounded is sharp, {s}" for s in left), *lost]
 
 
+ORDER = (FEET, INNER, FIRST, ROOTS, EDGES, OUTER, TOPS)
+
+
 def cast(i: Inputs) -> tuple[Solid, list[str]]:
     """The casting before it's drilled, made afresh, and any edges that should have rounded and wouldn't."""
     whole, left = rough(i), list[str]()
     if i.rounded:
-        for group in (FEET, INNER, ROOTS, EDGES, OUTER, TOPS):
+        for group in ORDER:
             whole, more = stage(i, whole, group)
             left += more
     return whole, left
