@@ -1,6 +1,7 @@
 """Outlines in plan for a cast part's solids (#447, the plate): exact lines and arcs, each tangent to the next, so what
-is extruded from them has only planes and cylinders for sides, which OpenCascade cuts, joins and rounds reliably. (A
-spline through as many points gave walls whose cut by a sloping plane came out 21 mm off, 2026-12-23.)
+is extruded from them has planes and cylinders for sides, which OpenCascade cuts, joins and rounds reliably. (A spline
+through as many points gave walls whose cut by a sloping plane came out 21 mm off, 2026-12-23.) What follows the piano's
+rim is the exception: its fair curve is a spline of few spans, at its own parameters, in a few long edges (rim).
 
 Points are (x, z), the model's plan axes; the faces lie at y = 0, facing up."""
 

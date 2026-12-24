@@ -175,11 +175,8 @@ SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wide
 # How a strut comes down onto the casting behind (profile). All designs.
 LEAD = 40.0  # onto the hitch plate: its foot's top starts to fall this far behind the plate's front edge
 RAMP = 80.0  # into the panel: its foot thins to the panel's thickness over this length, in front of it
-TAPER, TAPER_ROUND = (
-    math.radians(35.0),
-    25.0,
-)  # where its foot ends, the foot's sides come in to its rib's at this angle
-# in plan, off a round of this radius, while it's still level: only the rib runs on, so one curve ends in one nose
+TAPER, TAPER_ROUND = math.radians(35.0), 25.0  # where its foot ends, the foot's sides come in to its rib's at this
+# angle in plan, off a round of this radius, while it's still level: only the rib runs on, so one curve ends in one nose
 HEEL = 10.0, 50.0  # at the web its underside comes down to the web's own: level so far behind the web's rear edge, then
 # up to its own height over so far, in one curve, so the web meets it in a whole corner and not a 3 mm step
 NOSE = 8.0  # what's left standing where it ends, rounded in plan and over: a cast nose, not a feather edge
@@ -219,14 +216,9 @@ BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut ma
 OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
 CLIMBED = 960.0  # x: where it's up there
 CROSSING: Point = (1800.0, -438.0)  # where the two bass struts cross
-CROSS_FILL = 140.0  # and between their feet the iron is filled this far either side of the crossing, not in the point
-# where their sides meet: a knife's edge
-CROSS_HOLLOW = (
-    14.0,
-    math.radians(27.0),
-)  # each end is hollowed so deep, in one curve that leaves both feet at this angle
-CROSS_RISE = 70.0  # and beside the crossing the lower foot's top rises to the upper's underside over this length
-CROSS_CORNER = 5.0  # and the upright corners where the one's foot runs into the other's rib, close by
+CROSS_CORE = 19.0, 80.0  # and between their feet stands a core of iron, set in from both: half its width, and how far
+# either way it goes before it tapers into the lower's rib (TAPER)
+CROSS_BEND = 100.0  # its sides' bend where the feet cross
 MEETING: Point = (590.0, -286.0)  # where the crossing strut and the middle strut meet, just behind the bar
 MEET = 150.0  # and the long round either side of them there, from the one's side into the other's, in plan
 

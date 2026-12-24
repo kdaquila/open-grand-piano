@@ -88,7 +88,10 @@ def turned(f: Face, i: Inputs) -> str:
         found = (name for name, at, size in holes(i) if math.dist((p.X, p.Z), at) < NEAR and abs(r - size) < NEAR)
         return next(found, "wall")
     if up > 0.9 and abs(r - i.tuning_hole) < NEAR:
-        return f"tuning pin hole {min(range(3), key=lambda k: abs(i.tuning_pins[k][1] - p.Z))}"
+        d = axis.direction  # to where it passes the raised flat, as the pins are given: they may stand in one column
+        run = (i.at.pin_plate - p.Y) / d.Y
+        at = p.X + run * d.X, p.Z + run * d.Z
+        return f"tuning pin hole {min(range(len(i.tuning_pins)), key=lambda k: math.dist(i.tuning_pins[k], at))}"
     capo = abs(r - plate.CAPO_EDGE) < NEAR and up < NEAR and abs(p.Y - r - i.at.string_y) < NEAR
     return "capo edge" if capo else ROUND
 

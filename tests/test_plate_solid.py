@@ -76,6 +76,17 @@ def test_a_fillet_is_none_where_it_cannot_be() -> None:
     assert rounds.fillet(box, [(chains[0], 30.0)]) is None
 
 
+def test_an_edge_a_round_has_taken_isnt_mistaken_for_the_one_beside_it() -> None:
+    """Two edges 5 mm apart: with the one rounded away, nothing is left of it, not the other."""
+    (bar,) = Box(200, 40, 5).solids()
+    up = [c for c in rounds.chains(rounds.folds(bar)) if c[0].long > 199]
+    one, *others = up
+    done = rounds.fillet(bar, [(one, 1.0)])
+    assert done is not None
+    gone, *stay = rounds.found_again(done, [one, *others])
+    assert gone == () and [len(c) for c in stay] == [1, 1, 1]
+
+
 def test_a_loose_corner_is_found() -> None:
     box = whole(Box(40, 10, 40))
     assert rounds.loose(box) == []

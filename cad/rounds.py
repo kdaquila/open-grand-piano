@@ -35,6 +35,7 @@ FLAT = 12.0  # degrees: faces that turn less than this at an edge read as smooth
 SHRINK = (1.0, 0.75, 0.5, 0.3)  # the radii tried for a chain that fails, as shares of its own
 JOINED = 0.97  # the cosine between two edges' ends that run on into one another
 REACH = 3.0  # mm: chains this near a loose corner, past the nearest, may be the one that spoils it
+ON_LINE = 0.05  # mm: how near its old line what is left of an edge lies (found_again)
 LOOSE = 0.05  # mm: how far apart edges that should meet may be, at the most (loose)
 
 
@@ -55,7 +56,7 @@ class Fold:
 
     @property
     def upright(self) -> bool:
-        return abs(self.along[1]) > 0.999
+        return all(abs(d[1]) > 0.999 for d in (self.along, *(d for _, d in self.ends)))
 
 
 Chain = tuple[Fold, ...]
@@ -198,8 +199,8 @@ def attempt(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
     if out is None or (out := lasting(out)) is None:
         return None
     # A round of radius r fills or takes r² (tan(turn / 2) - turn / 2) a mm of its edge, and more where it flares out
-    # over the rounds at its ends; the volume itself is only good to about 1e-3,
-    # as OpenCascade adds it up over long spline faces (outline.rim). A lost rib is far more.
+    # over the rounds at its ends. The volume itself is only good to about 1e-3, as OpenCascade adds it up over long
+    # spline faces (outline.rim); a lost rib is far more.
     most = sum(r * r * e.long * (math.tan(a) - a) for c, r in sized for e in c for a in [math.radians(abs(e.turn)) / 2])
     return out if abs(out.volume - solid.volume) < 2 * most + 1e-3 * solid.volume else None
 
@@ -212,14 +213,16 @@ def fillet(solid: Solid, sized: Iterable[tuple[Chain, float]]) -> Solid | None:
 
 def found_again(solid: Solid, wanted: list[Chain]) -> list[Chain]:
     """Chains of an earlier solid as they are on this one, in the same order: shorter perhaps where another fillet has
-    cut them, empty where nothing is left."""
+    cut them, empty where nothing is left. What's left of an edge lies on its old line: another may run beside it, a
+    wall's thickness off, and be the nearest once a round has taken the one that's sought."""
     here = folds(solid)
     out: list[Chain] = []
     for chain in wanted:
         kept: dict[int, Fold] = {}
         for e in chain:
             near = [f for f in here if f.root == e.root and math.dist(f.at, e.at) < max(1.0, 0.3 * e.long)
-                    and abs(sum(a * b for a, b in zip(f.along, e.along, strict=True))) > 0.99]  # fmt: skip
+                    and abs(sum(a * b for a, b in zip(f.along, e.along, strict=True))) > 0.99
+                    and e.edge.distance_to(Vertex(*f.at)) < ON_LINE]  # fmt: skip
             if near:
                 best = min(near, key=lambda f: math.dist(f.at, e.at))
                 kept[id(best)] = best
