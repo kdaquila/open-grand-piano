@@ -932,6 +932,8 @@ ODD: tuple[Odd, ...] = (
 # after the inner corners and before the other roots. Moving one can stop another several lines on.
 IN_TURN: tuple[Odd, ...] = (
     Odd(ROOTS, "the bass struts' and the tail's", (1094.3, 875.6, -544.6), 3.2),
+    # Broad, so the rounds of the edges beside it run over it whole: at 4 mm it ended in a splinter between them.
+    Odd(ROOTS, "the treble wall's top, where it runs down into the rim flange's", (868.0, 840.1, 734.5), 40.0),
     Odd(EDGES, "the plate's outer edge, on top", (2153.3, 827.6, 210.6), 1.5),
     Odd(EDGES, "the treble wall's top", (580.9, 909.6, 756.9), 1.5),
     Odd(EDGES, "the front flange's bass corner", (231.7, 885.1, -662.5), 1.5),
