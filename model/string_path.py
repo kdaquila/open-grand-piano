@@ -585,10 +585,12 @@ def pinblock_bottom(v: dict[str, float]) -> float:
 
 
 def pinblock_rear(v: dict[str, float]) -> float:
-    """The pinblock's rear face: PLATE_CLEAR in front of the body of the hammer's flange, or where the web's level
-    underside ends and slopes down with the bank, if that comes first."""
+    """The pinblock's rear face: PLATE_CLEAR in front of the body of the hammer's flange, or MIN_BLOCK_ROOM in front of
+    where the web's level underside ends and slopes down with the bank, if that comes first. The bank slants across the
+    plate (WEB_SLANT) and the block doesn't, so that's at the bass end, where the bank stands nearest the front."""
     level = max(x for x, y in web_section(bank(v)).pts if y == PINBLOCK_TOP)
-    return min(geometry(v).pivot[0] - FLANGE_FRONT - PLATE_CLEAR, level)
+    bass = level + plate.WEB_SLANT * plate.SPAN[0] - plate.MIN_BLOCK_ROOM
+    return min(geometry(v).pivot[0] - FLANGE_FRONT - PLATE_CLEAR, bass)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).

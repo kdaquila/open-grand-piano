@@ -60,6 +60,7 @@ from model.shapes import Point
 NUMBER, NAME = "73", "Plate"
 FAR = 4000.0  # past everything
 LOW, HIGH = 600.0, 1100.0  # below and above it all
+OVER_EDGE = 8.0  # mm: how far past the treble edge the wall there stands until it's cut (treble_edge)
 HALFWAY = 1500.0  # x: where the tail's long root is split in two (tail)
 JOINED = 2e-3  # mm: how near two of the tail's walls are one (tail)
 S0, S1 = plate.SPAN
@@ -212,18 +213,17 @@ def web(i: Inputs) -> list[Solid]:
     loop = [(rear, top - r), (rear, top - plate.WEB), *reversed(under), (x0, block), (x0, b.top)]
     over = Edge.make_tangent_arc((rear - r, top, 0), (1, 0, 0), (rear, top - r, 0))
     edges = [*bank.edges(b, x0, rear - r), over, *(Edge.make_line((*p, 0), (*q, 0)) for p, q in pairwise(loop))]
-    along = Vector(plate.WEB_SLANT, 0, 1) / lean
-    square = Plane(origin=(b.cx, 0, 0), x_dir=(1 / lean, 0, -plate.WEB_SLANT / lean), z_dir=along)
-    face = square.from_local_coords(Face(Wire(edges)).moved(Plane((-b.cx, 0, 0)).location))
-    whole = Solid.extrude(face.moved(Plane(tuple(along * (-FAR / 4))).location), along * FAR / 2)
+    whole = bank.across(Face(Wire(edges)), b, plate.WEB_SLANT, -FAR / 4, FAR / 4)
     s = plate.STRUTS[0]
     kept = polygon([(plate.FRONT, s.z(plate.FRONT)), (600.0, s.z(600.0)), (600.0, S1), (plate.FRONT, S1)])
     line = tuple((x, z) for z, x in plate.cut_line(tuple((z, x) for x, z in plate.AGRAFFES), S0, plate.capo_from()))
     ridge = ribbon(line, plate.RIDGE_WIDE, nose=True)
     at_z, z1 = tuple((z, x) for x, z in plate.AGRAFFES), plate.RIDGE_FILLED
     filled = [(plate.bank_foot(z) - plate.RIDGE_BEFORE, z) for z in (S0 - 10.0, z1)]
-    filled += [(plate.along(at_z, z) + 2.0, z) for z in (z1 + 20.0, S0 - 10.0)]
-    ridge = joined(ridge, polygon(filled), "the agraffes' ridge")
+    back = z1 + plate.RIDGE_BACK  # it eases back there to the ridge's own front
+    ends = filled[1], (plate.along(at_z, back) - plate.RIDGE_WIDE / 2, back)
+    filled += [ends[1], *((plate.along(at_z, z) + 2.0, z) for z in (back + 5.0, S0 - 10.0))]
+    ridge = eased(joined(ridge, polygon(filled), "the agraffes' ridge"), [(p, 2 * plate.RIDGE_WIDE) for p in ends])
     low = top - i.at.agraffe_deep - plate.RIDGE_UNDER
     return [
         met(whole, raised(kept, LOW, HIGH), "the web's sides"),
@@ -277,21 +277,34 @@ def capo(i: Inputs, top: float) -> Solid:
 
 
 def along_edge(wide: float, x0: float, x1: float) -> Face:
-    """A band in plan along the plate's treble edge, from x0 to square across it at x1, its inner corner there round."""
+    """A band in plan along the plate's treble edge, from x0 to square across it at x1, and OVER_EDGE past that edge."""
     outside = -plate.RIM_FLANGE
-    band = less(in_from_rim(outside), in_from_rim(outside + wide), "the treble wall in plan")
+    band = less(in_from_rim(outside - OVER_EDGE), in_from_rim(outside + wide), "the treble wall in plan")
     line = tuple(p for p in plate.edge()[::-1] if p[1] > 500.0)
     a, b = next((a, b) for a, b in pairwise(line) if b[0] >= x1)
-    inner = tuple(p for p in shell.inset(shell.RIM + TAIL_CLEAR + wide)[::-1] if p[1] > 500.0)
     n = math.dist(a, b)
     t = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
     z = plate.along(line, x1)
     corner = [(x1 - t[1] * k, z + t[0] * k) for k in (60.0, -60.0)]
-    front = [(x0, S1 - 100.0), (x0, S1 + 60.0)]
-    whole = both(band, polygon([*front, *corner]), "the treble wall in plan")
-    end = min((p for p in pairwise(inner) if p[1][0] >= x1 - 60.0), key=lambda p: abs(
-        (p[0][0] - x1) * t[0] + (p[0][1] - z) * t[1]))[0]  # fmt: skip
-    return eased(whole, [(end, plate.SIDE_NOSE)])
+    front = [(x0, S1 - 100.0), (x0, S1 + 60.0 + OVER_EDGE)]
+    return both(band, polygon([*front, *corner]), "the treble wall in plan")
+
+
+def past_edge(x0: float, x1: float, wide: float) -> Face:
+    """What lies outside the plate's treble edge from one x to another, `wide` across."""
+    out = less(in_from_rim(-plate.RIM_FLANGE - wide), in_from_rim(-plate.RIM_FLANGE), "past the plate's edge")
+    return both(out, polygon([(x0, 400.0), (x1, 400.0), (x1, 900.0), (x0, 900.0)]), "past the plate's edge")
+
+
+def treble_edge(i: Inputs) -> tuple[Solid, Solid]:
+    """Along the treble wall the plate's edge is cut once, wall and rim flange together, so its outside is one face: a
+    skirt added to the flange there, as far past the edge as the wall comes, and then the cutter that takes both off."""
+    x0, x1 = plate.BAR[-1][0], plate.SIDE_TO + plate.SIDE_PAST + 60.0
+    y0, y1 = (plate.rim_under(x) for x in (x0, x1))
+    deep = plate.RIM_THICK
+    flange = slab([(x0, y0), (x1, y1), (x1, y1 + deep), (x0, y0 + deep)])
+    skirt = met(raised(past_edge(plate.SIDE_DOWN, x1, OVER_EDGE), LOW, HIGH), flange, "the flange's skirt")
+    return skirt, raised(past_edge(x0, x1, 3 * OVER_EDGE), LOW, HIGH)
 
 
 def bar_plan() -> Face:
@@ -312,7 +325,7 @@ def front(i: Inputs) -> list[Solid]:
     # Seen from the side: its lower edge under everything (plate.side_low), then the plane of the rim flange's.
     low = plate.side_low(at)
     a, b, *_ = low[0]
-    end = plate.SIDE_TO + 40.0
+    end = plate.SIDE_TO + plate.SIDE_PAST + 40.0
     last = (end, plate.rim_under(end))
     start = [(plate.FRONT, inside_web), (a, inside_web), (a, b)]
     under = [
@@ -322,11 +335,11 @@ def front(i: Inputs) -> list[Solid]:
     ]
     rises, up = plate.rise(at)
 
-    def wall(plan: Face, knots: Sequence[Point]) -> Solid:
+    def wall(plan: Face, knots: Sequence[plate.Knot]) -> Solid:
         """What stands on that lower edge up to a cast curve, from the front to the end."""
         whole = [(plate.FRONT, knots[0][1]), *knots, (end, knots[-1][1])]
-        ends = [Edge.make_line((*whole[-1], 0), (*last, 0)),
-                Edge.make_line((*whole[0], 0), (plate.FRONT, inside_web, 0))]  # fmt: skip
+        ends = [Edge.make_line((*whole[-1][:2], 0), (*last, 0)),
+                Edge.make_line((*whole[0][:2], 0), (plate.FRONT, inside_web, 0))]  # fmt: skip
         return met(raised(plan, LOW, HIGH), across([*under, *curve(whole), *ends]), "the treble side's wall")
 
     x1, flange_low = plate.FRONT + plate.FLANGE, at.pinblock[2] - plate.FLANGE_DOWN
@@ -339,7 +352,7 @@ def front(i: Inputs) -> list[Solid]:
         met(bar, box(0, FAR, LOW, HIGH, S0, plate.capo_from()), "the bar"),
         capo(i, top),
         wall(over_web, [rises, up]),
-        wall(along_edge(plate.SIDE_BEHIND, x0, plate.SIDE_TO - 2.0), plate.side_top(at)),
+        wall(along_edge(plate.SIDE_BEHIND, x0, plate.SIDE_TO + plate.SIDE_PAST), plate.side_top(at)),
     ]  # fmt: skip
 
 
@@ -682,6 +695,30 @@ def meeting(i: Inputs) -> list[Solid]:
         plan = joined(a, b, "the struts where they meet")
         return raised(eased(plan, [(corner(k), plate.MEET) for k in (-1, 1)]), y, high)
 
+    def gap() -> list[Solid]:
+        """Behind that the two ribs part at a point: the round their gap starts with, its ends inside them."""
+        far = plate.MEETING[0] + 180.0
+        sides = joined(swell(c, 0.0, far), ribbon(plate.cut_line(m.line, xm + 40.0, far), wide), "the two ribs")
+        lo, hi = plate.MEETING[0], far
+
+        def apart(x: float) -> float:
+            return m.z(x) - c.z(x) - (wide + c.rib(x)) / 2
+
+        for _ in range(40):
+            x = (lo + hi) / 2
+            lo, hi = (x, hi) if apart(x) < 0 else (lo, x)
+        round_in = eased(sides, [((lo, c.z(lo) + c.rib(lo) / 2), plate.MEET_GAP)])
+        end = lo + 1.2 * plate.MEET_GAP * 2 * 40.0 / apart(lo + 40.0)  # past where the round leaves the ribs
+        over = [(lo - 6.0, c.z(lo) + c.rib(lo) / 2), (end, c.z(end) + c.rib(end) / 2 - 2.0),
+                (end, m.z(end) - wide / 2 + 2.0)]  # fmt: skip
+        fill = both(round_in, polygon(over), "the gap's start")
+        # Down into the climbing strut's foot, and over the other's foot down to that, so no slot opens between them.
+        floor = plate.lifted(plate.profile(c, i.at).under, c.section.foot_thick / 2)
+        climbs = met(raised(fill, LOW, HIGH), between(floor, ((0.0, top),), 0.0, floor[2][0]), "the gap's start")
+        below = both(fill, ribbon(plate.cut_line(m.line, xm + 40.0, far), m.section.foot), "the gap's start")
+        return [climbs, raised(below, y + plate.LONG.foot_thick / 2, top)]
+
+    wide = m.section.rib
     solid = polygon([(xm, m.z(xm)), (xc, c.z(xc)), plate.MEETING])
     rc, rm = plate.web_rear(c), plate.web_rear(m)
     feet = polygon([(rm - 7.0, m.z(rm - 7.0)), (rc - 7.0, c.z(rc - 7.0)), plate.MEETING])
@@ -692,6 +729,7 @@ def meeting(i: Inputs) -> list[Solid]:
         heel(i, feet, "the crossing and the middle strut", max(rc, rm)),
         raised(both(bar_plan(), under_bar, "the bar between two struts"), y, top),
         raised(solid, y, top),
+        *gap(),
         across_both(False, top),
         across_both(True, y + plate.LONG.foot_thick),
     ]
@@ -813,7 +851,10 @@ def rough(i: Inputs) -> Solid:
     low = both(less(tail_outline(i), panel_side(plate.PANEL_THICK / 2), "the hitch plate"), behind, "the hitch plate")
     pieces = [*front(i), *(p for s in plate.STRUTS for p in strut(i, s, low)), *meeting(i), *crossing(i), tail(i)]
     pieces += [pad(b) for b in plate.bosses(i.at) if b.family != plate.ON_WEB]
-    whole = rounds.lasting(merged(cut(fused(pieces, "its pieces joined"), openings(), "its openings")))
+    skirt, outside = treble_edge(i)
+    whole = rounds.lasting(
+        merged(cut(fused([*pieces, skirt], "its pieces joined"), [*openings(), outside], "its openings"))
+    )
     if whole is None:  # two faces that only just touch: every round after would fail
         raise ValueError("the plate's sharp casting isn't valid once written out: two of its faces graze")
     return whole
@@ -846,17 +887,33 @@ class Odd:
 
 
 ODD: tuple[Odd, ...] = (
-    # Underneath: it ends tangent to the rim flange's rounded root, where a round has nowhere to run out.
-    Odd(EDGES, "the panel's hollow, along the step", (1824.3, 837.1, 47.9)),
-    Odd(EDGES, "the web's treble end underneath, and the treble wall it runs into", (463.3, 851.1, 644.4), 1.8, -2),
-    Odd(OUTER, "the second treble strut's foot at the capo", (477.8, 881.9, 487.2), 0.8),
-    Odd(EDGES, "the hitch plate's hollow, along the rim flange", (1786.4, 837.1, -242.4), 2.0, -1),
-    Odd(EDGES, "the front pad to the bass of the crossing strut", (249.7, 879.1, -333.0), 2.5, 1),
+    Odd(INNER, "the treble wall over the web's end, underneath", (476.7, 846.6, 774.9)),
+    # Roots with less room than the casting's own radius takes.
+    Odd(ROOTS, "the bass struts' and the tail's", (1094.3, 875.6, -544.6), 3.2),
+    Odd(ROOTS, "the crossing strut's underside, climbing off the middle strut's foot", (671.9, 865.3, -284.4), 4.0, -3),
+    Odd(ROOTS, "the middle strut's bass side", (1060.3, 875.6, -179.7), 3.0, -2),
+    Odd(ROOTS, "the first treble strut's bass side", (648.9, 871.6, 199.5), 3.0),
+    Odd(ROOTS, "the bass strut's outer side, from the bar to the tail's shoulder", (1049.9, 875.6, -530.5), 4.0, -1),
+    Odd(ROOTS, "the bass and the crossing strut's inner sides", (1050.0, 899.8, -369.0), 2.6),
+    Odd(ROOTS, "the first treble strut's treble side", (648.8, 871.6, 217.5), 2.8),
+    Odd(ROOTS, "the second treble strut's bass side", (579.6, 871.6, 494.1), 1.8),
+    Odd(ROOTS, "the second treble strut's treble side", (579.9, 871.6, 512.1), 1.8),
+    Odd(ROOTS, "the step's end at the crossing", (1976.9, 875.0, -432.6), 2.4),
     # A seat, square by design: the pinblock's top front edge stands in it.
     Odd(ROOTS, "the pinblock's corner, under the web behind the front flange", (239.7, 861.2, 58.8)),
-    Odd(ROOTS, "the capo's flanks at the second treble strut, treble side", (462.1, 879.6, 512.7)),
-    Odd(ROOTS, "the capo's flanks at the second treble strut, bass side", (461.1, 879.6, 486.7)),
-    Odd(ROOTS, "the capo's flanks at the first treble strut", (462.4, 879.6, 214.6)),
+    # Underneath, short, or in the bar's shadow over the strings: a round there has nowhere to run out.
+    Odd(ROOTS, "the web's bass end, under the lip", (345.3, 861.2, -636.9)),
+    Odd(
+        ROOTS,
+        "the crossing strut's underside, where it comes down beside the bass strut's foot",
+        (1650.9, 864.1, -433.2),
+    ),
+    Odd(ROOTS, "the crossing strut's side over the hitch plate's arches, underneath", (2199.1, 866.6, -353.6)),
+    Odd(ROOTS, "the end of the gap between those two, under the crossing strut's foot", (709.6, 879.4, -273.9)),
+    Odd(ROOTS, "the capo's flanks at the second treble strut, treble side", (475.5, 879.6, 513.1)),
+    Odd(ROOTS, "the capo's flanks at the second treble strut, bass side", (463.5, 879.6, 486.7)),
+    Odd(ROOTS, "the capo's flanks at the first treble strut", (468.1, 879.6, 214.8)),
+    Odd(ROOTS, "the capo's flank at the treble wall", (486.9, 900.4, 757.0)),
 )
 
 

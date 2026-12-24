@@ -278,6 +278,9 @@ def eye_problems(v: dict[str, float], where: str) -> list[str]:
 GAP = 1e-6  # mm: a tie's gap, measured on exact faces, against model/'s golden-section search
 
 
+SLANTED = 2e-4  # mm: a string and the round it wraps aren't quite square to each other where the bank slants
+
+
 def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     """Part 62A's solid at parameters v: valid, one closed solid, every face named; its span and band exact, its
     thickness square to its underside where that lies flat, its underside on the counter-bearing the bank's round
@@ -324,6 +327,7 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     rounds = [t for t in tops if t.geom_type == GeomType.CYLINDER]
     over = [t for t in rounds if b.breaks(i.thickness)[1] + EXACT > t.center().X]
     fx, fy = b.fillet_centre
+    fx = b.cx + (fx - b.cx) * math.hypot(1.0, i.slant)  # true square to the slant, so a hair farther along the string
     for what, fs, want, (ax, ay) in (
         ("its underside on the counter-bearing", on_round, b.radius, (b.cx, b.cy)),
         ("its top over the counter-bearing", over, b.radius + i.thickness, (b.cx, b.cy)),
@@ -336,14 +340,16 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
                 found.append(f"{where}: {what} isn't a cylinder")
                 continue
             exact(f"{what}'s radius", f.radius, want)
-            exact(f"{what}'s axis along the string", a.position.X, ax)
-            exact(f"{what}'s axis's height", a.position.Y, ay)
+            across, on = a.direction, a.position  # it slants with the bank; at middle C it's the round's own
+            exact(f"{what}'s axis along the string", on.X - on.Z * across.X / across.Z, ax)
+            exact(f"{what}'s axis's height", on.Y - on.Z * across.Y / across.Z, ay)
+            exact(f"{what}'s axis's slant", across.X / across.Z, i.slant)
     if i.on_felt:
         g = string_path.geometry(v)
         wrap = string_path.bearing(v, g.T, g.A)
         for what, (p, q) in (("from the coil", (g.T, wrap.front)), ("to the agraffe", (wrap.rear, g.A))):
             run = Edge.make_line((p[0], p[1], 0.0), (q[0], q[1], 0.0))
-            exact(f"the middle string's run {what}, from its top", run.distance_to(body), g.r)
+            exact(f"the middle string's run {what}, from its top", run.distance_to(body), g.r, SLANTED)
         for k, (_, c, _, _) in enumerate(string_path.strings_3d(v)):
             if not i.z0 + g.r <= c[2] <= i.z1 - g.r:
                 found.append(f"{where}: string {k} crosses the counter-bearing at z={c[2]:.3f}, off the felt's band")

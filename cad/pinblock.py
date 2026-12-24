@@ -71,7 +71,8 @@ def solid(i: Inputs) -> Solid:
 
 
 def feature(f: Face, i: Inputs) -> str:
-    """A face's feature: "top", "underside", "front", "rear", "bass end", "treble end", and for hole k (0 the bass
+    """A face's feature: "top", "underside", "front", "rear", "bass end" (two, as the plate's lip over it bends),
+    "treble end", and for hole k (0 the bass
     string's) "hole k bore" and "hole k floor"."""
     p = f.center()
     if f.geom_type == GeomType.CYLINDER or (i.bottom + 1e-6 < p.Y < i.top - 1e-6 and abs(f.normal_at(p).Y) > 0.9):
