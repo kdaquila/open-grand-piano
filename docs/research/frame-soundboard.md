@@ -47,7 +47,7 @@ search's summary; Igrec's pages are his printed page numbers, read from his publ
 | B2 | Construction | found | vertically laminated maple, one piece from end to end, under a cap of quarter-sawn hard maple at least 20 mm thick (replacement caps); the cap's thickness trims the bearing; Steinway narrows the treble bridge at its base | A: [Steinway UK bridges]; C: [Hess bridge]; C: [Overs] |
 | B3 | Pin rows | found | ✔ usually on a line square to the strings, so a unison's strings speak the same length; each notch starts on the line through the pins' centres | B: [PIO] p. 41 |
 | B4 | Pin rows, front to back | found (since 1.2c) | 20 mm at middle C on the Steinway D (photo); 15–20 mm on a Steinway L/O jig; about 15 mm at the long bridge's end (forum) | D: [Photos]; C: [Yun]; C: [Piano World] |
-| B5 | Side bearing | partial | 8°, 10°, 13° and 15° in different technicians' accounts and a patent: no measured value | C: [US 7807906]; C: [PTG seating]; C: [Piano World] |
+| B5 | Side bearing | partial | 8°, 10°, 13° and 15° in different technicians' accounts and a patent: no measured value, and none says which way across the string steps | C: [US 7807906]; C: [PTG seating]; C: [Piano World] |
 | B6 | Pin lean | partial | 15–20° (a patent), 17° (a Steinway L/O jig); Igrec's 20–30° sideways and 5–10° back, already in the model | C: [US 7807906]; C: [Yun]; B: [PIO] p. 477 |
 | B7 | Unison spacing | found | about 13.2 mm from unison to unison on a Steinway L/O's treble; 13.9 mm from middle C to C♯ already in the model. Within a unison: gap | C: [Yun] |
 | B8 | Downbearing | found (since 1.2c) | ✔ 1° a typical average; up to 1.5° in the high treble, 0.5° in the low tenor and bass | B: [PIO] pp. 48–49 |
@@ -84,8 +84,10 @@ held in place by what's around them. Along middle C's string, from the bottom up
 3. **The bridge** stays at its 1.2c design (38 mm wide, its height from the downbearing), now with its
    lamination and a 22 mm cap drawn (deep enough to hold the pins), and middle C's pins staggered across the
    band for **side bearing**: 13°, the middle of the 8–15° accounts, as a design (the owner's choice). The string
-   passes the front pin on its treble side and the rear on its bass side; with the pins 20 mm apart, the rear
-   pin stands 1.1 mm to the bass of the front, and behind the bridge the string runs 4.5 mm to the bass.
+   passes the front pin on its bass side and the rear on its treble side, so it steps towards the treble on its
+   way to the hitch pin: the owner's decision from a photo (#461, 2026-12-24), as no published statement of the
+   direction was found. It was first drawn the other way, to the bass. Behind the bridge the string runs 4.6 mm
+   to the treble.
 4. **The plate's underside** at least 6.4 mm above the soundboard everywhere (the retrofit guide's threshold),
    its thickness designed from the space between the soundboard and the string, and the struts' section
    designed against buckling under the 210 kN load (P1, P4).

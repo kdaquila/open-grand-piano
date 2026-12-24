@@ -51,7 +51,7 @@ def middle_c(v: dict[str, float]) -> Cut:
 
 def middle_c_behind_the_bridge(v: dict[str, float]) -> Cut:
     """The vertical plane along middle C's middle string's rear segment, from its rear bridge pin to its hitch pin
-    (it runs straight along x there, offset to the bass by the side bearing: side_bearing's after), seen from the
+    (it runs straight along x there, offset to the treble by the side bearing: side_bearing's after), seen from the
     treble: the bridge on the left, the tail on the right."""
     z = string_path.STRINGS[1] + string_path.side_bearing(v).after
     (x0, y0, _), (x1, _, _) = string_path.rear_3d(v)[1]
@@ -165,13 +165,13 @@ def middle_c_through_its_bridge_pins(v: dict[str, float]) -> Cut:
 
 
 def along_the_bridge(v: dict[str, float]) -> Cut:
-    """The upright plane along the bridge's line, through the middle of middle C's land (string_path.cell_across),
-    seen from the keyboard's side: the cells' lands at full height and their notches stepping between them, the sawtooth
-    the bridge's angle to the strings makes. Its origin is that cell's middle on the floor, so the drawing's x runs
-    along the bridge towards the treble from there and its y is the model's."""
+    """The upright plane along the bridge, at its line's angle, through the middle of middle C's land
+    (string_path.cell_across), seen from the keyboard's side: the cells' lands at full height and their notches
+    stepping between them, the sawtooth the bridge's angle to the strings makes. Its origin is that cell's middle on
+    the floor, so the drawing's x runs along the bridge towards the treble from there and its y is the model's."""
     z = string_path.cell_across(v).middle
-    a = math.radians(string_path.BRIDGE_ANGLE)
-    x = sum(string_path.bridge_ends(v)) / 2 - z / math.tan(a)
+    a, g = math.radians(string_path.BRIDGE_ANGLE), string_path.geometry(v)
+    x = (g.F[0] + g.R[0]) / 2
     plane = Plane(origin=(x, 0, z), x_dir=(-math.cos(a), 0, math.sin(a)), z_dir=(-math.sin(a), 0, -math.cos(a)))
     return Cut("along the bridge", plane, "the keyboard's side", "tail", frame=("79", "80"))
 
