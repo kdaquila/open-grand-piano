@@ -3,8 +3,9 @@ and units are the model's (mm, x towards the tail, y up, z across towards the tr
 
 It is made as a founder's pattern would be, piece by piece, then its edges are rounded, then it is drilled:
 
-- **The web** is one section swept along its rear edge (plate.WEB_EDGE), its top the bank's exact curve (cad/bank.py),
-  with the front flange along its front.
+- **The web** is one section run straight from side to side along its slanting bank, its top the bank's exact curve
+  (cad/bank.py), with the front flange along its front, the bass strut's foot run on over its bass end as a lip, and
+  the treble wall along the plate's edge.
 - **The bar** and the struts run into one another with flared corners (joint), one height, so the load has iron to run
   into; its bass end stops inside the bass strut. In the treble its section is the capo's V as well.
 - **Each strut** is its outline in plan, straight up, met with its side view, whose curves are the model's (plate.ease:
@@ -12,11 +13,12 @@ It is made as a founder's pattern would be, piece by piece, then its edges are r
   edge and comes down flush with it, one arch; into the panel the two bass struts' feet are the panel's own plate, one
   outline with it (tail_outline); the middle strut's foot goes on as the step up to the panel. At the web a strut's
   underside comes down in a heel. The two bass struts cross in one plane, and where the one is shallow, over the bass
-  strings, it's one flat bar (heel, meeting, strap).
+  strings, its rib swells into one flat bar (heel, meeting, crossing, swell).
 - **The tail** is one block cut down to three levels from above (the rim flange, the hitch plate, the raised panel) and
   hollowed from below to the same outlines, PANEL_THICK further in, so its walls are one thickness.
-- **The rounds** (cad/rounds.py): the feet's top edges, the upright corners, the roots, then the outside edges, in
-  groups. What can't be rounded is left sharp, and which places those are is listed in ODD.
+- **The rounds** (cad/rounds.py): the feet's top edges, the upright corners, those that run into one another one at a
+  time (IN_TURN), the other roots, the outside edges, then the tops, in groups. What can't be
+  rounded is left sharp, and which places those are is listed in ODD.
 - **The holes** last, sharp-edged as a drill leaves them: every fastener's, middle C's three tuning pins', its agraffe's
   and its three hitch pins'.
 

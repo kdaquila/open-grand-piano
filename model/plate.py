@@ -20,7 +20,7 @@ From front to tail:
 - the **rim flange** round the edge, which rests on the support dowels.
 
 Only middle C is laid out yet, so the bass's and the treble's places and heights are provisional until every
-note is (#65): BAR, STRUTS, EDGE and OPENING are the ones to revise. The front web along middle C's string is
+note is (#65): BAR, STRUTS, EDGE and OPEN_* are the ones to revise. The front web along middle C's string is
 in string_path.py; the section in middle C's plane and the bolts are in frame.py.
 
 Imported by frame.py and string_path.py, which pass in what follows the strings (FrameAt).

@@ -118,15 +118,7 @@ def ironwork_above(s: Sheet, at: plate.FrameAt) -> None:
         s.area(plate.ribbon(on, strut.section.foot), FOOT)
 
     def rib(strut: plate.Strut) -> None:
-        line = plate.cut_line(strut.line, plate.FRONT, strut.line[-1][0])
-        if not strut.swell:
-            s.area(plate.ribbon(line, strut.section.rib), RIB)
-            return
-        x0, x1 = line[0][0], line[-1][0]
-        xs = [x0 + (x1 - x0) * i / 100 for i in range(101)]
-        along = [math.hypot(1.0, (strut.z(x + 1) - strut.z(x - 1)) / 2) * strut.rib(x) / 2 for x in xs]
-        s.area([*((x, strut.z(x) - w) for x, w in zip(xs, along, strict=True)),
-                *((x, strut.z(x) + w) for x, w in reversed([*zip(xs, along, strict=True)]))], RIB)  # fmt: skip
+        s.area(plate.rib_plan(strut, plate.FRONT, strut.line[-1][0]), RIB)
 
     for strut in reversed(plate.STRUTS):  # the crossing strut passes over the bass strut
         foot(strut)
