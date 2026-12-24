@@ -16,7 +16,8 @@ import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from build123d import GeomType, Solid
+from build123d import Face, GeomType, Solid
+from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 M = 0.001  # metres per mm
 SWEPT = (0.01, math.radians(5.0), 0.5)  # a swept face's chord (mm), angle and least side (mm) in a big part
@@ -33,6 +34,11 @@ class Tessellated:
     faces: list[str]  # each B-rep face's feature name, by its index
 
 
+def upright(face: Face) -> bool:
+    """Whether an extruded face stands straight up (y)."""
+    return bool(abs(BRepAdaptor_Surface(face.wrapped).Direction().Y()) > 0.999)
+
+
 def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float, smallest: float = 0.0) -> Tessellated:
     """Tessellates the solid's faces to a linear deflection (mm) and an angular one (radians), one face at
     a time and in one thread, so the same solid always gives the same triangles. `names` are its faces'
@@ -43,7 +49,8 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float,
     deflections' sake, and a surface is divided by its edges alone, without OpenCascade's own second look inside each
     B-spline, which makes most of a cast part's triangles. The normals stay the surfaces' own. But a face swept along a
     curve (a strut's landing) is meshed first, finely and with that second look: divided by its edges alone, its long
-    triangles lie up to 27° off it, and a shiny finish shows them as crinkles (SWEPT)."""
+    triangles lie up to 27° off it, and a shiny finish shows them as crinkles (SWEPT). An upright wall that follows a
+    curve in plan is well enough divided by its edges."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.IMeshTools import IMeshTools_Parameters
     from OCP.RWMesh import RWMesh_FaceIterator
@@ -51,7 +58,7 @@ def tessellate(body: Solid, names: Sequence[str], linear: float, angular: float,
     shape = body.wrapped
     if smallest:
         for face in body.faces():
-            if face.geom_type == GeomType.EXTRUSION:
+            if face.geom_type == GeomType.EXTRUSION and not upright(face):
                 fine = IMeshTools_Parameters()
                 fine.Deflection = fine.DeflectionInterior = SWEPT[0]
                 fine.Angle = fine.AngleInterior = SWEPT[1]
