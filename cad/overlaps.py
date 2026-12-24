@@ -177,12 +177,18 @@ def inside(a: Solid, b: Solid) -> bool:
     """Whether a's boundary lies inside b (given they don't touch: then a lies wholly inside b, and any one of
     its points tells). Inside, every point of a is in b's box, so one vertex outside it needs no classifier (about
     60 ms, where the box takes none)."""
-    points, around = corners(a.wrapped), box(b)
+    points, around = corners(a.wrapped), whole_box(b.wrapped)
     if any(around.IsOut(p) for p in points):
         return False
     c = classifier(b.wrapped)
     c.Perform(points[0], 1e-7)
     return bool(c.State() == TopAbs_IN)
+
+
+@functools.lru_cache(maxsize=128)
+def whole_box(shape: TopoDS_Shape) -> Bnd_Box:
+    """box(), kept: 20 ms on the plate, which every part near it in every pose is held against."""
+    return box(Solid(shape))
 
 
 @functools.lru_cache(maxsize=128)
@@ -275,18 +281,28 @@ def face_boxes(shape: TopoDS_Shape) -> list[tuple[TopoDS_Shape, Bnd_Box, bool, b
     return out
 
 
+@functools.lru_cache(maxsize=128)
+def box_rows(shape: TopoDS_Shape) -> NDArray[np.float64]:
+    """The same boxes, a row each: the least x, y, z, then the greatest."""
+    ends = [(b.CornerMin(), b.CornerMax()) for _, b, _, _ in face_boxes(shape)]
+    return np.array([(p.X(), p.Y(), p.Z(), q.X(), q.Y(), q.Z()) for p, q in ends])
+
+
 def nearby(shape: TopoDS_Shape, other: TopoDS_Shape, enough: float) -> list[tuple[TopoDS_Shape, Bnd_Box]]:
     """The shape's faces that may be nearer than `enough` to the other shape, by the other's whole box. A big
     face's own box says little: the hitch plate's underside runs all round the bridge, its box over it and its iron
     280 mm away, and measuring it, or one of the rim's long curved walls, to each of the bridge's faces takes 20 s. So
     one with many edges, or a long one, is passed over where its triangles are all far off (clear_of), and one with
     many edges is then measured to the box."""
-    whole = Bnd_Box()
-    for _, b, _, _ in face_boxes(other):
-        whole.Add(b)
+    rows, others = box_rows(shape), box_rows(other)
+    least, most = others[:, :3].min(axis=0), others[:, 3:].max(axis=0)
+    whole = Bnd_Box(gp_Pnt(*least), gp_Pnt(*most))
+    gaps = np.linalg.norm(np.maximum(0.0, np.maximum(rows[:, :3] - most, least - rows[:, 3:])), axis=1)
     solid: TopoDS_Shape | None = None
     out = []
-    for f, b, many, long in face_boxes(shape):
+    boxed = face_boxes(shape)
+    for k in np.flatnonzero(gaps < enough):
+        f, b, many, long = boxed[k]
         if b.Distance(whole) >= enough:
             continue
         if (many or long) and enough < float("inf") and clear_of(f, whole, enough):
@@ -306,7 +322,10 @@ def shapes_apart(a: TopoDS_Shape, b: TopoDS_Shape, enough: float = float("inf"))
     it's exact without measuring every pair (OpenCascade's own, over two whole solids, takes 12 s on a string and the
     bridge, this 0.01 s). It stops too where the solids touch or cross. Shapes at least `enough` apart may give any
     figure from `enough` up: for a caller who only asks whether they are."""
-    boxed = [nearby(a, b, enough), nearby(b, a, enough)]
+    first = nearby(a, b, enough)
+    if not first:
+        return enough
+    boxed = [first, nearby(b, a, enough)]
     pairs = sorted(((p.Distance(q), i, j) for i, (_, p) in enumerate(boxed[0]) for j, (_, q) in enumerate(boxed[1])))
     least = enough
     for apart, i, j in pairs:
