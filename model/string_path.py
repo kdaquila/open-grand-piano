@@ -187,18 +187,19 @@ PARAMS: list[Param] = [
     ),
     Param(
         "bridgePinSpacing", "Bridge pins, front to back", 20, 10, 24, "mm", "sourced", POSTER,
-        "Steinway D, C4; at most 24 mm, past which the side bearing sweeps the unison's strings too wide to pass "
-        "beside the bridge's ribs (cell_across, BRIDGE_RIB)",
+        "Steinway D, C4; the range was set where the unison's strings, swept by the side bearing, still passed "
+        "beside the bridge's ribs with the side bearing to the bass (cell_across, BRIDGE_RIB)",
     ),
     Param("bridgeWidth", "Bridge width", 38, 35, 45, "mm", "sourced", f"{PIO}, p. 36",
-          "a usual width, square to the bridge's line (BRIDGE_ANGLE to the strings); at least 35 mm, so the bass "
-          "front pin's hole, drifting across with its lean, stays 0.5 mm inside the bridge's diagonal front"),
+          "a usual width, square to the bridge's line (BRIDGE_ANGLE to the strings); at least 35 mm, a range set "
+          "when the bass front pin's hole, drifting across with its lean, came nearest the bridge's diagonal front"),
     Param(
         "sideBearing", "Side bearing at the bridge pins", 13.0, 6.0, 15.0, "deg", "designed",
         f"{PATENT_DAIN}; {PTG_SEATING}; {PIANO_WORLD}",
         "each string's turn at each of its two pins; the accounts give 8-15° and none is measured, so the middle "
-        "of them (13°, also a rebuilder's jig's), a design; 6-15° keeps the unison's strings and its loaded pins' "
-        "wood inside its cell on the bridge's top, clear of its ribs (cell_across, BRIDGE_RIB)",
+        "of them (13°, also a rebuilder's jig's), a design; towards the treble, tuning pin to hitch pin, is the "
+        "owner's decision from a photo (#461): no published statement of the direction was found; 6-15° keeps the "
+        "unison's strings and its loaded pins' wood inside its cell on the bridge's top (cell_across)",
     ),
     Param(
         "bridgePinSideLean", "Bridge pins' sideways lean", 20.0, 15.0, 30.0, "deg", "designed",
@@ -338,18 +339,18 @@ BRIDGE_ANGLE = 25.0  # degrees, between the bridge's line and middle C's strings
 # The bridge's top is notched in cells, one per unison (the owner's prototype, 2026-12-22, its structure; Igrec
 # p. 41: "deep", with an "almost vertical edge at the bridge pins"; Chupp's Pianos' photos of a Steinway D's bridge,
 # chuppspianos.com, read 2026-12-21). Each cell's notches are BRIDGE_SHARE across, square to its strings (the poster's
-# note share at the bridge is about 16.8 mm round middle C, widened to make room for the ribs, below; the 13.9 mm at
+# note share at the bridge, about 16.8 mm round middle C; the 13.9 mm at
 # the agraffes leaves no wood for the side bearing between neighbouring cells): its front notch in the front row, its
 # rear notch in the rear row, BRIDGE_RIB to the treble of the front. Between its two pin rows the cell's top is a flat
 # land at full height, the strings' rest, ending at each row's line of pin centres and spanning both rows across. Out
 # from it, along the strings: a short steep facet NOTCH_FACET down to NOTCH_DEPTH, then a gentle slope NOTCH_SLOPE out
 # to the bridge's diagonal edge, so cut along a string the top is a flat-topped roof. The land's edge is rounded
 # NOTCH_ROUND (an exact cylinder). Each cell sits BRIDGE_SHARE / tan(BRIDGE_ANGLE) further along the strings than its
-# treble neighbour (cell_step, 40.3 mm), a sawtooth along the bridge, each row's notches meeting at straight step
+# treble neighbour (cell_step, 36.0 mm), a sawtooth along the bridge, each row's notches meeting at straight step
 # walls, the ribs between the rows' lines (BRIDGE_RIB, below). Middle C's cell stands across (z) for the largest
 # least margin of the wood beside its front treble pin's hole and its rear bass pin's (the sides the side bearing
 # pushes them) and of its strings' wires inside its notches (cell_across).
-BRIDGE_SHARE = 18.8  # mm across per note at the bridge (design: the Steinway D poster's 16.8, 2 mm more for the ribs)
+BRIDGE_SHARE = 16.8  # mm across per note at the bridge (measured: the Steinway D poster, round middle C)
 # The facet's depth below the land (design: the owner's prototype, 2.53 mm). One shop's notes give 2-2.5 mm, and 3 mm in
 # the treble and 5 mm in the bass (YUN), neither naming the piano (#428).
 NOTCH_DEPTH = 2.5
@@ -363,11 +364,11 @@ NOTCH_ROUND = 0.5  # the land's edge; no source gives a radius; it spares the FE
 # stretch along the strings between the two cells' lands, the two lines run side by side and the strip between them
 # is a rib of uncut wood at the land's height, joining the one land to the other; nowhere else (no rib out towards the
 # bridge's diagonal edges, the owner on #427). There the two unisons' strings pass side by side (one's speaking length,
-# the other's rear segment, swept round its staggered pins) and stand 0.51 mm from the rib each side at the defaults.
+# the other's rear segment, swept round its staggered pins) and stand 2.5 mm from the rib each side at the defaults.
 BRIDGE_RIB = 3.0  # mm across (the owner's number; their prototype's was 6)
 # The bridge's line passes this far in front of the middle of middle C's land, square to the line (design, #461; 3.5 mm
-# along the strings): through the middle itself its rear edge would stand 8.6 mm from the hitch plate, under plate.CLEAR,
-# since the land follows the strings' step to the treble and carries the diagonal bridge nearer the plate.
+# along the strings): through the middle itself its rear edge would stand 8.6 mm from the hitch plate, under
+# plate.CLEAR, since the land follows the strings' step to the treble and carries the diagonal bridge nearer the plate.
 BRIDGE_FORWARD = 1.5
 HITCH_PIN = 3.0  # diameter (measured on the Steinway D poster)
 # A forum figure, larger: one technician measured the original hitch pins on their project at 0.16 in (4.06 mm),
@@ -1356,7 +1357,7 @@ def bridge_ends(v: dict[str, float]) -> tuple[float, float]:
 def cell_step() -> float:
     """How much further along the strings each unison's cell on the bridge sits than its treble neighbour's: the cell's
     width over the tangent of the bridge's angle to the strings there, never a number of its own. Middle C's value
-    (40.3 mm); the bridge's angle changes along its curve (the tenor's cells step much further than the treble's),
+    (36.0 mm); the bridge's angle changes along its curve (the tenor's cells step much further than the treble's),
     so the whole keyboard (#65) takes it note by note from the bridge's local angle."""
     return BRIDGE_SHARE / math.tan(math.radians(BRIDGE_ANGLE))
 
@@ -1397,9 +1398,10 @@ def cell_across(v: dict[str, float]) -> Cell:
     its bass side. Those sides are the walls of the neighbours' notches beside them: the treble neighbour's cell stands
     cell_step nearer the agraffe, so its rear notch lies beside middle C's front pins (the rear row's treble wall,
     BRIDGE_RIB past the front row's), and the bass neighbour's front notch beside the rear pins (the front row's bass
-    wall). It's measured down the cell's top NOTCH_DEPTH (the facet's depth), which takes the push; a leaning hole drifts across as it goes down, and its section at a height is an ellipse, reaching sqrt(1 + lean²)
-    pin radii across. (Below that the step wall goes on down to the neighbour's notch, 6.4 mm deep there at the
-    defaults; at the pins' widest lean a hole may come out through it.)"""
+    wall). It's measured down the cell's top NOTCH_DEPTH (the facet's depth), which takes the push; a leaning hole
+    drifts across as it goes down, and its section at a height is an ellipse, reaching sqrt(1 + lean²) pin radii
+    across. (Below that the step wall goes on down to the neighbour's notch, where a hole at the pins' widest lean
+    comes nearer to it.)"""
     pins, sb, r = bridge_pins(v), side_bearing(v), v["wireDiameter"] / 2
     k_hi = len(STRINGS) - 1
     front = next(p for p in pins if p.k == k_hi and p.end == "front")
@@ -1946,7 +1948,7 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["String above the soundboard at the bridge", g.F[1] - g.soundboard, "mm"],
         ["Side bearing: the string's turn at each bridge pin", v["sideBearing"], "°"],
         ["Side bearing: the rear pin across from the front (towards the treble)", sb.rear - sb.front, "mm"],
-        ["Side bearing: the string behind the bridge, across from its speaking length", sb.after, "mm"],
+        ["Side bearing: the string behind the bridge, to the treble of its speaking length", sb.after, "mm"],
         *bridge_pin_rows(v),
         ["Plate at the hitch pin, below its front", PLATE_Y - g.plate_hitch, "mm"],
         *hitch_rows(v),

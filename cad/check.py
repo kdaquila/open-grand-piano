@@ -556,8 +556,9 @@ def bridge_problems(v: dict[str, float], at: str) -> list[str]:
     # BRIDGE_RIB to the treble of the front's. Wood beside the holes the side bearing loads: it pushes the front pins
     # to the treble and the rear ones to the bass, so it's the land's, out to the neighbours' notches beside it: from
     # the front treble pin's hole to the rear row's treble wall (the treble neighbour's rear notch lies beside the front
-    # pins) and from the rear bass pin's to the front row's bass wall (the bass neighbour's front notch), down the cell's top NOTCH_DEPTH, at least MIN_WOOD. Each rib
-    # between two pockets: its sides those two walls, their stretch between the lands; the front row's wall running
+    # pins) and from the rear bass pin's to the front row's bass wall (the bass neighbour's front notch), down the
+    # cell's top NOTCH_DEPTH, at least MIN_WOOD. Each rib between two pockets: its sides those two walls, their
+    # stretch between the lands; the front row's wall running
     # from the front edge to the rib's rear end and the rear row's from the rib's front end to the rear edge (each to
     # its land's round's setback past it); its top at the land's height all along, open at its ends into the lands.
     slab = Solid.make_box(400.0, i.depth + 10.0, 400.0).moved(

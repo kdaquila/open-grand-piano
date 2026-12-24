@@ -165,10 +165,10 @@ def middle_c_through_its_bridge_pins(v: dict[str, float]) -> Cut:
 
 
 def along_the_bridge(v: dict[str, float]) -> Cut:
-    """The upright plane along the bridge, at its line's angle, through the middle of middle C's land (string_path.cell_across),
-    seen from the keyboard's side: the cells' lands at full height and their notches stepping between them, the sawtooth
-    the bridge's angle to the strings makes. Its origin is that cell's middle on the floor, so the drawing's x runs
-    along the bridge towards the treble from there and its y is the model's."""
+    """The upright plane along the bridge, at its line's angle, through the middle of middle C's land
+    (string_path.cell_across), seen from the keyboard's side: the cells' lands at full height and their notches
+    stepping between them, the sawtooth the bridge's angle to the strings makes. Its origin is that cell's middle on
+    the floor, so the drawing's x runs along the bridge towards the treble from there and its y is the model's."""
     z = string_path.cell_across(v).middle
     a, g = math.radians(string_path.BRIDGE_ANGLE), string_path.geometry(v)
     x = (g.F[0] + g.R[0]) / 2
