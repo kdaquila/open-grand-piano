@@ -111,10 +111,12 @@ CAPO_EDGE = 1.6  # the capo's edge, its radius: 1/16 in, the middle of a V-bar's
 CAPO_DEEP = 18.0  # the V's height, from the bar's full width down to the edge
 CAPO_ROUND = 8.0  # the round where each of the V's flanks turns up into the bar's upright side
 SIDE_STRAIGHT = shell.outline()[-3][0]  # the treble side is straight as far back as this, and bends in from there (x)
-SIDE_WIDE = 12.0  # the treble side's upright wall, which ties the web, the bar and the hitch plate together
-SIDE_TO = 672.0  # and how far back it runs: past the hitch plate's front edge, and short of the bend
-SIDE_DIVE, SIDE_DEEP = 720.0, 2.2  # its top falls in one curve that would end here (x), this far above the rim flange's
-# underside: it runs out into the flange's top at SIDE_TO at about 19°, steeply enough for its rounds, with no blunt end
+SIDE_WIDE = 12.0  # the treble side's upright wall over the web, across
+# Behind the bar it's a strut along the plate's edge, bending in with it: a rib on a wider foot, across.
+SIDE_RIB, SIDE_FOOT = 18.0, 35.0
+SIDE_DOWN, SIDE_TO = 745.0, 872.0  # x: its rib's top falls from the one, in one curve, to end at the other, NOSE high
+# on the rim flange, in front of the first of the flange's bolts
+SIDE_FOOT_DOWN = 640.0, 800.0  # and its foot's top falls between these, down into the hitch plate
 # Its lower edge (side_low): one curve from this far behind the pinblock's rear and above its top, so it comes out of
 # the web at an angle with no feather edge, below all the web's underside, to its ridge's at the third (x); from the
 # fourth it eases onto the hitch plate's edge.
@@ -128,7 +130,7 @@ BAR_CORNER = 6.0  # and at the bar
 ARCH = 10.0  # under a strut, where it turns down onto the hitch plate's front edge
 WINDOW = 26.0  # the corners between the two bass struts at the panel's front
 CORNER_BASS = 10.0  # the rim flange's corner at the bass
-CROTCH = 12.0  # the sharp corner between the bass strut and the hitch plate's front edge
+CROTCH = 8.0  # the sharp corner between the bass strut and the hitch plate's front edge
 ROOT = 4.0  # along the foot of a rib, a wall or a pad
 WEB_ROOT = 3.0  # and of the web's ribs and flange, round the pads in the angle between them
 SHORT_ROOT = 2.5  # and of the treble struts, whose foot is only SHORT.foot_thick deep
@@ -167,7 +169,8 @@ class Section:
         return self.foot * t**3 / 12 + a * (mid - t / 2) ** 2 + self.rib * r**3 / 12 + b * (t + r / 2 - mid) ** 2
 
 
-LONG = Section(50.0, 16.0, 20.0, 50.0)  # the two crossing struts
+LONG = Section(50.0, 16.0, 20.0, 50.0)  # the bass strut
+WIDE = Section(60.0, 16.0, 20.0, 50.0)  # the crossing strut: wider, for the stretch where it's shallow (STRAP)
 MIDDLE = Section(36.0, 16.0, 18.0, 50.0)  # the long middle strut
 SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wider than the strings' break needs
 
@@ -189,7 +192,9 @@ class Strut:
     level: its underside and its top from the bar to `down`, (x, underside, top), above the bridge pins' tops, eased
     from each to the next; from `down` its top falls in one long curve to the casting at the line's end (profile).
     lead: onto the hitch plate, how far behind its edge the foot's top starts down; into the panel, how far in front of
-    it the foot has the panel's own thickness, so the two are one plate there. bend: the rounds at its line's bends."""
+    it the foot has the panel's own thickness, so the two are one plate there. bend: the rounds at its line's bends.
+    onto: what it comes down onto: the "hitch" plate, the tail's "panel", or the "step" between them, which it becomes.
+    strap: from and to x, where it's shallow, one flat bar as wide as its foot."""
 
     name: str
     line: tuple[Point, ...]
@@ -199,6 +204,8 @@ class Strut:
     down: float
     lead: float = LEAD
     bend: float = BEND
+    onto: str = "hitch"
+    strap: Band | None = None
 
     def z(self, x: float) -> float:
         return along(self.line, x)
@@ -209,34 +216,36 @@ RISE_FROM, RISE_TO = FRONT + FLANGE + 15.0, 392.0  # x: over the web a strut's r
 # front flange's top to the bar's (rise)
 MIN_OVER_PINS = 2.0  # and never less than this
 LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
-# The crossing strut's underside above the pins where it passes over the overstrung bass strings: there its foot's top
-# is level with the bass strut's rib's.
-OVER_BASS = LONG.depth + STRUT_OVER_PINS - LONG.foot_thick
-BEHIND_RACK = 760.0  # x: the folded music rack's rear edge, where that strut may start to rise
-OVER_DEEP = 54.0  # its depth there, straight up: it still measures LONG's 50 mm square to itself where it climbs
-CLIMBED = 960.0  # x: where it's up there
+# The bass strings pass under the crossing strut, all along it, so its underside rises to let them: its tops stay level
+# with the other struts'. They aren't laid out yet (#65), so this is the room kept (bass_room): each string straight
+# from its agraffe to BASS_OVER_PANEL over the panel's top where it leaves the bridge, x = BASS_BRIDGE (the highest's
+# and the lowest's), the wire's radius over its winding, and BASS_SWING over that for its swing and a gap. All are
+# estimates.
+BASS_OVER_PANEL = 6.5
+BASS_BRIDGE = 1900.0, 2300.0
+BASS_WIRE = 1.6, 3.0  # the highest's and the lowest's radius
+BASS_SWING = 5.0
+UNDER_STRAP = 24.2, 31.0  # the underside there above the pins, where the highest passes and where the lowest does
+STRAP = (625.0, 725.0, 1690.0, 1790.0)  # x: it rises between the first two and comes down between the last
 CROSSING: Point = (1800.0, -438.0)  # where the two bass struts cross
-CROSS_CORE = 19.0, 80.0  # and between their feet stands a core of iron, set in from both: half its width, and how far
-# either way it goes before it tapers into the lower's rib (TAPER)
-CROSS_BEND = 100.0  # its sides' bend where the feet cross
 MEETING: Point = (590.0, -286.0)  # where the crossing strut and the middle strut meet, just behind the bar
 MEET = 150.0  # and the long round either side of them there, from the one's side into the other's, in plan
 
 STRUTS: tuple[Strut, ...] = (
     Strut(
         "bass strut", ((FRONT, -652.4), CROSSING, (2400.0, -335.6)), LONG,
-        (CROSSING[0], 2164.0), LEVEL, 2210.0, 64.0,
+        (CROSSING[0], 2164.0), LEVEL, 2210.0, 46.0, onto="panel",
     ),
     Strut(
         "crossing strut", ((FRONT, -241.0), (2398.0, -513.1), (2540.0, -572.5)),
-        LONG, (MEETING[0], CROSSING[0], 2245.0),
-        ((BEHIND_RACK, *LEVEL[0][1:]), (CLIMBED, OVER_BASS, OVER_BASS + OVER_DEEP),
-         (1990.0, OVER_BASS, OVER_BASS + OVER_DEEP), (2200.0, *LEVEL[0][1:])),
-        2245.0, 45.0, 1000.0,
+        WIDE, (MEETING[0], CROSSING[0], 2245.0),
+        ((STRAP[0], *LEVEL[0][1:]), (STRAP[1], UNDER_STRAP[0], LEVEL[0][2]), (STRAP[2], UNDER_STRAP[1], LEVEL[0][2]),
+         (STRAP[3], *LEVEL[0][1:]), (2200.0, *LEVEL[0][1:])),
+        2245.0, 45.0, 1000.0, "panel", (668.0, 1788.0),
     ),
     Strut(
-        "middle strut", ((FRONT, -374.0), (1640.0, -28.0), (1690.0, -19.0)), MIDDLE,
-        (MEETING[0], 1352.0), LEVEL, 1460.0,
+        "middle strut", ((FRONT, -374.0), (1850.0, 23.55)), MIDDLE,
+        (MEETING[0], 1352.0), LEVEL, 1460.0, onto="step",
     ),
     Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (970.0, 220.6)), SHORT,
           (797.0,), ((750.0, *LEVEL[0][1:]), (810.0, STRUT_OVER_PINS, 36.0)), 880.0),
@@ -255,47 +264,23 @@ HITCH_BEFORE = 70.0  # the edge in front of middle C's hitch pin, along its stri
 EDGE_MOVES = 350.0  # how far across from middle C the edge still follows its hitch pins, less and less
 
 
-@dataclass(frozen=True)
-class Oval:
-    """A closed outline of four arcs, each tangent to the next: a round end at the front and one at the tail, (middle,
-    radius), and the radii of the long sides to the bass and to the treble."""
+# The two levels. The tenor's and treble's strings hitch on the hitch plate, the bass strings on the raised panel, and
+# what parts the two is always a strut or the one step: the middle strut runs on as the step's edge, and from its end
+# the step sweeps in one diagonal to the rim flange; on the bass side the bass strut parts them, where the hitch plate's
+# narrow end, all low, meets it.
+STEP_FROM = 1750.0  # x: here the middle strut's foot is the panel's own tip, its treble side the step
+STEP_TURN = 1800.0  # x: and here the step leaves that side's line
+STEP_TO: Point = (2000.0, 149.6)  # for the rim flange, there
+STEP_BEND = 250.0  # the round between the two
 
-    front: tuple[Point, float]
-    tail: tuple[Point, float]
-    bass: float
-    treble: float
-
-    def arcs(self) -> tuple[tuple[Point, Point, Point], ...]:
-        """Each arc's start, middle and end: the bass side from the front, the tail, the treble side, the front."""
-        (c, r), (d, q) = self.front, self.tail
-        long = math.dist(c, d)
-        u = ((d[0] - c[0]) / long, (d[1] - c[1]) / long)
-        ends: list[tuple[Point, Point, Point]] = []
-        for side, big in ((-1, self.bass), (1, self.treble)):
-            # The long side's middle: R - r from the front end's, R - q from the tail's, across from its own side.
-            a, b = big - r, big - q
-            s = (a * a - b * b + long * long) / (2 * long)
-            h = -side * math.sqrt(a * a - s * s)
-            m = (c[0] + u[0] * s - u[1] * h, c[1] + u[1] * s + u[0] * h)
-            p, t = (self.on(m, e, w) for e, w in ((c, r), (d, q)))
-            ends.append((p, self.on(m, ((p[0] + t[0]) / 2, (p[1] + t[1]) / 2), big, m), t))
-        (p0, pm, p1), (q0, qm, q1) = ends
-        nose, back = (c[0] - u[0] * r, c[1] - u[1] * r), (d[0] + u[0] * q, d[1] + u[1] * q)
-        return (p0, pm, p1), (p1, back, q1), (q1, qm, q0), (q0, nose, p0)
-
-    @staticmethod
-    def on(m: Point, p: Point, r: float, middle: Point | None = None) -> Point:
-        """From m on through p: r past it, or r from `middle`."""
-        n, o = math.dist(m, p), middle or p
-        return (o[0] + (p[0] - m[0]) / n * r, o[1] + (p[1] - m[1]) / n * r)
-
-
-# The opening in the tail for the bass strings' bridge.
-OPENING = Oval(((1800.0, -95.0), 45.0), ((2385.0, -232.0), 75.0), 1900.0, 1150.0)
-# The raised panel's front, (x, z), two straight steps square to what they run between: from the opening to the rim
-# flange, behind the middle strut's end, and from the hitch plate's front edge to the opening, beside the bass strut.
-STEP: tuple[Point, Point] = ((1830.0, -90.0), (1800.0, 190.0))
-STEP_BASS: tuple[Point, Point] = ((2078.0, -350.0), (2112.0, -228.0))
+# The opening in the tail for the bass strings' bridge: a round front end beside the middle strut's foot, a straight
+# side along the hitch plate's narrow end, a short corner where that end meets the bass strut, a side along that strut's
+# foot, a round tail and a long arc back along the panel.
+OPEN_FRONT = 1765.0, 45.0  # the front end's middle (x) and radius
+OPEN_BITES = 2.0  # how far that end cuts into the strut's foot, so the two sides cross at an angle
+OPEN_JOINT, OPEN_CORNER = 2265.0, 60.0  # x: where the narrow end's side would meet the strut's; and the round there
+OPEN_TAIL = 2392.0, 75.0  # x where the tail end leaves the strut's side, and its radius
+OPEN_TREBLE = 1150.0  # the long arc's radius
 # The panel's front between the two bass struts, from one's line to the other's, and its bass border: one arc from the
 # crossing strut's outer side, tangent to it, to the rim flange's corner.
 PANEL_FRONT: tuple[Point, Point] = ((2240.0, -364.0), (2254.0, -496.0))
@@ -306,7 +291,7 @@ HOLLOW_CORNER = 12.0  # the hollow under the panel, rounded where the step meets
 # outside, evenly spread between two places.
 HOLES = 8
 HOLES_IN = 185.0
-HOLES_AT: Band = (930.0, 2330.0)  # x of the first and the last
+HOLES_AT: Band = (940.0, 2400.0)  # x of the first and the last
 HOLE_WIDE = 60.0
 BASS_HOLE: tuple[Point, float] = ((2470.0, -455.0), 100.0)  # the large one in the tail's bass corner: middle, across
 
@@ -371,7 +356,7 @@ BOLT_IN = 30.0  # the plate bolt past the dowel's foot, into the rim
 FRONT_X = FRONT + FLANGE + FRONT_PAD / 2 + 1.0  # the front pads' middles, in the angle behind the flange
 FRONT_Z = (-626.0, -346.0, -265.0, 217.0, 517.0, 761.0)  # the corners, and beside each strut's line
 RIM_BOLTS_TREBLE, RIM_BOLTS_BASS = 9, 2  # either side of the one nearest middle C's plane: twelve in all
-RIM_BOLTS_FROM, RIM_BOLTS_TO = 735.0, -585.0  # the treble corner's place along x; the bass corner's across (z)
+RIM_BOLTS_FROM, RIM_BOLTS_TO = 905.0, -585.0  # the treble corner's place along x; the bass corner's across (z)
 # The nose bolts stand where their struts need them, on the struts' own lines (within 0.1 mm): where the two bass
 # struts cross, and just behind where the middle and the first treble strut meet the hitch plate, midway between two
 # ribs.
@@ -442,6 +427,16 @@ def arc(a: Point, m: Point, b: Point, step: float = 10.0) -> list[Point]:
     return [a, *((c[0] + size * math.cos(t), c[1] + size * math.sin(t)) for t in inner), b]
 
 
+def straight(a: Point, m: Point, b: Point) -> bool:
+    """Whether three points lie on one line."""
+    return abs((m[0] - a[0]) * (b[1] - a[1]) - (m[1] - a[1]) * (b[0] - a[0])) < 1e-6
+
+
+def trace(a: Point, m: Point, b: Point) -> list[Point]:
+    """Points along a line or an arc from a through m to b."""
+    return [a, b] if straight(a, m, b) else arc(a, m, b)
+
+
 def rounds(line: tuple[Point, ...], r: float = BEND) -> list[tuple[Point, Point, Point]]:
     """The round at each inner corner of a polyline: the arc's start, middle and end, tangent to both its sides."""
     out: list[tuple[Point, Point, Point]] = []
@@ -471,8 +466,74 @@ def bar_x(z: float) -> float:
 
 
 def step_x(z: float) -> float:
-    """The middle of the step up onto the tail's panel, at z."""
-    return along(tuple((q, x) for x, q in STEP), z)
+    """The step up onto the tail's panel, at z: the middle strut's foot's treble side, then the step's own line."""
+    s = STRUTS[2]
+    return along(((beside_foot(s, FRONT, 1)[1], FRONT), *((q, x) for x, q in step_line())), z)
+
+
+def beside_foot(s: Strut, x: float, side: int) -> Point:
+    """On the straight line along a strut's foot, to its treble (side 1) or its bass (-1), at x."""
+    a, b = next(((p, q) for p, q in pairwise(s.line) if x <= q[0]), s.line[-2:])
+    return x, s.z(x) + side * s.section.foot / 2 * math.dist(a, b) / (b[0] - a[0])
+
+
+def step_line() -> tuple[Point, Point, Point]:
+    """The step: along the middle strut's foot, then the diagonal to the rim flange (its corner STEP_BEND round)."""
+    s = STRUTS[2]
+    return beside_foot(s, STEP_FROM, 1), beside_foot(s, STEP_TURN, 1), STEP_TO
+
+
+@cache
+def opening() -> tuple[tuple[Point, Point, Point], ...]:
+    """The opening for the bass bridge, round from its front end's bass side: each side's start, middle and end, a line
+    or an arc, each tangent to the next but where the front end cuts the middle strut's foot."""
+    bass, middle = STRUTS[0], STRUTS[2]
+    (x0, r), (x2, q) = OPEN_FRONT, OPEN_TAIL
+    (ax, az), (bx, bz) = middle.line
+    away = middle.section.foot / 2 + r - OPEN_BITES
+    c = (x0, middle.z(x0) - away * math.dist((ax, az), (bx, bz)) / (bx - ax))
+    joint, last = beside_foot(bass, OPEN_JOINT, 1), beside_foot(bass, x2, 1)
+    long = math.dist(joint, last)
+    n = (-(last[1] - joint[1]) / long, (last[0] - joint[0]) / long)  # square to the strut, to the treble
+    d = (last[0] + n[0] * q, last[1] + n[1] * q)
+    # The narrow end's side: from the joint, tangent to the front end on its bass side.
+    way = math.atan2(c[1] - joint[1], c[0] - joint[0]) + math.asin(r / math.dist(c, joint))
+    run = math.sqrt(math.dist(c, joint) ** 2 - r * r)
+    first = (joint[0] + run * math.cos(way), joint[1] + run * math.sin(way))
+    ((e, f, g),) = rounds((first, joint, last), OPEN_CORNER)
+    # The long arc's middle: OPEN_TREBLE - r from the front end's, OPEN_TREBLE - q from the tail's.
+    far = math.dist(c, d)
+    u = ((d[0] - c[0]) / far, (d[1] - c[1]) / far)
+    a, b = OPEN_TREBLE - r, OPEN_TREBLE - q
+    s = (a * a - b * b + far * far) / (2 * far)
+    h = math.sqrt(a * a - s * s)
+    m = (c[0] + u[0] * s + u[1] * h, c[1] + u[1] * s - u[0] * h)
+
+    def on(p: Point, by: float, start: Point) -> Point:
+        """From m on through p: `by` from `start`."""
+        k = by / math.dist(m, p)
+        return start[0] + (p[0] - m[0]) * k, start[1] + (p[1] - m[1]) * k
+
+    p, t = on(c, r, c), on(d, q, d)
+    half = ((p[0] + t[0]) / 2, (p[1] + t[1]) / 2)
+    back, nose = (d[0] + u[0] * q, d[1] + u[1] * q), (c[0] - u[0] * r, c[1] - u[1] * r)
+    return (
+        (first, ((first[0] + e[0]) / 2, (first[1] + e[1]) / 2), e), (e, f, g),
+        (g, ((g[0] + last[0]) / 2, (g[1] + last[1]) / 2), last), (last, back, t),
+        (t, on(half, OPEN_TREBLE, m), p), (p, nose, first),
+    )  # fmt: skip
+
+
+def levels() -> tuple[Point, ...]:
+    """What parts the plate's two levels, the raised one to its right all the way: along the bass strut's treble side to
+    where the opening starts, over the opening, round the middle strut's end and along the step (step_line)."""
+    bass = STRUTS[0]
+    on, nose = opening()[1][2], opening()[-1]
+    b = beside_foot(bass, OPEN_JOINT, 1)
+    long = math.dist(b, on)
+    into = (on[0] - (on[1] - b[1]) / long * 40.0, on[1] + (on[0] - b[0]) / long * 40.0)
+    middle = ((nose[0][0] + nose[2][0]) / 2, (nose[0][1] + nose[2][1]) / 2)
+    return beside_foot(bass, 1950.0, 1), on, into, middle, *step_line()
 
 
 def at_bar(strut: Strut) -> float:
@@ -603,10 +664,20 @@ def rim_line() -> list[Point]:
 
 def panel(at: FrameAt) -> list[Point]:
     """The raised panel's outline, inside the rim flange; it runs on over the opening, which is cut out of it."""
-    inner = [p for p in rim_line()[::-1] if p[0] > STEP[1][0]]
+    (first, turn, last), path = step_line(), levels()
+    step = [first, *(p for a in rounds((first, turn, last), STEP_BEND) for p in arc(*a)), last]
+    inner = [p for p in rim_line()[::-1] if p[0] > last[0]]
     corner = next(i for i, (_, z) in enumerate(inner) if z < -590.0)
-    last = [p for p in front_edge(at) if p[0] > STEP_BASS[0][0]]
-    return [*STEP, *inner[:corner], *arc(*border())[::-1], *PANEL_FRONT[::-1], *last[::-1], *STEP_BASS]
+    joint = beside_foot(STRUTS[0], STRUTS[0].joints[-1], 1)
+    return [*step, *inner[:corner], *arc(*border())[::-1], *PANEL_FRONT[::-1], joint, *path[1:4]]
+
+
+def side_wall(wide: float, x0: float, x1: float) -> tuple[Point, ...]:
+    """The treble side's wall in plan between two x, along the plate's edge, bending in with it."""
+    out = [p for p in edge()[::-1] if p[1] > 500.0]
+    inner = [p for p in shell.inset(shell.RIM + TAIL_CLEAR + wide)[::-1] if p[1] > 500.0]
+    lines = [[(x, z) for x, z in cut_line(tuple(line), x0, x1)] for line in (out, inner)]
+    return (*lines[0], *reversed(lines[1]))
 
 
 def round_holes() -> tuple[tuple[Point, float], ...]:
@@ -618,7 +689,7 @@ def round_holes() -> tuple[tuple[Point, float], ...]:
 
 def openings() -> list[tuple[Point, ...]]:
     """Every opening through the hitch plate and the tail, as polygons."""
-    return [tuple(p for a in OPENING.arcs() for p in arc(*a)[:-1]), *(disc(*p, d / 2, 48) for p, d in round_holes())]
+    return [tuple(p for a in opening() for p in trace(*a)[:-1]), *(disc(*p, d / 2, 48) for p, d in round_holes())]
 
 
 def stretch(line: list[Point], x0: float, x1: float) -> list[Point]:
@@ -696,6 +767,27 @@ def side_low(at: FrameAt) -> tuple[Point, ...]:
     return start, (level, ridge), (on, ridge), (x, rim_under(x))
 
 
+def side_top(at: FrameAt) -> tuple[Point, ...]:
+    """The treble wall's top behind the bar, (x, y): level with it, then down in one curve to its nose."""
+    return (SIDE_DOWN, frame_top(at)), (SIDE_TO, rim_under(SIDE_TO) + RIM_THICK + NOSE)
+
+
+def side_foot(at: FrameAt) -> tuple[Point, ...]:
+    """And its foot's top: level with the short struts', then down into the hitch plate."""
+    (x0, x1), low = SIDE_FOOT_DOWN, rim_under(SIDE_FOOT_DOWN[1]) + RIM_THICK / 2
+    return (x0, at.pins_top + STRUT_OVER_PINS + SHORT.foot_thick), (x1, low)
+
+
+def bass_room(at: FrameAt, x: float) -> float:
+    """How high the bass strings reach where they pass under the crossing strut, at x: a straight line between the
+    highest's at its strap's front end and the lowest's at its tail (BASS_OVER_PANEL and what follows it)."""
+    _, x0, x1, _ = STRAP
+    agraffe = along(tuple((z, e) for e, z in WEB_EDGE), STRUTS[2].z(at_bar(STRUTS[2]))) - AGRAFFES_BEFORE
+    ends = [at.string_y + (panel_top(at) + BASS_OVER_PANEL - at.string_y) * (q - agraffe) / (b - agraffe) + r
+            for q, b, r in zip((x0, x1), BASS_BRIDGE, BASS_WIRE, strict=True)]  # fmt: skip
+    return ends[0] + (ends[1] - ends[0]) * (x - x0) / (x1 - x0) + BASS_SWING
+
+
 @dataclass(frozen=True)
 class Profile:
     """A strut seen from the side, from the bar back: its foot's underside and top, and its rib's top, each a cast
@@ -730,11 +822,12 @@ def panel_top(at: FrameAt) -> float:
 def profile(strut: Strut, at: FrameAt) -> Profile:
     """A strut's curves, level over the soundboard. Onto the hitch plate: its underside stays level to the plate's front
     edge, and turns down there (a step; cad/plate.py rounds it, ARCH), and its foot ends, level, a little on. Into the
-    tail's panel, whose top is its foot's: the foot thins to the panel's own thickness before it gets there. Its rib
+    tail's panel, whose top is its foot's: the foot thins to the panel's own thickness before it gets there. Onto the
+    step: its foot runs on level, filled down to the hitch plate, until it's the panel's own tip. Its rib
     falls from `down` to the line's end, to a rounded nose NOSE high."""
     edge = strut.joints[-1]
-    high = strut.section is LONG
-    casting = panel_top(at) if high else at.hitch_top
+    high, step = strut.onto == "panel", strut.onto == "step"
+    casting = panel_top(at) if high or step else at.hitch_top
     level = [(x, at.pins_top + u, at.pins_top + t) for x, u, t in strut.level]
     y0, y1 = level[-1][1:]
     foot_top = y0 + strut.section.foot_thick
@@ -748,9 +841,10 @@ def profile(strut: Strut, at: FrameAt) -> Profile:
         under = [*under[:-1], thin] if under else [(ends - RAMP, y0), thin]
         foot = foot or [(ends, foot_top)]
     else:
-        under += [(edge, y0), (edge, casting - HITCH_THICK / 2)]
+        under += [(edge, y0), (edge, at.hitch_top - HITCH_THICK / 2)]
         bolts = [x for _, (x, z) in NOSE_AT if abs(strut.z(x) - z) < 1.0]
-        foot.append((max(bolts, default=edge + strut.lead), foot_top))  # the round pad about its bolt is its end
+        on_hitch = max(bolts, default=edge + strut.lead)  # the round pad about its bolt is its end
+        foot.append((STEP_FROM + 5.0 if step else on_hitch, foot_top))
     top += [(strut.down, y1), (strut.line[-1][0], casting + NOSE)]
     return Profile(tuple(under), tuple(foot), tuple(top))
 
@@ -764,10 +858,62 @@ def strut_heights(strut: Strut, at: FrameAt, x: float) -> Band:
 # The strength.
 
 
+def strap_section(strut: Strut, at: FrameAt, x: float) -> Section:
+    """A strut's section at x, behind the bar: where it's a strap, as deep as it is there and all one width."""
+    lo, hi = strut_heights(strut, at, x)
+    s = strut.section
+    rib = s.foot if strut.strap and strut.strap[0] < x < strut.strap[1] else s.rib
+    return Section(s.foot, min(s.foot_thick, hi - lo), rib, hi - lo)
+
+
+def carried(strut: Strut, at: FrameAt) -> float:
+    """The load that buckles a strut whose depth changes, up or down (N): one bar from the front bar to the casting
+    behind, held up and down at both and by the nose bolt where the two bass struts cross, free to turn at each, with
+    its own section all along. (Where it meets the middle strut isn't counted as held, nor the web in front of the bar,
+    which would keep it from turning.) Beam elements of 30 mm or so; the load is found by halving: under the lowest
+    that buckles it, the bar's stiffness less the load's share of it stays positive."""
+    a, b = at_bar(strut), strut.joints[-1]
+    n = round((CROSSING[0] - a) / 30.0)
+    xs = [a + (CROSSING[0] - a) * i / n for i in range(n + 1)]
+    m = round((b - CROSSING[0]) / 30.0)
+    xs += [CROSSING[0] + (b - CROSSING[0]) * i / m for i in range(1, m + 1)]
+    bars = [(math.dist((p, strut.z(p)), (q, strut.z(q))), strap_section(strut, at, (p + q) / 2).vertical)
+            for p, q in pairwise(xs)]  # fmt: skip
+    held = {0, 2 * n, 2 * (n + m)}
+
+    def stands(load: float) -> bool:
+        size = 2 * len(xs)
+        k = [[0.0] * 4 for _ in range(size + 4)]  # the upper band: k[i][j] is row i, column i + j
+        for e, (long, second) in enumerate(bars):
+            c, g = E_IRON * second / long**3, load / (30 * long)
+            whole = 12 * c - 36 * g, (6 * c - 3 * g) * long, (4 * c - 4 * g) * long**2, (2 * c + g) * long**2
+            f, h, near, far = whole
+            rows = ((f, h, -f, h), (near, -h, far), (f, -h), (near,))
+            for i, row in enumerate(rows):
+                for j, value in enumerate(row):
+                    k[2 * e + i][j] += value
+        for i in held:
+            k[i][0] += 1e12
+        for i in range(size):
+            if k[i][0] <= 0:
+                return False
+            for j in range(1, 4):
+                share = k[i][j] / k[i][0]
+                for q in range(j, 4):
+                    k[i + j][q - j] -= share * k[i][q]
+        return True
+
+    lo, hi = 0.0, 100 * STRUT_LOAD
+    while hi - lo > 1.0:
+        lo, hi = ((lo + hi) / 2, hi) if stands((lo + hi) / 2) else (lo, (lo + hi) / 2)
+    return lo
+
+
 @dataclass(frozen=True)
 class Buckling:
     """A strut's Euler loads at its longest free length: a straight bar loaded along its axis, pinned where the bar,
-    another strut or the casting behind holds it (the cast-in ends would hold it better)."""
+    another strut or the casting behind holds it (the cast-in ends would hold it better). The crossing strut, shallow
+    over most of its length, has its load up and down from `carried` instead."""
 
     strut: Strut
     free: float  # mm, its longest free length
@@ -791,14 +937,15 @@ def shares() -> tuple[float, ...]:
     return tuple(out)
 
 
-def buckling() -> tuple[Buckling, ...]:
+def buckling(at: FrameAt) -> tuple[Buckling, ...]:
     """Each strut's buckling loads, in STRUTS' order."""
     out: list[Buckling] = []
     for s, share in zip(STRUTS, shares(), strict=True):
         ends = (at_bar(s), *s.joints)
         free = max(sum(math.dist(p, q) for p, q in pairwise(cut_line(s.line, a, b))) for a, b in pairwise(ends))
         euler = math.pi**2 * E_IRON / free**2
-        out.append(Buckling(s, free, euler * s.section.sideways, euler * s.section.vertical, share))
+        up = carried(s, at) if s.strap else euler * s.section.vertical
+        out.append(Buckling(s, free, euler * s.section.sideways, up, share))
     return tuple(out)
 
 
@@ -867,8 +1014,10 @@ def uprights() -> list[tuple[str, tuple[Point, ...]]]:
     side's wall and the bar."""
     (z0, z1), x1 = SPAN, FRONT + FLANGE
     ribs = [(f"the {s.name}'s rib", ribbon(cut_line(s.line, FRONT, s.line[-1][0]), s.section.rib)) for s in STRUTS]
-    wall = ((FRONT, z1 - SIDE_WIDE), (SIDE_TO, z1 - SIDE_WIDE), (SIDE_TO, z1), (FRONT, z1))
+    side = BAR[-1][0]
+    wall = side_wall(SIDE_WIDE, FRONT, side)
     return [("the front flange", ((FRONT, z0), (x1, z0), (x1, z1), (FRONT, z1))), *ribs, ("the side wall", wall),
+            ("the side wall behind the bar", side_wall(SIDE_RIB, side, SIDE_TO)),
             ("the bar", ribbon(BAR, BAR_WIDE))]  # fmt: skip
 
 
@@ -908,7 +1057,7 @@ def boss_problems(at: FrameAt) -> list[str]:
             bad(f"reaches {-inner:.1f} mm out of the casting")
         for s in crossed:
             net = (b.seat - b.under) * (b.pad**3 - b.hole**3) / 12
-            if net < s.section.sideways:
+            if net < min(c.section.sideways for c in crossed):  # where two cross, either has the other's iron too
                 bad(f"leaves the {s.name} weaker at its hole than along it")
         for name, iron_up in uprights():
             if inside(b.at, iron_up):
@@ -982,7 +1131,7 @@ def tops(at: FrameAt) -> list[tuple[float, float, float]]:
 def problems(at: FrameAt) -> list[str]:
     """The plate's design checks."""
     found = boss_problems(at) + beam_problems(at)
-    for b in buckling():
+    for b in buckling(at):
         if b.margin < BUCKLING_MARGIN:
             found.append(f"the plate's {b.strut.name} has a margin against buckling of {b.margin:.2f}, under "
                          f"{BUCKLING_MARGIN:g}")  # fmt: skip
@@ -996,6 +1145,11 @@ def problems(at: FrameAt) -> list[str]:
         )
         if low < MIN_OVER_PINS:
             found.append(f"the plate's {s.name} is {low:.1f} mm over the bridge pins, under {MIN_OVER_PINS:g}")
+    strap = STRUTS[1]
+    x0, x1 = STRAP[1:3]
+    over = min(strut_heights(strap, at, x)[0] - bass_room(at, x) for x in (x0 + (x1 - x0) * i / 20 for i in range(21)))
+    if over < 0:
+        found.append(f"the plate's crossing strut hangs {-over:.1f} mm into the room kept for the bass strings")
     room = min(x for x, _ in WEB_EDGE) - UNDER_BEFORE - at.pinblock[0]
     if room < MIN_BLOCK_ROOM:
         found.append(f"the plate's web comes down {room:.1f} mm behind the pinblock, under {MIN_BLOCK_ROOM:g}")
@@ -1006,7 +1160,7 @@ def problems(at: FrameAt) -> list[str]:
                 found.append(f"two of the plate's openings stand {d:.1f} mm apart")
         if (d := min(margin(p, hitch_plate(at)) for p in g)) < HITCH_THICK:
             found.append(f"an opening of the plate's stands {d:.1f} mm from its edge")
-        if g is not gaps[0] and (d := min(off(p, STEP, False) for p in g)) < PANEL_THICK + ROOT:
+        if g is not gaps[0] and (d := min(off(p, step_line(), False) for p in g)) < PANEL_THICK + ROOT:
             found.append(f"a round opening of the plate's stands {d:.1f} mm from the step up to its panel")
     lo, hi = PLATE_MASS
     if not lo <= (m := mass(at)) <= hi:
@@ -1040,18 +1194,22 @@ def solids(at: FrameAt) -> list[Solid]:
     drawn. They may overlap; mass counts the iron once."""
     top = at.pin_plate + FLANGE_UP
     hitch, raised, deep = at.hitch_top, panel_top(at), at.hitch_top - HITCH_THICK
+    side = BAR[-1][0]
     out = [
         Solid(((FRONT, SPAN[0]), (FRONT + FLANGE, SPAN[0]), (FRONT + FLANGE, SPAN[1]), (FRONT, SPAN[1])),
               flat(at.pinblock[2] - FLANGE_DOWN), flat(top)),
-        Solid(((FRONT, SPAN[1] - SIDE_WIDE), (SIDE_TO, SPAN[1] - SIDE_WIDE), (SIDE_TO, SPAN[1]), (FRONT, SPAN[1])),
-              flat(hitch), flat(top)),
-        Solid(ribbon(STEP, PANEL_THICK), flat(deep), flat(raised)),
-        Solid(ribbon(STEP_BASS, PANEL_THICK), flat(deep), flat(raised)),
+        Solid(side_wall(SIDE_WIDE, FRONT, side), flat(at.pinblock[2]), partial(ease, rise(at))),
+        Solid(side_wall(SIDE_RIB, side, SIDE_TO), partial(ease, side_low(at)[1:]), partial(ease, side_top(at))),
+        Solid(side_wall(SIDE_FOOT, side, SIDE_FOOT_DOWN[1]), partial(ease, side_low(at)[1:]),
+              partial(ease, side_foot(at))),
+        Solid(ribbon(step_line()[1:], PANEL_THICK), flat(deep), flat(raised)),
+        Solid(ribbon((beside_foot(STRUTS[0], STRUTS[0].joints[-1], 1), levels()[1]), PANEL_THICK), flat(deep),
+              flat(raised)),
     ]  # fmt: skip
-    line = [p for p in rim_line()[::-1] if p[0] > SIDE_TO and p[1] > border()[0][1]]
+    line = [p for p in rim_line()[::-1] if p[0] > EDGE[0][0] and p[1] > border()[0][1]]
     for wall, up in (
-        ([p for p in line if p[0] < STEP[1][0]], hitch),
-        ([p for p in line if p[0] > STEP[1][0]], raised),
+        ([p for p in line if p[0] < STEP_TO[0]], hitch),
+        ([p for p in line if p[0] > STEP_TO[0]], raised),
     ):
         out.append(Solid(ribbon(tuple(wall), PANEL_THICK), rim_under, flat(up)))
     capo = capo_from()
@@ -1073,6 +1231,8 @@ def solids(at: FrameAt) -> list[Solid]:
         out.append(Solid(ribbon(front, sec.rib), flat(at.plate_y), partial(ease, rise(at))))
         out.append(Solid(ribbon(foot, sec.foot), under, partial(ease, p.foot)))
         out.append(Solid(ribbon(behind, sec.rib), under, over))
+        if s.strap:
+            out.append(Solid(ribbon(cut_line(s.line, *s.strap), sec.foot), under, over))
     out += [Solid(disc(*b.at, b.pad / 2), flat(b.under), flat(b.seat)) for b in bosses(at)]
     return out
 
@@ -1175,7 +1335,7 @@ def measured(at: FrameAt) -> list[list[object]]:
         [f"Plate struts: the load each is sized for, a third of the strings' {STRING_LOAD / 1000:g} kN",
          STRUT_LOAD / 1000, "kN"],
     ]  # fmt: skip
-    for b in buckling():
+    for b in buckling(at):
         name = b.strut.name
         rows += [
             [f"Plate, {name}: its longest free length", b.free, "mm"],

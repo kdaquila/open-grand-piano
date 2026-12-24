@@ -114,7 +114,7 @@ def test_a_slimmer_strut_buckles(monkeypatch: pytest.MonkeyPatch, at: plate.Fram
     """The bass strut as a plain 11 by 55 mm bar has almost no margin, and the check says so."""
     bass = replace(plate.STRUTS[0], section=plate.Section(11.0, 16.0, 11.0, 55.0))
     monkeypatch.setattr(plate, "STRUTS", (bass, *plate.STRUTS[1:]))
-    assert plate.buckling()[0].margin == pytest.approx(0.044, abs=0.002)
+    assert plate.buckling(at)[0].margin == pytest.approx(0.044, abs=0.002)
     assert any("bass strut has a margin" in p for p in plate.problems(at))
 
 
