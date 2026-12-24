@@ -23,15 +23,24 @@ or a secondary reproduction was seen. Step 3.4a (PR #34) used the first three se
   angle" [Overs] (read; which plane he means isn't said), and a forum post up to 10° as fine (PTG archive,
   2012; forum, read).
 - **Tuning hammer tips' outside diameter:** not found (only the socket sizes).
-- **Design (step 3.4a):** a lattice of four rows 21.7 mm apart along the string, which repeats every four
-  notes; through it the strings run in lanes, four to a group of four strings' share (18.5 mm), close together,
-  with a 12.8 mm gap before the next group where its nearest pin stands. Each string leaves its pin's treble
-  side, so a string can't pass the pin of the string to its treble, which stands farther away: hence the
-  groups. The lanes' place across (−2.1 mm against the holes) and the gap were chosen together for the smallest
-  fan that keeps every string at least 0.5 mm clear of every other string's coil: 2.7° at most anywhere in the
-  cycle, 0.62 mm clear, pins at least 18.5 mm apart. Middle C takes the cycle's second place, the only one
-  whose three pins span the whole 65 mm, as on the poster: bass string's pin 155 mm in front of the agraffe,
-  middle 90, treble 112; their fans −2.7°, +1.6° and +0.7° (towards the treble positive).
+- **The poster's pin field, measured** (the Steinway D poster [Yost], 2026-12-23, in the browser without saving
+  the image; the tenor's section between the crossing strut and the first treble one, six even-numbered and four
+  odd-numbered columns). Each note's three pins stand in one column, 91.8 px apart on a view where a note is
+  45.6 px, so **28.0 mm** by the 13.9 mm note share; each pin farther from the agraffe stands 5.7 px, **1.7 mm**, to
+  the treble (the strings run within about 0.5° of the photo's vertical there, so that is a lean against the
+  strings too). The next note's column stands half a pitch along, so the field reads as six staggered rows. Every
+  string leaves its pin's treble side, the farthest pin's the treble string. About ±1 mm. In the bass and past the
+  treble strut the layout wasn't measured.
+- **Design (the owner's call, 2026-12-23, #448):** as the poster: columns of three at 28 mm, leaning 1.8 mm a pin,
+  every other note's half a pitch farther out, six rows 14 mm apart over 70 mm. The columns are placed so their
+  strings leave them 0.6 mm to the treble of their holes; with the lean, that keeps a string 0.65 mm from any other
+  coil (0.34 with a 1.3 mm wire) and the pins 18.5 mm apart, a little under Conklin's 19. Middle C's pins stand 90,
+  118 and 146 mm in front of the agraffe (bass, middle, treble), their fans +1.15°, +0.29° and −0.24° (towards the
+  treble positive).
+- **What it replaced (step 3.4a, 2026-12-14 to 2026-12-23):** a lattice of four rows 21.7 mm apart that repeated
+  every four notes, its strings in groups of four lanes, middle C's pins at 155, 90 and 112 mm and its fans −2.7°,
+  +1.6° and +0.7°. It came from the reasoning above that three pins a note can't stand in rows that repeat note by
+  note, which overlooked rows repeating every other note. The FEM study still has its fans and loads.
 
 ## The agraffe's holes (step 3.4a)
 - **Hole spacing:** no catalogue gives one. The Steinway D poster reads about 3 mm at the agraffe, widening
@@ -41,7 +50,7 @@ or a secondary reproduction was seen. Step 3.4a (PR #34) used the first three se
 - **Design (step 3.4a):** holes 3.0 mm apart in the 10.5 mm head (Bolduc photo), so each outer countersink
   leaves 1.25 mm of wall; the unison widens straight from 3.0 mm at the agraffe to 4.6 mm at the front bridge
   pin, 0.14° per outer string. Each hole's axis in plan halves its wire's sideways turn, as in the section.
-- **What it does:** with the fan, the outer strings turn 2.8° (bass) and 0.9° (treble) sideways at the agraffe
+- **What it did in step 3.4a** (the fans and the loads since: `piano report`): with the fan, the outer strings turned 2.8° (bass) and 0.9° (treble) sideways at the agraffe
   and the middle one 1.6°; with the 1.48° turn down onto the hole's top, the holes carry 41, 28 and 22 N at
   741 N (the vertical turn alone, 19.2 N). At the strike point the unison is 3.19 mm apart, so the soft pedal's
   shift, which centres the 12 mm hammer between middle C's left string and C sharp's, grows from 2.35 to
@@ -108,6 +117,8 @@ reproduction that credits it); the ASM Handbook vol. 18, Bhushan and Reblitz.
   https://fundamentals-of-piano-practice.readthedocs.io/chapter2/CH2.5.html (read 2026-12-14).
 - [Conklin]: H. A. Conklin Jr., US patent 4,920,847, *Tuning pin for pianos*, 1990, background.
   https://patents.google.com/patent/US4920847A/en (read 2026-12-14).
+- [Yost]: D. Yost, *Steinway master poster*, 2010.
+  https://yost.com/art/steinway/Steinway-master2010-poster-fullrez.jpg (measured 2026-12-23; linked, not saved).
 - [Overs]: R. Overs, 1998 lecture. https://overspianos.com.au/98lect.html (read 2026-12-14).
 - [PIO]: M. Igrec, *Pianos Inside Out*, 2013: pp. 36, 41 and 48 from the author's free sample,
   https://www.pianosinsideout.com/constbig.pdf (read 2026-12-14); p. 477 from the owner's copy.

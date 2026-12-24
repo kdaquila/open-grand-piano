@@ -5,7 +5,8 @@ parameter's and anchor's ends that change them, against model/'s own numbers:
   it (the pin in the tongue and in the shank's bushings, the foot on the rail, the flange screw in both, the drop screw
   in the tongue's root);
 - the flange's top: one face from the foot's front to the shoulder, level with the tongue's;
-- the room: the flange and its screw PLATE_CLEAR under the pinblock, the flange and the drop screw inside FLANGE_ROOM;
+- the room: the flange and its two screws PLATE_CLEAR from the pinblock's own solid (cad/pinblock.py), the flange
+  and the drop screw inside FLANGE_ROOM;
 - the shank's own solid (cad/hammer.py), swung from rest to the strike: TONGUE_CLEAR from the tongue's sides,
   SHOULDER_GAP from the body, MIN_IN_SLOT behind the tongue and MIN_BY_ARMS from the drop screw between its arms;
 - the wood round each hole;
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from build123d import Face, GeomType, Vector
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
-from cad import hammer, hinge, overlaps
+from cad import hammer, hinge, overlaps, pinblock
 from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, SCREW
 from cad.posing import moves_trsf, placed, then
 from cad.solids import Body, faces_of
@@ -52,7 +53,8 @@ def key(v: dict[str, float]) -> Hashable:
     action is solved from these; solving it here would take half a minute in each process)."""
     moved = section.anchor_offsets({a.key: v.get(a.key, a.value) for a in section.ANCHORS})
     g = string_path.geometry(v)
-    return hinge.inputs(v), hammer.inputs(v), g.A, g.F, g.r, round(moved["plate"] - moved["keyboard"], 9)
+    block = string_path.frame_at(v).pinblock
+    return hinge.inputs(v), hammer.inputs(v), block, g.A, g.F, g.r, round(moved["plate"] - moved["keyboard"], 9)
 
 
 def build(v: dict[str, float]) -> Built:
@@ -173,9 +175,9 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
 
     # The room, and the wood.
     flange, drop = built.parts[FLANGE][0].solid, built.parts[DROP][0].solid
-    under = string_path.pinblock_bottom(v) - max(faces[FLANGE, 0, "top"][0].center().Y,
-                                                 built.parts[SCREW][0].solid.bounding_box().max.Y - EXACT)  # fmt: skip
-    least("the flange and its screw, under the pinblock", under, string_path.PLATE_CLEAR)
+    block = pinblock.solid(pinblock.inputs(v))
+    for n in (FLANGE, SCREW, DROP):
+        least(f"part {n} from the pinblock", block.distance_to(built.parts[n][0].solid), string_path.PLATE_CLEAR)
     room = py + string_path.FLANGE_ROOM - max(b.bounding_box().max.Y for b in (flange, drop))
     least("the room over the flange and its drop screw", room, 0.0)
     for n, hole, walls, want in (

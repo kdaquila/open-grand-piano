@@ -36,6 +36,6 @@ def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
         mesh.materials.append(wire)
         mesh.materials.append(cut)
         for poly, name in zip(mesh.polygons, cad_dress.face_features(obj), strict=True):
-            poly.material_index = 1 if name in ("coil end", "twist end") else 0
+            poly.material_index = 1 if name in ("becket end", "twist end") else 0
         did[obj.name] = {"faces": len(cad_dress.feature_names(obj)), "seams": seams, "polygons": len(mesh.polygons)}
     return did

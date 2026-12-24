@@ -247,13 +247,14 @@ def string_lines(plane: Plane, v: dict[str, float]) -> list[StringLine]:
 
 def bank_lines(plane: Plane, v: dict[str, float]) -> list[Edge]:
     """The plate's top over its bank, from the pin field's front to the agraffe, in the plane's frame: in a
-    vertical plane along x (else none)."""
+    vertical plane along x (else none), wherever across it stands, as the bank runs across every string."""
     if abs(abs(plane.z_dir.Z) - 1) > 1e-9 or abs(plane.x_dir.X - 1) > 1e-9:
         return []
     b = string_path.bank(v)
-    front = string_path.AGRAFFE_X - string_path.lane(1, v["frontLength"]).front
+    front = string_path.AGRAFFE_X - string_path.pin_place(1, v["frontLength"]).front
     near = string_path.AGRAFFE_X - string_path.AGRAFFE_SPACING
-    return [plane.to_local_coords(e) for e in bank.edges(b, front, near)]
+    there = Vector(0, 0, plane.origin.Z)
+    return [plane.to_local_coords(e.translate(there)) for e in bank.edges(b, front, near)]
 
 
 def outlines(c: Cut, v: dict[str, float]) -> tuple[list[Edge], list[str]]:

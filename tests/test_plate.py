@@ -46,7 +46,7 @@ def test_the_families(at: plate.FrameAt) -> None:
         ("front edge 5", {"at": (248.0, 517.0)}, "from the front flange"),
         ("front edge 5", {"at": (253.7, 503.0)}, "from the second treble strut's rib"),
         ("front edge 5", {"end": 826.0}, "above the pinblock's bottom"),
-        ("web 5", {"at": (319.9, -46.0)}, "from a tuning pin's coil"),
+        ("web 5", {"at": (306.0, -46.0)}, "from a tuning pin's coil"),
         ("web 5", {"at": (332.0, -46.0)}, "of wood beside its bolt"),
         ("web 5", {"at": (462.0, -46.0)}, "out of the casting"),
         ("web 8", {"at": (253.7, 230.0)}, "into 'front edge 4'"),

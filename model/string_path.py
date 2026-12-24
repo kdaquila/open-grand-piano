@@ -22,7 +22,7 @@ from model import agraffe, frame, hammer_shape, plate, soundboard
 from model.agraffe import AGRAFFE_HOLE
 from model.placement import NOTE_SHARE, ONE_NOTE, SLICE
 from model.section_types import Part
-from model.shapes import Band, Circle, Point, Poly, Rect, Shape, Vec3, across
+from model.shapes import Band, Circle, Point, Poly, Rect, Shape, Vec3
 
 __all__ = ["AGRAFFE_X", "PARAMS", "PLATE_Y", "Geometry", "Param", "defaults", "geometry", "parts"]
 
@@ -49,6 +49,29 @@ WNG_PINBLOCK = "Wessell, Nickel & Gross, Single panel 7-ply pinblock, 1.625 in (
 BOYCE_PINBLOCK = (
     "D. Boyce, The Owner's Guide to Piano Repair, wrestplank replacement, "
     "https://www.slideshare.net/slideshow/promo-15-wrestplank-replacement/12245098 (read 2026-12-13)"
+)
+CONKLIN_PIN = (
+    "H. A. Conklin Jr., US patent 4,920,847, Tuning pin for pianos, 1990, background, on conventional pins, "
+    "https://patents.google.com/patent/US4920847A/en (read 2026-12-23)"
+)
+LARUDEE_PIN = (
+    "P. S. Larudee, US patent 6,114,615, Stepped tuning pin, on the standard pin, "
+    "https://patents.google.com/patent/US6114615A/en (read 2026-12-23)"
+)
+JIS_PIANO = (
+    "Japanese Industrial Standard JIS S 8507-1992, Piano, 5 (6), as transcribed at "
+    "https://kikakurui.com/s/S8507-1992-01.html (read 2026-12-23)"
+)
+SHOP_PIN = (
+    "COOPHYA piano tuning pins, a seller's listing, "
+    "https://www.walmart.com/ip/COOPHYA-5Pcs-Plated-Silver-Piano-Tuning-Pins-Replace-Parts-Strong-Hardness-Easy-Use-"
+    "Tools/21392967039 (the sizes marked on its picture, read 2026-12-23, the page itself not opened): one generic "
+    "pin, 7 by 63.5 mm, a 1.2 mm hole, 5.81 and 5.86 mm across its two pairs of flats, where along them not said"
+)
+SHOP_NOSE = (
+    "a seller's product picture of a tuning pin, https://m.media-amazon.com/images/W/"
+    "BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/51Zr1nJkqML._AC_SL1000_.jpg (read 2026-12-23): marked 63 mm long, "
+    "6.95 to 7.50 mm across; its nose scaled off the picture, about ±0.5 mm"
 )
 HESS_PINBLOCK = "J. N. Hess, Steinway D 411101: fitting pinblock, Hess Piano blog, 2012 (read 2026-12-13)"
 PTG_DOWNBEARING = "Piano Technicians Guild forum, downbearing targets (read 2026-12-09)"
@@ -98,10 +121,12 @@ PARAMS: list[Param] = [
     Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
     Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
     Param(
-        "frontLength", "Front segment, to the tuning pins", 122.5, 115, 200, "mm", "designed", POSTER,
-        "the middle of the pin field's four rows, 65 mm deep: 90-155 mm on a Steinway D (its three pins), "
-        "115-160 on a Bösendorfer 290 and 105-145 on a Yamaha S7. At least 115 mm, so the nearest row stays "
-        "behind the understring felt at its farthest",
+        "frontLength", "Front segment, to the tuning pins", 125, 121, 126, "mm", "designed", POSTER,
+        "the middle of the pin field's six rows, 70 mm deep: middle C's own pins, in the nearer column, stand 90, 118 "
+        "and 146 mm in front of the agraffe; 90-155 mm on a Steinway D (its three pins), 115-160 on a Bösendorfer "
+        "290 and 105-145 on a Yamaha S7. From 121 mm: nearer, the nearest row has under 3 mm of the pinblock behind "
+        "it (MIN_BY_PIN). To 126: farther, the farthest row's tops near 4 mm from the plate's front flange, where a "
+        "tuning lever's socket must pass (a design) (#448)",
     ),
     Param(
         "coilHeight", "Coil above the plate", 5, 4, 10, "mm", "sourced", f"{PIO}, p. 427",
@@ -193,9 +218,10 @@ PARAMS: list[Param] = [
         "front plus rear bend at the bridge; 0.5° in the tenor to 1.5° in the treble, about 1° on average",
     ),
     Param(
-        "strikePoint", "Strike point, behind the agraffe", 79, 50, 120, "mm", "sourced", RT425,
+        "strikePoint", "Strike point, behind the agraffe", 79, 75, 120, "mm", "sourced", RT425,
         "app. A (Steinway D, C4): 1/8.3 of the speaking length, inside Igrec's 1/8-1/15 for the middle "
-        f"({PIO}, p. 73)",
+        f"({PIO}, p. 73). From 75 mm: nearer, the hammer's flange pushes the pinblock's rear face to within 3 mm of "
+        "the nearest tuning pin (MIN_BY_PIN, #448)",
     ),
     Param(
         "blowDistance", "Blow distance, the hammer at rest", 47.6, 40, 55, "mm", "sourced",
@@ -205,9 +231,10 @@ PARAMS: list[Param] = [
         "Steinway's 1 7/8 in since step 1.5a",
     ),
     Param(
-        "hammerDistance", "Hammer, out along the shank", 131.5, 115, 150, "mm", "sourced",
+        "hammerDistance", "Hammer, out along the shank", 131.5, 115, 135, "mm", "sourced",
         f"{PIO}, pp. 170-172 (Table 6)",
-        "the flange's centre pin to the head's axis (the molding's middle)",
+        "the flange's centre pin to the head's axis (the molding's middle). To 135 mm: longer, the hammer's flange "
+        "pushes the pinblock's rear face to within 3 mm of the nearest tuning pin (MIN_BY_PIN, #448)",
     ),
     Param(
         "bore", "Hammer bore, crown to the shank", 54, 52, 55.5, "mm", "sourced", f"{RENNER_CAT}, p. 21",
@@ -255,9 +282,25 @@ AGRAFFE_X = 409.9  # mm: where the string leaves the agraffe, as the prototype d
 
 # Values not worth a slider. All in mm.
 TUNING_PIN = 7.10  # diameter: size 2/0, American originals (Igrec p. 525)
-TUNING_PIN_UP = 20.0  # how far the pin stands above the plate (estimate: room for the tuning hammer)
 TUNING_PIN_LENGTH = 64.0  # Igrec p. 421
 TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
+# The pin's shape (cad/tuning_pin.py). How far it stands above the plate isn't a number here: its eye is where the
+# coil's end goes in, coilHeight and three turns up (wire_path.tuning_pins).
+TUNING_PIN_FLATS = 16.0  # from its top down to where its four flats run out into the round, and to its eye's middle:
+# flats about 0.63 in long, a hole at their lower end (CONKLIN_PIN), joining two of them where they start (LARUDEE_PIN)
+TUNING_PIN_TAPER = 0.11  # how much narrower across its flats per mm towards the top (the owner's choice of look,
+# 2026-12-23, by the strip of round pin left between two flats: 0.84 mm wide at the shoulder), inside JIS_PIANO's
+# 10/100-14/100 (as we read a fraction its transcription scatters). It leaves 5.34 mm across the flats at the top and
+# 5.57 at the shoulder; SHOP_PIN's 5.81 and 5.86 of 7 mm would be 5.89 and 5.94 here
+TUNING_PIN_CROWN = 5.0  # the radius its top is domed to (design: the owner asked for a clearly domed top, 2026-12-23)
+TUNING_PIN_SHOULDER = 1.4  # the round from the dome into its side, turned before the flats are cut (the owner's order,
+# 2026-12-23; the size a design)
+TUNING_PIN_NOSE = 5.5  # its lower end's cone, a lead-in for driving it: its length (design, guided by SHOP_NOSE's about
+TUNING_PIN_TIP = 5.0  # 5-6 mm), and how wide it is where it would meet the end (design, about SHOP_NOSE's)
+TUNING_PIN_TIP_ROUND = 1.2  # the round between the cone and the flat end, which stands on the hole's floor (design)
+TUNING_PIN_EYE = 1.5  # the becket hole's diameter, square through the pin (about 0.06 in, CONKLIN_PIN)
+TUNING_PIN_THREAD = 38.0  # the lower part that's threaded, nose included (about 1.5 in, CONKLIN_PIN; 30-35 mm,
+# JIS_PIANO); a finish, not geometry: it's very shallow, and no source gives its pitch or depth
 UNISON = 4.6  # between middle C's three strings at the bridge: its 13.9 mm share split evenly (design;
 # the Steinway D poster reads about 4.7 mm there)
 STRINGS = (-UNISON, 0.0, UNISON)  # the three strings' places across at the bridge, z; the middle one is the section's
@@ -265,22 +308,19 @@ STRINGS = (-UNISON, 0.0, UNISON)  # the three strings' places across at the brid
 # 3.0 mm (±0.3). So the unison narrows from the bridge to the agraffe.
 AGRAFFE_SPACING = 3.0
 HOLES = (-AGRAFFE_SPACING, 0.0, AGRAFFE_SPACING)  # the three holes' places across, z
-# The tuning pins: a lattice of four rows (PIN_ROWS), which repeats every four notes across the keyboard. Each
-# string leaves its pin's treble side (Chang, Fundamentals of Piano Practice, ch. 2.5), so a string can't pass the
-# pin of the string on its treble side, which must stand farther from the agraffe. So through the pin field the
-# strings run in lanes, in groups of four (one per row, nearest row first), each group as wide as four strings'
-# share (4 x 13.9 / 3 mm): its lanes close together, and a wide gap (LANE_GAP) before the next group, whose
-# nearest pin stands there. Pins stay 18.5 mm apart at least (Conklin, US 4,920,847: as close as about 19 mm),
-# and every string at least 0.5 mm clear of every other pin's coil (pin_field). The four rows span the Steinway
-# D's 65 mm (the poster: middle C's pins 90-155 mm in front of the agraffe), round frontLength. All a design
-# (see the step's research, docs/research/string-supports.md).
-PIN_ROWS = 4
+# The tuning pins: each note's three stand in one column, one behind the other (the owner's call, 2026-12-23, as on the
+# Steinway D), the farthest from the agraffe the treble string's. Each string leaves its pin's treble side (Chang,
+# Fundamentals of Piano Practice, ch. 2.5), so the column leans: each pin farther out stands PIN_LEAN to the treble, and
+# its string runs down the treble side of the nearer pins without crossing any. Every other note's column stands half a
+# pitch farther out, so across the keyboard the field is six staggered rows. On the poster (measured from the image,
+# read 2026-12-23, scaled by the 13.9 mm note share, about ±1 mm): pins 28.0 mm apart in a column, 1.7 mm to the treble
+# a pin, the next note's column half a pitch along (docs/research/string-supports.md, "The tuning pins and the fan").
+PIN_PITCH = 28.0  # mm along the string between a column's pins (the poster's)
+PIN_LEAN = 1.8  # mm to the treble from one pin of a column to the next one out (design, by the poster's 1.7): with
+PIN_SHIFT = 0.6  # the column's place across, to the treble of its agraffe holes, where its strings leave it (design): a
+# string passes the nearer pins' coils and the next note's by 0.65 mm at least, 0.34 at the 1.3 mm wire, and fans 1.2°
+# at most
 PIN_APART = 18.0  # mm: the closest two tuning pins' centres may be, a little under Conklin's "about 19 mm"
-ROW_SPAN = 65.0  # from the nearest row to the farthest, along the string (Steinway D poster)
-LANE_GAP = 12.8  # between groups of lanes: room for a pin (7.1 mm), its coil and its own string, with room either side
-LANE_SHIFT = -2.1  # the lanes' place across against the holes: with LANE_GAP, the smallest fan (2.7° at most) that
-# keeps every string 0.5 mm or more clear of every other string's coil
-CYCLE_NOTE = 1  # middle C's place in the four-note cycle: the one whose three pins span all 65 mm, as on the poster
 TENSION = 741.0  # N, middle C on a Steinway D (RT-425); only for the report's bearing force
 BRIDGE_PIN = 2.44  # No. 8, the tenor (Igrec p. 477)
 BRIDGE_PIN_LENGTH = 25.0  # European pins of about this diameter are 24-25 mm long (Igrec p. 525)
@@ -494,8 +534,8 @@ DROP_SCREW_SLOT = (1.0, 1.0)  # its slot, wide and deep (design)
 # The pinblock rides up with the raised flat (#409), keeping its thickness and the plate's over it.
 PINBLOCK_FRONT, PINBLOCK_TOP = plate.FRONT + plate.FLANGE, 851.2 + BANK
 PINBLOCK = 37.6  # its thickness, where the hammer's flange leaves room (pinblock_bottom)
-MIN_UNDER_PIN = 0.5  # mm of the pinblock under the tuning pin's end, at the least (design): the block is never under
-# 32.7 mm, more than the 1 1/4 in of the thinnest replacement blanks sold (BOYCE_PINBLOCK)
+MIN_UNDER_PIN = 0.5  # mm of the pinblock under a tuning pin's hole, at the least (design)
+MIN_BY_PIN = 3.0  # mm of the pinblock between a tuning pin's hole and its front or rear face, at the least (design)
 PLIES = 7
 PLATE_CLEAR = 2.0  # between the plate and pinblock and the hammer's flange and shank (design)
 
@@ -539,14 +579,16 @@ def flange(v: dict[str, float]) -> Flange:
 
 def pinblock_bottom(v: dict[str, float]) -> float:
     """The pinblock's underside: PINBLOCK below its top, or planed higher where the hammer's flange (which follows the
-    strings, as the pinblock doesn't) needs it to keep PLATE_CLEAR over its level top."""
-    bottom = max(PINBLOCK_TOP - PINBLOCK, geometry(v).pivot[1] + TONGUE_HALF + PLATE_CLEAR)
-    if (wood := tuning_pin_tip() - bottom) < MIN_UNDER_PIN:
-        raise ValueError(
-            f"the pinblock, {PINBLOCK_TOP - bottom:.2f} mm thick over the hammer's flange, leaves {wood:.2f} mm under "
-            f"the tuning pin, not {MIN_UNDER_PIN:g}"
-        )
-    return bottom
+    strings, as the pinblock doesn't) needs it to keep PLATE_CLEAR over its level top. The wood left under and beside
+    the tuning pins there is wire_path.pinblock_problems'."""
+    return max(PINBLOCK_TOP - PINBLOCK, geometry(v).pivot[1] + TONGUE_HALF + PLATE_CLEAR)
+
+
+def pinblock_rear(v: dict[str, float]) -> float:
+    """The pinblock's rear face: PLATE_CLEAR in front of the body of the hammer's flange, or where the web's level
+    underside ends and slopes down with the bank, if that comes first."""
+    level = max(x for x, y in web_section(bank(v)).pts if y == PINBLOCK_TOP)
+    return min(geometry(v).pivot[0] - FLANGE_FRONT - PLATE_CLEAR, level)
 
 
 # The parts drawn here, as the prototype named them: (name, also called, system, what it does).
@@ -623,7 +665,7 @@ class Geometry:
     """Where the string path's points fall, in the section's axes (mm), with the plate at PLATE_Y.
 
     Points are on the middle string's centre line, in middle C's plane: T at its tuning pin (the
-    pin's axis where it meets the plate, at the coil's height; the pin field is in `lane`), C at
+    pin's axis where it meets the plate, at the coil's height; the pin field is in `pin_place`), C at
     the counter-bearing (the corner of the string's two straight lines either side of the bank's rounded edge,
     which it wraps through the felt: bank and bearing), A at the agraffe, F and R at the front and rear bridge
     pins, H where its line behind the bridge meets the hitch pin's axis (the wire turns down onto the plate in
@@ -796,22 +838,21 @@ def pin_depth(v: dict[str, float]) -> float:
 
 
 @dataclass(frozen=True)
-class Lane:
-    """Where a string runs through the pin field: its tuning pin's distance in front of the agraffe, along
-    the string (mm), and the string's place across (z) where it leaves the pin's coil."""
+class PinPlace:
+    """Where a string leaves its tuning pin's coil: its pin's distance in front of the agraffe, along the string (mm),
+    and the string's place across (z)."""
 
     front: float
     z: float
 
 
-def lane(s: int, front: float) -> Lane:
-    """String s's lane (0, 1 and 2 are middle C's bass, middle and treble strings; the others its
-    neighbours', three to a note), with the pin field's middle front mm in front of the agraffe."""
-    group = PIN_ROWS * NOTE_SHARE / 3
-    close = (group - LANE_GAP) / (PIN_ROWS - 1)
-    g, row = divmod(s + 3 * CYCLE_NOTE, PIN_ROWS)
-    z = g * group + row * close + LANE_SHIFT - CYCLE_NOTE * NOTE_SHARE
-    return Lane(front - ROW_SPAN / 2 + row * ROW_SPAN / (PIN_ROWS - 1), z)
+def pin_place(s: int, front: float) -> PinPlace:
+    """String s's place at its tuning pin (0, 1 and 2 are middle C's bass, middle and treble strings; the others its
+    neighbours', three to a note), with the pin field's middle front mm in front of the agraffe. Middle C's column is
+    one of the nearer ones, its neighbours' half a pitch farther out."""
+    n, k = divmod(s, 3)
+    farther = PIN_PITCH / 2 if n % 2 else 0.0
+    return PinPlace(front + (k - 1.25) * PIN_PITCH + farther, n * NOTE_SHARE + (k - 1) * PIN_LEAN + PIN_SHIFT)
 
 
 def hole(s: int) -> float:
@@ -822,14 +863,14 @@ def hole(s: int) -> float:
 
 def pin_z(s: int, front: float, wire: float) -> float:
     """String s's tuning pin's centre across (z): its string leaves the pin's treble side."""
-    return lane(s, front).z - TUNING_PIN / 2 - wire / 2
+    return pin_place(s, front).z - TUNING_PIN / 2 - wire / 2
 
 
 def fan(s: int, front: float) -> float:
     """String s's sideways angle in plan from its pin to its agraffe hole, in degrees: positive when it
     leaves its pin to the treble of its hole."""
-    ln = lane(s, front)
-    return math.degrees(math.atan2(ln.z - hole(s), ln.front))
+    p = pin_place(s, front)
+    return math.degrees(math.atan2(p.z - hole(s), p.front))
 
 
 def pin_field(v: dict[str, float], notes: int = 8) -> tuple[float, float]:
@@ -839,18 +880,18 @@ def pin_field(v: dict[str, float], notes: int = 8) -> tuple[float, float]:
     leaves its coil as it fans (0.2 mm) are left out."""
     front, wire = v["frontLength"], v["wireDiameter"]
     ss = range(-3 * notes, 3 * notes + 3)
-    lanes = {s: lane(s, front) for s in ss}
-    pins = {s: (lanes[s].front, pin_z(s, front, wire)) for s in ss}
+    places = {s: pin_place(s, front) for s in ss}
+    pins = {s: (places[s].front, pin_z(s, front, wire)) for s in ss}
     clear = apart = math.inf
     for p, (xp, zp) in pins.items():
-        for s, ln in lanes.items():
+        for s, own in places.items():
             if s == p:
                 continue
             for i in range(21):  # round the coil's near and far sides, where the string passes
                 t = -1 + i / 10
                 x = xp + t * (TUNING_PIN / 2 + wire)
-                if 0 <= x <= ln.front:
-                    z = hole(s) + (ln.z - hole(s)) * x / ln.front
+                if 0 <= x <= own.front:
+                    z = hole(s) + (own.z - hole(s)) * x / own.front
                     coil = TUNING_PIN / 2 + wire
                     clear = min(clear, abs(zp - z) - coil * math.sqrt(1 - t * t) - wire / 2)
         apart = min([apart, *(math.dist(pins[p], q) for s, q in pins.items() if s > p)])
@@ -867,7 +908,7 @@ def geometry(v: dict[str, float]) -> Geometry:
     """The string path's points, from the parameters."""
     r = v["wireDiameter"] / 2
     A = (AGRAFFE_X, PLATE_Y + v["agraffeHeight"])
-    T = (AGRAFFE_X - lane(1, v["frontLength"]).front, PIN_PLATE + v["coilHeight"])
+    T = (AGRAFFE_X - pin_place(1, v["frontLength"]).front, PIN_PLATE + v["coilHeight"])
     C = bearing(v, T, A).corner
     xF = AGRAFFE_X + v["speakingLength"]
     xR = xF + v["bridgePinSpacing"]
@@ -899,17 +940,17 @@ def geometry(v: dict[str, float]) -> Geometry:
 
 def strings_3d(v: dict[str, float]) -> tuple[tuple[Vec3, Vec3, Vec3, Vec3], ...]:
     """Middle C's three strings in 3D (x, y, z), bass first, from their coils to the front bridge pin: where
-    each leaves its tuning pin's coil (on the pin's treble side, in its lane), crosses the counter-bearing,
+    each leaves its tuning pin's coil (on the pin's treble side), crosses the counter-bearing,
     bears in its agraffe hole, and reaches the front bridge pin's line. In plan each runs straight from its
     coil to its hole (the counter-bearing's felt is flat across), then on to its place at the bridge."""
     g = geometry(v)
     tilt = math.tan(math.radians(TUNING_PIN_TILT))
     out = []
     for k in range(3):
-        ln = lane(k, v["frontLength"])
-        x_coil = AGRAFFE_X - ln.front - tilt * (g.T[1] - PIN_PLATE)  # the pin leans back, so its coil is in front
-        z_c = HOLES[k] + (ln.z - HOLES[k]) * (g.A[0] - g.C[0]) / (g.A[0] - x_coil)
-        out.append(((x_coil, g.T[1], ln.z), (*g.C, z_c), (*g.A, HOLES[k]), (*g.F, STRINGS[k])))
+        own = pin_place(k, v["frontLength"])
+        x_coil = AGRAFFE_X - own.front - tilt * (g.T[1] - PIN_PLATE)  # the pin leans back, so its coil is in front
+        z_c = HOLES[k] + (own.z - HOLES[k]) * (g.A[0] - g.C[0]) / (g.A[0] - x_coil)
+        out.append(((x_coil, g.T[1], own.z), (*g.C, z_c), (*g.A, HOLES[k]), (*g.F, STRINGS[k])))
     return tuple(out)
 
 
@@ -943,7 +984,7 @@ class HitchPin:
 
 
 def front_row(s: int) -> bool:
-    """Whether string s's hitch pin stands in the front row, HITCH_STAGGER nearer the bridge (s as lane's: 0, 1 and
+    """Whether string s's hitch pin stands in the front row, HITCH_STAGGER nearer the bridge (s as pin_place's: 0, 1 and
     2 middle C's, the others its neighbours', three to a note): a note's outer strings', and the rows alternate
     note by note, so a neighbour's outer string beside one of middle C's has its pin in the back row."""
     n, k = divmod(s, 3)
@@ -967,7 +1008,7 @@ def hitch_pins(v: dict[str, float]) -> tuple[HitchPin, ...]:
 
 
 def rear_line(v: dict[str, float], s: int) -> tuple[Vec3, Vec3]:
-    """String s's rear segment (s as lane's: 0, 1 and 2 middle C's, -1 and 3 its neighbours'): its centre line
+    """String s's rear segment (s as pin_place's: 0, 1 and 2 middle C's, -1 and 3 its neighbours'): its centre line
     from its rear bridge pin's line (x at the pin, on the bridge) to its hitch pin's axis, through its twist's end at
     the eye, where the twist rests on the plate.
     The neighbours' bridge pins stand where middle C's do (their own lengths aren't modelled)."""
@@ -1236,19 +1277,6 @@ def bearing(v: dict[str, float], T: Point, A: Point) -> Bearing:
 COIL_TURNS = 3  # the coil round the tuning pin: about three turns (estimate)
 
 
-def tilted_pin(x: float, y: float, up: float, down: float, width: float, tilt: float) -> Poly:
-    """A pin through (x, y) on its axis, standing up above it and down below, its top leaning
-    back (towards the keys) by tilt degrees."""
-    ax, ay = -math.sin(math.radians(tilt)), math.cos(math.radians(tilt))  # along the axis, upwards
-    nx, ny = ay * width / 2, -ax * width / 2  # across it
-    top, bottom = (x + ax * up, y + ay * up), (x - ax * down, y - ay * down)
-    return Poly(
-        ((bottom[0] - nx, bottom[1] - ny), (bottom[0] + nx, bottom[1] + ny), (top[0] + nx, top[1] + ny),
-         (top[0] - nx, top[1] - ny)),
-        "steel",
-    )  # fmt: skip
-
-
 def samples(x0: float, x1: float, keep: tuple[float, ...] = (), step: float = 1.0) -> list[float]:
     """Points from x0 to x1 about step apart, plus any in keep that fall between them."""
     n = max(1, math.ceil((x1 - x0) / step))
@@ -1389,11 +1417,11 @@ def frame_at(v: dict[str, float]) -> plate.FrameAt:
     front, wire = v["frontLength"], v["wireDiameter"]
     lo, hi = plate.pin_section()
     reach = round(max(-lo, hi) / NOTE_SHARE * 3)
-    pins = tuple((AGRAFFE_X - lane(k, front).front, pin_z(k, front, wire)) for k in range(-reach, reach))
+    pins = tuple((AGRAFFE_X - pin_place(k, front).front, pin_z(k, front, wire)) for k in range(-reach, reach))
     return plate.FrameAt(
         plate_y=PLATE_Y,
         pin_plate=PIN_PLATE,
-        pinblock=(g.pivot[0] - FLANGE_FRONT - PLATE_CLEAR, pinblock_bottom(v), PINBLOCK_TOP),
+        pinblock=(pinblock_rear(v), pinblock_bottom(v), PINBLOCK_TOP),
         string_y=g.A[1],
         pins_top=g.cap + BRIDGE_PIN_UP,
         bridge_x=bridge_x(v),
@@ -1410,17 +1438,6 @@ def soft_shift() -> float:
     spacing where the hammer strikes, which centres the head between middle C's left string and C sharp's."""
     d = defaults()
     return NOTE_SHARE / 2 - unison_at(d, d["strikePoint"])
-
-
-def tuning_pin_tip() -> float:
-    """The tuning pin's lowest corner: its axis's end, less half its width where it tilts."""
-    t = math.radians(TUNING_PIN_TILT)
-    return PIN_PLATE - (TUNING_PIN_LENGTH - TUNING_PIN_UP) * math.cos(t) - TUNING_PIN / 2 * math.sin(t)
-
-
-def tuning_pin_end(v: dict[str, float]) -> float:
-    """How far the tuning pin's lowest corner stands above the pinblock's bottom (it mustn't come through)."""
-    return tuning_pin_tip() - pinblock_bottom(v)
 
 
 def web_section(pb: Bank) -> Poly:
@@ -1452,15 +1469,6 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
     xA = g.A[0]
     r = g.r
 
-    # Each string has its own pin, in the pin field's lattice (lane): the bass string's farthest from the agraffe.
-    front, wire = v["frontLength"], v["wireDiameter"]
-    pins = tuple(
-        across(tilted_pin(AGRAFFE_X - lane(k, front).front, PIN_PLATE, TUNING_PIN_UP, TUNING_PIN_LENGTH - TUNING_PIN_UP,
-                          TUNING_PIN, TUNING_PIN_TILT), pin_z(k, front, wire) - TUNING_PIN / 2,
-               pin_z(k, front, wire) + TUNING_PIN / 2)
-        for k in range(3)
-    )  # fmt: skip
-
     # The counter-bearing: the plate bank's rounded top edge (bank). The understring felt lies on the plate, up the
     # bank's face, over the round and onto the raised flat; the string bears on it where it wraps the round.
     pb = bank(v)
@@ -1469,21 +1477,20 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
 
     # The plate's nose behind the pinblock, where the agraffes stand, clears the hammer flange at rest
     # and the shank both at rest and at the strike.
-    flange_x, flange_top = g.pivot[0] - FLANGE_FRONT, g.pivot[1] + FLANGE_ROOM
+    flange_top = g.pivot[1] + FLANGE_ROOM
     half = v["shankThickness"] / 2
     shank_top = max(
         g.pivot[1] + half,  # its fork's half-round ends, whatever its turn
         *(pose.hammer(v["hammerDistance"], half)[1] for pose in (g, replace(g, swing=0.0))),
     )
     nose = max(flange_top, shank_top) + PLATE_CLEAR
-    pinblock_end = flange_x - PLATE_CLEAR
     if (low := PLATE_Y - agraffe.SHANK_DEPTH - plate.RIDGE_UNDER) < nose:
         raise ValueError(f"the plate's ridge under the agraffe comes {nose - low:.1f} mm too low for the hammer")
     web = web_section(pb)
     bottom = pinblock_bottom(v)
     ply = (PINBLOCK_TOP - bottom) / PLIES
     pinblock = tuple(
-        Rect(PINBLOCK_FRONT, bottom + i * ply, pinblock_end - PINBLOCK_FRONT, ply, "maple" if i % 2 else "maple_x")
+        Rect(PINBLOCK_FRONT, bottom + i * ply, pinblock_rear(v) - PINBLOCK_FRONT, ply, "maple" if i % 2 else "maple_x")
         for i in range(PLIES)
     )
     at = frame_at(v)
@@ -1700,7 +1707,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 f"{BOYCE_PINBLOCK}; planed), its underside at least {PLATE_CLEAR:g} mm over "
                 "the hammer's flange. Fitted to the "
                 "plate's web and its flange "
-                f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design).",
+                f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design), "
+                "or where the web's level underside does.",
             ),
             "80": like(
                 "80",
@@ -1730,7 +1738,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 (),  # its solids are built in cad/string.py, along model/wire_path.py's paths
                 f"{RT425} (length, wire); {PIO} (heights, downbearing)",
                 "Its heights at the counter-bearing and the agraffe are designs; see the string path's parameters. "
-                "In plan each runs from its own tuning pin to its own agraffe hole (the pin field's lattice), then "
+                "In plan each runs from its own tuning pin to its own agraffe hole (three pins to a column), then "
                 "widens from 3.0 mm at the agraffe to 4.6 mm at the bridge.",
             ),
             "62A": like(
@@ -1768,10 +1776,14 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "64": like(
                 "64",
-                pins,
-                f"{PIO}, pp. 421, 427, 452, 525",
-                "Where they stand is the pin field's lattice (a design, docs/research/string-supports.md); how far"
-                " they stand up is an estimate.",
+                (),  # its solids are built in cad/tuning_pin.py, on the axes wire_path.tuning_pins gives
+                f"{PIO}, pp. 421, 427, 452, 525 (size, length, tilt); {CONKLIN_PIN} (flats, eye, thread); "
+                f"{LARUDEE_PIN} (form); {JIS_PIANO} (taper)",
+                f"Each note's three in one column, {PIN_PITCH:g} mm apart, the next note's half that farther out (the "
+                "owner's call, as on the poster; docs/research/string-supports.md). Each stands "
+                f"as high as its string's coil puts its eye, turned so the eye faces the coil's end. Its lower "
+                f"{TUNING_PIN_THREAD:g} mm is threaded, a finish rather than geometry, and smooth above. Its "
+                "domed top and shoulder, its taper (the owner's choice, within JIS's) and its nose are designs.",
             ),
             "79": like(
                 "79",
@@ -1830,7 +1842,7 @@ def agraffe_rows(v: dict[str, float]) -> list[list[object]]:
         turn = math.acos(min(1.0, cos))
         front = v["frontLength"]
         rows += [
-            [f"{name} string: its tuning pin, in front of the agraffe", lane(k, front).front, "mm"],
+            [f"{name} string: its tuning pin, in front of the agraffe", pin_place(k, front).front, "mm"],
             [f"{name} string: its fan in plan, pin to agraffe (towards the bass: negative)", -fan(k, front), "°"],
             [f"{name} string: its turn in plan at the agraffe (to the treble: positive)", math.degrees(sideways), "°"],
             [f"{name} string: its whole turn at the agraffe (down and sideways)", math.degrees(turn), "°"],
@@ -1949,6 +1961,5 @@ def measured(v: dict[str, float]) -> list[list[object]]:
         ["Hammer's centre pin, below the plate's front top", PLATE_Y - g.pivot[1], "mm"],
         ["Pinblock's thickness", PINBLOCK_TOP - pinblock_bottom(v), "mm"],
         ["Hammer flange's top, under the pinblock", pinblock_bottom(v) - flange(v).top, "mm"],
-        ["Tuning pin's end, above the pinblock's bottom", tuning_pin_end(v), "mm"],
         *plate.measured(frame_at(v)),
     ]

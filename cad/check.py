@@ -29,7 +29,9 @@ from cad import (
     hinge_check,
     hitch_pin,
     overlaps,
+    pinblock_check,
     string,
+    tuning_pin,
 )
 from cad.posing import moves_trsf, placed, shift, then
 from cad.solids import Body, faces_of, own, unplaced
@@ -55,6 +57,7 @@ SELF_STEP = 0.04  # mm: how finely a string's centre line is sampled for its gap
 MIN_STRINGS_APART = 0.3  # mm: middle C's strings from each other, coils too (design; the ties keep EYE_CLEAR, in plan)
 MIN_SELF_CLEAR = 0.012  # mm: between the turns of a string's coil and twist, at the least (design)
 MIN_STRING_NOTCH = 0.01  # mm: a string's solid clear of the bridge's facets, slopes and step walls, at least (design)
+MIN_BECKET_CLEAR = 0.01  # mm: a string's end from the walls of its tuning pin's eye, at the least (design)
 MIN_BY_WIRE = 1.5  # mm: the wood between the backcheck's wire and the block's front or back, at the least (design)
 MIN_UNDER_TAIL = 1.0  # mm: the cushion below where the hammer's tail lands, at the least (design)
 MIN_BEHIND_WIRE = 5.0  # mm: the key's wood between that hole and the key's tail, at the least (design)
@@ -619,8 +622,9 @@ def bridge_problems(v: dict[str, float], at: str) -> list[str]:
 
 @cache
 def supports(
-    fit: bridge.Inputs, holes: agraffe.Inputs, pins: hitch_pin.Inputs, under: felts.UnderInputs, rear: felts.RearInputs
-) -> list[tuple[str, str, Solid]]:
+    fit: bridge.Inputs, holes: agraffe.Inputs, pins: hitch_pin.Inputs, under: felts.UnderInputs, rear: felts.RearInputs,
+    tuning: tuning_pin.Inputs,
+) -> list[tuple[str, str, Solid]]:  # fmt: skip
     """What the strings touch: each solid with its part's number and its name. Kept, as most of the parameters'
     ends change only some of them."""
     return [
@@ -629,15 +633,20 @@ def supports(
         (bridge.BRIDGE, "the bridge", bridge.bridge(fit)),
         (agraffe.NUMBER, "the agraffe", agraffe.solid(holes)),
         *((hitch_pin.NUMBER, f"hitch pin {k}", s) for k, s in enumerate(hitch_pin.solids(pins))),
+        *((tuning_pin.NUMBER, f"tuning pin {k}", b.solid) for k, b in enumerate(tuning_pin.bodies(tuning))),
         (felts.UNDER_NUMBER, "the understring felt", felts.under_solid(under)),
         (felts.REAR_NUMBER, "the rear felt", felts.rear_solid(rear)),
     ]  # fmt: skip
 
 
-def support_inputs(
-    v: dict[str, float],
-) -> tuple[bridge.Inputs, agraffe.Inputs, hitch_pin.Inputs, felts.UnderInputs, felts.RearInputs]:
-    return bridge.inputs(v), agraffe.inputs(v), hitch_pin.inputs(v), felts.under_inputs(v), felts.rear_inputs(v)
+Supports = tuple[
+    bridge.Inputs, agraffe.Inputs, hitch_pin.Inputs, felts.UnderInputs, felts.RearInputs, tuning_pin.Inputs
+]
+
+
+def support_inputs(v: dict[str, float]) -> Supports:
+    return (bridge.inputs(v), agraffe.inputs(v), hitch_pin.inputs(v), felts.under_inputs(v), felts.rear_inputs(v),
+            tuning_pin.inputs(v))  # fmt: skip
 
 
 def string_key(v: dict[str, float]) -> Hashable:
@@ -650,7 +659,8 @@ def own_clearance(path: wire_path.WirePath, wire: float) -> float:
     twist round the standing wire): its centre line in points SELF_STEP apart, those nearer than two and a half
     diameters along the wire left out. At most 2e-4 mm over the true gap, as the nearest points may miss the nearest
     places by half a step."""
-    ends = [s for s in path.segments if s.name in ("coil", "inside the twist", "onto the plate", "eye", "twist")]
+    looped = ("becket", "becket bend", "coil", "inside the twist", "onto the plate", "eye", "twist")
+    ends = [s for s in path.segments if s.name in looped]
     ends += path.named("to the counter-bearing")[:1]
     points, places = [], []
     for s in ends:
@@ -689,10 +699,10 @@ def tie_outside(path: wire_path.WirePath, tie: tuple[string_path.Taper, ...], r:
 def string_problems(v: dict[str, float], at: str) -> list[str]:
     """Part 62's three solids at parameters v: each valid and closed, its faces named, its path smooth and the wire
     round it exact (each run's cylinder and each bend's torus the wire's radius, each bend its path's); its bends no
-    further than BEND_OFF from the straight lines' corners in model/ (strings_3d and strings_behind); its coil on its
-    tuning pin, and its eye and twist on the plate; touching each thing it bears on (its two pins, the bridge, its
-    agraffe hole, both felts, its hitch pin) and nothing else, clear of the bridge's notches and step walls, of the
-    other strings and pins, and of itself."""
+    further than BEND_OFF from the straight lines' corners in model/ (strings_3d and strings_behind); its end in its
+    tuning pin's eye, clear of its walls, its coil on the pin, and its eye and twist on the plate; touching each thing
+    it bears on (its two pins, the bridge, its agraffe hole, both felts, its hitch and tuning pins) and nothing else,
+    clear of the bridge's notches and step walls, of the other strings and pins, and of itself."""
     where = f"part 62 (String), its solid{at}"
     try:
         i = string.inputs(v)
@@ -721,7 +731,7 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
         exact(f"{me}'s worst step between segments", step, 0.0)
         exact(f"{me}'s worst kink between segments (radians)", kink, 0.0)
         faces = [(string.feature(f, path), f) for f in faces_of(body)]
-        want = sorted([*(s.name for s in path.segments), "coil end", "twist end"])
+        want = sorted([*(s.name for s in path.segments), "becket end", "twist end"])
         if sorted(n for n, _ in faces) != want:
             found.append(f"{where}, {me}: its faces are {sorted(n for n, _ in faces)}, not {want}")
         for name, f in faces:
@@ -747,8 +757,8 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
             off = spine.distance_to(Vector(*p))
             if off > BEND_OFF:
                 found.append(f"{where}: {me} passes {off:.4f} mm from model/'s point at the {name}, over {BEND_OFF:g}")
-        # Its coil on its tuning pin (not yet CAD), its tie on the plate (the same).
-        coil = path.segments[0]
+        # Its coil and its end on and in its tuning pin; its tie on the plate (not yet CAD).
+        coil = path.named("coil")[0]
         assert isinstance(coil, wire_path.Wind)
         o, a = Vector(*coil.origin), Vector(*coil.axis)
         axis = Edge.make_line(o - a * 20.0, o + a * 20.0)
@@ -756,6 +766,11 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
             if name == "coil":
                 exact(f"{me}'s coil, from its tuning pin's axis", f.distance_to(axis),
                       string_path.TUNING_PIN / 2 + wire_path.WRAP_GAP, SWEPT)  # fmt: skip
+        pin = next(s for part, name, s in near if name == f"tuning pin {k}")
+        for name, f in faces:
+            if name.startswith("becket"):
+                gap = overlaps.shapes_apart(f.wrapped, pin.wrapped, 2 * MIN_BECKET_CLEAR)
+                clear(f"{me}'s {name}'s gap to its tuning pin's eye", gap, MIN_BECKET_CLEAR)
         tie = [f for name, f in faces if name in ("eye", "twist", "onto the plate", "inside the twist")]
         low = min(f.bounding_box().min.Y for f in tie)
         exact(f"{me}'s eye and twist's lowest point, over the plate", low - g.plate_hitch, 0.0, SWEPT)
@@ -765,7 +780,8 @@ def string_problems(v: dict[str, float], at: str) -> list[str]:
             found.append(f"{where}: {me}'s eye and twist reach {out:.4f} mm outside their footprint (string_path.tie)")
         # What it touches, and what it doesn't.
         for part, name, other in near:
-            if part in ("77", "79") and name not in (f"pin {k} front", f"pin {k} rear", f"hitch pin {k}"):
+            if part in ("64", "77", "79") and name not in (f"pin {k} front", f"pin {k} rear", f"hitch pin {k}",
+                                                           f"tuning pin {k}"):  # fmt: skip
                 clear(f"{me}'s gap to {name}", overlaps.distance(body, other, MIN_PIN_CLEAR), MIN_PIN_CLEAR)
                 continue
             if part == felts.UNDER_NUMBER and not felts.under_inputs(v).on_felt:
@@ -1011,6 +1027,18 @@ def hinge_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in hinge_check.problems(v, built)]
 
 
+def pinblock_problems(v: dict[str, float], at: str) -> list[str]:
+    """Middle C's tuning pins (part 64) and the pinblock (71) at values v: each solid valid and closed, and what
+    cad/pinblock_check.py measures."""
+    where = f"parts 64 and 71 (the tuning pins and the pinblock), their solids{at}"
+    try:
+        built = pinblock_check.build(v)
+    except ValueError as e:
+        return [f"{where}: {e}"]
+    found = [p for name, body in built.solids() for p in closed_problems(body.solid, f"{where}, {name}")]
+    return found + [f"{where}: {p}" for p in pinblock_check.problems(v, built)]
+
+
 def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
     """The defaults, then each parameter's ends, and each anchor's, that change a part's inputs (once each)."""
     d = string_path.defaults()
@@ -1046,6 +1074,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict
     ("79 and 80", bridge.inputs, bridge_problems),
     ("46 to 48B", hammer_check.key, hammer_problems),
     ("43 to 45", hinge_check.key, hinge_problems),
+    ("64 and 71", pinblock_check.key, pinblock_problems),
 ]
 
 

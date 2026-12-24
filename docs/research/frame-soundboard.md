@@ -34,6 +34,7 @@ search's summary; Igrec's pages are his printed page numbers, read from his publ
 | K2 | Pinblock construction | found | Steinway's Hexagrip: 7 laminations of hard maple at 45–90° to each other; Steinway's patent: 9 or 11 plies of about 3.35 mm | A: [Steinway Hexagrip]; C: [US 7518046] |
 | K3 | How it's fitted | found | fitted to the plate's face and its flange, chalked and filed to the unmachined iron; screwed to the plate | C: [Hess pinblock]; B: [Boyce] |
 | K4 | Tuning pin size | found | 2/0 is 0.282 in (7.16 mm); lengths 2¼, 2⅜, 2½ in; Steinway's patent: a 0.281 in pin in a 0.253 in hole | B: [Pin sizes]; C: [US 7518046] |
+| K4a | Tuning pin's shape | partial | flats about 16 mm long, a 1.5 mm hole at their lower end, about 38 mm threaded; the end nearly a hemisphere, the crown gentler; the flats' taper 10–14 in 100 (our reading). Two sellers' pictures: 5.81 and 5.86 mm across the flats of a 7 by 63.5 mm pin, a 1.2 mm hole; a 63 mm pin sold at 6.95 to 7.50 mm across, its lower end a tapered nose about 5–6 mm long, narrowing to about 5 mm (scaled off the picture, ±0.5 mm). **The model's own** (2026-12-23): a taper of 11 in 100, 5.34 mm across the flats at the top, and a 5 mm dome rounded 1.4 mm into the side, the owner's design; the nose, a design. **Gap:** a maker's size across the flats, the thread's pitch and depth, the radii, the height above the plate | C: [Conklin pin], [Larudee]; A: [JIS S 8507]; seller: [COOPHYA], [Amazon pin] |
 | K5 | Pin's tilt away from the string | partial | 3–5° is usually enough, 7° common (a technician); drilled from below at that angle | C: [MMD tilt] |
 | K6 | Pin through the block | rule | the pin mustn't come out of the block's bottom: block, plate web and coil height together set the pin's length | C: [MMD tilt] |
 | K7 | Plate at the pin field (the bushing) | partial | wooden bushings 9–11 mm high (Japanese), others ¼–7/16 in: a clue to the plate's thickness there | C: [PTG bushings] |
@@ -95,7 +96,8 @@ held in place by what's around them. Along middle C's string, from the bottom up
 room for the crown); its strut beside middle C 26 × 35 mm, sized for a third of P1's load with P4's 1.25 margin,
 as a pinned straight bar in grey iron class 30, E = 14 Mpsi ([Schweitzer]); the plate on a 5/8 in dowel with
 P6's 8 mm bolt down its middle; P7's nose bolt 3/8 in (a design); the pinblock 39.2 mm in 7 plies (K1, K2),
-the tuning pin ending 7 mm above its bottom (K6). Planed to 37.6 mm since, for the hammer's flange (#433).
+the tuning pin ending 7 mm above its bottom (K6). Planed to 37.6 mm since, for the hammer's flange (#433);
+the pin raised to where its coil puts its eye, 9.75 mm above the bottom (#448).
 
 **The whole plate since (#67, 2026-12-23):** laid out in plan with five struts, twelve dowels and 32 bosses, 177 kg
 against P2's 160–180, in place of the one strut beside middle C. The decisions and their sources are in
@@ -117,6 +119,11 @@ against P2's 160–180, in place of the one strut beside middle C. The decisions
 - [Hess dowels]: J. N. Hess, *Steinway O plate suspension dowels*, 2009-05-06, and *Plate suspension*, 2009-11-16, Hess Piano blog. https://hesspiano.blogspot.com/2009/05/steinway-o-plate-suspension-dowels.html (read 2026-12-13).
 - [Hess bridge]: J. N. Hess, *Steinway D 411101 bridge caps installed*, 2012-10, and *Steinway D bridge work*, 2020-04, Hess Piano blog. https://hesspiano.blogspot.com/2012/10/steinway-d-411101-bridge-caps-installed.html (read 2026-12-13).
 - [Pin sizes]: Steve's Piano Service, tuning pin size chart. https://stevespianoservice.com/pinsize.htm (read 2026-12-13).
+- [Conklin pin]: H. A. Conklin Jr., US patent 4,920,847, *Tuning pin for pianos*, 1990, background. https://patents.google.com/patent/US4920847A/en (read 2026-12-23).
+- [Larudee]: P. S. Larudee, US patent 6,114,615, *Stepped tuning pin for pianos and like instruments*. https://patents.google.com/patent/US6114615A/en (read 2026-12-23).
+- [COOPHYA]: a seller's listing of tuning pins, https://www.walmart.com/ip/COOPHYA-5Pcs-Plated-Silver-Piano-Tuning-Pins-Replace-Parts-Strong-Hardness-Easy-Use-Tools/21392967039 (the sizes marked on its picture, read 2026-12-23; the page itself not opened).
+- [Amazon pin]: a seller's product picture, the seller not named on it, https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/51Zr1nJkqML._AC_SL1000_.jpg (read 2026-12-23; linked, not saved).
+- [JIS S 8507]: Japanese Industrial Standard JIS S 8507-1992, *Piano*, as transcribed at https://kikakurui.com/s/S8507-1992-01.html (read 2026-12-23).
 - [MMD tilt]: J. Page, Mechanical Music Digest, 2000.11.11.10, tuning pin tilt. https://www.mmdigest.com (read 2026-12-13).
 - [PTG bushings]: PTG forum, *1977 Yamaha C3 tuning pin bushings*, F. Gadd and D. Mannino, 2026 (read 2026-12-13).
 - [PTG nose bolts]: PTG forum, *Nosebolts*, P. Grey, E. Foote, W. Truitt, 2023. https://my.ptg.org/discussion/nosebolts (read 2026-12-13).
