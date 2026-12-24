@@ -437,9 +437,8 @@ def heel(i: Inputs, plan: Face, name: str, x: float) -> Solid:
     """Where struts leave the web, whose rear edge is at x: their underside, down to the web's own and up in a curve."""
     level, rise = plate.HEEL
     low, under = i.at.plate_y - plate.WEB, i.at.pins_top + plate.STRUT_OVER_PINS
-    side = between(
-        ((x + level, low), (x + level + rise, under)), ((0.0, i.at.plate_y - 1.0),), x - 15.0, x + level + rise
-    )
+    top = max(i.at.plate_y - 1.0, under + 2.0)  # a high bridge: the strut stands clear over the web, its heel up to it
+    side = between(((x + level, low), (x + level + rise, under)), ((0.0, top),), x - 15.0, x + level + rise)
     return met(raised(plan, LOW, HIGH), side, f"{name}'s heel")
 
 
