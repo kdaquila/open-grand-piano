@@ -162,7 +162,10 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
     bank = i.bank
     for turn in (0.1, 0.5, 0.9):
         a = bank.slope * turn
-        on = (bank.cx + bank.radius * math.sin(a), bank.cy + bank.radius * math.cos(a), 0.0)
+        # Its section is the bank's, square to the web's slanting line.
+        across = bank.radius * math.sin(a)
+        lean = math.hypot(1.0, plate.WEB_SLANT)
+        on = (bank.cx + across / lean, bank.cy + bank.radius * math.cos(a), -across * plate.WEB_SLANT / lean)
         near = min(f.distance_to(Vector(*on)) for f in named["counter-bearing"])
         exact("the counter-bearing, from the bank's round,", near, 0.0)
     radii = [f.radius for f in named["counter-bearing"] if f.geom_type == GeomType.CYLINDER]

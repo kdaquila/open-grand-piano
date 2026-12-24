@@ -182,21 +182,23 @@ def rim(d: float, late: float) -> tuple[list[Edge], Point, Point]:
     along it, and its two ends. One cubic spline, as fair as the rim is, through its true points, RIM_SPLIT to each of
     the rim's own spans, at the rim's own parameters: within 0.1 mm of shell.inset. It's cut into RIM_PIECES long edges:
     OpenCascade adds up areas and volumes edge by edge, too coarsely on one of 2.9 m (0.5 kg out)."""
-    ts = [k / RIM_SPLIT for k in range(int((late - 0.1) * RIM_SPLIT) + 1)] + [late]
+    last = len(shell.CONTROLS) - 3  # the whole of it, wherever it's to end: one curve for one d
+    ts = [k / RIM_SPLIT for k in range(last * RIM_SPLIT + 1)]
     points = [rim_at(t, d) for t in ts]
 
     def heading(t: float, u: float) -> Vector:
         return (at(rim_at(u, d)) - at(rim_at(t, d))) / (u - t)
 
-    ends = [heading(0.0, 1e-4), heading(late - 1e-4, late)]
+    ends = [heading(0.0, 1e-4), heading(last - 1e-4, last)]
     whole = Edge.make_spline([*map(at, points)], [*ends], parameters=ts, scale=False)
-    each = (len(shell.CONTROLS) - 3) / RIM_PIECES
+    each = last / RIM_PIECES
     pieces = []
     for k in range(RIM_PIECES):
         curve = whole.geom_adaptor().BSpline().Copy()
         curve.Segment(k * each, min((k + 1) * each, late))
         pieces.append(Edge(BRepBuilderAPI_MakeEdge(curve).Edge()))
-    return pieces, points[0], points[-1]
+    end = pieces[-1] @ 1
+    return pieces, points[0], (end.X, end.Z)
 
 
 # Faces in plan, and what's made of them.

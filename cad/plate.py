@@ -33,7 +33,7 @@ from OCP.BRepAlgoAPI import BRepAlgoAPI_BooleanOperation, BRepAlgoAPI_Common, BR
 from OCP.BRepFeat import BRepFeat_SplitShape
 from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
 from OCP.collections import List_TopoDS_Shape
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.gp import gp_Dir
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
 from cad import bank, outline, rounds, stored
@@ -198,27 +198,59 @@ def slab(points: Sequence[Point]) -> Solid:
 # The front: the web, the bar and what holds it.
 
 
-def web(i: Inputs) -> Solid:
-    """The web's section, swept along its rear edge without turning. That edge's top is round from the start, so the
-    root along the web's top beside a strut turns down over it into the corner behind, one line."""
-    line, rear, x0 = plate.WEB_EDGE, plate.WEB_REAR, plate.FRONT - 60.0
-    section, block = string_path.web_section(i.bank).pts, i.at.pinblock[2]
+def web(i: Inputs) -> list[Solid]:
+    """The web, its section run straight from side to side along its bank, square to it, so the bank's rounds are true
+    cylinders; they pass middle C where the string path has them. Its rear edge's top is round from the start, so the
+    root along the web's top beside a strut turns down over it into the corner behind, one line. It ends inside the
+    bass strut. And the ridge under the agraffes, which follows them."""
+    b, block, x0 = i.bank, i.at.pinblock[2], plate.FRONT - 60.0
+    lean = math.hypot(1.0, plate.WEB_SLANT)
+    rear = b.cx + (plate.WEB_REAR - b.cx) / lean
+    section = string_path.web_section(b).pts[:-4]  # without the ridge
     under = section[next(n for n, p in enumerate(section) if p[1] == block and p[0] > plate.FRONT + 20.0) :]
     r, top = plate.EDGE_ROUND, i.at.plate_y
-    loop = [(rear, top - r), section[0], *reversed(under), (x0, block), (x0, i.bank.top)]
+    loop = [(rear, top - r), (rear, top - plate.WEB), *reversed(under), (x0, block), (x0, b.top)]
     over = Edge.make_tangent_arc((rear - r, top, 0), (1, 0, 0), (rear, top - r, 0))
-    edges = [*bank.edges(i.bank, x0, rear - r), over, *(Edge.make_line((*p, 0), (*q, 0)) for p, q in pairwise(loop))]
-    start = Plane((line[0][0] - rear, 0, S0)).location
-    pipe = BRepOffsetAPI_MakePipeShell(Wire(bent(line)).wrapped)
-    pipe.SetMode(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0)))
-    pipe.Add(Face(Wire(edges)).moved(start).outer_wire().wrapped)
-    pipe.Build()
-    if not pipe.MakeSolid():
-        raise ValueError("the plate's web doesn't close")
-    (whole,) = Shape.cast(pipe.Shape()).solids()
-    if whole.volume < 0:
-        whole = Solid(whole.wrapped.Reversed())
-    return cut(whole, [box(0, plate.FRONT, LOW, HIGH)], "the web's front")
+    edges = [*bank.edges(b, x0, rear - r), over, *(Edge.make_line((*p, 0), (*q, 0)) for p, q in pairwise(loop))]
+    along = Vector(plate.WEB_SLANT, 0, 1) / lean
+    square = Plane(origin=(b.cx, 0, 0), x_dir=(1 / lean, 0, -plate.WEB_SLANT / lean), z_dir=along)
+    face = square.from_local_coords(Face(Wire(edges)).moved(Plane((-b.cx, 0, 0)).location))
+    whole = Solid.extrude(face.moved(Plane(tuple(along * (-FAR / 4))).location), along * FAR / 2)
+    s = plate.STRUTS[0]
+    kept = polygon([(plate.FRONT, s.z(plate.FRONT)), (600.0, s.z(600.0)), (600.0, S1), (plate.FRONT, S1)])
+    line = tuple((x, z) for z, x in plate.cut_line(tuple((z, x) for x, z in plate.AGRAFFES), S0, plate.capo_from()))
+    ridge = ribbon(line, plate.RIDGE_WIDE, nose=True)
+    at_z, z1 = tuple((z, x) for x, z in plate.AGRAFFES), plate.RIDGE_FILLED
+    filled = [(plate.bank_foot(z) - plate.RIDGE_BEFORE, z) for z in (S0 - 10.0, z1)]
+    filled += [(plate.along(at_z, z) + 2.0, z) for z in (z1 + 20.0, S0 - 10.0)]
+    ridge = joined(ridge, polygon(filled), "the agraffes' ridge")
+    low = top - i.at.agraffe_deep - plate.RIDGE_UNDER
+    return [
+        met(whole, raised(kept, LOW, HIGH), "the web's sides"),
+        met(raised(ridge, low, top - plate.WEB / 2), raised(kept, LOW, HIGH), "the agraffes' ridge"),
+    ]
+
+
+def lip(i: Inputs) -> list[Solid]:
+    """The lip outside the bass strut, over the web's end to the front corner, and the strut's own underside behind the
+    web's ridge, which is the lip's."""
+    s, end = plate.STRUTS[0], plate.lip_end()
+    under, top = plate.lip_under(i.at), plate.lip_top(i.at)
+    out = plate.lip_line(end)
+    strip = region([*bent(out), *lines((out[-1], (end, s.z(end)), (plate.FRONT, s.z(plate.FRONT)), out[0]))])
+    (*front, ridge, _, _), back = under, plate.AGRAFFES[0][0]
+    foot = ribbon(plate.cut_line(s.line, back - 20.0, end + 20.0), s.section.foot)
+
+    def behind(plan: Face, x: float) -> Face:
+        return both(plan, polygon([(x, -FAR), (end, -FAR), (end, FAR), (x, FAR)]), "under the bass strut")
+
+    sole = joined(behind(foot, back), behind(strip, ridge[0]), "under the bass strut")
+    level = max(i.at.plate_y - 1.0, i.at.pins_top + plate.STRUT_OVER_PINS + 2.0)
+    over = (*front, ridge, *plate.lifted(under[2:], 3.0))
+    return [
+        met(raised(strip, LOW, HIGH), between(over, top, plate.FRONT, end), "the lip"),
+        met(raised(sole, LOW, HIGH), between(under, ((0.0, level),), ridge[0], end), "under the bass strut"),
+    ]
 
 
 def capo(i: Inputs, top: float) -> Solid:
@@ -245,17 +277,21 @@ def capo(i: Inputs, top: float) -> Solid:
 
 
 def along_edge(wide: float, x0: float, x1: float) -> Face:
-    """A band in plan along the plate's treble edge, from x0 to square across it at x1."""
+    """A band in plan along the plate's treble edge, from x0 to square across it at x1, its inner corner there round."""
     outside = -plate.RIM_FLANGE
     band = less(in_from_rim(outside), in_from_rim(outside + wide), "the treble wall in plan")
     line = tuple(p for p in plate.edge()[::-1] if p[1] > 500.0)
     a, b = next((a, b) for a, b in pairwise(line) if b[0] >= x1)
+    inner = tuple(p for p in shell.inset(shell.RIM + TAIL_CLEAR + wide)[::-1] if p[1] > 500.0)
     n = math.dist(a, b)
     t = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
     z = plate.along(line, x1)
     corner = [(x1 - t[1] * k, z + t[0] * k) for k in (60.0, -60.0)]
     front = [(x0, S1 - 100.0), (x0, S1 + 60.0)]
-    return both(band, polygon([*front, *corner]), "the treble wall in plan")
+    whole = both(band, polygon([*front, *corner]), "the treble wall in plan")
+    end = min((p for p in pairwise(inner) if p[1][0] >= x1 - 60.0), key=lambda p: abs(
+        (p[0][0] - x1) * t[0] + (p[0][1] - z) * t[1]))[0]  # fmt: skip
+    return eased(whole, [(end, plate.SIDE_NOSE)])
 
 
 def bar_plan() -> Face:
@@ -273,33 +309,37 @@ def front(i: Inputs) -> list[Solid]:
     bar = raised(bar_plan(), at.string_y + plate.BAR_OVER, top)
     x0 = plate.BAR[-1][0]
     over_web = polygon([(plate.FRONT, S1 - plate.SIDE_WIDE), (x0, S1 - plate.SIDE_WIDE), (x0, S1), (plate.FRONT, S1)])
-    # Seen from the side: its lower edge under everything (plate.side_low), then inside the rim flange.
-    (a, b), *_, (x3, _) = low = plate.side_low(at)
+    # Seen from the side: its lower edge under everything (plate.side_low), then the plane of the rim flange's.
+    low = plate.side_low(at)
+    a, b, *_ = low[0]
     end = plate.SIDE_TO + 40.0
-    inner = [(x, plate.rim_under(x) + 2.0) for x in (x3 + 10.0, end)]
+    last = (end, plate.rim_under(end))
     start = [(plate.FRONT, inside_web), (a, inside_web), (a, b)]
     under = [
         *(Edge.make_line((*p, 0), (*q, 0)) for p, q in pairwise(start)),
         *curve(low),
-        *(Edge.make_line((*p, 0), (*q, 0)) for p, q in pairwise([low[-1], inner[0], inner[1]])),
+        Edge.make_line((*low[-1][:2], 0), (*last, 0)),
     ]
     rises, up = plate.rise(at)
 
     def wall(plan: Face, knots: Sequence[Point]) -> Solid:
         """What stands on that lower edge up to a cast curve, from the front to the end."""
         whole = [(plate.FRONT, knots[0][1]), *knots, (end, knots[-1][1])]
-        ends = [Edge.make_line((*whole[-1], 0), (*inner[1], 0)),
+        ends = [Edge.make_line((*whole[-1], 0), (*last, 0)),
                 Edge.make_line((*whole[0], 0), (plate.FRONT, inside_web, 0))]  # fmt: skip
         return met(raised(plan, LOW, HIGH), across([*under, *curve(whole), *ends]), "the treble side's wall")
 
+    x1, flange_low = plate.FRONT + plate.FLANGE, at.pinblock[2] - plate.FLANGE_DOWN
+    lip_up = plate.lip_top(at)[0][1]  # above the lip the flange ends inside the bass strut, whose side is all there is
     return [
-        web(i),
-        box(plate.FRONT, plate.FRONT + plate.FLANGE, at.pinblock[2] - plate.FLANGE_DOWN, at.pin_plate + plate.FLANGE_UP,
-            S0, S1),
+        *web(i),
+        *lip(i),
+        box(plate.FRONT, x1, flange_low, lip_up, S0, S1),
+        box(plate.FRONT, x1, lip_up, at.pin_plate + plate.FLANGE_UP, plate.STRUTS[0].z(plate.FRONT), S1),
         met(bar, box(0, FAR, LOW, HIGH, S0, plate.capo_from()), "the bar"),
         capo(i, top),
         wall(over_web, [rises, up]),
-        wall(along_edge(plate.SIDE_BEHIND, x0, plate.SIDE_TO), plate.side_top(at)),
+        wall(along_edge(plate.SIDE_BEHIND, x0, plate.SIDE_TO - 2.0), plate.side_top(at)),
     ]  # fmt: skip
 
 
@@ -342,6 +382,18 @@ def panel_side(d: float) -> Face:
     return region([*lines([*q[:-2], a]), turn, *lines(on)])
 
 
+def hollow_side(d: float) -> Face:
+    """The same for the hollow under the panel, d inside it, but it starts behind the opening's front end, square to the
+    step, so the iron between the two ends in one round and not in a splinter."""
+    x, line = plate.HOLLOW_FROM, plate.step_line()
+    k = (x, plate.along(line, x) - d)
+    n = math.dist(line[0], line[1])
+    t = ((line[1][0] - line[0][0]) / n, (line[1][1] - line[0][1]) / n)
+    a, b = ((k[0] - t[1] * s, k[1] + t[0] * s) for s in (40.0, -70.0))
+    solid = polygon([a, b, (b[0] - 110.0, b[1]), (a[0] - 90.0, a[1])])
+    return eased(less(panel_side(d), solid, "the hollow's start"), [(k, plate.HOLLOW_END)])
+
+
 def in_from_rim(d: float) -> Face:
     """Everything inside the rim flange's inner edge, d further in."""
     inner = shell.RIM + TAIL_CLEAR + plate.RIM_FLANGE
@@ -352,40 +404,71 @@ def in_from_rim(d: float) -> Face:
     return region([*line, *lines((last, end, (440.0, end[1]), (440.0, bend[1]), bend))])
 
 
+def shoulder(i: Inputs, d: float) -> Solid:
+    """What the raised level's shoulder is cut with, one section swept along the rim flange's inner edge: with d 0 what
+    lies outside it, over the flange; else what lies inside it, d under its surface, the hollow of the whole tail."""
+    top, r, slope = plate.panel_top(i.at), plate.SHOULDER_ROUND, plate.SHOULDER_SLOPE
+    s0, low, near = plate.SHOULDER_FROM, LOW + 60.0, r - d
+    inner = shell.RIM + TAIL_CLEAR + plate.RIM_FLANGE
+    line, bend, last = outline.rim(inner, outline.rim_where(inner, -580.0))
+    on = line[-1] % 1
+    path = Wire(
+        [*lines(((440.0, bend[1]), bend)), *line, *lines((last, (last[0] + on.X * 130.0, last[1] + on.Z * 130.0)))]
+    )
+
+    def on_arc(a: float) -> tuple[float, float]:
+        return s0 - near * math.sin(a), top - r + near * math.cos(a)
+
+    (s1, y1), over = on_arc(slope), (s0, top - d)
+    down = (s1 - (y1 - low) / math.tan(slope), low)
+    far = [(-130.0, low), (-130.0, HIGH), (s0, HIGH)] if d == 0 else [(s0 + 4.0, low), (s0 + 4.0, over[1])]
+
+    def there(p: tuple[float, float]) -> Vector:
+        return Vector(440.0, p[1], bend[1] - p[0])
+
+    edges = [Edge.make_three_point_arc(there(over), there(on_arc(slope / 2)), there((s1, y1))),
+             *(Edge.make_line(there(p), there(q)) for p, q in pairwise([(s1, y1), down, *far, over]))]  # fmt: skip
+    pipe = BRepOffsetAPI_MakePipeShell(path.wrapped)
+    pipe.SetMode(gp_Dir(0, 1, 0))
+    pipe.Add(Wire(edges).wrapped)
+    pipe.Build()
+    if not pipe.MakeSolid():
+        raise ValueError("the plate's shoulder doesn't close")
+    (whole,) = Shape.cast(pipe.Shape()).solids()
+    if whole.volume < 0:
+        whole = Solid(whole.wrapped.Reversed())
+    return whole if d == 0 else fused([whole, raised(in_from_rim(s0 + 2.0), low, over[1])], "the tail's hollow")
+
+
 def tail(i: Inputs) -> Solid:
     """The hitch plate, the raised panel and the rim flange: one block, cut down to its levels, then hollowed."""
     hitch, panel, wall = i.at.hitch_top, plate.panel_top(i.at), plate.PANEL_THICK
     everywhere = polygon([(400.0, -950.0), (3100.0, -950.0), (3100.0, 950.0), (400.0, 950.0)])
-    x0, x1 = 300.0, 3100.0
+    x0, x1, beneath = 300.0, 3100.0, hitch - plate.HITCH_THICK
 
     def level(up: float, other: float) -> Solid:
         """Between the rim flange's sloping underside, `up` above it, and a level."""
         return slab([(x0, plate.rim_under(x0) + up), (x1, plate.rim_under(x1) + up), (x1, other), (x0, other)])
 
-    over_rim = raised(less(everywhere, in_from_rim(0.0), "outside the rim's inner edge"), LOW, HIGH - 10)
     body = raised(tail_outline(i), LOW + 50, panel)
-    over = met(over_rim, level(plate.RIM_THICK, HIGH - 20), "over the rim")
-    # Its root is rounded on the cutter, a half at a time: OpenCascade can't do all 2.8 m of it in one go.
+    over = met(shoulder(i, 0.0), level(plate.RIM_THICK, HIGH - 20), "over the rim flange")
+    # The shoulder's foot is rounded on the cutter, a half at a time.
     halves = [met(over, box(*xs, LOW, HIGH), "half the rim") for xs in ((0.0, HALFWAY), (HALFWAY, FAR))]
     for k, half in enumerate(halves):
-        inner = [f.edge for f in rounds.folds(half) if f.turn > 0 and abs(f.along[1]) < 0.1 and f.at[1] < hitch + 20.0
-                 and 500.0 < f.at[0] < 3000.0 and abs(f.at[2]) < 900.0 and abs(f.at[0] - HALFWAY) > NEAR]  # fmt: skip
-        halves[k] = half.fillet(plate.ROOT, inner)
-    body = cut(body, halves, "the rim flange's top")
+        turn = math.degrees(plate.SHOULDER_SLOPE)
+        foot = [f.edge for f in rounds.folds(half) if abs(f.turn - turn) < 8.0 and f.at[1] < panel
+                and abs(f.along[1]) < 0.1 and abs(f.at[0] - HALFWAY) > NEAR]  # fmt: skip
+        halves[k] = half.fillet(plate.SHOULDER_FOOT, foot)
+    body = cut(body, halves, "the shoulder and the rim flange's top")
     body = cut(body, [raised(less(everywhere, panel_side(0.0), "off the panel"), hitch, HIGH)], "the hitch plate's top")
     below = level(0.0, LOW)
-    if hitch - plate.HITCH_THICK < plate.rim_under(x0):  # a low bridge: the hitch plate hangs below the flange, whole
-        below = cut(below, [raised(in_from_rim(0.0), hitch - plate.HITCH_THICK, HIGH)], "the hitch plate, kept whole")
+    if beneath < plate.rim_under(x0):  # a low bridge: the hitch plate hangs below the flange, whole
+        below = cut(below, [raised(in_from_rim(0.0), beneath, HIGH)], "the hitch plate, kept whole")
     body = cut(body, [below], "the rim flange's underside")
-    # Its root rounded on the cutter: on the casting it would run out where the panel's hollow crosses it.
-    under = raised(in_from_rim(wall), LOW, hitch - plate.HITCH_THICK)
-    under = under.fillet(plate.ROOT, [e for e in under.edges() if hitch - plate.HITCH_THICK - NEAR < e.center().Y])
-    body = cut(body, [under], "the hitch plate's underside", JOINED)
-    hollow = both(in_from_rim(wall), panel_side(wall), "the hollow")
-    hollow = eased(hollow, [(plate.STEP_TO, plate.HOLLOW_CORNER)])
-    pocket = raised(hollow, LOW, panel - wall)
-    # Both tools have the rim flange's inside for a wall: taken as one, or faces of no width are left along it.
-    body = cut(body, [pocket], "the panel's underside", JOINED)
+    inside = shoulder(i, wall)
+    body = cut(body, [met(inside, box(0.0, FAR, LOW, beneath), "under the hitch plate")], "the hitch plate's underside")
+    hollow = met(inside, raised(hollow_side(wall), LOW, HIGH), "the panel's hollow")
+    body = cut(body, [hollow], "the panel's underside", JOINED)
     more, gone = arches(i)
     whole = fused([body, *more], "the wall under the bass strut")
     return cut(whole, gone, "the ends of the hitch plate's joint with the bass strut")
@@ -405,7 +488,10 @@ def arches(i: Inputs) -> tuple[list[Solid], list[Solid]]:
 
     wall, wider = strip(0.0, plate.PANEL_THICK), strip(1.0, plate.PANEL_THICK + 2.0)
     more, gone = list[Solid](), list[Solid]()
-    for x, way in ((s.joints[-1] - plate.JOINT_BEFORE, -1), (plate.opening()[1][2][0], 1)):
+    # In front it starts where the round in the corner between the strut and the narrow end leaves the strut (CROTCH).
+    on = [v.X for v in tail_outline(i).vertices() if abs(v.Z - plate.beside_foot(s, v.X, 1)[1]) < NEAR]
+    corner = max(x for x in on if x < s.joints[-1])
+    for x, way in ((corner, -1), (plate.opening()[1][2][0], 1)):
         a, b, far = (x, low), (x + way * r, high), x + way * 80.0
         k = r * (1 - math.sqrt(0.5))
         arch = Edge.make_three_point_arc((*a, 0), (x + way * k, high - k, 0), (*b, 0))
@@ -425,9 +511,14 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
     at, sec, long, step = i.at, s.section, s.onto == "panel", s.onto == "step"
     bar, end, p = plate.at_bar(s), s.line[-1][0] + 40.0, plate.profile(s, at)
     inside_web = (at.pinblock[2] + at.plate_y) / 2
-    ahead = raised(ribbon(plate.cut_line(s.line, plate.FRONT + plate.FLANGE / 2, bar), sec.rib), LOW, HIGH)
+    bass = s is plate.STRUTS[0]  # its rib's side runs on over the front flange's end
+    first = plate.FRONT + (-10.0 if bass else plate.FLANGE / 2)
+    ahead = ribbon(((first, s.z(first)), (bar, s.z(bar))), sec.rib)
+    ahead = raised(
+        both(ahead, polygon([(plate.FRONT, -FAR), (FAR, -FAR), (FAR, FAR), (plate.FRONT, FAR)]), s.name), LOW, HIGH
+    )
     inside = max(p.foot_end, bar) + taper(sec) + 8.0  # its foot's tapered end stops inside its rib
-    start = min(bar, rear_edge(s) - 4.0)  # over the web's rear edge, inside the bar, cut off straight across
+    start = min(bar, plate.web_rear(s) - 4.0)  # over the web's rear edge, inside the bar, cut off straight across
     if step:  # it goes on as the panel's own tip
         inside = p.foot_end
     base = ribbon(plate.cut_line(s.line, start - 10.0, p.foot_end + 20.0 if long else inside), sec.foot)
@@ -439,8 +530,6 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
             b.at[0] for b in plate.bosses(at) if b.family == plate.ON_STRUTS and abs(s.z(b.at[0]) - b.at[1]) < 1.0
         )
         base = tapered(base, s, bolt, 1, (1,), inside)
-    if s is plate.STRUTS[0]:  # outside the bar's end its foot has nothing to run into: that side comes in to the rib
-        base = tapered(base, s, rear_edge(s) + 2 * plate.CORNER_IN + 2.0 + taper(sec), -1, (-1,))
     for b in plate.bosses(at):
         if b.family == plate.ON_STRUTS and abs(s.z(b.at[0]) - b.at[1]) < 1.0 and sec.foot < b.pad + plate.NOSE_ROUND:
             r = b.pad / 2 + plate.NOSE_ROUND
@@ -464,9 +553,9 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
         rib = both(ribs(s, bar), on, "the step's crest")
         out[1] = met(out[1], box(0.0, p.foot_end, LOW, HIGH), f"{s.name}'s rib")
         out.append(met(raised(rib, LOW, HIGH), between(((0.0, level),), p.top, 0.0, end), "the step's crest"))
-    if s not in plate.STRUTS[1:3]:  # those two meet, and share one (meeting)
+    if s not in plate.STRUTS[:3]:  # the first's is its lip's, and the next two meet, and share one (meeting)
         plan = joined(base, ribbon(plate.cut_line(s.line, bar - 20.0, bar + 120.0), sec.rib), s.name)
-        out.append(heel(i, plan, s.name, rear_edge(s)))
+        out.append(heel(i, plan, s.name, plate.web_rear(s)))
     foot = raised(base, LOW, HIGH)
     if long:  # into the panel, which goes on from its end
         return [*out, met(foot, between(p.under, p.foot, 0.0, p.foot_end), f"{s.name}'s foot")]
@@ -536,12 +625,6 @@ def tapered(base: Face, s: plate.Strut, x: float, way: int, sides: Iterable[int]
     return base
 
 
-def rear_edge(s: plate.Strut) -> float:
-    """The web's rear edge where a strut leaves it (x)."""
-    x = plate.at_bar(s)
-    return plate.along(tuple((z, e) for e, z in plate.WEB_EDGE), s.z(x))
-
-
 def heel(i: Inputs, plan: Face, name: str, x: float) -> Solid:
     """Where struts leave the web, whose rear edge is at x: their underside, down to the web's own and up in a curve."""
     level, rise = plate.HEEL
@@ -600,7 +683,7 @@ def meeting(i: Inputs) -> list[Solid]:
         return raised(eased(plan, [(corner(k), plate.MEET) for k in (-1, 1)]), y, high)
 
     solid = polygon([(xm, m.z(xm)), (xc, c.z(xc)), plate.MEETING])
-    rc, rm = rear_edge(c), rear_edge(m)
+    rc, rm = plate.web_rear(c), plate.web_rear(m)
     feet = polygon([(rm - 7.0, m.z(rm - 7.0)), (rc - 7.0, c.z(rc - 7.0)), plate.MEETING])
     for s, x in ((c, rc), (m, rm)):
         foot = ribbon(plate.cut_line(s.line, x - 7.0, x + 120.0), s.section.foot)
