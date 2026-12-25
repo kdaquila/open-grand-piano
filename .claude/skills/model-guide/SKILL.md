@@ -66,6 +66,12 @@ What each strut carries, by the plate as a frame of beams (`strength/`, #452), i
 - **The second table:** the same frame with one assumption changed at a time (`plate_frame.VARIANTS`): how the plate is held, how thick its flat iron is, how the pull is spread.
 - **How sure it is:** the strings' spread is an estimate until every note is laid out (#65), and so is how the case holds the plate; the decisions and limits are in [plate-strength.md](../../rules/plate-strength.md). From Python: `from strength import plate_frame as pf; r = pf.study(at)`, then `r.members["bass strut"]`.
 
+## How the pinblock hands the pull to the plate
+```powershell
+uv run python -m strength.pinblock
+```
+In half a minute, a table in Markdown (#466): with the pinblock lip, with the lip slippery, and with no lip, how much of the pull the lip takes, what the worst web screw and front bolt carry sideways and are pulled out by, and the highest tension under the web ahead of the lip. The lip's own sums by hand (`model/pinblock.py`) are rows of `uv run piano report`. `uv run piano drawing --cut "middle C at the pinblock"` draws the joint. The decisions are in [frame-soundboard.md](../../rules/frame-soundboard.md).
+
 ## What the model measures
 ```powershell
 uv run piano report --set keyDepth=5

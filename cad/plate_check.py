@@ -6,6 +6,8 @@
 - middle C's holes: the tuning pins' clearance round each pin and its lean, the agraffe's and the hitch pins' axis, size
   and depth, and the iron left under them;
 - the faces other parts touch: the counter-bearing the bank's own round, the capo's edge at the strings' height;
+- the pinblock lip: its face on the plane of the pinblock's rear, flat as high and as long as designed, its thickness at
+  two heights, its depth, and the web level over the whole of its root;
 - how thick the iron is at named places, straight through it: the web, the hitch plate, the panel, the rim flange, the
   bar and every strut's rib and foot, never thinner than designed.
 
@@ -169,6 +171,28 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
     if not any(r is not None and abs(r - bank.radius) < EXACT for r in radii):
         found.append("the counter-bearing in middle C's plane isn't the bank's round")
     exact("the capo's edge", min(f.bounding_box().min.Y for f in named["capo edge"]), at.string_y, 1e-3)
+
+    # The lip the pinblock bears on.
+    lips = {name: named[f"pinblock lip {name}"] for name in ("face", "rear", "tip", "end")}
+    if (count := {name: len(faces) for name, faces in lips.items()}) != {"face": 1, "rear": 1, "tip": 1, "end": 2}:
+        return [*found, f"the pinblock lip's flats are {count}"]
+    (x0, web), (_, tip), _, (x1, _) = plate.block_lip(at)
+    lo, hi = tip + plate.BLOCK_LIP_ROUND, web - plate.BLOCK_LIP_ROOT  # between its two rounds
+    face, (z0, z1) = lips["face"][0].bounding_box(), plate.BLOCK_LIP_Z
+    exact("the pinblock lip's face, on the pinblock's rear", face.min.X, at.pinblock[0])
+    exact("the pinblock lip's face, upright", face.size.X, 0.0)
+    for what, got, height in (("foot", face.min.Y, lo), ("top", face.max.Y, hi)):
+        exact(f"the pinblock lip's face's {what}", got, height, 1e-4)
+    exact("the pinblock lip's tip", lips["tip"][0].center().Y, tip)
+    root, thin = plate.BLOCK_LIP
+    for down in (6.0, 16.0):
+        for z in (z0 + 40.0, 0.0, z1 - 40.0):
+            thick = root - (root - thin) * down / plate.BLOCK_LIP_DOWN
+            iron = probe.through((x0 + 2.0, web - down, z), (1.0, 0.0, 0.0))
+            exact(f"the pinblock lip's thickness {down:g} mm down at z = {z:.0f}", iron, thick)
+    level = max(x for x, y in string_path.web_section(i.bank).pts if y == string_path.PINBLOCK_TOP)
+    least("the web's level underside behind the pinblock lip's root, at the bass end",
+          level + plate.WEB_SLANT * z0 - x1, plate.BLOCK_LIP_ROOT)  # fmt: skip
 
     # How thick it is.
     hitch, panel = at.hitch_top, plate.panel_top(at)

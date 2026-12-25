@@ -2,6 +2,8 @@
 paths:
   - "strength/**"
   - "tests/test_strength.py"
+  - "tests/test_pinblock_load.py"
+  - "model/pinblock.py"
 ---
 
 # The plate's strength: its struts as a frame
@@ -13,6 +15,7 @@ paths:
 - **Prove the solver before trusting the plate:** `strength/beams.py` and `strength/lattice.py` are held to textbook answers (a cantilever, a strut pushed off its centre, Euler's loads, a plate held at its edges, a strip pulled). A change to either needs them all to pass, and a new kind of element its own case.
 - **Struts, bar, wall, front flange and agraffe ridge are beams along their sections' centres; the web and the hitch plate are a net of beams.** The strings pull below the struts' centres, so the heights matter as much as the plan: a beam laid at the wrong height loses the bending that governs the treble struts.
 - **A note's pull is one straight line** from the pins to its hitch pin, equal and opposite at its ends. #65's strings replace `pulls`, and nothing else has to change.
+- **The pinblock's joint is a second study on the same frame** (`strength/pinblock.py`, #466): the block a net of its own, which only presses, rubs and is screwed. The sums the design is held to are by hand (`model/pinblock.py`); this one says how the load shares out between the lip, the screws and the web. **Its peaks move with the net's size** (a net of 26 mm triangles reads the web a fifth lower than 20), so quote its web tension as "about", and never at a side coarser than `SIDE`. Leave out any triangle that spans a step in the web's height: it reads as hundreds of MPa that aren't there.
 - **Never quote a strut's own buckling figure as the frame's.** The frame buckles first where its web's front edge lifts, not in a strut.
 - **Never show the working limits and the breaking strength as one scale.** 207 MPa is where class 30 iron breaks in direct tension; 20.7 and 46 MPa are what two codes let any cast iron work at.
 

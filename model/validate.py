@@ -17,7 +17,7 @@ import math
 import sys
 from pathlib import Path
 
-from model import action, case, frame, lid, plate, poses, prop, string_path, wire_path
+from model import action, case, frame, lid, pinblock, plate, poses, prop, string_path, wire_path
 from model.materials import MATERIALS
 from model.section import ANCHORS, IN_CAD, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, board_offset, posed_rig
 from model.section_types import Part
@@ -49,7 +49,7 @@ def frame_problems() -> list[str]:
     found: list[str] = []
     if (c := plate.clearance(at)) < frame.MIN_CLEAR:
         found.append(f"the plate is {c:.1f} mm above the soundboard, closer than {frame.MIN_CLEAR:g} mm")
-    found += plate.problems(at)
+    found += plate.problems(at) + pinblock.problems(at)
     if (gap := string_path.bridge_to_plate(v)) < plate.CLEAR:
         found.append(f"the bridge stands {gap:.1f} mm from the hitch plate, closer than {plate.CLEAR:g} mm")
     found += plate_clearance_problems() + beam_problems()

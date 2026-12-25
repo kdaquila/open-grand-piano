@@ -166,6 +166,7 @@ def test_the_named_faces_are_there(cast: tuple[plate.Inputs, Solid]) -> None:
     i, solid = cast
     names = {plate_faces.feature(f, i) for f in solid.faces()}
     assert {"counter-bearing", "agraffe seat", "hitch rail top", "web underside", "flange back", "capo edge"} <= names
+    assert {f"pinblock lip {part}" for part in ("face", "rear", "tip", "end")} <= names
 
 
 def test_the_plates_checks_pass_and_find_a_plugged_hole(cast: tuple[plate.Inputs, Solid]) -> None:
@@ -178,3 +179,6 @@ def test_the_plates_checks_pass_and_find_a_plugged_hole(cast: tuple[plate.Inputs
     x, z = i.hitch_pins[1]
     plug = whole(Pos(x, i.at.hitch_top - 3.0, z) * Cylinder(1.5, 6.0, rotation=(90, 0, 0)))
     assert any("hitch pin" in p for p in said(whole(solid + plug)))
+    face, _, web = i.at.pinblock
+    shaved = Pos(face, web - 10.0, 0) * Box(1.0, 30.0, 3000.0)
+    assert any("pinblock lip" in p for p in said(whole(solid - shaved)))

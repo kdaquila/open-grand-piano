@@ -19,6 +19,7 @@ It is made as a founder's pattern would be, piece by piece, then its edges are r
 - **The rounds** (cad/rounds.py): the feet's top edges, the upright corners, those that run into one another one at a
   time (IN_TURN), the other roots, the outside edges, then the tops, in groups. What can't be
   rounded is left sharp, and which places those are is listed in ODD.
+- **The pinblock lip** under the web (cad/pinblock_lip.py) is rounded by itself and joined to the rounded casting.
 - **The holes** last, sharp-edged as a drill leaves them: every fastener's, middle C's three tuning pins', its agraffe's
   and its three hitch pins'.
 
@@ -38,7 +39,7 @@ from OCP.collections import List_TopoDS_Shape
 from OCP.gp import gp_Dir
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 
-from cad import bank, outline, rounds, stored
+from cad import bank, outline, pinblock_lip, rounds, stored
 from cad.outline import (
     bent,
     beside,
@@ -1103,5 +1104,26 @@ def casting(i: Inputs) -> tuple[Solid, list[str]]:
     return stored.keep("plate", [repr(i.at), repr(i.bank), i.laid_out(), i.rounded], CODE, lambda: cast(i))
 
 
+def lipped(i: Inputs, whole: Solid) -> Solid:
+    """The casting with the pinblock lip under its web, already rounded. The lip comes with a skin of the web, whose
+    underside is made one face with the web's again, and nothing else in the casting is touched."""
+    whole = fused([whole, pinblock_lip.solid(i.at)], "the pinblock lip")
+    (x, y), _, _, (x1, _) = plate.block_lip(i.at)
+    seam = plate.BLOCK_LIP_ROOT + pinblock_lip.BESIDE
+    z0, z1 = plate.BLOCK_LIP_Z
+    unify = ShapeUpgrade_UnifySameDomain(whole.wrapped, True, True, False)
+    for e in whole.edges():
+        c = e.position_at(0.5)
+        on = any(abs(c.X - at) < NEAR for at in (x - seam, x1 + seam)) or any(
+            abs(c.Z - at) < NEAR for at in (z0 - seam, z1 + seam))  # fmt: skip
+        if abs(c.Y - y) > NEAR or not on:
+            unify.KeepShape(e.wrapped)
+    unify.Build()
+    (out,) = Shape.cast(unify.Shape()).solids()
+    if rounds.lasting(out) is None:
+        raise ValueError("the plate isn't one sound solid with its pinblock lip")
+    return out
+
+
 def solid(i: Inputs) -> Solid:
-    return drilled(i, casting(i)[0])
+    return drilled(i, lipped(i, casting(i)[0]))

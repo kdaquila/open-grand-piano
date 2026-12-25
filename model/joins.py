@@ -133,7 +133,9 @@ JOINS: list[Join] = [
     # The strings and the plate.
     Join("64", "71", "inserted", "the tuning pin driven into the pinblock"),
     Join("64", "73", "inserted", "the tuning pin through its hole in the plate"),
-    Join("71", "73", "contact", "the pinblock under the web, behind the front flange"),
+    Join(
+        "71", "73", "contact", "the pinblock under the web, behind the front flange, its rear flat on the plate's lip"
+    ),
     Join(
         "63",
         "73",

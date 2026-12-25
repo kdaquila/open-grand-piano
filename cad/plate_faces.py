@@ -57,9 +57,23 @@ def levels(i: Inputs) -> Iterator[tuple[str, float, float]]:
     yield "panel underside", plate.panel_top(at) - plate.PANEL_THICK, -1
 
 
+def on_lip(f: Face, i: Inputs) -> str | None:
+    """Which flat of the pinblock lip a face is, if it's one: its "face" the wood presses on, "rear", "tip" or "end"."""
+    n, c = f.normal_at(), f.center()
+    (x0, y0), (_, tip), _, (x1, _) = plate.block_lip(i.at)
+    z0, z1 = plate.BLOCK_LIP_Z
+    if not (x0 - NEAR < c.X < x1 and tip - NEAR < c.Y < y0 - 1.0 and z0 < c.Z < z1):
+        return None
+    if abs(n.Z) > 0.5:
+        return "pinblock lip end"  # sloping at 45 degrees
+    return f"pinblock lip {'tip' if n.Y < -0.9 else 'rear' if n.X > 0 else 'face'}"
+
+
 def flat(f: Face, i: Inputs) -> str:
     """A flat face's name."""
     n, c = f.normal_at(), f.center()
+    if lip := on_lip(f, i):
+        return lip
     if n.Y > LEVEL:
         for name, p, y, off in seats(i):
             if abs(c.Y - y) < NEAR and math.dist((c.X, c.Z), p) < off:

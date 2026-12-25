@@ -218,6 +218,15 @@ def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
                    outlined=("41", "35", "38"))  # fmt: skip
 
 
+def middle_c_at_the_pinblock(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane round the whole pinblock: the web over it, the front flange in front, the plate's lip its rear
+    presses on, and the hammer's flange under that; the repetition lever and its felt outlined until they're CAD."""
+    at = string_path.frame_at(v)
+    rear, bottom, top = at.pinblock
+    around = (plate.FRONT - 8.0, bottom - 14.0, rear + 52.0, top + plate.FLANGE_UP + 14.0)
+    return replace(middle_c(v), name="middle C at the pinblock", around=around, outlined=("35", "38"))
+
+
 def across_a_strut(v: dict[str, float]) -> Cut:
     """The upright plane square to the plate's middle strut, halfway between the bar and the hitch plate, seen from the
     keyboard: the strut's slim rib standing on its wider foot, and the rounds between them."""
@@ -334,6 +343,7 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "along the hammer's shank": along_the_hammers_shank,
     "middle C at the knuckle": middle_c_at_the_knuckle,
     "middle C at the hammer's flange": middle_c_at_the_hammers_flange,
+    "middle C at the pinblock": middle_c_at_the_pinblock,
     "across a strut": across_a_strut,
     "middle C at the tuning pins": middle_c_at_the_tuning_pins,
     "plan at the tuning pins": plan_at_the_tuning_pins,
