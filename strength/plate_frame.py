@@ -73,7 +73,8 @@ VARIANTS: dict[str, Assumed] = {
     "rim dowels 10 times softer": replace(BASELINE, dowels=0.1),
     "pinblock held along its whole front": replace(BASELINE, front="all"),
     "pinblock held at its front corners only": replace(BASELINE, front="corners"),
-    "a stiff rim takes some of the pull": replace(BASELINE, sideways=8_000.0),
+    "the rim takes some of the pull (8 kN/mm a dowel)": replace(BASELINE, sideways=8_000.0),
+    "the rim takes more (30 kN/mm a dowel)": replace(BASELINE, sideways=30_000.0),
     "web half as thick": replace(BASELINE, web=0.5),
     "web half as thick again (the pinblock helps)": replace(BASELINE, web=1.5),
     "hitch plate half as thick": replace(BASELINE, hitch=0.5),
@@ -123,13 +124,14 @@ def strut_shape(s: Strut, at: FrameAt, x: float) -> Shape:
         lo, hi = plate.ease(plate.lip_under(at), x), plate.ease(plate.lip_top(at), x)
         return Shape(((s.section.foot, lo, hi), (s.section.rib, hi, top_front)))
     lo, hi = plate.strut_heights(s, at, x)
-    foot = min(lo + s.section.foot_thick, hi - 1.0)
-    if bass:
-        lo = min(lo, plate.ease(plate.lip_under(at), x))
-    else:
+    p = plate.profile(s, at)
+    foot = min(plate.ease(p.foot, x), hi - 1.0)
+    if bass and x < plate.lip_end():
+        lo = plate.ease(plate.lip_under(at), x)
+    elif not bass:
         level, up = plate.HEEL
         lo = min(lo, plate.ease(((edge + level, at.plate_y - plate.WEB), (edge + level + up, lo)), x))
-    wide = s.section.foot if x < plate.profile(s, at).foot_end else s.rib(x)
+    wide = s.section.foot if x < p.foot_end or s.onto == "panel" else s.rib(x)  # into the panel, the foot is the panel
     return Shape(((wide, lo, foot), (s.rib(x), foot, hi)))
 
 
@@ -414,6 +416,7 @@ class Carried:
     compression: float  # N/mm², its greatest push, and
     compression_at: float
     bend: float  # N/mm², of the tension's stress, what bending up and down gives
+    buckles: float  # how many times its own push buckles it, the rest of the frame holding it and not buckling
 
 
 @dataclass(frozen=True)
@@ -422,13 +425,8 @@ class Result:
     solver: Solver
     solved: Solved
     members: dict[str, Carried]
-    buckles: list[tuple[float, dict[str, float]]]  # the frame's lowest buckling loads, as times the strings' pull, each
-    # with how much each strut moves in it (1: the most of all)
-
-    def buckling(self, name: str) -> float | None:
-        """The lowest load that buckles this strut, as times the strings' pull: where it moves at least half as much as
-        whatever moves most. None: above all those found."""
-        return next((load for load, moves in self.buckles if moves.get(name, 0.0) >= 0.5), None)
+    buckles: float  # the whole frame's lowest buckling load, as times the strings' pull, and
+    buckles_at: Point3  # where it moves most
 
 
 def free(p: PlateFrame, name: str) -> list[int]:
@@ -456,23 +454,22 @@ def stresses(p: PlateFrame, solved: Solved, name: str) -> list[tuple[float, floa
     return out
 
 
-def study(at: FrameAt, how: Assumed = BASELINE, modes: int = 12) -> Result:
+def study(at: FrameAt, how: Assumed = BASELINE, buckling: bool = True) -> Result:
     p = build(at, how)
     solver = Solver(p.frame)
     solved = solver.solve()
-    push = solved.push
     members = {}
     for name, m in p.members.items():
         if not (every := stresses(p, solved, name)):
             continue
         most, least = max(every, key=lambda s: s[1]), max(every, key=lambda s: s[2])
-        each = [float(push[m.beams[q]]) for q in free(p, name)]
-        members[name] = Carried(name, max(each), min(each), most[1], most[0], least[2], least[0], most[3])  # fmt: skip
-    found = []
-    for load, shape in solver.buckles(modes) if modes else []:
-        size: Array = np.linalg.norm(shape[:, :3], axis=1)
-        found.append((load, {s.name: float(size[p.members[s.name].joints].max() / size.max()) for s in plate.STRUTS}))
-    return Result(p, solver, solved, members, found)
+        push = [float(solved.push[m.beams[q]]) for q in free(p, name)]
+        alone = solver.buckles(only=m.beams)[0][0] if buckling and name != "bar" else math.inf
+        members[name] = Carried(name, max(push), min(push), most[1], most[0], least[2], least[0], most[3], alone)
+    if not buckling:
+        return Result(p, solver, solved, members, math.inf, (0.0, 0.0, 0.0))
+    load, shape = solver.buckles()[0]
+    return Result(p, solver, solved, members, load, p.frame.joints[int(np.linalg.norm(shape[:, :3], axis=1).argmax())])
 
 
 def across(r: Result, x: float) -> Array:

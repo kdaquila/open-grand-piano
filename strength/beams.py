@@ -245,9 +245,13 @@ class Solver:
                 raise ValueError("the frame doesn't settle under its loads")
         return Solved(x.reshape(-1, 6), ends, -self.k_springs * (self.arms @ x))
 
-    def buckles(self, modes: int = 1) -> list[tuple[float, Array]]:
-        """How many times its loads buckle the frame, lowest first, each with its shape."""
-        less = -self._whole(self._pushed(self.solve(bows=False).push))
+    def buckles(self, modes: int = 1, only: list[int] | None = None) -> list[tuple[float, Array]]:
+        """How many times its loads buckle the frame, lowest first, each with its shape. only: these beams' pushes
+        count and no others', so they buckle and the rest of the frame just holds them."""
+        push = self.solve(bows=False).push
+        if only is not None:
+            push = np.where(np.isin(np.arange(len(push)), only), push, 0.0)
+        less = -self._whole(self._pushed(push))
         inverse = LinearOperator(self.stiff.shape, matvec=self.lu.solve, dtype=np.float64)
         start = np.random.default_rng(0).normal(size=self.stiff.shape[0])
         found, shapes = eigsh(less, modes, M=self.stiff, Minv=inverse, which="LA", v0=start)

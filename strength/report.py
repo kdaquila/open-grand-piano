@@ -2,7 +2,9 @@
 with how far the answers move when what's assumed is changed, and a picture of it."""
 
 import argparse
+import io
 import os
+import sys
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from importlib import import_module
@@ -24,40 +26,38 @@ def at_nominal() -> plate.FrameAt:
     return string_path.frame_at(string_path.defaults())
 
 
-def summary(how: pf.Assumed) -> dict[str, tuple[float, float, float, float | None]]:
-    """Each member's compression (N), highest tension and compression (N/mm²), and buckling load, as times the pull."""
+def summary(how: pf.Assumed) -> tuple[dict[str, tuple[float, float]], float]:
+    """Each strut's greatest compression (N) and tension (N/mm²), and the frame's lowest buckling load (times the
+    pull)."""
     r = pf.study(at_nominal(), how)
-    return {n: (r.members[n].push, r.members[n].tension, r.members[n].compression, r.buckling(n)) for n in MEMBERS}
-
-
-def times(load: float | None) -> str:
-    return "over all found" if load is None else f"{load:.1f}"
+    return {n: (r.members[n].push, r.members[n].tension) for n in NAMES}, r.buckles
 
 
 def table(r: pf.Result) -> list[str]:
     """The struts' table in Markdown, beside the hand check's figures (plate.buckling)."""
-    out = [
-        "| Member | Compression, greatest (least) (kN) | Highest tension (MPa) | at x (mm) | Highest compression (MPa) | "
-        "Buckles at (times the pull) | Hand check: sized for (kN) | nearest strings' load (kN) | margin |",
-        "|---|---|---|---|---|---|---|---|---|",
-    ]
+    heads = ["Member", "Compression, greatest (least) (kN)", "Highest tension (MPa)", "at x (mm)",
+             "Highest compression (MPa)", "Its own push buckles it at (times)", "Hand check: sized for (kN)",
+             "nearest strings' load (kN)", "margin at the load it's sized for", "margin at the frame's load"]  # fmt: skip
+    out = ["| " + " | ".join(heads) + " |", "|---" * len(heads) + "|"]
     hand = {b.strut.name: b for b in plate.buckling(at_nominal())}
     for n in MEMBERS:
         m, h = r.members[n], hand.get(n)
-        beside = f"{h.strut.load / 1000:.0f} | {h.share / 1000:.0f} | {h.margin:.2f}" if h else "- | - | -"
-        out.append(f"| {n} | {m.push / 1000:.0f} ({m.push_least / 1000:.0f}) | {m.tension:.0f} | {m.tension_at:.0f} | {m.compression:.0f} | "
-                   f"{times(r.buckling(n)) if h else '-'} | {beside} |")  # fmt: skip
+        cells = [n, f"{m.push / 1000:.0f} ({m.push_least / 1000:.0f})", f"{m.tension:.0f}", f"{m.tension_at:.0f}",
+                 f"{m.compression:.0f}", f"{m.buckles:.1f}"]  # fmt: skip
+        if h:
+            cells += [f"{h.strut.load / 1000:.0f}", f"{h.share / 1000:.0f}", f"{h.margin:.2f}",
+                      f"{h.margin * h.strut.load / m.push:.1f}"]  # fmt: skip
+        out.append("| " + " | ".join([*cells, *["-"] * (len(heads) - len(cells))]) + " |")
     return out
 
 
-def moves(found: dict[str, dict[str, tuple[float, float, float, float | None]]]) -> list[str]:
+def moves(found: dict[str, tuple[dict[str, tuple[float, float]], float]]) -> list[str]:
     """How the struts' compression and highest tension move with each assumption, in Markdown."""
-    out = ["| Changed | " + " | ".join(f"{n} (kN, MPa)" for n in NAMES) + " | First buckles at |",
+    out = ["| Changed | " + " | ".join(f"{n} (kN, MPa)" for n in NAMES) + " | The frame buckles at (times) |",
            "|---" * (len(NAMES) + 2) + "|"]  # fmt: skip
-    for what, each in found.items():
+    for what, (each, load) in found.items():
         cells = [f"{each[n][0] / 1000:.0f}, {each[n][1]:.0f}" for n in NAMES]
-        loads = [q for *_, q in each.values() if q is not None]
-        out.append(f"| {what} | " + " | ".join(cells) + f" | {min(loads):.1f} |")
+        out.append(f"| {what} | " + " | ".join(cells) + f" | {load:.1f} |")
     return out
 
 
@@ -84,10 +84,12 @@ def draw(r: pf.Result) -> str:
         for q in range(len(m.beams)) if name == "bar" else pf.free(r.frame, name):
             (xa, _, za), (xb, _, zb) = joints[m.joints[q]], joints[m.joints[q + 1]]
             wide = 6.0 if name == "bar" else max(4.0, push[m.beams[q]] / 1000)
+            ink = "#77777a" if name == "bar" else "#2b5c8a"
             out.append(f'<line x1="{xa:.1f}" y1="{za:.1f}" x2="{xb:.1f}" y2="{zb:.1f}" stroke="{ink}" '
                        f'stroke-width="{wide:.1f}" stroke-linecap="round"/>')  # fmt: skip
     where = {"bass strut": (1150.0, -640.0), "crossing strut": (820.0, -375.0), "middle strut": (960.0, -120.0),
-             "first treble strut": (930.0, 290.0), "second treble strut": (850.0, 600.0), "treble wall": (850.0, 850.0)}  # fmt: skip
+             "first treble strut": (930.0, 290.0), "second treble strut": (850.0, 600.0),
+             "treble wall": (850.0, 850.0)}  # fmt: skip
     for name in MEMBERS:
         c = r.members[name]
         x, z = where[name]
@@ -116,6 +118,8 @@ def _z(r: pf.Result, name: str, x: float) -> float:
 
 
 def main() -> None:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")  # a Windows console's own may not have a degree sign
     parser = argparse.ArgumentParser(prog="piano struts", description="The plate's struts as a frame (#452).")
     parser.add_argument("--quick", action="store_true", help="leave out the changed assumptions")
     parser.add_argument("--out", type=Path, default=ROOT / "artifacts" / "drawings" / "plate-struts.svg",
@@ -127,13 +131,15 @@ def main() -> None:
     print(f"\nThe strings pull {pull / 1000:.0f} kN. Across x = 550 the iron pushes back "
           f"{pf.across(r, 550.0)[0] / 1000:.1f} kN along the piano, the strings pulling "
           f"{pf.strings_across(at_nominal())[0] / 1000:.1f}.")  # fmt: skip
+    x, _, z = r.buckles_at
+    print(f"The whole frame buckles first at {r.buckles:.1f} times the pull, moving most at x = {x:.0f}, z = {z:.0f}.")
     print(
         f"The first strut's tension reaches {pf.BREAKS:.0f} MPa, where class 30 iron breaks, at "
         f"{pf.breaks_at(r):.2f} times the strings' pull."
     )
     print(
-        f"Published limits in tension: {pf.TENSION_STRICT} MPa (New York 1938) and {pf.TENSION_BRIDGES:.0f} (UK "
-        f"bridges), in compression {pf.COMPRESSION:.0f}."
+        f"Published working limits for cast iron of no stated class, in tension: {pf.TENSION_STRICT} MPa (New York "
+        f"1938) and {pf.TENSION_BRIDGES:.0f} (UK bridges); in compression {pf.COMPRESSION:.0f} (the same)."
     )
     if not args.quick:
         with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as each:

@@ -175,7 +175,7 @@ def at() -> plate.FrameAt:
 
 @pytest.fixture(scope="module")
 def study(at: plate.FrameAt) -> pf.Result:
-    return pf.study(at, modes=3)
+    return pf.study(at)
 
 
 def test_the_strings_pull_is_the_whole_pull_and_lands_on_iron(at: plate.FrameAt) -> None:
@@ -196,11 +196,15 @@ def test_the_struts_push_back_as_hard_as_the_strings_pull(at: plate.FrameAt, stu
 
 def test_the_plates_frame_settles_as_its_divided_finer(at: plate.FrameAt, study: pf.Result) -> None:
     """Half the beams' length: each strut's push within 1 kN, its highest tension within 6 MPa."""
-    fine = pf.study(at, pf.Assumed(step=15.0), modes=0)
+    fine = pf.study(at, pf.Assumed(step=15.0), buckling=False)
     for s in plate.STRUTS:
         a, b = study.members[s.name], fine.members[s.name]
         assert a.push == pytest.approx(b.push, abs=1000.0)
         assert a.tension == pytest.approx(b.tension, abs=6.0)
+
+
+def test_a_strut_alone_buckles_later_than_the_whole_frame(study: pf.Result) -> None:
+    assert all(study.members[s.name].buckles >= study.buckles for s in plate.STRUTS)
 
 
 def test_a_treble_struts_bending_is_what_statics_says(at: plate.FrameAt, study: pf.Result) -> None:
