@@ -273,9 +273,13 @@ def through_a_front_edge_bolt(v: dict[str, float]) -> Cut:
 
 
 def through_a_web_screw(v: dict[str, float]) -> Cut:
-    """The web screw nearest middle C, to the bass of its tuning pins: its head flush in its countersink, its shank
-    clear in the web and held in the pinblock."""
-    return along_a_fastener("through a web screw", v, frame.WEB, -19.0, 14.0, 28.0)
+    """The web screw nearest middle C, to the bass of its tuning pins, cut across the strings, square to its slot (along
+    them the cut would lie in the slot, and the head look sunk): its head flush in its countersink, its shank clear in
+    the web and held in the pinblock."""
+    f = min(frame.fasteners(frame.WEB, string_path.frame_at(v)), key=lambda f: abs(f.at[1] + 19.0))
+    x, z = f.at
+    return Cut("through a web screw", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)), "the keyboard",
+               "tail", (z - 28.0, f.end - 14.0, z + 28.0, f.seat + 12.0))  # fmt: skip
 
 
 def through_a_nose_bolt(v: dict[str, float]) -> Cut:
