@@ -80,5 +80,7 @@ def test_the_wood_under_the_plate_has_a_hole_for_each() -> None:
     # A bolt's hole goes on down from the floor of its dowel's.
     floors = {h.boss: h.floor for h in holes if (h.host, h.by) == ("100A", frame.DOWEL)}
     assert all(h.top == floors[h.boss] for h in holes if (h.host, h.by) == ("100A", frame.RIM))
-    # The inner rim and the beams, both down to the case's foot, keep wood under the bolts.
-    assert min(h.floor for h in holes if h.host in ("100A", "101")) > case.FOOT + 5
+    # The inner rim and the beams, both down to the case's foot, keep wood under the bolts
+    # (the holes are in the plate's frame, the case's foot in the key bed's).
+    lift = section.lifts(section.defaults())[frame.NOSE]
+    assert min(h.floor for h in holes if h.host in ("100A", "101")) + lift > case.FOOT + 5

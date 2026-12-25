@@ -71,7 +71,9 @@ class Fastener:
 
 @dataclass(frozen=True)
 class WoodHole:
-    """A round upright hole in one of the wooden parts under the plate, for one of the plate's fasteners (mm)."""
+    """A round upright hole in one of the wooden parts under the plate, for one of the plate's fasteners (mm), its
+    heights in the plate's frame as drawn. The inner rim and the beams hang from the key bed, not the plate, so in
+    their own frame each is the plate's lift lower (section.lifts: -23.2 mm)."""
 
     host: str  # the part it's in, by number
     by: str  # the fastener's part
