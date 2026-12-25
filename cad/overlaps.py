@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
-from build123d import Solid
+from build123d import Compound, Shape, Solid
 from numpy.typing import NDArray
 from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
@@ -72,6 +72,8 @@ MESH, SPARE = (
     1.0,
     5.0,
 )  # mm: how closely such a face is meshed to look where it is, and the room left for what that misses
+BUSY = 500  # faces: of a solid with more (the plate), only what's round a small one is measured (surroundings)
+SMALL = 100.0  # mm: how long and wide in plan a small one is at most
 BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 
 
@@ -330,6 +332,46 @@ def measure(a: Solid, b: Solid) -> Meeting:
     return Meeting(d)
 
 
+def surroundings(solid: Solid, others: Sequence[Solid]) -> list[Solid]:
+    """What of a solid to measure against each of the others: if it's BUSY and the other SMALL in plan, only the part of
+    it within the other's box, 2 * FAR further each way, else all of it. Whatever of it lies within FAR of the other is
+    in there, and the sides the cut leaves are further off than that, so a distance under FAR, an overlap and its depth
+    are the whole solid's. One boolean cuts them all, boxes that meet taken as one: about 7 s for the plate's 44
+    fasteners, where the distance from one bolt to the rim flange's long faces took 18."""
+    if len(faces(solid.wrapped)) <= BUSY:
+        return [solid] * len(others)
+    rooms: list[tuple[NDArray[np.float64], list[int]]] = []  # each its least x, y, z then its greatest, and whose it is
+    for k, other in enumerate(others):
+        b = box(other)
+        low, high = b.CornerMin(), b.CornerMax()
+        if max(high.X() - low.X(), high.Z() - low.Z()) > SMALL:
+            continue
+        room = np.array([low.X(), low.Y(), low.Z(), high.X(), high.Y(), high.Z()])
+        room += 2 * FAR * np.array([-1, -1, -1, 1, 1, 1])
+        whose = [k]
+        while met := [q for q in rooms if (q[0][:3] <= room[3:]).all() and (room[:3] <= q[0][3:]).all()]:
+            for q in met:
+                room = np.concatenate([np.minimum(room[:3], q[0][:3]), np.maximum(room[3:], q[0][3:])])
+                whose += q[1]
+            rooms = [q for q in rooms if not any(q is m for m in met)]
+        rooms.append((room, whose))
+    out = [solid] * len(others)
+    if not rooms:
+        return out
+    cutter = Compound([Solid(BRepPrimAPI_MakeBox(gp_Pnt(*r[:3]), gp_Pnt(*r[3:])).Solid()) for r, _ in rooms])
+    common = BRepAlgoAPI_Common(solid.wrapped, cutter.wrapped)
+    if not common.IsDone():
+        raise RuntimeError("OpenCascade's common failed")
+    cut = Shape.cast(common.Shape()).solids()
+    middles = [np.array(tuple(s.bounding_box().center())) for s in cut]
+    for r, whose in rooms:
+        here = [s for s, m in zip(cut, middles, strict=True) if (r[:3] <= m).all() and (m <= r[3:]).all()]
+        if here:  # else nothing of it is in the room, and the whole solid says how far off it is
+            for k in whose:
+                out[k] = here[0] if len(here) == 1 else Solid(Compound(here).wrapped)
+    return out
+
+
 def verdict(a: Piece, b: Piece, m: Meeting, join: Join | None) -> str | None:
     """What's wrong with how two solids meet, if anything."""
     if m.volume <= VOLUME:
@@ -370,6 +412,17 @@ def how_they_stand(p: Placed, q: Placed) -> Hashable:
     return ("each", p.stand, q.stand)
 
 
+def around_each(placed: Sequence[Placed]) -> dict[tuple[int, int], Solid]:
+    """What to measure of a busy solid i against its neighbour j (surroundings), by (i, j)."""
+    out = {}
+    for i, p in enumerate(placed):
+        if len(faces(p.solid.wrapped)) > BUSY:
+            near = [j for j, q in enumerate(placed) if j != i and p.box.Distance(q.box) <= MARGIN]
+            for j, part in zip(near, surroundings(p.solid, [placed[j].solid for j in near]), strict=True):
+                out[i, j] = part
+    return out
+
+
 def check(
     solids: Sequence[Piece], posers: Sequence[tuple[str, Poser]], joins: list[Join] | None = None,
     budget: float = BUDGET, began: float | None = None,
@@ -400,6 +453,7 @@ def check(
             placed = [p if i in moved else at_rest_placed[i] for i, p in enumerate(placed)]
         moved_parts = {placed[i].piece.part for i in moved}
         meetings = {pair: m for pair, m in rest.items() if not set(pair) & moved}
+        only = {} if k else around_each(placed)
         for i, j in itertools.combinations(range(len(placed)), 2):
             if k and i not in moved and j not in moved:
                 continue
@@ -411,7 +465,7 @@ def check(
             if stand not in measured:
                 t0 = time.perf_counter()
                 try:
-                    measured[stand] = measure(p.solid, q.solid)
+                    measured[stand] = measure(only.get((i, j), p.solid), only.get((j, i), q.solid))
                 except RuntimeError as e:
                     raise RuntimeError(f"{at}: {e} on {names[0]} and {names[1]}") from e
                 report.times.setdefault(names, []).append(time.perf_counter() - t0)

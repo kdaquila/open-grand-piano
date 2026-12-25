@@ -39,6 +39,7 @@ from cad import (
     backcheck,
     boxes,
     bridge,
+    fasteners,
     felts,
     gltf,
     hammer,
@@ -52,7 +53,7 @@ from cad import (
     tuning_pin,
 )
 from cad.solids import Body, own, transformed
-from model import section
+from model import frame, section
 from model.materials import MATERIALS
 from model.section import Values
 
@@ -242,6 +243,19 @@ def pinblock_parts() -> list[Part]:
     ]  # fmt: skip
 
 
+def fastener_parts() -> list[Part]:
+    """What holds the plate down (cad/fasteners.py): its bolts and screws (74, 75, 75A, 75B) and the dowels under its
+    rim flange (76), one in every boss."""
+
+    def part(number: str) -> Part:
+        material = "maple" if number == frame.DOWEL else "steel"
+        return Part(number, fasteners.NAMES[number], material, linear_rgba(MATERIALS[material][0]),
+                    lambda v: fasteners.inputs(number, v).key(), lambda v: fasteners.build(number, v),
+                    solids=fasteners.COUNTS[number])  # fmt: skip
+
+    return [part(number) for number in fasteners.NAMES]
+
+
 def sample_part() -> Part:
     """The test-only part of several solids (cad/sample.py), never a piano part."""
 
@@ -333,7 +347,8 @@ def hinge_parts() -> list[Part]:
 
 
 PARTS = [*backcheck_parts(), *hinge_parts(), *hammer_parts(), string_part(), understring_felt_part(), rear_felt_part(),
-         agraffe_part(), plate_part(), hitch_pin_part(), *bridge_parts(), *pinblock_parts()]  # fmt: skip
+         agraffe_part(), plate_part(), hitch_pin_part(), *bridge_parts(), *pinblock_parts(),
+         *fastener_parts()]  # fmt: skip
 # Test-only parts: built, checked, exported (to artifacts/test/) and dressed like the piano's, never part of it.
 TEST_PARTS = [sample_part()]
 

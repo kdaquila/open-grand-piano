@@ -7,6 +7,8 @@ cad/check.py, against model/'s own numbers:
   the round at the eye's level; its eye's diameter, its depth under the top, and its axis square to the pin's, along its
   string's end;
 - each hole exactly: its pin's axis and diameter, its floor at the pin's end; the pin touching it without cutting in;
+- each of the plate's fasteners' holes exactly (model/frame.py's wood_holes): upright on its boss's axis, its fastener's
+  diameter, its floor at the fastener's end; with BLOCK_LEFT of wood under it, and MIN_BY_PIN between any two holes;
 - the block exactly: its faces where the plate's numbers put them (the web's level underside over it, the front flange
   in front), its treble end the web's, its bass end inside the lip's side; its thickness;
 - ranges: MIN_UNDER_PIN of wood under each hole and MIN_BY_PIN beside it; the block no further back than the web's
@@ -18,13 +20,14 @@ cad/check.py's string_problems."""
 
 import math
 from dataclasses import dataclass
+from itertools import combinations
 
 from build123d import Face, Vector
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 from cad import agraffe, overlaps, pinblock, tuning_pin
 from cad.solids import Body, faces_of, unplaced
-from model import plate, string_path, wire_path
+from model import frame, plate, string_path, wire_path
 from model.wire_path import Wind
 
 EXACT = 1e-6  # mm, or radians
@@ -83,6 +86,8 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
 
     block = named(built.block)
     holes = [f"hole {k} {part}" for k in range(len(built.pins)) for part in ("bore", "floor")]
+    fastened = [h for h in frame.wood_holes(string_path.frame_at(v)) if h.host == pinblock.NUMBER]
+    holes += [f"{h.boss} {part}" for h in fastened for part in ("bore", "floor")]
     want = sorted(["top", "underside", "front", "rear", "bass end", "bass end", "treble end", *holes])
     if sorted(built.block.faces) != want:
         return [f"the pinblock's faces are {sorted(built.block.faces)}, not {want}"]
@@ -173,6 +178,18 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
             BY_FLANGE,
         )
         least(f"{me}'s top under the plate's own", rack_over - box.max.Y, UNDER_TOP)
+
+    for h in fastened:
+        floor = block[f"{h.boss} floor"]
+        at = Vector(h.at[0], h.floor, h.at[1])
+        on_axis(f"{h.boss}'s hole", block[f"{h.boss} bore"], at, Vector(0, 1, 0), h.r)
+        exact(f"{h.boss}'s hole's floor, at its fastener's end", (floor.center() - at).length, 0.0)
+        least(f"the wood under {h.boss}'s hole", floor.distance_to(block["underside"]), plate.BLOCK_LEFT)
+    bores = {name: overlaps.face_box(f.wrapped) for name, f in block.items() if name.endswith(" bore")}
+    for one, other in combinations(bores, 2):
+        if bores[one].Distance(bores[other]) > string_path.MIN_BY_PIN:
+            continue  # surely far enough: measured, the 190 pairs take 6 s
+        least(f"the wood between {one} and {other}", block[one].distance_to(block[other]), string_path.MIN_BY_PIN)
 
     # The block, against the plate's numbers.
     exact("the front, on the plate's front flange", block["front"].center().X, flange_rear)

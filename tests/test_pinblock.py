@@ -45,7 +45,6 @@ def test_a_wrong_pin_is_found(built: pinblock_check.Built, field: str, by: float
 
 
 @pytest.mark.parametrize(("change", "says"), [
-    ({"r": 3.6}, "hole 0's radius"),
     ({"bottom": 822.0}, "the thickness"),
     ({"top": 861.0}, "the top"),
 ])  # fmt: skip
@@ -62,9 +61,19 @@ def test_a_hole_too_shallow_for_its_pin_is_found(built: pinblock_check.Built) ->
     h = i.holes[1]
     x, y, z = h.floor
     up = (x + h.axis[0], y + h.axis[1], z + h.axis[2])
-    i = replace(i, holes=(i.holes[0], replace(h, floor=up), i.holes[2]))
+    i = replace(i, holes=(i.holes[0], replace(h, floor=up), *i.holes[2:]))
     found = pinblock_check.problems(v, replace(built, block=own(pinblock.solid(i), lambda f: pinblock.feature(f, i))))
     assert any("pin 1 and the pinblock don't share a face" in p for p in found), found
+
+
+def test_a_hole_too_wide_is_found(built: pinblock_check.Built) -> None:
+    v = section.defaults()
+    i = pinblock.inputs(v)
+    for k, says in ((0, "hole 0's radius"), (3, "front edge 1's hole's radius")):
+        holes = tuple(replace(h, r=h.r + 0.05) if j == k else h for j, h in enumerate(i.holes))
+        block = own(pinblock.solid(replace(i, holes=holes)), lambda f: pinblock.feature(f, i))
+        found = pinblock_check.problems(v, replace(built, block=block))
+        assert any(says in p for p in found), found
 
 
 def test_each_strings_end_lies_in_its_pins_eye() -> None:

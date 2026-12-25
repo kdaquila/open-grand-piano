@@ -222,6 +222,8 @@ Each part's name, other names and number in the section's numbering (from Igrec'
 | 73 | Plate |  |
 | 74 | Nose bolt |  |
 | 75 | Plate bolt |  |
+| 75A | Front edge bolt |  |
+| 75B | Web screw |  |
 | 76 | Plate support dowel |  |
 | 77 | Hitch pin |  |
 | 79 | Bridge pin |  |

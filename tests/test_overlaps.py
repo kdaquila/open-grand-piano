@@ -85,6 +85,29 @@ def test_solids_far_apart_are_measured_no_closer_than_far() -> None:
     assert len(found) == 1 and "its parts don't meet (3.000 mm apart, more than 1 mm)" in found[0]
 
 
+def test_what_surrounds_a_small_solid_measures_as_the_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A busy solid's part round each small one gives the whole's distances under FAR, overlaps and depths; a solid too
+    wide in plan, or with nothing round it, is given the whole."""
+    whole = only(Box(400, 40, 400) - Pos(50, 0, 0) * Box(20, 60, 20))
+    small = [
+        only(Pos(-100, 25, 0) * Box(10, 10, 10)),  # touching the top
+        only(Pos(-100, 22, 6) * Box(10, 10, 10)),  # 3 mm sunk, its room meeting the last one's
+        only(Pos(50, 0, 0) * Box(19, 10, 19)),  # 0.5 mm off the hole's walls
+        only(Pos(100, 0, 100) * Box(5, 5, 5)),  # inside
+        only(Pos(0, 25, 0) * Box(200, 10, 10)),  # too wide
+        only(Pos(150, 60, 0) * Box(5, 5, 5)),  # nothing within reach
+    ]
+    assert all(s is whole for s in overlaps.surroundings(whole, small))  # few faces: no need
+    monkeypatch.setattr(overlaps, "BUSY", 0)
+    near = overlaps.surroundings(whole, small)
+    assert [s is whole for s in near] == [False, False, False, False, True, True]
+    for part, s in zip(near, small, strict=True):
+        got, wanted = overlaps.measure(part, s), overlaps.measure(whole, s)
+        assert got.distance == pytest.approx(wanted.distance, abs=1e-9)
+        assert got.volume == pytest.approx(wanted.volume, abs=1e-6)
+        assert got.depth == pytest.approx(wanted.depth)
+
+
 def test_a_solid_inside_another_overlaps() -> None:
     found = one(body("A", cube()), body("B", cube(size=2.0))).problems
     assert len(found) == 1 and "B Test (8 mm³" in found[0]
