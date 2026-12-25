@@ -1,10 +1,14 @@
 """The frame solver (strength/) against cases with a known answer, and the plate's frame against its own sums."""
 
 import math
+from collections.abc import Callable
+from itertools import pairwise
 
 import numpy as np
 import pytest
 
+from model import plate, string_path
+from strength import plate_frame as pf
 from strength.beams import Frame, Shape, Solver, Stiff, stiff
 from strength.lattice import net
 
@@ -18,7 +22,7 @@ def row(frame: Frame, n: int, long: float, s: Stiff, slope: float = 0.0) -> list
     """A straight beam along x (turned in plan by `slope`) in n pieces."""
     c, t = math.cos(slope), math.sin(slope)
     joints = [frame.joint((long * i / n * c, 0.0, long * i / n * t)) for i in range(n + 1)]
-    for a, b in zip(joints, joints[1:], strict=False):
+    for a, b in pairwise(joints):
         frame.beam(a, b, s)
     return joints
 
@@ -40,11 +44,9 @@ SHAPE = Shape(((50.0, 0.0, 16.0), (20.0, 16.0, 50.0)))
 
 
 def test_a_section_is_the_plates_own() -> None:
-    from model.plate import LONG
-
-    assert SHAPE.area == pytest.approx(LONG.area)
-    assert SHAPE.vertical == pytest.approx(LONG.vertical)
-    assert SHAPE.sideways == pytest.approx(LONG.sideways)
+    assert SHAPE.area == pytest.approx(plate.LONG.area)
+    assert SHAPE.vertical == pytest.approx(plate.LONG.vertical)
+    assert SHAPE.sideways == pytest.approx(plate.LONG.sideways)
 
 
 @pytest.mark.parametrize("slope", [0.0, 0.6])
@@ -116,16 +118,20 @@ def test_a_tied_joint_moves_on_a_stiff_arm() -> None:
     assert loads + held == pytest.approx(np.zeros(6), abs=1e-2)
 
 
+def flat_iron(long: float, wide: float, thick: float) -> Callable[[float, float], tuple[float, float] | None]:
+    return lambda x, z: (0.0, thick) if 0 <= x <= long and 0 <= z <= wide else None
+
+
 def test_a_net_of_beams_stretches_and_bends_as_a_plate() -> None:
-    """A square plate held up at its edges under an even load sinks 0.00406·qL⁴/D in the middle (ν = 0.3; Timoshenko and
-    Woinowsky-Krieger, Theory of Plates and Shells, 2nd ed., 1959, Table 8),
+    """A square plate held up at its edges under an even load sinks 0.00406·qL⁴/D in the middle (Poisson's ratio 0.3;
+    Timoshenko and Woinowsky-Krieger, Theory of Plates and Shells, 2nd ed., 1959, Table 8),
     closer as the net is finer."""
     long, thick, nu = 1000.0, 10.0, 0.3
     errors = []
     for n in (10, 40):
         f = Frame()
         side = long / n
-        plate = net(f, (0.0, long, 0.0, long), side, lambda x, z: (0.0, thick) if 0 <= x <= long and 0 <= z <= long else None, E, nu)  # fmt: skip
+        plate = net(f, (0.0, long, 0.0, long), side, flat_iron(long, long, thick), E, nu)  # fmt: skip
         flat = [(x, z) for x, z in plate.places.values()]
         hi_x = max(x for x, _ in flat)
         for q, (x, z) in plate.places.items():
@@ -135,9 +141,9 @@ def test_a_net_of_beams_stretches_and_bends_as_a_plate() -> None:
         first = next(iter(plate.places))
         hold(f, first, (ALONG, ACROSS))
         hold(f, max(plate.places, key=lambda q: plate.places[q][1]), (ALONG,))
-        x = Solver(f).solve(bows=False)
+        shifts = Solver(f).solve(bows=False).shifts
         want = 0.00406 * 1e-3 * long**4 / (E * thick**3 / 12 / (1 - nu**2))
-        errors.append(abs(-x.shifts[:, 1].min() / want - 1))
+        errors.append(abs(-shifts[:, 1].min() / want - 1))
     assert errors[1] < 0.06
     assert errors[1] < errors[0]
 
@@ -146,8 +152,10 @@ def test_a_strip_of_net_stretches_as_iron_does() -> None:
     f = Frame()
     wide, long, thick = 400.0, 1200.0, 9.0
     side = 25.0
-    strip = net(f, (0.0, long, 0.0, wide), side, lambda x, z: (0.0, thick) if 0 <= x <= long and 0 <= z <= wide else None, E, NU)  # fmt: skip
-    ends = {k: [q for q, (x, _) in strip.places.items() if abs(x - k) < 1.0] for k in {x for x, _ in strip.places.values()}}
+    strip = net(f, (0.0, long, 0.0, wide), side, flat_iron(long, wide, thick), E, NU)  # fmt: skip
+    ends = {
+        k: [q for q, (x, _) in strip.places.items() if abs(x - k) < 1.0] for k in {x for x, _ in strip.places.values()}
+    }
     lo, hi = min(ends), max(ends)
     for q in ends[lo]:
         hold(f, q, (ALONG, UP))
@@ -158,3 +166,51 @@ def test_a_strip_of_net_stretches_as_iron_does() -> None:
     x = Solver(f).solve(bows=False)
     gone = np.mean([x.shifts[q, 0] for q in ends[hi]])
     assert gone == pytest.approx(1e5 * (hi - lo) / (E * wide * thick), rel=0.03)
+
+
+@pytest.fixture(scope="module")
+def at() -> plate.FrameAt:
+    return string_path.frame_at(string_path.defaults())
+
+
+@pytest.fixture(scope="module")
+def study(at: plate.FrameAt) -> pf.Result:
+    return pf.study(at, modes=3)
+
+
+def test_the_strings_pull_is_the_whole_pull_and_lands_on_iron(at: plate.FrameAt) -> None:
+    every = pf.pulls(at)
+    assert sum(p.force for p in every) == pytest.approx(plate.STRING_LOAD)
+    assert all(pf.iron_hitch(at, 1.0)(p.back[0], p.back[2]) for p in every)
+    assert all(pf.iron_web(at, 1.0)(p.front[0], p.front[2]) for p in every)
+
+
+def test_the_struts_push_back_as_hard_as_the_strings_pull(at: plate.FrameAt, study: pf.Result) -> None:
+    """Across a cut between the web and the hitch plate: the struts and the wall against the strings, along the piano
+    and across the keyboard; and all the loads and supports add up to nothing."""
+    iron, strings = pf.across(study, 550.0), pf.strings_across(at)
+    assert iron[[0, 2]] == pytest.approx(strings[[0, 2]], abs=200.0)
+    loads, held = study.solver.balance(study.solver.solve(bows=False))
+    assert loads + held == pytest.approx(np.zeros(6), abs=1.0)
+
+
+def test_the_plates_frame_settles_as_its_divided_finer(at: plate.FrameAt, study: pf.Result) -> None:
+    """Half the beams' length: each strut's push within 1 kN, its highest tension within 6 MPa."""
+    fine = pf.study(at, pf.Assumed(step=15.0), modes=0)
+    for s in plate.STRUTS:
+        a, b = study.members[s.name], fine.members[s.name]
+        assert a.push == pytest.approx(b.push, abs=1000.0)
+        assert a.tension == pytest.approx(b.tension, abs=6.0)
+
+
+def test_a_treble_struts_bending_is_what_statics_says(at: plate.FrameAt, study: pf.Result) -> None:
+    """Its push times how far its centre stands over the strings' line, within a third: the rest is what the hitch plate
+    and the other struts hold."""
+    s = plate.STRUTS[4]
+    c = study.members[s.name]
+    shape = pf.strut_shape(s, at, c.tension_at - 1.0)
+    near = min(pf.pulls(at), key=lambda p: abs(p.back[2] - s.z(p.back[0])))
+    (x0, y0, _), (x1, y1, _) = near.front, near.back
+    arm = shape.middle - (y0 + (y1 - y0) * (c.tension_at - x0) / (x1 - x0))
+    by_hand = c.push * arm * shape.corners[-1][0] / shape.vertical
+    assert c.bend == pytest.approx(by_hand, rel=1 / 3)

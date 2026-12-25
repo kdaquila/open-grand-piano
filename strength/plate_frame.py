@@ -13,15 +13,18 @@ What isn't known is an `Assumed` value, an estimate; VARIANTS changes them one a
 """
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import pairwise
 
 import numpy as np
 
 from model import case, plate, section, shell
-from model.plate import FrameAt, Point, Strut
-from strength.beams import Array, Frame, Held, Point3, Shape, Solved, Solver, stiff
+from model.placement import TAIL_CLEAR
+from model.plate import FrameAt, Strut
+from model.shapes import Point
+from strength.beams import Array, Frame, Point3, Shape, Solved, Solver, stiff
 from strength.lattice import Net, net
 
 POISSON = 0.26  # grey iron's Poisson's ratio (estimate; it barely matters here)
@@ -130,6 +133,10 @@ def strut_shape(s: Strut, at: FrameAt, x: float) -> Shape:
     return Shape(((wide, lo, foot), (s.rib(x), foot, hi)))
 
 
+def _strut_at(s: Strut, at: FrameAt, x: float, _: float) -> Shape:
+    return strut_shape(s, at, x)
+
+
 def bar_shape(at: FrameAt, z: float) -> Shape:
     top = plate.frame_top(at)
     if z < plate.capo_from():
@@ -139,12 +146,28 @@ def bar_shape(at: FrameAt, z: float) -> Shape:
     return Shape(((edge, at.string_y, root), (plate.BAR_WIDE, root, top)))
 
 
+class Outline:
+    """A closed outline in plan, quick to ask whether a point is inside it (plate.inside, on arrays)."""
+
+    def __init__(self, loop: Sequence[Point]) -> None:
+        a = np.array(loop)
+        b = np.roll(a, -1, axis=0)
+        across = a[:, 1] != b[:, 1]
+        self.a, self.b = a[across], b[across]
+
+    def has(self, x: float, z: float) -> bool:
+        a, b = self.a, self.b
+        hit = (a[:, 1] > z) != (b[:, 1] > z)
+        at = a[hit, 0] + (b[hit, 0] - a[hit, 0]) * (z - a[hit, 1]) / (b[hit, 1] - a[hit, 1])
+        return bool(np.count_nonzero(at > x) % 2)
+
+
 def iron_web(at: FrameAt, share: float) -> Callable[[float, float], tuple[float, float] | None]:
     """The web's middle height and thickness in plan, raised in front of its bank."""
-    loop = plate.web()
+    loop = Outline(plate.web())
 
     def iron(x: float, z: float) -> tuple[float, float] | None:
-        if not plate.inside((x, z), loop):
+        if not loop.has(x, z):
             return None
         raised = x < plate.WEB_REAR + plate.WEB_SLANT * z - plate.BANK_BEFORE
         return (at.pin_plate if raised else at.plate_y) - plate.WEB / 2, plate.WEB * share
@@ -154,15 +177,15 @@ def iron_web(at: FrameAt, share: float) -> Callable[[float, float], tuple[float,
 
 def iron_hitch(at: FrameAt, share: float) -> Callable[[float, float], tuple[float, float] | None]:
     """The same of the iron behind the soundboard's open field: the rim flange, the raised panel or the hitch plate."""
-    whole, inner, raised, gaps = plate.hitch_plate(at), plate.rim_line(), plate.panel(at), plate.openings()
+    whole, inner, raised = (Outline(p) for p in (plate.hitch_plate(at), plate.rim_line(), plate.panel(at)))
+    gaps = [Outline(g) for g in plate.openings()]
 
     def iron(x: float, z: float) -> tuple[float, float] | None:
-        p = (x, z)
-        if not plate.inside(p, whole) or any(plate.inside(p, g) for g in gaps):
+        if not whole.has(x, z) or any(g.has(x, z) for g in gaps):
             return None
-        if not plate.inside(p, inner):
+        if not inner.has(x, z):
             return plate.rim_under(x) + plate.RIM_THICK / 2, plate.RIM_THICK * share
-        if plate.inside(p, raised):
+        if raised.has(x, z):
             return plate.panel_top(at) - plate.PANEL_THICK / 2, plate.PANEL_THICK * share
         return at.hitch_top - plate.HITCH_THICK / 2, plate.HITCH_THICK * share
 
@@ -198,7 +221,7 @@ def pulls(at: FrameAt, how: Assumed = BASELINE) -> list[Pull]:
     middle = plate.STRUTS[2]
     split = middle.z(plate.at_bar(middle))
     guides = [(split, _slope(middle)), (0.0, 0.0), *((s.z(plate.at_bar(s)), _slope(s)) for s in plate.STRUTS[3:])]
-    edge = plate.front_edge(at)[::-1]
+    edge = tuple((q, x) for x, q in reversed(plate.front_edge(at)))  # the hitch plate's, (z, x)
     raised, gap = plate.panel(at), plate.openings()[0]
     wide = shell.KEYBOARD / NOTES
     out: list[Pull] = []
@@ -213,18 +236,25 @@ def pulls(at: FrameAt, how: Assumed = BASELINE) -> list[Pull]:
                 z = plate.BASS_FROM[0] + (plate.BASS_FROM[1] - plate.BASS_FROM[0]) * share
             lean = (to[1] - z) / (to[0] - bar)
             x, y = to[0] + BEHIND_BRIDGE, plate.panel_top(at)
-            while not (plate.inside((x, z + lean * (x - bar)), raised) and plate.off((x, z + lean * (x - bar)), gap) > HITCH_EDGE):  # fmt: skip
+            # On through the opening their bridge stands in, to the panel behind it.
+            while not _on_panel((x, z + lean * (x - bar)), raised, gap):
                 x += 5.0
         else:
             lean, y = plate.along(tuple(guides), z) if z < guides[-1][0] else guides[-1][1], at.hitch_top
-            x = next(b for b in np.arange(bar + 50.0, 3000.0, 1.0) if b >= plate.along(tuple((q, p) for p, q in edge), z + lean * (b - bar)))  # fmt: skip
-            x = float(x) + plate.HITCH_BEFORE
+            x = bar + 50.0
+            while x < plate.along(edge, z + lean * (x - bar)):
+                x += 1.0
+            x += plate.HITCH_BEFORE
         back = (x, y + HITCH_UP, z + lean * (x - bar))
         agraffe = plate.along(tuple((q, p) for p, q in plate.AGRAFFES), z)
         rise = (back[1] - at.string_y) / (x - agraffe)
         front = (PINS_X, at.string_y + rise * (PINS_X - agraffe), z + lean * (PINS_X - bar))
         out.append(Pull(front, back, force))
     return out
+
+
+def _on_panel(p: Point, raised: list[Point], gap: tuple[Point, ...]) -> bool:
+    return plate.inside(p, raised) and -plate.margin(p, gap) > HITCH_EDGE
 
 
 def _slope(s: Strut) -> float:
@@ -270,7 +300,7 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
                  *(x for x in (plate.CROSSING[0], plate.MEETING[0]) if x in s.joints),
                  *(x for _, (x, z) in plate.NOSE_AT if abs(s.z(x) - z) < 1.0)}  # fmt: skip
         xs = stations(sorted(marks), how.step)
-        m = line(s.name, [(x, s.z(x)) for x in xs], lambda x, _, s=s: strut_shape(s, at, x))
+        m = line(s.name, [(x, s.z(x)) for x in xs], partial(_strut_at, s, at))
         for x, joint in zip(xs, m.joints, strict=True):
             if x <= edge:
                 f.tie(joint, web.at(x, s.z(x)))
@@ -286,8 +316,7 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
 
     posts = sorted((s.z(plate.at_bar(s)), s.name, plate.at_bar(s)) for s in plate.STRUTS)
     side = plate.BAR[-1][0]
-    outer, inner = shell.RIM + plate.TAIL_CLEAR, plate.edge()
-    del inner
+    outer = shell.RIM + TAIL_CLEAR
     half = [(plate.SIDE_WIDE / 2, front, side), (plate.SIDE_BEHIND / 2, side, plate.SIDE_TO)]
     wall_at = [tuple(p for p in shell.inset(outer + w)[::-1] if p[1] > 500.0) for w, _, _ in half]
 
@@ -309,14 +338,15 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
             seat(joint, hitch)
 
     zs = stations([*(z for z, _, _ in posts), wall_z(side)], how.step)
-    bar = line("bar", [(plate.bar_x(z), z) for z in zs], lambda _, z: bar_shape(at, z))
+    across_bar = line("bar", [(plate.bar_x(z), z) for z in zs], lambda _, z: bar_shape(at, z))
     for z, name, x in posts:
-        f.tie(bar.joints[zs.index(z)], [(nearest(name, x), 1.0)])
-    f.tie(bar.joints[-1], [(nearest("treble wall", side), 1.0)])
+        f.tie(across_bar.joints[zs.index(z)], [(nearest(name, x), 1.0)])
+    f.tie(across_bar.joints[-1], [(nearest("treble wall", side), 1.0)])
 
     flange = Shape(((plate.FLANGE, at.pinblock[2] - plate.FLANGE_DOWN, at.pin_plate + plate.FLANGE_UP),))
     x = front + plate.FLANGE / 2
-    for joint in line("front flange", [(x, z) for z in stations([z0 + 5.0, z1 - 5.0], how.step)], lambda *_: flange).joints:  # fmt: skip
+    places = [(x, z) for z in stations([z0 + 5.0, z1 - 5.0], how.step)]
+    for joint in line("front flange", places, lambda *_: flange).joints:
         f.tie(joint, web.at(x, f.joints[joint][2]))
     low = at.plate_y - plate.WEB
     ridge = Shape(((plate.RIDGE_WIDE, at.plate_y - at.agraffe_deep - plate.RIDGE_UNDER, low),))
@@ -337,9 +367,7 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
     return PlateFrame(f, members, web, hitch)
 
 
-def _hold(
-    f: Frame, at: FrameAt, how: Assumed, web: Net, hitch: Net, nearest: Callable[[str, float], int]
-) -> None:
+def _hold(f: Frame, at: FrameAt, how: Assumed, web: Net, hitch: Net, nearest: Callable[[str, float], int]) -> None:
     """The supports, each a spring that both pushes and pulls: the case under the pinblock, the rim's dowels with their
     bolts, and the nose bolts. Level, only what stops the plate sliding off: the strings' pull balances itself."""
     up, along, across = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
@@ -379,7 +407,8 @@ class Carried:
     """What one member carries between where it leaves the iron in front and where it lands behind."""
 
     name: str
-    push: float  # N, its greatest compression
+    push: float  # N, its greatest compression, and
+    push_least: float  # its least: another strut may take some over where they meet
     tension: float  # N/mm², its greatest pull at any corner of its section, and
     tension_at: float  # mm, where (x)
     compression: float  # N/mm², its greatest push, and
@@ -437,9 +466,44 @@ def study(at: FrameAt, how: Assumed = BASELINE, modes: int = 12) -> Result:
         if not (every := stresses(p, solved, name)):
             continue
         most, least = max(every, key=lambda s: s[1]), max(every, key=lambda s: s[2])
-        members[name] = Carried(name, max(push[m.beams[q]] for q in free(p, name)), most[1], most[0], least[2], least[0], most[3])  # fmt: skip
+        each = [float(push[m.beams[q]]) for q in free(p, name)]
+        members[name] = Carried(name, max(each), min(each), most[1], most[0], least[2], least[0], most[3])  # fmt: skip
     found = []
     for load, shape in solver.buckles(modes) if modes else []:
         size: Array = np.linalg.norm(shape[:, :3], axis=1)
         found.append((load, {s.name: float(size[p.members[s.name].joints].max() / size.max()) for s in plate.STRUTS}))
     return Result(p, solver, solved, members, found)
+
+
+def across(r: Result, x: float) -> Array:
+    """What the iron pushes back with across the piano at x, between the web and the hitch plate: the force of all the
+    struts and the wall there on what's behind the cut (N)."""
+    joints, out = r.frame.frame.joints, np.zeros(3)
+    for name in (*(s.name for s in plate.STRUTS), "treble wall"):
+        m = r.frame.members[name]
+        for q, (i, j) in zip(m.beams, pairwise(m.joints), strict=True):
+            if joints[i][0] <= x < joints[j][0]:
+                out += -(r.solver.turn[q][:3, :3].T @ r.solved.ends[q][6:9])
+    return out
+
+
+def strings_across(at: FrameAt, how: Assumed = BASELINE) -> Array:
+    """The strings' whole pull on what's in front of a cut across them (N)."""
+    ways = [(p.force, np.subtract(p.back, p.front)) for p in pulls(at, how)]
+    out: Array = sum((f * w / np.linalg.norm(w) for f, w in ways), np.zeros(3))
+    return out
+
+
+def breaks_at(r: Result) -> float:
+    """How many times the strings' pull brings the first strut's tension to where the iron breaks (BREAKS)."""
+
+    def most(share: float) -> float:
+        solved = r.solver.solve(share=share)
+        return max(t for s in plate.STRUTS for _, t, _, _ in stresses(r.frame, solved, s.name))
+
+    lo, hi = 0.0, 1.0
+    while most(hi) < BREAKS and hi < 16:
+        lo, hi = hi, 2 * hi
+    while hi - lo > 0.005:
+        lo, hi = ((lo + hi) / 2, hi) if most((lo + hi) / 2) < BREAKS else (lo, (lo + hi) / 2)
+    return lo

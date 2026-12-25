@@ -16,6 +16,7 @@
     uv run piano drawing --cut "middle C" [options]
                                                   a named 2D section cut from the CAD solids, as an SVG and
                                                   a PNG (--list for the cuts; see cad/drawing/__main__.py)
+    uv run piano struts [--quick] [--out f.svg]   what the plate's struts carry under the strings' pull, as a frame
     uv run piano plan [--out plate.svg]           the whole plate from above, in the rim, with every boss, as an
                                                   SVG and a PNG (see cad/drawing/plan.py)
     uv run piano open [--screenshot out.png]      the CAD parts' assembly in Blender's window, with the Piano
@@ -300,7 +301,7 @@ def usage() -> str:
         "uv run piano check | format | export, uv run piano overlaps [--times], "
         "uv run piano render <part> [options] | --selftest, "
         'uv run piano drawing --cut "<name>" [options] | --list, '
-        "uv run piano plan [--out plate.svg], uv run piano open [--screenshot out.png], "
+        "uv run piano plan [--out plate.svg], uv run piano struts [--quick], uv run piano open [--screenshot out.png], "
         "uv run piano report [--set key=value ...], or uv run piano snapshot <out.json> | --compare <a> <b>"
     )
 
@@ -331,6 +332,8 @@ def main() -> None:
             sys.exit(drawing("cad.drawing", rest))
         elif command == "plan":
             sys.exit(drawing("cad.drawing.plan", rest))
+        elif command == "struts":
+            sys.exit(drawing("strength.report", rest))
         elif command == "open":
             sys.exit(open_scene(rest))
         elif command == "report":

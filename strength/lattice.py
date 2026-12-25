@@ -1,18 +1,21 @@
 """Flat iron as a net of beams: the web and the hitch plate, for the frame they join (strength/beams.py).
 
 A net of equal triangles of beams, all alike, stretches, shears and bends as a plate does, the same every way. Each
-beam's stiffness follows from the plate's (stated in `strip`); each triangle gives half of it to each of its sides, so an
-edge comes out right too. The equivalence of such a net and a plate is A. Hrennikoff's framework method (Journal of
+beam's stiffness follows from the plate's (stated in `strip`); each triangle gives half of it to each of its sides, so
+an edge comes out right too. The equivalence of such a net and a plate is A. Hrennikoff's framework method (Journal of
 Applied Mechanics 8, 1941); the sums here are worked out afresh and tested on a plate with a known answer.
 """
 
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
 from strength.beams import Array, Frame, Held, Stiff
+
+Triangle = tuple[tuple[int, int], ...]  # a triangle's corners, each a row and a place in it
 
 
 def strip(thick: float, side: float, e: float, nu: float) -> Stiff:
@@ -32,10 +35,14 @@ class Net:
     places: dict[int, tuple[float, float]]
     triangles: Array
 
+    @cached_property
+    def corners(self) -> Array:
+        """Each triangle's corners in plan."""
+        return np.array([[self.places[int(n)] for n in t] for t in self.triangles])
+
     def at(self, x: float, z: float) -> Held:
         """The place at (x, z), shared between its triangle's corners; off the net, the nearest place on it."""
-        p = np.array([[self.places[int(n)] for n in t] for t in self.triangles]) if not hasattr(self, "_p") else self._p
-        object.__setattr__(self, "_p", p)
+        p = self.corners
         a, b, c = p[:, 0], p[:, 1], p[:, 2]
         size = _turn(b - a, c - a)
         q = np.array([x, z])
@@ -68,11 +75,15 @@ def net(
     def place(r: int, c: int) -> tuple[float, float]:
         return x0 + r * d, z0 + (c - 0.5 * (r % 2)) * side
 
-    kept: list[tuple[tuple[int, int], ...]] = []
+    kept: list[Triangle] = []
     for r in range(rows):
         for c in range(cols):
             k = r % 2
-            for t in (((r, c), (r, c + 1), (r + 1, c + 1 - k)), ((r, c), (r + 1, c - k), (r + 1, c + 1 - k))):
+            both: tuple[Triangle, ...] = (
+                ((r, c), (r, c + 1), (r + 1, c + 1 - k)),
+                ((r, c), (r + 1, c - k), (r + 1, c + 1 - k)),
+            )
+            for t in both:
                 if iron(*np.mean([place(*q) for q in t], axis=0)) is not None:
                     kept.append(t)
     kept = _largest(kept)
@@ -90,11 +101,15 @@ def net(
             half.setdefault((i, j), []).append(middle[1])
     for (i, j), thick in half.items():
         s = [strip(t, side, e, nu) for t in thick]
-        frame.beam(i, j, Stiff(*(sum(getattr(q, name) for q in s) / 2 for name in ("stretch", "vertical", "sideways", "twist"))))  # fmt: skip
+        frame.beam(
+            i,
+            j,
+            Stiff(*(sum(q) / 2 for q in zip(*((p.stretch, p.vertical, p.sideways, p.twist) for p in s), strict=True))),
+        )
     return Net({n: place(*q) for q, n in number.items()}, np.array([[number[q] for q in t] for t in kept]))
 
 
-def _largest(triangles: list[tuple[tuple[int, int], ...]]) -> list[tuple[tuple[int, int], ...]]:
+def _largest(triangles: list[Triangle]) -> list[Triangle]:
     """The largest set of triangles joined corner to corner."""
     root: dict[tuple[int, int], tuple[int, int]] = {}
 

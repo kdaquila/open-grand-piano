@@ -3,8 +3,8 @@
 Every joint moves six ways (three shifts, three turns). A beam stretches, bends both ways, shears and twists; its
 stiffness against sideways movement falls with the push along it (the geometric stiffness), which gives both the
 bending that grows as a pushed beam bows and the load that buckles it. Formulas: J. S. Przemieniecki, Theory of Matrix
-Structural Analysis, McGraw-Hill, 1968 (the textbook beam with shear, and its geometric stiffness); tests/test_strength.py
-checks them against cases with a known answer.
+Structural Analysis, McGraw-Hill, 1968 (the textbook beam with shear, and its geometric stiffness).
+tests/test_strength.py checks them against cases with a known answer.
 
 Axes are the model's: x to the tail, y up, z to the treble. Units: mm, N, N/mm².
 """
@@ -107,7 +107,7 @@ class Frame:
 
 
 def cross(r: Array) -> Array:
-    """The matrix that takes a turn to the shift it gives a point r away: turn × r."""
+    """The matrix that takes a turn to the shift it gives a point r away: turn cross r."""
     x, y, z = r
     return np.array([[0.0, z, -y], [-z, 0.0, x], [y, -x, 0.0]])
 
@@ -229,7 +229,7 @@ class Solver:
     def solve(self, bows: bool = True, share: float = 1.0) -> Solved:
         """Under `share` of the loads. bows: the pushed beams' bending makes itself worse (found by repeating)."""
         pull = self.ties.T @ self.pull * share
-        own, lu = self.own, self.lu
+        own, lu, last = self.own, self.lu, np.zeros(len(self.own))
         for turn in range(12 if bows else 1):
             x = self.ties @ lu.solve(pull)
             ends = np.einsum("nij,njk,nk->ni", own, self.turn, x[self.dofs])
@@ -268,6 +268,17 @@ def _bending(k: Array, v: int, r: int, sign: float, long: Array, c: tuple[Array,
     """Puts one plane's bending into the beams' matrices: v the shift, r the turn, c the four terms (the turns' still
     to be multiplied by the length)."""
     shift, both, near, far = c[0], sign * c[1] * long, c[2] * long**2, c[3] * long**2
-    for a, b, q in ((v, v, shift), (v, v + 6, -shift), (v + 6, v + 6, shift), (v, r, both), (v, r + 6, both),
-                    (v + 6, r, -both), (v + 6, r + 6, -both), (r, r, near), (r + 6, r + 6, near), (r, r + 6, far)):  # fmt: skip
+    terms = [
+        (v, v, shift),
+        (v, v + 6, -shift),
+        (v + 6, v + 6, shift),
+        (v, r, both),
+        (v, r + 6, both),
+        (v + 6, r, -both),
+        (v + 6, r + 6, -both),
+        (r, r, near),
+        (r + 6, r + 6, near),
+        (r, r + 6, far),
+    ]
+    for a, b, q in terms:
         k[:, a, b] = k[:, b, a] = q
