@@ -165,6 +165,9 @@ SHOULDER_ROUND = 38.0
 SHOULDER_SLOPE = math.radians(68.0)
 SHOULDER_FOOT = 32.0
 ARCH = 10.0  # under a strut, where it turns down onto the hitch plate's front edge
+ARCH_LOW = 5.0  # and under a treble one, whose underside is only 7.5 mm over the hitch plate's
+TONGUE = 5.0  # there the hitch plate runs on under the foot this far past its edge, square to it, so the corner either
+# side is as deep as the plate, with room for its round, and not the 1.5 mm its top stands over the foot's underside
 WINDOW = 26.0  # the corners between the two bass struts at the panel's front
 CORNER_BASS = 10.0  # the rim flange's corner at the bass
 MEET_GAP = 7.5  # the round the gap between the crossing and the middle strut's ribs starts with, in plan
@@ -211,7 +214,8 @@ class Section:
 LONG = Section(50.0, 16.0, 20.0, 50.0)  # the bass strut
 WIDE = Section(56.0, 16.0, 20.0, 50.0)  # the crossing strut's ends; its rib is wider where it's shallow (CROSS_RIB)
 MIDDLE = Section(36.0, 16.0, 18.0, 50.0)  # the long middle strut
-SHORT = Section(26.0, 12.0, 18.0, 50.0)  # the two treble struts, short: no wider than the strings' break needs
+SHORT = Section(26.0, 12.0, 18.0, 65.0)  # the two treble struts, short: no wider than the strings' break needs, and
+# deep, reaching down towards the strings' pull so it bends them less (LOW)
 
 
 # How a strut comes down onto the casting behind (profile). All designs.
@@ -234,7 +238,7 @@ class Strut:
     it the foot has the panel's own thickness, so the two are one plate there. bend: the rounds at its line's bends.
     onto: what it comes down onto: the "hitch" plate, the tail's "panel", or the "step" between them, which it becomes.
     swell: its rib's width along it, (x, across), eased from each to the next, where it isn't the section's. load: the
-    tension it's sized for, N."""
+    tension it's sized for, N. notched: it passes below the bridge pins' tops, through a notch in the bridge (LOW)."""
 
     name: str
     line: tuple[Point, ...]
@@ -247,6 +251,7 @@ class Strut:
     onto: str = "hitch"
     swell: tuple[Knot, ...] = ()
     load: float = STRUT_LOAD
+    notched: bool = False
 
     def z(self, x: float) -> float:
         return along(self.line, x)
@@ -268,6 +273,14 @@ RISE_FROM, RISE_TO = FRONT + FLANGE + 15.0, 392.0  # x: over the web a strut's r
 # front flange's top to the bar's (rise)
 MIN_OVER_PINS = 2.0  # and never less than this
 LEVEL = ((0.0, STRUT_OVER_PINS, STRUT_OVER_PINS + LONG.depth),)  # one that stays level all the way
+# The two treble struts reach lower (#465): the strings pull under them, and the nearer their middle to that pull, the
+# less it bends them. No bridge pin stands under a strut, so theirs pass below the pins' tops, through a notch in the
+# bridge's top as deep as bridge_notch says. Both are designs; no source was found for how a real bridge passes a strut.
+LOW = ((0.0, LEVEL[0][2] - SHORT.depth, LEVEL[0][2]),)  # their top level with the others'
+NOTCH_AIR = 3.0  # between the notch and the iron, under it and at its sides
+NOTCH_DEEPEST = 11.0  # about a third of the bridge's height: no deeper (the owner's pick of the trials)
+LOW_FOOT = 10.0, 90.0  # at the web their foot's top stands over the web's, as a level strut's does; it falls to its
+# own height between these, behind the web's rear edge
 # The bass strings pass under the crossing strut, so its underside rises to let them: its top stays level with the other
 # struts'. They aren't laid out yet (#65), so this is the room kept (bass_room), all estimates: a fan of strings, the
 # highest starting just past the middle strut and the lowest just inside the bass one, each straight in plan and in
@@ -308,10 +321,10 @@ STRUTS: tuple[Strut, ...] = (
         "middle strut", ((FRONT, -374.0), (1800.0, 11.27), (2004.9, 142.0)), MIDDLE,
         (MEETING[0], 1352.0), LEVEL, 1500.0, bend=STEP_BEND, onto="step",
     ),
-    Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (970.0, 220.6)), SHORT,
-          (797.0,), ((750.0, *LEVEL[0][1:]), (810.0, STRUT_OVER_PINS, 36.0)), 880.0),
-    Strut("second treble strut", ((FRONT, 493.0), (850.0, 511.0), (930.0, 515.0)), SHORT,
-          (633.0,), LEVEL, 680.0),
+    Strut("first treble strut", ((FRONT, 193.0), (850.0, 216.0), (1000.0, 221.75)), SHORT,
+          (797.0,), LOW, 870.0, notched=True),
+    Strut("second treble strut", ((FRONT, 493.0), (850.0, 511.0), (910.0, 514.0)), SHORT,
+          (633.0,), LOW, 670.0, notched=True),
 )  # fmt: skip
 
 # The hitch plate's front edge, as it stands when the hitch pins are where the defaults put them: one Bézier curve on
@@ -440,6 +453,7 @@ class FrameAt:
     pinblock: tuple[float, float, float]  # the pinblock's rear face (x), its underside and its top
     string_y: float  # the strings where they leave the agraffe
     pins_top: float  # the bridge pins' tops
+    bridge_top: float  # and the bridge's
     bridge_x: float  # the bridge's middle, where a rib passes under it
     hitch_x: float  # the hitch pin
     hitch_top: float  # the plate's top under the hitch pins
@@ -992,7 +1006,8 @@ def panel_top(at: FrameAt) -> float:
 @cache
 def profile(strut: Strut, at: FrameAt) -> Profile:
     """A strut's curves, level over the soundboard. Onto the hitch plate: its underside stays level to the plate's front
-    edge, and turns down there (a step; cad/plate.py rounds it, ARCH), and its foot ends, level, a little on. Into the
+    edge, and turns down there (a step; cad/plate.py rounds it, ARCH), and its foot ends, level, a little on. A notched
+    one's underside first comes down from the web's (HEEL), and its foot's top with it (LOW_FOOT). Into the
     tail's panel, whose top is its foot's: the foot thins to the panel's own thickness before it gets there. Onto the
     step: its foot runs on level, filled down to the hitch plate, until it's the panel's own tip. Its rib
     falls from `down` to the line's end, to a rounded nose NOSE high, or into the step's crest (CREST_TO)."""
@@ -1015,6 +1030,10 @@ def profile(strut: Strut, at: FrameAt) -> Profile:
         under = [*under[:-1], thin] if under else [(ends - RAMP, y0), thin]
         foot = foot or [(ends, foot_top)]
     else:
+        if strut.notched:  # its foot leaves the web as deep as the web needs, and comes down in one curve
+            x, web_foot = web_rear(strut), at.pins_top + STRUT_OVER_PINS + strut.section.foot_thick
+            under = [(x + HEEL[0], at.plate_y - WEB), (x + sum(HEEL), y0)]
+            foot = [(x + LOW_FOOT[0], web_foot), (x + LOW_FOOT[1], foot_top)]
         under += [(edge, y0), (edge, at.hitch_top - HITCH_THICK / 2)]
         bolts = [x for _, (x, z) in NOSE_AT if abs(strut.z(x) - z) < 1.0]
         on_hitch = max(bolts, default=edge + strut.lead)  # the round pad about its bolt is its end
@@ -1028,6 +1047,11 @@ def strut_heights(strut: Strut, at: FrameAt, x: float) -> Band:
     """A strut's underside and top at x, behind the bar."""
     p = profile(strut, at)
     return ease(p.under, x), ease(p.top, x)
+
+
+def bridge_notch(strut: Strut, at: FrameAt) -> float:
+    """How deep the bridge's top must be cut for a strut to pass, NOTCH_AIR under it (mm): none if it clears it."""
+    return max(0.0, at.bridge_top - strut_heights(strut, at, strut.joints[-1] - 1.0)[0] + NOTCH_AIR)
 
 
 # The strength.
@@ -1325,7 +1349,11 @@ def problems(at: FrameAt) -> list[str]:
         low = (
             min(strut_heights(s, at, bar + (s.joints[-1] - s.lead - bar) * i / 20)[0] for i in range(21)) - at.pins_top
         )
-        if low < MIN_OVER_PINS:
+        if s.notched:
+            if (deep := bridge_notch(s, at)) > NOTCH_DEEPEST + 1e-6:
+                found.append(f"the plate's {s.name} needs a notch {deep:.1f} mm deep in the bridge, over "
+                             f"{NOTCH_DEEPEST:g}")  # fmt: skip
+        elif low < MIN_OVER_PINS:
             found.append(f"the plate's {s.name} is {low:.1f} mm over the bridge pins, under {MIN_OVER_PINS:g}")
     over = min(strut_heights(STRUTS[1], at, x)[0] - bass_room(at, x) for x in range(500, 1800, 20))
     if over < 0:
@@ -1527,6 +1555,8 @@ def measured(at: FrameAt) -> list[list[object]]:
             [f"Plate, {name}: the strings' load nearest it at the bar", b.share / 1000, "kN"],
             [f"Plate, {name}: its margin against buckling (at least {BUCKLING_MARGIN:g})", b.margin, "x"],
         ]
+    rows += [[f"Bridge: the notch the {s.name} needs in its top", bridge_notch(s, at), "mm"]
+             for s in STRUTS if s.notched]  # fmt: skip
     every = bosses(at)
     for family in FAMILIES:
         rows.append([f"Plate: bosses, {family}", len([b for b in every if b.family == family]), ""])
