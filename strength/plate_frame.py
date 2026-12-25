@@ -20,7 +20,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from model import case, plate, section, shell
+from model import case, frame, plate, section, shell
 from model.placement import TAIL_CLEAR
 from model.plate import FrameAt, Strut
 from model.shapes import Point
@@ -392,7 +392,7 @@ def _hold(f: Frame, at: FrameAt, how: Assumed, web: Net, hitch: Net, nearest: Ca
     for b in plate.bosses(at):
         x, z = b.at
         if b.family == plate.ON_RIM:
-            iron = math.pi / 4 * (plate.DOWEL**2 - plate.BOLT**2)
+            iron = math.pi / 4 * (plate.DOWEL**2 - frame.DOWEL_BORE**2)
             tall = b.under - (b.end + plate.BOLT_IN)
             f.spring(hitch.on(x, z), (x, b.under, z), up, how.dowels * E_MAPLE * iron / tall, "rim dowels")
             if how.sideways:
