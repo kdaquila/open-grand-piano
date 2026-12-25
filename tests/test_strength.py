@@ -7,7 +7,7 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
-from model import plate, string_path
+from model import pinblock, plate, string_path
 from strength import plate_frame as pf
 from strength.beams import Frame, Shape, Solver, Stiff, stiff
 from strength.lattice import net
@@ -218,6 +218,11 @@ def test_the_iron_breaks_before_the_frame_buckles_or_never(study: pf.Result, mon
 
 def test_a_strut_alone_buckles_later_than_the_whole_frame(study: pf.Result) -> None:
     assert all(study.members[s.name].buckles >= study.buckles for s in plate.STRUTS)
+
+
+def test_every_strut_keeps_to_the_owners_limit(study: pf.Result) -> None:
+    """70 N/mm² in tension at the most, a third of what the iron breaks at (#465)."""
+    assert all(study.members[s.name].tension <= pinblock.IRON_LIMIT for s in plate.STRUTS)
 
 
 def test_a_treble_struts_bending_is_what_statics_says(at: plate.FrameAt, study: pf.Result) -> None:

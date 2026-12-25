@@ -1434,6 +1434,7 @@ def frame_at(v: dict[str, float]) -> plate.FrameAt:
         pinblock=(pinblock_rear(v), pinblock_bottom(v), PINBLOCK_TOP),
         string_y=g.A[1],
         pins_top=g.cap + BRIDGE_PIN_UP,
+        bridge_top=g.cap,
         bridge_x=bridge_x(v),
         hitch_x=g.H[0],
         hitch_top=g.plate_hitch,

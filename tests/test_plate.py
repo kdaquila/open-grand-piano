@@ -134,6 +134,19 @@ def test_a_low_strut_is_found(monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt
     assert any("middle strut is -1.0 mm over the bridge pins" in p for p in plate.problems(at))
 
 
+def test_the_treble_struts_pass_through_a_notch_in_the_bridge(
+    monkeypatch: pytest.MonkeyPatch, at: plate.FrameAt
+) -> None:
+    """As deep as the design allows, level with the others on top; any deeper is found."""
+    assert [plate.bridge_notch(s, at) for s in plate.STRUTS] == pytest.approx([0, 0, 0, 11.0, 11.0])
+    for s in plate.STRUTS[3:]:
+        lo, hi = plate.strut_heights(s, at, s.joints[-1] - 1.0)
+        assert (hi - lo, hi) == pytest.approx((s.section.depth, plate.frame_top(at)))
+    low = replace(plate.STRUTS[4], level=((0.0, -14.0, 53.0),))
+    monkeypatch.setattr(plate, "STRUTS", (*plate.STRUTS[:4], low))
+    assert any("second treble strut needs a notch 13.0 mm deep in the bridge" in p for p in plate.problems(at))
+
+
 def test_a_struts_section_by_strips() -> None:
     """The section's area and second moments against sums over thin strips."""
     s, n = plate.LONG, 20000

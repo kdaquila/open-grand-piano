@@ -10,10 +10,11 @@ It is made as a founder's pattern would be, piece by piece, then its edges are r
   into; its bass end stops inside the bass strut. In the treble its section is the capo's V as well.
 - **Each strut** is its outline in plan, straight up, met with its side view, whose curves are the model's (plate.ease:
   a cubic, so an exact Bézier): a rib on a wider foot. Onto the hitch plate the foot runs level to the plate's front
-  edge and comes down flush with it, one arch; into the panel the two bass struts' feet are the panel's own plate, one
-  outline with it (tail_outline); the middle strut's foot goes on as the step up to the panel. At the web a strut's
-  underside comes down in a heel. The two bass struts cross in one plane, and where the one is shallow, over the bass
-  strings, its rib swells into one flat bar (heel, meeting, crossing, swell).
+  edge and comes down flush with it, one arch (under a treble strut, lower, onto a short tongue of the plate);
+  into the panel the two bass struts' feet are the panel's own plate, one outline with it (tail_outline); the middle
+  strut's foot goes on as the step up to the panel. At the web a strut's underside comes down in a heel. The two bass
+  struts cross in one plane, and where the one is shallow, over the bass strings, its rib swells into one flat bar
+  (heel, meeting, crossing, swell).
 - **The tail** is one block cut down to three levels from above (the rim flange, the hitch plate, the raised panel) and
   hollowed from below to the same outlines, PANEL_THICK further in, so its walls are one thickness.
 - **The rounds** (cad/rounds.py): the feet's top edges, the upright corners, those that run into one another one at a
@@ -569,7 +570,8 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
         rib = both(ribs(s, bar), on, "the step's crest")
         out[1] = met(out[1], box(0.0, p.foot_end, LOW, HIGH), f"{s.name}'s rib")
         out.append(met(raised(rib, LOW, HIGH), between(((0.0, level),), p.top, 0.0, end), "the step's crest"))
-    if s not in plate.STRUTS[:3]:  # the first's is its lip's, and the next two meet, and share one (meeting)
+    # The first's is its lip's, the next two meet and share one (meeting), and a notched one's is in its own curves.
+    if s not in plate.STRUTS[:3] and not s.notched:
         plan = joined(base, ribbon(plate.cut_line(s.line, bar - 20.0, bar + 120.0), sec.rib), s.name)
         out.append(heel(i, plan, s.name, plate.web_rear(s)))
     foot = raised(base, LOW, HIGH)
@@ -579,11 +581,32 @@ def strut(i: Inputs, s: plate.Strut, hitch_plan: Face) -> list[Solid]:
     lands = overlaps(base, hitch_plan)
     if not lands:
         raise ValueError(f"{s.name}: its foot misses the hitch plate")
+    if s.notched:
+        out.append(raised(tongue(i, s, base), at.hitch_top - plate.HITCH_THICK, p.under[-2][1] + 3.0))
     return [
         *out,
         met(foot, between(p.under[:-1], p.foot, 0.0, inside), f"{s.name}'s foot"),
         *(raised(f, at.hitch_top - plate.HITCH_THICK / 2, p.foot[-1][1]) for f in lands),
     ]
+
+
+def tongue(i: Inputs, s: plate.Strut, base: Face) -> Face:
+    """In plan, what the hitch plate runs on by under a foot that comes in lower than its top (plate.TONGUE): its front
+    straight across, along the plate's edge there."""
+    line = plate.front_edge(i.at)
+
+    def on_edge(k: int) -> Point:
+        """Where the plate's edge passes a foot's side."""
+        gap = [(z - plate.beside_foot(s, x, k)[1], x, z) for x, z in line]
+        (a, x0, z0), (b, x1, z1) = next((p, q) for p, q in pairwise(gap) if (p[0] > 0) != (q[0] > 0))
+        return x0 + (x1 - x0) * a / (a - b), z0 + (z1 - z0) * a / (a - b)
+
+    p, q = longer((on_edge(1), on_edge(-1)), 1.0)
+    n = math.dist(p, q)
+    way = (q[1] - p[1]) / n, (p[0] - q[0]) / n  # square to it, forward
+    front = [(x + way[0] * plate.TONGUE, z + way[1] * plate.TONGUE) for x, z in (p, q)]
+    back = [(x - way[0] * plate.TONGUE, z - way[1] * plate.TONGUE) for x, z in (q, p)]
+    return both(base, polygon([*front, *back]), f"the hitch plate's tongue under {s.name}")
 
 
 def ribs(s: plate.Strut, bar: float) -> Face:
@@ -895,10 +918,7 @@ class Odd:
 ODD: tuple[Odd, ...] = (
     Odd(INNER, "the treble wall over the web's end, underneath", (476.7, 846.6, 774.9)),
     # Roots with less room than the casting's own radius takes.
-    Odd(ROOTS, "the first treble strut's bass side", (648.9, 871.6, 199.5), 3.0),
-    Odd(ROOTS, "the first treble strut's treble side", (648.8, 871.6, 217.5), 2.8),
-    Odd(ROOTS, "the second treble strut's bass side", (579.6, 871.6, 494.1), 1.8),
-    Odd(ROOTS, "the second treble strut's treble side", (579.9, 871.6, 512.1), 1.8),
+    Odd(ROOTS, "the second treble strut's bass side", (621.1, 856.6, 495.3), 1.8),
     Odd(ROOTS, "the step's end at the crossing", (1976.9, 875.0, -432.6), 2.4),
     # A seat, square by design: the pinblock's top front edge stands in it.
     Odd(ROOTS, "the pinblock's corner, under the web behind the front flange", (239.7, 861.2, 58.8)),
@@ -971,6 +991,19 @@ IN_TURN: tuple[Odd, ...] = (
     Odd(EDGES, "the crossing strut's foot, bass side", (1130.5, 884.3, -382.1), 0.6),
     Odd(EDGES, "the hitch plate's underside, round its openings", (1786.4, 837.1, -242.4), 1.0),
     Odd(EDGES, "the plate's outer edge, underneath", (2153.8, 817.6, 210.6), 2.0),
+    # The hitch plate's edge last, so the treble feet's roots, which come next, run down over it into the corners beside
+    # its tongues; any sooner, the middle strut's won't take.
+    Odd(EDGES, "the hitch plate's edge between the treble struts", (661.5, 846.1, 425.5), 2.0),
+    # Smaller than its neighbour along the rim flange, or the two spoil each other's end at the treble wall.
+    Odd(ROOTS, "the treble wall, behind, on the rim flange", (771.3, 841.0, 753.4), 4.0),
+    Odd(EDGES, "the hitch plate's edge past the second treble strut", (603.9, 846.1, 675.2), 0.7),
+    Odd(
+        ROOTS,
+        "the arch under the middle strut, where it meets the hitch plate's edge",
+        (1370.0, 859.6, -96.0),
+        plate.ARCH,
+    ),
+    Odd(EDGES, "the hitch plate's edge before the first treble strut", (872.3, 846.1, 150.8), 2.0),
 )
 
 
@@ -980,7 +1013,8 @@ def group_chains(whole: Solid, group: str, i: Inputs) -> list[rounds.Chain]:
     found = rounds.folds(whole)
     if group in (INNER, ROOTS):  # an upright corner that a root turns down into goes with the root
         whole_roots = rounds.chains([f for f in found if f.root])
-        chains = [c for c in whole_roots if all(f.upright for f in c) == upright]
+        # So do those beside the hitch plate's tongues, once its edge is rounded (IN_TURN).
+        chains = [c for c in whole_roots if all(f.upright and not by_tongue(f, i.at) for f in c) == upright]
     else:
         found = [f for f in found if not f.root and f.upright == upright]
         chains = rounds.chains([f for f in found if f.turn > SHARP] if group in (FEET, EDGES, TOPS) else found)
@@ -993,6 +1027,14 @@ def group_chains(whole: Solid, group: str, i: Inputs) -> list[rounds.Chain]:
     if group == FEET:  # before the roots, so a root turns down over a foot's edge where the foot ends against its rib
         return [c for c in chains if 2 * sum(f.long for f in c if on_foot(f, i.at)) > sum(f.long for f in c)]
     return [c for c in chains if top(c) == (group == TOPS)] if group in (EDGES, TOPS) else chains
+
+
+def by_tongue(f: rounds.Fold, at: plate.FrameAt) -> bool:
+    """Whether an upright corner is one of those where the hitch plate's edge meets a foot lower than its top."""
+    x, y, z = f.at
+    return y < at.hitch_top and any(
+        s.notched and abs(x - s.joints[-1]) < s.section.foot and abs(z - s.z(x)) < s.section.foot for s in plate.STRUTS
+    )
 
 
 def on_foot(f: rounds.Fold, at: plate.FrameAt) -> bool:
@@ -1010,9 +1052,10 @@ def on_foot(f: rounds.Fold, at: plate.FrameAt) -> bool:
 def root_radius(chain: rounds.Chain, i: Inputs) -> float:
     """A root's radius: smaller where the iron is too small for the casting's own."""
     x, y, z = chain[0].at
-    level = i.at.pins_top + plate.STRUT_OVER_PINS
-    if abs(y - level) < 0.1 and any(abs(x - s.joints[-1]) < 40 and abs(z - s.z(x)) < 20 for s in plate.STRUTS[2:]):
-        return plate.ARCH
+    for s in plate.STRUTS[2:]:
+        under = plate.strut_heights(s, i.at, s.joints[-1] - 1.0)[0]
+        if abs(y - under) < 0.1 and abs(x - s.joints[-1]) < 40 and abs(z - s.z(x)) < 20:
+            return plate.ARCH_LOW if s.notched else plate.ARCH
     under_bar = i.at.string_y + plate.BAR_OVER
     if abs(x - plate.bar_x(z)) < BY_BAR and abs(y - under_bar) < 1 and len(chain) < 6:
         return plate.BAR_ROOT
