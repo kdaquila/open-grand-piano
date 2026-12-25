@@ -165,23 +165,32 @@ def _lip(at: plate.FrameAt, f: Frame, web: Net, block: Net, case: Case) -> list[
 
 
 def settle(j: Joined, friction: float) -> tuple[Solved, bool]:
-    """The frame solved with every link that would pull let go, and every one that rubs too hard let slide."""
+    """The frame solved with every link that would pull let go, one let go put back if it would press again, and every
+    one that rubs too hard let slide."""
     f, free = j.frame, set[int]()
+    share = dict.fromkeys((rub for _, _, rub in j.lip), 1.0)
     presses = [*j.touching, *(push for _, push, _ in j.lip)]
     solved = Solver(f).solve(bows=False)
     for _ in range(TRIES):
         push = solved.push
         gone = {b for b in presses if b not in free and push[b] < 0}
+        back = {b for b in free if push[b] / LOOSE > 1.0}  # N, were it whole: what is left of it is squeezed
         for b in gone:
             weaker(f, b, LOOSE)
-        free |= gone
+        for b in back:
+            weaker(f, b, 1 / LOOSE)
+        free = (free | gone) - back
         slid = False
         for _, press, rub in j.lip:
             most, got = friction * max(float(push[press]), 0.0), abs(float(push[rub]))
-            if got > most * 1.05 and got > 1.0:
-                weaker(f, rub, max(most / got, 1e-4))
-                slid = True
-        if not gone and not slid:
+            over = got > most * 1.05 and got > 1.0
+            under = share[rub] < 1.0 and got < most * 0.95 and most > 1.0
+            if over or under:
+                to = min(1.0, max(share[rub] * most / max(got, 1e-9), 1e-4))
+                slid = slid or abs(to - share[rub]) > 1e-9
+                weaker(f, rub, to / share[rub])
+                share[rub] = to
+        if not gone and not back and not slid:
             return solved, True
         solved = Solver(f).solve(bows=False)
     return solved, False

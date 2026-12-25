@@ -17,8 +17,8 @@ def at() -> plate.FrameAt:
 
 def test_the_lip_fits_and_carries_the_pull(at: plate.FrameAt) -> None:
     assert plate.block_lip_problems(at) == []
-    assert pinblock.problems(at) == []
-    assert all(m > 1.0 for m in pinblock.margins(at).values())
+    assert pinblock.problems(string_path.defaults()) == []
+    assert all(m > 1.0 for m in pinblock.margins(string_path.defaults()).values())
 
 
 def test_the_lip_bends_as_a_bracket(at: plate.FrameAt, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -32,12 +32,9 @@ def test_the_lip_bends_as_a_bracket(at: plate.FrameAt, monkeypatch: pytest.Monke
     assert pinblock.bending(at, 100.0, web) == pytest.approx(want * 2.25)
 
 
-def test_a_lip_too_thin_is_found(at: plate.FrameAt, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_lip_too_thin_is_found(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(plate, "BLOCK_LIP", (12.0, 7.0))
-    pinblock.load.cache_clear()
-    assert any("bends" in p for p in pinblock.problems(at))
-    monkeypatch.undo()
-    pinblock.load.cache_clear()
+    assert any("bends" in p for p in pinblock.problems(string_path.defaults()))
 
 
 @pytest.mark.parametrize(("name", "value", "says"), [

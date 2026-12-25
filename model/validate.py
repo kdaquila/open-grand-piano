@@ -49,7 +49,7 @@ def frame_problems() -> list[str]:
     found: list[str] = []
     if (c := plate.clearance(at)) < frame.MIN_CLEAR:
         found.append(f"the plate is {c:.1f} mm above the soundboard, closer than {frame.MIN_CLEAR:g} mm")
-    found += plate.problems(at) + pinblock.problems(at)
+    found += plate.problems(at) + pinblock.problems(v)
     if (gap := string_path.bridge_to_plate(v)) < plate.CLEAR:
         found.append(f"the bridge stands {gap:.1f} mm from the hitch plate, closer than {plate.CLEAR:g} mm")
     found += plate_clearance_problems() + beam_problems()

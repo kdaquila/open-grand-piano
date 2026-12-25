@@ -1013,7 +1013,7 @@ def plate_problems(v: dict[str, float]) -> list[str]:
     i = plate.inputs(v)
     try:
         whole, sharp = plate.casting(i)
-        body = own(plate.drilled(i, whole), lambda f: plate_faces.feature(f, i))
+        body = own(plate.drilled(i, plate.lipped(i, whole)), lambda f: plate_faces.feature(f, i))
     except ValueError as e:
         return [f"{where}: {e}"]
     found = sharp + plate_check.problems(v, body)

@@ -219,8 +219,9 @@ def middle_c_at_the_hammers_flange(v: dict[str, float]) -> Cut:
 
 
 def middle_c_at_the_pinblock(v: dict[str, float]) -> Cut:
-    """ "middle C"'s plane round the whole pinblock: the web over it, the front flange in front, the plate's lip its rear
-    presses on, and the hammer's flange under that; the repetition lever and its felt outlined until they're CAD."""
+    """ "middle C"'s plane round the whole pinblock: the web over it, the front flange in front, the plate's lip its
+    rear presses on, and the hammer's flange under that; the repetition lever and its felt outlined until they're
+    CAD."""
     at = string_path.frame_at(v)
     rear, bottom, top = at.pinblock
     around = (plate.FRONT - 8.0, bottom - 14.0, rear + 52.0, top + plate.FLANGE_UP + 14.0)

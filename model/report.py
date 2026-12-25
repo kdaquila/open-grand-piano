@@ -48,7 +48,7 @@ def rows(values: dict[str, float]) -> list[list[object]]:
     if wrong := wire_path.pinblock_problems(values):
         raise ValueError("; ".join(wrong))
     out.extend(wire_path.tuning_pin_rows(values))
-    out.extend(pinblock.rows(string_path.frame_at(values)))
+    out.extend(pinblock.rows(values))
     rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
     out.extend(action.report(rig))
     out.extend(action.stack_report(rig, drawn_height("keyBed") + moved["keyBed"] - moved["keyboard"]))

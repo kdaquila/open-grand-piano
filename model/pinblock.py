@@ -12,7 +12,6 @@ Millimetres, newtons and N/mm²."""
 
 import math
 from dataclasses import dataclass
-from functools import cache
 
 from model import plate, shell, string_path, wire_path
 
@@ -51,6 +50,7 @@ class Load:
     arm: float  # how far above the lip's middle the strings pull
     friction: float  # the friction on the lip that alone would hold the block's rear up
     pulled: float  # what is left for each web screw to hold, pulled out of the wood, at the least friction (N)
+    pulls_out: float  # and what pulls one out at once (N, a short test's)
     screw: float  # what each web screw would carry sideways with no lip, sharing evenly with the front bolts
     holds: float  # and what one can: its proportional limit sideways
 
@@ -81,8 +81,8 @@ def bending(at: plate.FrameAt, pull: float, y: float) -> float:
     return 6 * moment / thick**2
 
 
-@cache
-def load(at: plate.FrameAt) -> Load:
+def load(v: dict[str, float]) -> Load:
+    at = string_path.frame_at(v)
     lo, hi = bearing(at)
     pull = plate.STRING_LOAD / shell.KEYBOARD
     peak = UNEVEN * pull
@@ -92,7 +92,7 @@ def load(at: plate.FrameAt) -> Load:
     (_, web), *_ = plate.block_lip(at)
     # The middle string leaves its coil here. The block tips until its front bears up on the web, about under the front
     # edge's pads; from there back to the lip is the lever its rear is held up by.
-    strings = wire_path.wire_paths(string_path.defaults())[1].named("to the counter-bearing")[0].at(0.0)[1]
+    strings = wire_path.wire_paths(v)[1].named("to the counter-bearing")[0].at(0.0)[1]
     arm = strings - (lo + hi) / 2
     screws = [b for b in plate.bosses(at) if b.into == "71"]
     web_screws = [b for b in screws if b.family == plate.ON_WEB]
@@ -102,6 +102,7 @@ def load(at: plate.FrameAt) -> Load:
         pull, peak, hi - lo, odd, pull / (hi - lo), share * peak / odd,
         bending(at, peak, web - plate.BLOCK_LIP_ROOT), bending(at, peak, web), arm, arm / ahead,
         left / sum(b.at[0] - plate.FRONT_X for b in web_screws),
+        min(draw_out(b) for b in web_screws),
         plate.STRING_LOAD / len(screws), STEEL_SIDE * 44.13 * plate.WEB_SCREW**2,
     )  # fmt: skip
 
@@ -111,23 +112,22 @@ def draw_out(b: plate.Boss) -> float:
     return 108.25 * DENSE**2 * b.bolt * (b.under - b.end)
 
 
-def problems(at: plate.FrameAt) -> list[str]:
+def problems(v: dict[str, float]) -> list[str]:
     """Where the lip, or the wood on it, is loaded past what it can stand for good."""
-    x, found = load(at), list[str]()
-    pulls_out = min(draw_out(b) for b in plate.bosses(at) if b.family == plate.ON_WEB)
+    x, found = load(v), list[str]()
     for what, got, most in (
         ("the pinblock lip bends to", x.root, IRON_LIMIT),
         ("the pinblock's end grain is pressed on its lip to", x.ends, ALONG_GRAIN * LASTING),
-        ("each web screw is pulled out of the pinblock by (N)", x.pulled, pulls_out * LASTING),
+        ("each web screw is pulled out of the pinblock by (N)", x.pulled, x.pulls_out * LASTING),
     ):
         if got > most:
             found.append(f"{what} {got:.2f}, over {most:g}")
     return found
 
 
-def rows(at: plate.FrameAt) -> list[list[object]]:
+def rows(v: dict[str, float]) -> list[list[object]]:
     """The joint's figures, as [label, value, unit] rows."""
-    x = load(at)
+    x = load(v)
     return [
         ["Pinblock: the strings' pull on its lip, average", x.pull, "N/mm"],
         ["Pinblock: the same where they pull hardest (estimate)", x.peak, "N/mm"],
@@ -140,12 +140,11 @@ def rows(at: plate.FrameAt) -> list[list[object]]:
     ]
 
 
-def margins(at: plate.FrameAt) -> dict[str, float]:
+def margins(v: dict[str, float]) -> dict[str, float]:
     """How many times over the lip and the wood could carry what they do."""
-    x = load(at)
-    screw = min(draw_out(b) for b in plate.bosses(at) if b.family == plate.ON_WEB)
+    x = load(v)
     return {
         "iron": IRON_LIMIT / x.root,
         "end grain": ALONG_GRAIN * LASTING / x.ends,
-        "screws": screw * LASTING / x.pulled if x.pulled else math.inf,
+        "screws": x.pulls_out * LASTING / x.pulled if x.pulled else math.inf,
     }
