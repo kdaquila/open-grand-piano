@@ -475,7 +475,10 @@ def play(
     """The check on the whole piano (or the parts given), built and taken through every pose (or those given, rest
     first) within the budget."""
     began = time.perf_counter()
-    solids = pieces(parts)
+    try:
+        solids = pieces(parts)
+    except ValueError as e:
+        return Report([f"a part can't be built: {e}"], seconds=time.perf_counter() - began)
     building = time.perf_counter() - began
     posers = [(label(p), posing.Frame(section.defaults() | p)) for p in (pose_values() if posed is None else posed)]
     report = check(solids, posers, joins, budget, began)
@@ -515,7 +518,11 @@ def main() -> None:
     start = time.perf_counter()
     for part in artifacts.PARTS:
         if part.prepare:
-            part.prepare(section.defaults())
+            try:
+                part.prepare(section.defaults())
+            except ValueError as e:
+                print(f"  part {part.label} can't be built: {e}")
+                sys.exit(1)
     if (ready := time.perf_counter() - start) > 5:
         print(f"  the castings kept between runs made first, in {ready:.0f} s")
     report = play()

@@ -387,6 +387,14 @@ def test_parts_on_two_anchors_stand_as_the_anchors_hold_them() -> None:
     assert [len(found(d)) for d in (0.0, 1.9, 3.0)] == [0, 0, 1]
 
 
+def test_a_part_that_can_t_be_built_is_a_problem() -> None:
+    def refused() -> Solid:
+        raise ValueError("no room for it")
+
+    report = overlaps.play([made_of("A", cube), made_of("B", refused)], [])
+    assert report.problems == ["a part can't be built: no room for it"] and report.poses == 0
+
+
 def test_the_whole_check_stops_past_its_budget_building_included() -> None:
     report = overlaps.play([made_of("A", cube)], [], budget=-1.0)
     assert report.stopped and report.poses == 0

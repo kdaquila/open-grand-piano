@@ -131,8 +131,6 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
         return [*found, *(f"it has no face named {name!r}" for name in missing)]
     lean = math.radians(string_path.TUNING_PIN_TILT)
     for k, (x, z) in enumerate(i.tuning_pins):
-        if x < plate.FRONT + plate.FLANGE + string_path.TUNING_PIN:
-            continue  # the longest front segments put the pins at the plate's front or past it, off the web (#65)
         if len(walls := named[f"tuning pin hole {k}"]) != 1:
             found.append(f"tuning pin hole {k}: {len(walls)} faces, not one")
             continue
