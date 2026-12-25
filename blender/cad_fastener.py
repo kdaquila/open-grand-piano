@@ -1,6 +1,6 @@
 """The dressing of the plate's bolts and screws (parts 74 to 75B), shared by their scripts: bright steel, and on the
-length the wood holds a wood screw's thread, drawn as a bump and never as geometry. Its pitch and the colours are for
-looks only."""
+length the wood holds a thread, drawn as a bump and never as geometry: a machine bolt's, fine and even, running out at
+its blunt end's plain chamfer, or a wood screw's, coarse and on down its point. The colours are for looks only."""
 
 import math
 
@@ -23,7 +23,7 @@ def threaded(pitch: float) -> bpy.types.Material:
     wave.inputs["Scale"].default_value = 2 * math.pi / 20 / (pitch / 1000)  # type: ignore[attr-defined]
     bump = tree.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.8  # type: ignore[attr-defined]
-    bump.inputs["Distance"].default_value = 0.0005  # type: ignore[attr-defined]
+    bump.inputs["Distance"].default_value = 0.0002 * pitch  # type: ignore[attr-defined]
     tree.links.new(place.outputs["Object"], wave.inputs["Vector"])
     tree.links.new(wave.outputs["Fac"], bump.inputs["Height"])
     tree.links.new(bump.outputs["Normal"], tree.nodes["Principled BSDF"].inputs["Normal"])

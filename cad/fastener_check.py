@@ -2,7 +2,7 @@
 (plate.py's bosses, frame.py's shapes) and the plate's and the pinblock's solids:
 
 - one in every boss, upright on its axis, at its diameter, from its seat down to its end, its side split where the wood
-  that holds it starts;
+  that holds it starts; a bolt's end flat, chamfered at its edge, and a web screw's a point;
 - a hex head or nut as wide across the flats and as high as designed, and the nose bolt's end over its nut; the web
   screw's cone at the countersink's angle, its top flush with the iron and its slot as deep as designed;
 - the dowel's bore round its bolt's axis, wide enough to clear it;
@@ -92,6 +92,13 @@ def one_problems(number: str, f: frame.Fastener, body: Body, iron: Solid, block:
         on_axis(name, wide / 2)
     exact("its lower end", level("end"), f.end)
     exact("where the wood holds it", max(p.Y for p in face["side, held"][0].vertices()), f.wood)
+
+    if number != DOWEL:
+        tip, high = (wide / 2 * frame.POINT_TIP, wide * frame.POINT) if number == WEB else (
+            wide / 2 - frame.BOLT_CHAMFER, frame.BOLT_CHAMFER)  # fmt: skip
+        (cone_face,) = face["point" if number == WEB else "end chamfer"]
+        exact("its flat end's radius", face["end"][0].edges()[0].radius, tip)
+        exact("its end's cone, high", cone_face.bounding_box().size.Y, high)
 
     if number == DOWEL:
         on_axis("bore", frame.DOWEL_BORE / 2)

@@ -9,4 +9,4 @@ NUMBER = "75A"
 
 def dress(objs: list[bpy.types.Object]) -> dict[str, object]:
     """Dresses every one; returns what it did for each, for the report."""
-    return cad_fastener.dress(objs, 2.5)
+    return cad_fastener.dress(objs, 1.25)  # mm: M8's coarse pitch, ISO 261

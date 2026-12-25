@@ -3,11 +3,12 @@ round the rim (75) down their support dowels (76), the front edge bolts (75A) an
 Every number is model/'s: the places, diameters and lengths plate.py's (its bosses), the heads, points and slot
 frame.py's.
 
-- **A bolt** (75, 75A) is a round shank under a hex head, chamfered on top, its lower end a blunt cone.
-- **A nose bolt** (74) is a round rod with a hex nut on the iron, chamfered on both sides, its end standing just over
-  it; the rod and the nut are one solid.
+- **A bolt** (75, 75A) is a round shank under a hex head, chamfered on top, its lower end blunt: flat, its edge
+  chamfered.
+- **A nose bolt** (74) is a round rod with a hex nut on the iron, chamfered on both sides, its top standing just over
+  it and its lower end as a bolt's; the rod and the nut are one solid.
 - **A web screw** (75B) is turned whole: its flat head's cone lies on the plate's countersink, its top flush with the
-  iron and slotted.
+  iron and slotted, and it ends in a cone, a screw's point.
 - **A dowel** (76) is bored through for its bolt, and its top is cut to the slope of the iron that rests on it.
 
 No threads: a side is split where the wood that holds it starts ("side, clear" above, "side, held" below), and the
@@ -47,8 +48,7 @@ class Inputs:
     over: float = 0.0  # the nose bolt's end, over its seat
     face: float = frame.HEX_FACE
     chamfer: float = frame.HEX_CHAMFER
-    point: float = frame.POINT
-    tip: float = frame.POINT_TIP
+    tip: tuple[float, float] = (frame.BOLT_CHAMFER, frame.BOLT_CHAMFER)  # how far its lower end narrows, and how high
     sink: float = plate.SINK_ANGLE
     slot: tuple[float, float] = frame.SCREW_SLOT
     bore: float = frame.DOWEL_BORE / 2
@@ -64,7 +64,13 @@ def inputs(number: str, v: dict[str, float]) -> Inputs:
         case frame.NOSE:
             return Inputs(number, each, plate.NOSE_BOLT / 2, plate.NUT, frame.NUT_H, plate.NOSE_BOLT_OVER)
         case frame.WEB:
-            return Inputs(number, each, plate.WEB_SCREW / 2, plate.WEB_SCREW_HEAD)
+            return Inputs(
+                number,
+                each,
+                plate.WEB_SCREW / 2,
+                plate.WEB_SCREW_HEAD,
+                tip=(plate.WEB_SCREW / 2 * (1 - frame.POINT_TIP), plate.WEB_SCREW * frame.POINT),
+            )
         case frame.DOWEL:
             return Inputs(number, each, plate.DOWEL / 2, slope=plate.rim_under(1.0) - plate.rim_under(0.0))
         case _:
@@ -83,7 +89,8 @@ def turned(profile: Profile) -> Solid:
 def shank(i: Inputs, f: Fastener) -> Profile:
     """The shank's profile, from the axis at its end up to where the wood starts."""
     end = f.end - f.seat
-    return [(0.0, end), (i.r * i.tip, end), (i.r, end + 2 * i.r * i.point), (i.r, f.wood - f.seat)]
+    narrows, high = i.tip
+    return [(0.0, end), (i.r - narrows, end), (i.r, end + high), (i.r, f.wood - f.seat)]
 
 
 def hexagon(i: Inputs, under: bool) -> Solid:
@@ -159,15 +166,15 @@ def flat_feature(f: Face, i: Inputs, end: float) -> str:
 
 
 def feature(f: Face, i: Inputs, end: float, wood: float) -> str:
-    """A face's feature; a cone's is "point", a web screw's "head cone", or "head|nut chamfer" ("nut chamfer, under"
-    beneath it)."""
+    """A face's feature; a cone's is "point" (a web screw's) or "end chamfer" (a bolt's), "head cone", or "head|nut
+    chamfer" ("nut chamfer, under" beneath it)."""
     if f.geom_type == GeomType.CYLINDER:
         return side_feature(f, i, wood)
     if f.geom_type == GeomType.PLANE:
         return flat_feature(f, i, end)
     y = f.bounding_box().center().Y
     if y < wood:
-        return "point"
+        return "point" if i.number == WEB else "end chamfer"
     if i.number == WEB:
         return "head cone"
     if i.number == NOSE:

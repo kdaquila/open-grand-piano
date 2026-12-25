@@ -1,9 +1,9 @@
 """The pinblock (part 71) as one CAD solid: the outline and the heights model/ fits it to (string_path.frame_at,
 plate.pinblock), across the whole plate, bored for middle C's three tuning pins and for the plate's front edge bolts
 and web screws. Its seven plies are data (string_path.PLIES), which its dressing draws, never faces. Each hole is
-blind, its pin's or fastener's own diameter on its own axis, its flat floor where that ends (so the tapered points don't
-touch it). Every edge is sharp. Axes and units are the model's (mm, x towards the tail, y up, z across towards the
-treble), in its place in the piano.
+blind, its pin's or fastener's own diameter on its own axis, its flat floor where that ends (so the web screws' points
+and the bolts' chamfers don't touch it). Every edge is sharp. Axes and units are the model's (mm, x towards the tail, y
+up, z across towards the treble), in its place in the piano.
 
 The other notes' pins come with the whole keyboard (#65)."""
 

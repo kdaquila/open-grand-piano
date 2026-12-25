@@ -25,9 +25,9 @@ PTG_NOSE = "PTG forum, Nosebolts, P. Grey, E. Foote, W. Truitt, 2023 (forum; rea
 
 MIN_CLEAR = 6.4  # mm: the plate no closer to the soundboard than 1/4 in (WNG, pp. 2, 7)
 
-DIN_571 = (
-    "M8 hexagon head wood screws to DIN 571, McMaster-Carr, mcmaster.com/lags/screw-size~m8 (search excerpt only, "
-    "2026-12-25)"
+HEX_BOLT = (
+    "M8 hex head bolts to ISO 4014 and DIN 931, McMaster-Carr, mcmaster.com/products/din-931-cap-screws (search "
+    "excerpt only, 2026-12-25)"
 )
 HEX_NUT = (
     "3/8 in hex nuts to ASME B18.2.2, Fastener SuperStore, fastenersuperstore.com/product_specs/Nutsfinishedgr5-8 "
@@ -39,12 +39,13 @@ WOOD_SCREW = (
 )
 
 # The fasteners' own shapes (mm); their diameters, widths across the flats and places are in plate.py, with the bosses.
-BOLT_HEAD_H = 5.5  # a bolt's hex head, high: an 8 mm hex-head wood screw's, 13 mm across the flats (DIN_571)
+BOLT_HEAD_H = 5.3  # a bolt's hex head, high: an M8 hex bolt's, 13 mm across the flats (HEX_BOLT)
 NUT_H = 8.3  # a 3/8 in hex nut's, 21/64 in (HEX_NUT: 0.320-0.337 in, 0.551-0.562 across the flats)
 NOSE_PAST = plate.NOSE_BOLT_OVER - NUT_H  # the nose bolt's end above its nut
 HEX_FACE = 0.95  # a head's round top face, of its width across the flats; its corners are chamfered down from there
 HEX_CHAMFER = 30.0  # degrees below level (both designs, as hex heads are commonly made)
-POINT = 1.0  # what goes into wood ends in a cone this long, of its diameter (design)
+BOLT_CHAMFER = 1.0  # a bolt's blunt end: flat, its edge chamfered this much at 45 degrees (the owner, 2026-12-25)
+POINT = 1.0  # the web screw ends in a cone this long, of its diameter (design)
 POINT_TIP = 0.25  # and this wide at its flat tip, of its diameter (design)
 SCREW_SLOT = (2.0, 1.5)  # the web screw's slot, wide (design) and deep (WOOD_SCREW: a No. 14's, 0.046-0.070 in)
 DOWEL_BORE = plate.BOLT_HOLE  # the dowel's bore: the iron's clearance hole carried straight on down (design)
@@ -179,7 +180,7 @@ def parts(at: FrameAt) -> dict[str, Part]:
             RIM, "Plate bolt", "", "strings", "plate",
             "Bolt that fixes the plate to the rim, down through a support dowel.",
             (*rods(rim, plate.BOLT), *heads(rim, plate.BOLT_HEAD, BOLT_HEAD_H)),
-            f"{WNG_PLATE}; the head: {DIN_571}",
+            f"{WNG_PLATE}; the head: {HEX_BOLT}",
             f"About {plate.BOLT:g} mm (WNG), {len(rim)} round the rim flange (a design). Each goes down its dowel's "
             "middle into the inner rim, as the prototype drew it (a design).",
         ),
@@ -187,7 +188,7 @@ def parts(at: FrameAt) -> dict[str, Part]:
             FRONT_EDGE, "Front edge bolt", "", "strings", "plate",
             "Bolt down through a boss behind the plate's front flange into the pinblock.",
             (*rods(front, plate.BOLT), *heads(front, plate.BOLT_HEAD, BOLT_HEAD_H)),
-            f"design; the head: {DIN_571}",
+            f"design; the head: {HEX_BOLT}",
             f"{len(front)}, each 5/16 in (drawn {plate.BOLT:g} mm) and {plate.FRONT_BOLT_LONG:g} mm long under its "
             "head: at the two front corners and beside the struts.",
         ),

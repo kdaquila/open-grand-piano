@@ -33,6 +33,8 @@ def test_there_is_one_fastener_in_every_boss() -> None:
     (frame.RIM, {"high": 6.0}, "head's top"),
     (frame.RIM, {"flats": 14.0}, "across the flats"),
     (frame.NOSE, {"over": 9.0}, "its end over its seat"),
+    (frame.NOSE, {"tip": (1.5, 1.0)}, "flat end's radius"),
+    (frame.FRONT_EDGE, {"tip": (1.0, 4.0)}, "end's cone, high"),
     (frame.WEB, {"flats": 10.0}, "head's diameter"),
     (frame.WEB, {"slot": (2.0, 1.0)}, "slot's floor"),
     (frame.DOWEL, {"bore": 5.0}, "bore's radius"),
@@ -59,6 +61,13 @@ def with_these(built: fastener_check.Built, number: str, bodies: list[Body]) -> 
     return fastener_check.problems(
         section.defaults(), replace(built, each=built.each | {number: bodies}, iron=built.iron | iron)
     )
+
+
+def test_the_bolts_are_blunt_and_only_the_web_screws_pointed(built: fastener_check.Built) -> None:
+    for number, bodies in built.each.items():
+        for body in bodies:
+            assert ("point" in body.faces) == (number == frame.WEB)
+            assert ("end chamfer" in body.faces) == (number in (frame.NOSE, frame.RIM, frame.FRONT_EDGE))
 
 
 def test_every_fastener_is_the_right_way_up(built: fastener_check.Built) -> None:
