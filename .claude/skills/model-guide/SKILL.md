@@ -1,6 +1,6 @@
 ---
 name: model-guide
-description: "How to use, render, check and read the reference piano: the CAD parts (cad/: the strings, the backcheck and its wire, the agraffe, the hitch pins, the understring and rear felts, the bridge and its pins, the moving hammer, its flange, rail and drop screw, the tuning pins and the pinblock; the plate, one casting, and its bolts, screws and dowels), exporting their STEP and glTF and the whole assembly's STEP, opening a STEP in a CAD viewer (FreeCAD), rendering a part in Blender and its dressing self-test (piano render), drawing exact 2D sections cut from the CAD solids (piano drawing, the named cuts, --frame), the whole plate's plan with its bosses (piano plan), the assembly scene and its Piano tab with the Hide/show the case button (piano open), what the model measures (piano report, --set), the poses and joins, the exact overlap and join check (piano overlaps), the knowledge snapshot (piano snapshot) and what piano check says. Use when asked how to see, export, render or check the model or a CAD part, or what a reported figure means."
+description: "How to use, render, check and read the reference piano: the CAD parts (cad/: the strings, the backcheck and its wire, the agraffe, the hitch pins, the understring and rear felts, the bridge and its pins, the moving hammer, its flange, rail and drop screw, the tuning pins and the pinblock; the plate, one casting, and its bolts, screws and dowels), exporting their STEP and glTF and the whole assembly's STEP, opening a STEP in a CAD viewer (FreeCAD), rendering a part in Blender and its dressing self-test (piano render), drawing exact 2D sections cut from the CAD solids (piano drawing, the named cuts, --frame), the whole plate's plan with its bosses (piano plan), what the plate's struts carry under the strings' pull (piano struts), the assembly scene and its Piano tab with the Hide/show the case button (piano open), what the model measures (piano report, --set), the poses and joins, the exact overlap and join check (piano overlaps), the knowledge snapshot (piano snapshot) and what piano check says. Use when asked how to see, export, render or check the model or a CAD part, or what a reported figure means."
 ---
 
 # Using the reference piano
@@ -55,6 +55,16 @@ uv run piano drawing --list
 uv run piano plan
 ```
 The whole plate from above, lying in the rim, as an SVG and a PNG (`artifacts/drawings/plate-plan.svg`, or `--out path.svg`; `--width 2400` pixels): its outline, openings, struts and bar, the case's beams and corner brace under it, middle C's strings with their agraffe, damper, bridge and hitch pins, and every boss numbered by family, its pad and hole to scale. The keyboard is left and the bass at the top. It's drawn from `model/plate.py`'s numbers (`cad/drawing/plan.py`): the numbers its solid (73, `cad/plate.py`) is cast from. From Python: `from model import plate, string_path; at = string_path.frame_at(string_path.defaults())`, then `plate.bosses(at)`, `plate.buckling(at)`, `plate.mass(at)` and `plate.problems(at)`.
+
+## The plate's struts under the strings' pull
+```powershell
+uv run piano struts
+```
+What each strut carries, by the plate as a frame of beams (`strength/`, #452), in under a minute; `--quick` leaves out the changed assumptions. It prints two tables in Markdown, and draws the frame from above, each strut as wide as its load (`artifacts/drawings/plate-struts.svg` and its PNG, or `--out path.svg`).
+- **The first table,** a strut a row: its compression, greatest and least along it (it can hand load to another where they meet); the highest tension and compression anywhere on its section, and where along the piano; how many times its own push would buckle it, the rest of the frame holding it; then the hand check's figures (`plate.buckling`), and its margin again at the load the frame gives.
+- **Under it:** the struts' push against the strings' pull across one cut (they should agree), what the whole frame buckles at and where it moves most, how much more pull brings the first strut to where the iron breaks, and the published working limits.
+- **The second table:** the same frame with one assumption changed at a time (`plate_frame.VARIANTS`): how the plate is held, how thick its flat iron is, how the pull is spread.
+- **How sure it is:** the strings' spread is an estimate until every note is laid out (#65), and so is how the case holds the plate; the decisions and limits are in [plate-strength.md](../../rules/plate-strength.md). From Python: `from strength import plate_frame as pf; r = pf.study(at)`, then `r.members["bass strut"]`.
 
 ## What the model measures
 ```powershell

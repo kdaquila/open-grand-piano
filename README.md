@@ -27,6 +27,7 @@ A grand piano sounds exquisite, but it's too big and too expensive for most peop
 | `model/` | The piano's definition: its parts, their profiles in millimetres, the anchors they hang from, the mechanism and its poses, the joins, and where each value comes from. Plain Python with no Blender or CAD library, so anything can read it. | CC BY 4.0 |
 | `cad/` | The parts as CAD solids in code (build123d), built from `model/`'s parameters and exported by `uv run piano export` to `artifacts/` (STEP and glTF, made locally and git-ignored); middle C's strings, agraffe, bridge, pins, felts and felts, moving hammer and backcheck so far ([the pipeline](.claude/rules/cad.md)). | MIT |
 | `blender/` | Dresses and renders the CAD parts in Blender, and tests the dressing. | MIT |
+| `strength/` | Strength studies on `model/`'s numbers: the plate's struts as a frame of beams under the strings' pull (`uv run piano struts`). | MIT |
 | `src/grandpiano/` | The command line, `uv run piano ...`. | MIT |
 | `fem-study/` | The FEM study: a slow, high-accuracy finite-element simulation of middle C's string, its supports and hammer, built hands-on with the owner. Its own uv project (Python 3.15, JAX); how to run it is the `/fem-guide` skill. | MIT |
 | `engine/` | The real-time engine (piano-lab): a physically modelled piano in C++, with its audio service, web server and touch-first web UI. On hold until the model and the FEM study give it targets. Its own build and gate (`npm run check`, from `engine/`); see [its README](engine/README.md). | MIT |

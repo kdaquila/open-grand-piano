@@ -58,8 +58,9 @@ MATMATCH = (
 STRING_LOAD = 210_000.0  # N, a modern concert grand (Conklin)
 STRUT_LOAD = STRING_LOAD / 3  # N
 CROSS_LOAD = 45_000.0  # N: the crossing strut's own share, the strings nearest it at the bar (44.9 kN by shares()). An
-# estimate until every note is laid out (#65), and the FEM study's to check: it's shallow where the bass strings pass
-# under it, and 70 kN, the third, was the criterion for a plate of three equal struts.
+# estimate until every note is laid out (#65). The plate worked out as a frame gives it at most 18 kN (`piano struts`,
+# #452). It's shallow where the bass strings pass under it, and 70 kN, the third, was the criterion for a plate of three
+# equal struts.
 BUCKLING_MARGIN = 1.25  # the longest strut buckled first at 1.25 times the design tension (Strand7)
 E_IRON = 96_500.0  # N/mm²: grey iron, ASTM A48 class 30, 14 Mpsi (Schweitzer); the plate's class is a design
 MASS_STEP = 10.0  # mm: the slices the mass is summed in (within 0.1 % of 1 mm slices)

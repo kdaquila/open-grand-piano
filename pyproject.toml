@@ -28,6 +28,9 @@ dev = [
     # The tests of the rules-and-skills check and of the issue helper (tests/), run by `piano check`.
     "pytest==9.2.0",
     "ruff==0.17.6",
+    # The struts' frame (strength/): sparse matrices; the versions build123d already brings.
+    "numpy==2.5.5",
+    "scipy==1.18.1",
     # The 2D sections' PNGs (cad/drawing.py): an SVG rendered without a browser or Cairo.
     "resvg-py==0.5.0",
 ]
@@ -58,6 +61,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0915", "PLR0912", "PLR0914", "PLR0917", "PLC
 # The issue helper (.claude/skills/issue/issue.py) is imported by its tests as `issue`.
 known-first-party = [
     "grandpiano", "model", "issue", "cad", "cad_dress", "cad_felt", "cad_hammer", "cad_parts",
+    "strength",
 ]
 
 [tool.mypy]
@@ -75,13 +79,14 @@ files = [
     "blender/cad_parts",
     "cad",
     "src/grandpiano",
+    "strength",
     ".claude/skills/issue/issue.py",
     "tests",
 ]
 
 # OpenCascade's bindings (cad/), which ship no stubs mypy reads.
 [[tool.mypy.overrides]]
-module = ["OCP", "OCP.*"]
+module = ["OCP", "OCP.*", "scipy", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

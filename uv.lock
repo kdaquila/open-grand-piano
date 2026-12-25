@@ -488,9 +488,11 @@ dev = [
     { name = "build123d" },
     { name = "fake-bpy-module" },
     { name = "mypy" },
+    { name = "numpy" },
     { name = "pytest" },
     { name = "resvg-py" },
     { name = "ruff" },
+    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -500,9 +502,11 @@ dev = [
     { name = "build123d", specifier = "==0.14.0" },
     { name = "fake-bpy-module", specifier = "==20261031" },
     { name = "mypy", specifier = "==2.4.1" },
+    { name = "numpy", specifier = "==2.5.5" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "resvg-py", specifier = "==0.5.0" },
     { name = "ruff", specifier = "==0.17.6" },
+    { name = "scipy", specifier = "==1.18.1" },
 ]
 
 [[package]]
