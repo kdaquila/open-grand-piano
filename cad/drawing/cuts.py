@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from build123d import Plane
 
-from model import action, agraffe, plate, section, string_path, wire_path
+from model import action, agraffe, frame, plate, section, string_path, wire_path
 
 
 @dataclass(frozen=True)
@@ -256,6 +256,59 @@ def plan_at_the_tuning_pins(v: dict[str, float]) -> Cut:
                around=around)  # fmt: skip
 
 
+def fastener_at(v: dict[str, float], number: str, boss: str) -> frame.Fastener:
+    """The plate's fastener `number` in the boss of that name."""
+    return next(f for f in frame.fasteners(number, string_path.frame_at(v)) if f.boss == boss)
+
+
+def fastener_by_middle_c(v: dict[str, float], number: str) -> frame.Fastener:
+    """The plate's fastener `number` nearest middle C's plane."""
+    return min(frame.fasteners(number, string_path.frame_at(v)), key=lambda f: abs(f.at[1]))
+
+
+def along_a_fastener(name: str, f: frame.Fastener, low: float, side: float,
+                     outlined: tuple[str, ...] = ()) -> Cut:  # fmt: skip
+    """The upright plane along the strings through the axis of one of the plate's fasteners, seen from the treble: from
+    `low` under its end to 12 mm over its seat, `side` either way."""
+    x, z = f.at
+    return Cut(name, Plane(origin=(0, 0, z), x_dir=(1, 0, 0), z_dir=(0, 0, 1)), "the treble", "bass",
+               (x - side, f.end - low, x + side, f.seat + 12.0), outlined=outlined)  # fmt: skip
+
+
+def through_a_front_edge_bolt(v: dict[str, float]) -> Cut:
+    """The front edge bolt beside the first treble strut: its head on its pad behind the front flange, its shank clear
+    in the iron and held in the pinblock."""
+    return along_a_fastener("through a front edge bolt", fastener_at(v, frame.FRONT_EDGE, "front edge 4"), 14.0, 32.0)
+
+
+def through_a_web_screw(v: dict[str, float]) -> Cut:
+    """The web screw nearest middle C, to the bass of its tuning pins, cut across the strings, square to its slot (along
+    them the cut would lie in the slot, and the head look sunk): its head flush in its countersink, its shank clear in
+    the web and held in the pinblock."""
+    f = fastener_by_middle_c(v, frame.WEB)
+    x, z = f.at
+    return Cut("through a web screw", Plane(origin=(x, 0, 0), x_dir=(0, 0, 1), z_dir=(-1, 0, 0)), "the keyboard",
+               "tail", (z - 28.0, f.end - 14.0, z + 28.0, f.seat + 12.0))  # fmt: skip
+
+
+def through_a_nose_bolt(v: dict[str, float]) -> Cut:
+    """The nose bolt at the middle strut's foot: its nut on the strut, its rod down past the soundboard towards its
+    beam. The soundboard's section (one all along the board) is outlined from its profile until it's CAD; the beam
+    can't be, as its profile is cut at middle C."""
+    return along_a_fastener(
+        "through a nose bolt", fastener_at(v, frame.NOSE, "middle strut's foot"), 6.0, 60.0, ("81",)
+    )
+
+
+def middle_c_at_the_plate_bolt(v: dict[str, float]) -> Cut:
+    """ "middle C"'s plane at the tail: the plate bolt that stands in it, its head on the rim flange, down the middle
+    of its support dowel and past its foot. The soundboard and the rim are outlined from their profiles until they're
+    CAD."""
+    return along_a_fastener(
+        "middle C at the plate bolt", fastener_by_middle_c(v, frame.RIM), 8.0, 40.0, ("81", "100A", "100")
+    )
+
+
 def shank_direction(v: dict[str, float]) -> tuple[float, float]:
     """The hammer's shank's direction at rest, in the section, from its centre pin towards the head."""
     g = string_path.geometry(v)
@@ -284,6 +337,10 @@ CUTS: dict[str, Callable[[dict[str, float]], Cut]] = {
     "across a strut": across_a_strut,
     "middle C at the tuning pins": middle_c_at_the_tuning_pins,
     "plan at the tuning pins": plan_at_the_tuning_pins,
+    "through a front edge bolt": through_a_front_edge_bolt,
+    "through a web screw": through_a_web_screw,
+    "through a nose bolt": through_a_nose_bolt,
+    "middle C at the plate bolt": middle_c_at_the_plate_bolt,
 }
 
 

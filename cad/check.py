@@ -19,6 +19,7 @@ from cad import (
     artifacts,
     backcheck,
     bridge,
+    fastener_check,
     felts,
     hammer,
     hammer_check,
@@ -1032,6 +1033,11 @@ def pinblock_problems(v: dict[str, float]) -> list[str]:
 
 
 # Each part's measures.
+def fastener_problems(v: dict[str, float]) -> list[str]:
+    """Parts 74 to 76's solids at values v, in the plate and the pinblock (cad/fastener_check.py)."""
+    return fastener_check.problems(v, fastener_check.build(v))
+
+
 MEASURES: list[tuple[str, Callable[[dict[str, float]], list[str]]]] = [
     ("22 and 23", backcheck_problems),
     ("62", string_problems),
@@ -1044,6 +1050,7 @@ MEASURES: list[tuple[str, Callable[[dict[str, float]], list[str]]]] = [
     ("46 to 48B", hammer_problems),
     ("43 to 45", hinge_problems),
     ("64 and 71", pinblock_problems),
+    ("74 to 76", fastener_problems),
 ]
 
 
