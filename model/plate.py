@@ -11,7 +11,8 @@ Plan axes: x along the strings, from the key slip's front face towards the tail;
 middle C's plane, towards the treble. Heights (y) are the section's, the plate as drawn.
 
 From front to tail:
-- the **web**, thin iron over the pinblock, with a flange up along its front edge and down the pinblock's front;
+- the **web**, thin iron over the pinblock, with a flange up along its front edge and down the pinblock's front, and
+  the pinblock lip under it, down the pinblock's rear, which the strings' pull presses the block against;
 - the **bar** across the whole plate, above the strings: plain in the bass and middle, the capo bar in the treble;
 - five **struts** from the bar back over the soundboard, a slim rib on a wider foot, each carried forward over the
   web to the front flange as a rib;
@@ -82,6 +83,14 @@ FLANGE = 8.0  # the front flange, thick: up from the web and down the pinblock's
 FLANGE_DOWN = 12.0  # how far it reaches down it
 FLANGE_UP = 26.8  # its top above the web's raised flat: the foot of the felt on it (part 72), as the prototype drew it
 FRONT = 231.7  # the plate's front face, where the prototype drew the pinblock's
+# The pinblock lip (#466): a rib cast under the web, its front face flat on the pinblock's rear, so the strings' pull
+# passes from the wood into the iron by plain pressing (model/pinblock.py has the sums). It hangs over the hammers'
+# flanges, no lower than the block, so it takes no room of theirs. All designs, in mm.
+BLOCK_LIP = 15.0, 7.0  # along the piano, at the web and at its tip: its front upright, its rear leaning in
+BLOCK_LIP_DOWN = 21.5  # from the web's underside to its tip
+BLOCK_LIP_Z = -592.0, 710.0  # its ends at the web, across: the strings' span and 40 more each way
+BLOCK_LIP_ROOT, BLOCK_LIP_ROUND = 4.0, 2.0  # its rounds, along the web and along its own edges
+BLOCK_RELIEF = 4.1  # the block's top rear edge is planed off this much at 45 degrees, clear of that root
 
 
 def edge() -> list[Point]:
@@ -743,6 +752,29 @@ def pinblock(at: FrameAt) -> tuple[Point, ...]:
     return (*bass, (x1, SPAN[1]), (x0, SPAN[1]))
 
 
+def block_lip(at: FrameAt) -> tuple[Point, Point, Point, Point]:
+    """The pinblock lip's section with sharp edges, (x, y): its front face at the web and at the tip, then its rear."""
+    x, _, y = at.pinblock
+    root, tip = BLOCK_LIP
+    return (x, y), (x, y - BLOCK_LIP_DOWN), (x + tip, y - BLOCK_LIP_DOWN), (x + root, y)
+
+
+def block_lip_problems(at: FrameAt) -> list[str]:
+    """Where the pinblock lip doesn't fit: it may reach no lower than the block, which already stands clear of what the
+    hammer hangs from. (That the web is level over all of it is cad/plate_check.py's: the bank is the string path's.)"""
+    found: list[str] = []
+    z0, z1 = BLOCK_LIP_Z
+    _, tip, _, rear = block_lip(at)
+    if tip[1] < at.pinblock[1]:
+        found.append(f"the pinblock lip hangs {at.pinblock[1] - tip[1]:.1f} mm lower than the pinblock")
+    if BLOCK_RELIEF <= BLOCK_LIP_ROOT:
+        found.append("the pinblock's planed edge doesn't clear the root of the lip behind it")
+    wall = beside_foot(STRUTS[0], rear[0], 1)[1]
+    if z0 - wall < 2 * BLOCK_LIP_ROOT or SPAN[1] - SIDE_WIDE - z1 < 2 * BLOCK_LIP_ROOT:
+        found.append("the pinblock lip's ends run into the iron beside them")
+    return found
+
+
 def front_edge(at: FrameAt) -> list[Point]:
     """The hitch plate's front edge, from the treble side to the bass strut: HITCH_BEFORE in front of middle C's
     hitch pin, wherever that is, the edge moving with it less and less away from middle C, evenly."""
@@ -1280,7 +1312,7 @@ def tops(at: FrameAt) -> list[tuple[float, float, float]]:
 
 def problems(at: FrameAt) -> list[str]:
     """The plate's design checks."""
-    found = boss_problems(at) + beam_problems(at)
+    found = boss_problems(at) + beam_problems(at) + block_lip_problems(at)
     for b in buckling(at):
         if b.margin < BUCKLING_MARGIN:
             found.append(f"the plate's {b.strut.name} has a margin against buckling of {b.margin:.2f}, under "
@@ -1356,6 +1388,11 @@ def solids(at: FrameAt) -> list[Solid]:
     end = lip_end()
     lip = (*lip_line(end), (end, STRUTS[0].z(end)), (FRONT, STRUTS[0].z(FRONT)))
     out.append(Solid(lip, partial(ease, lip_under(at)), partial(ease, lip_top(at))))
+    (x0, y0), (_, tip), (x1, _), (x2, _) = block_lip(at)
+    z0, z1 = (
+        z + k * BLOCK_LIP_DOWN / 2 for k, z in zip((1, -1), BLOCK_LIP_Z, strict=True)
+    )  # its sloping ends' middles
+    out.append(Solid(((x0, z0), (x2, z0), (x2, z1), (x0, z1)), lambda x: ease(((x1, tip), (x2, y0)), x), flat(y0)))
     line = [p for p in rim_line()[::-1] if p[0] > EDGE[0][0] and p[1] > border()[0][1]]
     for wall, up in (
         ([p for p in line if p[0] < STEP_TO[0]], hitch),

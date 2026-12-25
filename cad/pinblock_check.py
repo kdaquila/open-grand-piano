@@ -10,7 +10,8 @@ cad/check.py, against model/'s own numbers:
 - each of the plate's fasteners' holes exactly (model/frame.py's wood_holes): upright on its boss's axis, its fastener's
   diameter, its floor at the fastener's end; with BLOCK_LEFT of wood under it, and MIN_BY_PIN between any two holes;
 - the block exactly: its faces where the plate's numbers put them (the web's level underside over it, the front flange
-  in front), its treble end the web's, its bass end inside the lip's side; its thickness;
+  in front, its rear flat on the plate's pinblock lip up to its planed edge), its treble end the web's, its bass end
+  inside the bass strut's lip; its thickness;
 - ranges: MIN_UNDER_PIN of wood under each hole and MIN_BY_PIN beside it; the block no further back than the web's
   level underside; each pin's top clear of the plate's front flange, and under the plate's top. In front, both leave
   room for the neighbours' columns, half a pitch farther out than middle C's, though only middle C's pins are built.
@@ -28,6 +29,7 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 from cad import agraffe, overlaps, pinblock, tuning_pin
 from cad.solids import Body, faces_of, unplaced
 from model import frame, plate, string_path, wire_path
+from model import pinblock as joint
 from model.wire_path import Wind
 
 EXACT = 1e-6  # mm, or radians
@@ -88,7 +90,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     holes = [f"hole {k} {part}" for k in range(len(built.pins)) for part in ("bore", "floor")]
     fastened = [h for h in frame.wood_holes(string_path.frame_at(v)) if h.host == pinblock.NUMBER]
     holes += [f"{h.boss} {part}" for h in fastened for part in ("bore", "floor")]
-    want = sorted(["top", "underside", "front", "rear", "bass end", "bass end", "treble end", *holes])
+    want = sorted(["top", "underside", "front", "rear", "rear bevel", "bass end", "bass end", "treble end", *holes])
     if sorted(built.block.faces) != want:
         return [f"the pinblock's faces are {sorted(built.block.faces)}, not {want}"]
     r, tilt = string_path.TUNING_PIN / 2, math.radians(string_path.TUNING_PIN_TILT)
@@ -168,7 +170,7 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
                          f"{m.volume:.4g} mm³")  # fmt: skip
         least(f"the wood under hole {k}", floor.distance_to(block["underside"]), string_path.MIN_UNDER_PIN)
         farther = string_path.PIN_PITCH / 2  # the neighbours' columns
-        for side, more in (("front", farther), ("rear", 0.0)):
+        for side, more in (("front", farther), ("rear", 0.0), ("rear bevel", 0.0)):
             least(f"the wood between hole {k}'s row, or its neighbours', and the {side}",
                   bore.distance_to(block[side]) - more, string_path.MIN_BY_PIN)  # fmt: skip
         box = body.solid.bounding_box()
@@ -185,6 +187,8 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
         on_axis(f"{h.boss}'s hole", block[f"{h.boss} bore"], at, Vector(0, 1, 0), h.r)
         exact(f"{h.boss}'s hole's floor, at its fastener's end", (floor.center() - at).length, 0.0)
         least(f"the wood under {h.boss}'s hole", floor.distance_to(block["underside"]), plate.BLOCK_LEFT)
+        beside = block[f"{h.boss} bore"].distance_to(block["rear bevel"])
+        least(f"the wood between {h.boss}'s hole and the planed edge", beside, string_path.MIN_BY_PIN)
     bores = {name: overlaps.face_box(f.wrapped) for name, f in block.items() if name.endswith(" bore")}
     for one, other in combinations(bores, 2):
         if bores[one].Distance(bores[other]) > string_path.MIN_BY_PIN:
@@ -199,6 +203,14 @@ def problems(v: dict[str, float], built: Built) -> list[str]:
     down = max(flat_x) + plate.WEB_SLANT * plate.SPAN[0]  # at the bass end, where the slanting bank is nearest
     least("the web's level underside, past the block's rear", down - rear, plate.MIN_BLOCK_ROOM)
     exact("the top, on the web's level underside", block["top"].center().Y, string_path.PINBLOCK_TOP)
+    # Its rear flat on the plate's lip (cad/plate_check.py measures the lip there), its planed edge clear of the root.
+    bevel, flat_rear = block["rear bevel"].bounding_box(), block["rear"].bounding_box()
+    exact("the planed edge, along the top", bevel.size.X, plate.BLOCK_RELIEF, BOX)
+    exact("the planed edge, down the rear", bevel.size.Y, plate.BLOCK_RELIEF, BOX)
+    lo, hi = joint.bearing(string_path.frame_at(v))
+    exact("the rear, up to where it bears on the lip", flat_rear.max.Y, hi, BOX)
+    if lo < flat_rear.min.Y:
+        found.append(f"the rear starts {flat_rear.min.Y - lo:.2f} mm above the lip's flat")
     exact("the treble end", block["treble end"].center().Z, plate.SPAN[1])
     # The bass end, inside the lip over it: seen from below, none of the wood shows past the iron.
     lip = plate.lip_line(rear)

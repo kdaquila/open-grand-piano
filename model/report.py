@@ -9,7 +9,21 @@ and how many parts are cited and designed.
 import io
 import sys
 
-from model import action, case, damper, lid, pedals, poses, prop, section, shift, sostenuto, string_path, wire_path
+from model import (
+    action,
+    case,
+    damper,
+    lid,
+    pedals,
+    pinblock,
+    poses,
+    prop,
+    section,
+    shift,
+    sostenuto,
+    string_path,
+    wire_path,
+)
 from model.section import ANCHORS, IN_CAD
 from model.shapes import Rod, outlines
 
@@ -34,6 +48,7 @@ def rows(values: dict[str, float]) -> list[list[object]]:
     if wrong := wire_path.pinblock_problems(values):
         raise ValueError("; ".join(wrong))
     out.extend(wire_path.tuning_pin_rows(values))
+    out.extend(pinblock.rows(values))
     rig = action.rig_of(values, moved["plate"] - moved["keyboard"])
     out.extend(action.report(rig))
     out.extend(action.stack_report(rig, drawn_height("keyBed") + moved["keyBed"] - moved["keyboard"]))

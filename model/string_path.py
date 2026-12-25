@@ -1698,7 +1698,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
             ),
             "73": like(
                 "73",
-                (web, *frame.casting(at)),
+                (web, Poly(plate.block_lip(at), "iron"), *frame.casting(at)),
                 "design",
                 "One casting of grey iron, laid out whole in plan (model/plate.py): the web, the bar across it, five "
                 "struts, the hitch plate, the raised panel at the tail and the flange round the rim. Drawn here where "
@@ -1719,7 +1719,8 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "the hammer's flange. Fitted to the "
                 "plate's web and its flange "
                 f"({HESS_PINBLOCK}); it ends {PLATE_CLEAR:g} mm in front of the hammer's flange (a design), "
-                "or where the web's level underside does.",
+                "or where the web's level underside does. Its rear bears flat on the plate's lip, which takes the "
+                "strings' pull (model/pinblock.py).",
             ),
             "80": like(
                 "80",

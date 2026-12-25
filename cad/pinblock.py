@@ -1,6 +1,7 @@
 """The pinblock (part 71) as one CAD solid: the outline and the heights model/ fits it to (string_path.frame_at,
 plate.pinblock), across the whole plate, bored for middle C's three tuning pins and for the plate's front edge bolts
-and web screws. Its seven plies are data (string_path.PLIES), which its dressing draws, never faces. Each hole is
+and web screws, its top rear edge planed off clear of the root of the lip it bears on (plate.BLOCK_RELIEF). Its seven
+plies are data (string_path.PLIES), which its dressing draws, never faces. Each hole is
 blind, its pin's or fastener's own diameter on its own axis, its flat floor where that ends (so the web screws' points
 and the bolts' chamfers don't touch it). Every edge is sharp. Axes and units are the model's (mm, x towards the tail, y
 up, z across towards the treble), in its place in the piano.
@@ -38,6 +39,7 @@ class Inputs:
     outline: tuple[tuple[float, float], ...]
     bottom: float
     top: float
+    relief: float  # how much of its top rear edge is planed off, at 45 degrees
     holes: tuple[Hole, ...]
 
     def key(self) -> dict[str, object]:
@@ -64,12 +66,17 @@ def inputs(v: dict[str, float]) -> Inputs:
             for k, p in enumerate(wire_path.tuning_pins(v))]  # fmt: skip
     others = [Hole(h.boss, (h.at[0], h.floor, h.at[1]), (0.0, 1.0, 0.0), h.r)
               for h in frame.wood_holes(at) if h.host == NUMBER]  # fmt: skip
-    return Inputs(plate.pinblock(at), bottom, top, (*pins, *others))
+    return Inputs(plate.pinblock(at), bottom, top, plate.BLOCK_RELIEF, (*pins, *others))
 
 
 def solid(i: Inputs) -> Solid:
     face = Face(Wire.make_polygon([Vector(x, i.bottom, z) for x, z in i.outline], close=True))
     whole = Solid.extrude(face, Vector(0, i.top - i.bottom, 0))
+    rear, (z0, z1) = i.x[1], i.z
+    corner = [Vector(rear, i.top, z0 - PAST), Vector(rear - i.relief, i.top, z0 - PAST)]
+    corner.append(Vector(rear, i.top - i.relief, z0 - PAST))
+    planed = Solid.extrude(Face(Wire.make_polygon(corner, close=True)), Vector(0, 0, z1 - z0 + 2 * PAST))
+    whole = cut(whole, planed, "the pinblock's rear bevel")
     for h in i.holes:
         deep = (i.top - h.floor[1] + PAST) / h.axis[1] + h.r
         tool = Solid.make_cylinder(h.r, deep, Plane(origin=h.floor, z_dir=h.axis))
@@ -78,7 +85,8 @@ def solid(i: Inputs) -> Solid:
 
 
 def feature(f: Face, i: Inputs) -> str:
-    """A face's feature: "top", "underside", "front", "rear", "bass end" (two, as the plate's lip over it bends),
+    """A face's feature: "top", "underside", "front", "rear", "rear bevel" (its planed
+    edge), "bass end" (two, as the plate's lip over it bends),
     "treble end", and for each hole "hole k bore" and "hole k floor" (tuning pin k's, 0 the bass string's), or "<boss
     name> bore" and "<boss name> floor" (a plate fastener's)."""
     p = f.center()
@@ -91,6 +99,8 @@ def feature(f: Face, i: Inputs) -> str:
 
         return f"{min(i.holes, key=off).name} {'bore' if f.geom_type == GeomType.CYLINDER else 'floor'}"
     n = f.normal_at(p)
+    if n.X > 0.5 and n.Y > 0.5:
+        return "rear bevel"
     ends = {"top": n.Y, "underside": -n.Y, "front": -n.X, "rear": n.X, "bass end": -n.Z, "treble end": n.Z}
     return max(ends, key=lambda e: ends[e])
 

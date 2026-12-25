@@ -47,6 +47,7 @@ def test_a_wrong_pin_is_found(built: pinblock_check.Built, field: str, by: float
 @pytest.mark.parametrize(("change", "says"), [
     ({"bottom": 822.0}, "the thickness"),
     ({"top": 861.0}, "the top"),
+    ({"relief": 3.0}, "the planed edge"),
 ])  # fmt: skip
 def test_a_wrong_block_is_found(built: pinblock_check.Built, change: dict[str, float], says: str) -> None:
     v = section.defaults()
