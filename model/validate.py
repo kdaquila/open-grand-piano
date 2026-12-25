@@ -2,12 +2,12 @@
 
 Every part has a unique id and a name, belongs to a known system, hangs from a known anchor, has
 shapes in known materials whose outlines are real (at least three points, some area), and says
-where its dimensions come from, at the parameters' defaults and at each one's minimum and maximum;
-the string path's parameters are well formed; at the defaults, the plate clears the soundboard by the
+where its dimensions come from;
+the string path's parameters are well formed; the plate clears the soundboard by the
 retrofit guide's 6.4 mm, its struts, bosses and mass are as they must be (plate.problems), it clears what
 stands near it (plate_clearance_problems), the beams stand apart with about Steinway's volume
-(beam_problems), the tuning pins keep wood round them in the pinblock (at every parameter's ends too) and the
-support dowel fits on the inner rim, and the Plate anchor's default puts the strings at STRING_PLANE; every posed
+(beam_problems), the tuning pins keep wood round them in the pinblock and the
+support dowel fits on the inner rim, and the Plate anchor puts the strings at STRING_PLANE; every posed
 part is its rest shapes moved rigidly with its body, through every
 pose (poses.py); and the glossary's parts tables list exactly the parts, with their names. A part built
 wholly in cad/ (section.IN_CAD) has no shapes here. Exits 1 and lists the problems if there are any.
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from model import action, case, frame, lid, plate, poses, prop, string_path, wire_path
 from model.materials import MATERIALS
-from model.section import ANCHORS, IN_CAD, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, board_offset, parts, posed_rig
+from model.section import ANCHORS, IN_CAD, PARTS, STRING_PLANE, SYSTEMS, anchor_offsets, board_offset, posed_rig
 from model.section_types import Part
 from model.shapes import Band, Line, Loop, Plan, Point, Rod, Shape, Side, loop_area, outlines
 
@@ -28,21 +28,10 @@ OFF_CUT = lid.OFF_CUT | prop.OFF_CUT | frame.OFF_CUT
 
 
 def problems() -> list[str]:
-    found = part_problems(PARTS, "")
+    found = part_problems(PARTS)
     for prm in string_path.PARAMS:
-        if not prm.lo <= prm.value <= prm.hi:
-            found.append(f"parameter {prm.key}: its default {prm.value} is outside {prm.lo}-{prm.hi}")
         if not prm.src.strip() or not prm.label.strip():
             found.append(f"parameter {prm.key}: no label or source")
-        for v in (prm.lo, prm.hi):
-            at = f" (with {prm.key}={v:g})"
-            try:
-                ps = parts({prm.key: v})
-            except ValueError as e:
-                found.append(f"the string path{at}: {e}")
-                continue
-            found.extend(part_problems(ps, at))
-            found.extend(f"{p}{at}" for p in wire_path.pinblock_problems(string_path.defaults() | {prm.key: v}))
     keys = [prm.key for prm in string_path.PARAMS]
     if len(set(keys)) != len(keys) or set(keys) & {a.key for a in ANCHORS}:
         found.append("the string path's parameters repeat a key")
@@ -54,8 +43,7 @@ def problems() -> list[str]:
 
 
 def frame_problems() -> list[str]:
-    """The frame's design checks, at the parameters' defaults (at their extremes the string path can
-    put the hitch pin's plate down on the soundboard: .claude/rules/model.md)."""
+    """The frame's design checks."""
     v = string_path.defaults()
     at = string_path.frame_at(v)
     found: list[str] = []
@@ -66,12 +54,10 @@ def frame_problems() -> list[str]:
         found.append(f"the bridge stands {gap:.1f} mm from the hitch plate, closer than {plate.CLEAR:g} mm")
     found += plate_clearance_problems() + beam_problems()
     found += wire_path.pinblock_problems(v)
-    wire = next(p for p in string_path.PARAMS if p.key == "wireDiameter")
-    for d in (wire.lo, wire.value, wire.hi):
-        clear, apart = string_path.pin_field(v | {"wireDiameter": d})
-        if clear <= 0 or apart < string_path.PIN_APART:
-            found.append(f"the pin field with a {d:g} mm wire: a string {clear:.2f} mm from another's coil, pins "
-                         f"{apart:.1f} mm apart (at least {string_path.PIN_APART:g})")  # fmt: skip
+    clear, apart = string_path.pin_field(v)
+    if clear <= 0 or apart < string_path.PIN_APART:
+        found.append(f"the pin field: a string {clear:.2f} mm from another's coil, pins "
+                     f"{apart:.1f} mm apart (at least {string_path.PIN_APART:g})")  # fmt: skip
     lo, hi = plate.dowel_range()
     if lo > hi:
         found.append(f"the plate support dowel doesn't fit on the inner rim ({lo - hi:.1f} mm short)")
@@ -84,8 +70,8 @@ OVER = 5.0  # mm the plate keeps under them and round the damper, at the least (
 
 
 def plate_clearance_problems() -> list[str]:
-    """What stands too near the plate's bar and struts: middle C's strings under the bar and the damper behind it, at
-    the defaults; and what lies over the plate, with the Plate anchor at its default and its highest."""
+    """What stands too near the plate's bar and struts: middle C's strings under the bar and the damper behind it,
+    and what lies over the plate."""
     v = string_path.defaults()
     at = string_path.frame_at(v)
     found: list[str] = []
@@ -99,19 +85,17 @@ def plate_clearance_problems() -> list[str]:
     if (gap := front - bar - half) < OVER:
         found.append(f"the plate's bar is {gap:.1f} mm in front of the damper, under {OVER:g}")
     tops = plate.tops(at)
-    anchor = {a.key: a for a in ANCHORS}["plate"]
-    for value in (anchor.value, anchor.hi):
-        lift = anchor_offsets({a.key: a.value for a in ANCHORS} | {"plate": value})
-        for number in ABOVE:
-            p = drawn[number]
-            for box in filter(None, map(box_of, p.shapes)):
-                (x0, x1), (y0, _), band = box
-                under = y0 + lift[p.anchor] - lift["plate"]
-                for x, z, y in tops:
-                    if x0 <= x <= x1 and (band is None or band[0] <= z <= band[1]) and under - y < OVER:
-                        found.append(f"the {p.name.lower()} is {under - y:.1f} mm over the plate, {x:.0f}, {z:.0f}, "
-                                     f"with the Plate anchor at {value:g} mm, under {OVER:g}")  # fmt: skip
-                        break
+    lift = anchor_offsets({a.key: a.value for a in ANCHORS})
+    for number in ABOVE:
+        p = drawn[number]
+        for box in filter(None, map(box_of, p.shapes)):
+            (x0, x1), (y0, _), band = box
+            under = y0 + lift[p.anchor] - lift["plate"]
+            for x, z, y in tops:
+                if x0 <= x <= x1 and (band is None or band[0] <= z <= band[1]) and under - y < OVER:
+                    found.append(f"the {p.name.lower()} is {under - y:.1f} mm over the plate, {x:.0f}, {z:.0f}, "
+                                 f"under {OVER:g}")  # fmt: skip
+                    break
     return found
 
 
@@ -159,14 +143,14 @@ def box_of(s: Shape) -> tuple[Band, Band, Band | None] | None:
     return (min(x for x, _ in pts), max(x for x, _ in pts)), (min(y for _, y in pts), max(y for _, y in pts)), None
 
 
-def part_problems(ps: list[Part], at: str) -> list[str]:
-    """What's wrong with a list of parts; at says which parameters drew them."""
+def part_problems(ps: list[Part]) -> list[str]:
+    """What's wrong with a list of parts."""
     found: list[str] = []
     systems = {key for key, _ in SYSTEMS}
     anchors = {"floor"} | {a.key for a in ANCHORS}
     seen: set[str] = set()
     for p in ps:
-        where = f"part {p.id} ({p.name}){at}"
+        where = f"part {p.id} ({p.name})"
         if p.id in seen:
             found.append(f"{where}: the id is used twice")
         if p.parent and p.parent not in seen:
@@ -216,15 +200,15 @@ def cut_of(s: Shape) -> list[Loop]:
 
 
 def string_plane_problems() -> list[str]:
-    """The Plate anchor's default must put middle C's strings STRING_PLANE above the key bed (to their
-    underside at the strike point), as its note says, within the slider's 0.1 mm step."""
+    """The Plate anchor must put middle C's strings STRING_PLANE above the key bed (to their
+    underside at the strike point), as its note says, within 0.1 mm."""
     rig = posed_rig({})[0]
     key_bed = next(a for a in ANCHORS if a.key == "keyBed").value
     keyboard = anchor_offsets({a.key: a.value for a in ANCHORS})["keyboard"]
     rows = {str(r[0]): float(str(r[1])) for r in action.stack_report(rig, key_bed - keyboard)}
     got = next(v for k, v in rows.items() if k.startswith("Strings' underside"))
     if abs(got - STRING_PLANE) > 0.1:
-        return [f"the Plate anchor's default puts the strings {got:.2f} mm above the key bed, not {STRING_PLANE:.2f}"]
+        return [f"the Plate anchor puts the strings {got:.2f} mm above the key bed, not {STRING_PLANE:.2f}"]
     return []
 
 
@@ -234,10 +218,6 @@ def anchor_problems() -> list[str]:
     for a in ANCHORS:
         if a.parent not in anchors or a.parent == a.key:
             found.append(f"anchor {a.key}: no parent {a.parent!r}")
-        if not a.lo <= a.drawn <= a.hi:
-            found.append(f"anchor {a.key}: its drawn height {a.drawn} is outside its range {a.lo}-{a.hi}")
-        if not a.lo <= a.value <= a.hi:
-            found.append(f"anchor {a.key}: its default {a.value} is outside its range {a.lo}-{a.hi}")
     drawn = anchor_offsets({a.key: a.drawn for a in ANCHORS})
     if any(abs(v) > 1e-9 for v in drawn.values()):
         found.append(f"the anchors at their drawn heights move parts: {drawn}")

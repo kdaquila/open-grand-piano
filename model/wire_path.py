@@ -26,7 +26,7 @@ YOUNG = 202_000.0  # N/mm²: the wire's Young's modulus (RT-425, app. A: 2.02e11
 # The bend at each bridge pin, along the wire. A natural bend there (7.4 mm for 13°, a 33 mm radius) would strain the
 # wire's outside by 1.5% on top of the tension's 0.46%, about 4 GPa if it stayed elastic, well past any music wire's
 # strength, so the wire yields and the bend tightens. How far isn't measured: a design, a 6.6 mm radius at the
-# defaults, which keeps the strings clear of the bridge's ribs at every parameter's ends.
+# defaults, which keeps the strings clear of the bridge's ribs.
 PIN_BEND = 1.5  # mm
 COIL_GAP = 0.05  # mm between the coil's turns (design: touching turns would make a solid that touches itself)
 # The coil and the eye stand this far off their pins, a tenth of what counts as touching (joins.TOUCH): surfaces shared

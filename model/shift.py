@@ -39,8 +39,8 @@ from model.shapes import Band, Circle, Line, Loop, Point, Rect, Shape, Side, acr
 FREE_PLAY = 0.5  # mm at the pedal's front before the key frame shifts: "almost no free play" (p. 180)
 # The shift: the head's bass edge past middle C's left string, and its treble edge short of the next
 # note's left string, by as much each side, where the hammer strikes (the unison narrows towards the agraffe).
-# Regulated once, at the defaults: move the speaking length or the strike point and the report's two
-# clearances part (about 0.26 and 0.64 mm at their sliders' far ends).
+# Regulated once, at the defaults: in a variant with another speaking length or strike point the report's
+# two clearances part.
 SHIFT = string_path.soft_shift()
 
 # The key frame, between the end blocks: END_GAP clear of them at rest on the left, and shifted on the
@@ -87,7 +87,7 @@ COIL = 5.0  # the spring's coil round its pin
 PIN_R = 2.0
 CAPSTAN_Z = -300.0  # the stop capstan over the lever (z): far enough out for a clear stop
 CAPSTAN = 8.0  # across
-DEPTH_MAX = 25.0  # the Pose slider's end: past the travel at any parameters' values (5.5-21 mm, with frame_up)
+DEPTH_MAX = 25.0  # the pose parameter's end: past the travel
 
 
 # The chain, from the side.

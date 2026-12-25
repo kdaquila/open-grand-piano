@@ -51,7 +51,7 @@ Every part of a grand, sliced along middle C (C4), the string the FEM study mode
 
 ## Checking it
 
-- The model: `uv run piano check`, the quality gate without Blender (formatting, lint, types, the rules and skills, the tests, the model's data and the CAD parts' solids), and `uv run piano render --selftest`, the CAD parts' dressing and the assembly scene tested in Blender headless; what each checks is in `/model-guide`. `uv run piano format` formats the Python.
+- The model: `uv run piano check`, the quality gate without Blender (formatting, lint, types, the rules and skills, the tests, the model's data and the CAD parts' solids), and `uv run piano render --selftest`, the CAD parts' dressing and the assembly scene tested in Blender headless; `uv run piano overlaps`, run when a change could make parts collide, measures every pair of CAD parts through every pose; what each checks is in `/model-guide`. `uv run piano format` formats the Python.
 - The FEM study has its own checks, run from `fem-study/`: `uv run pytest` (the fast bin, about two minutes; `-m dormant` for the slow checks), `uv run pyrefly check`, and ruff, which `piano check` also runs over it.
 - The real-time engine has its own gate, `npm run check`, run from `engine/` (it needs Visual Studio, LLVM and Node; see [the engine's building guide](.claude/skills/engine-guide/building.md)).
 - The cabinet has its own gate, `uv run cabinet check`, and self-test, `uv run cabinet grand --selftest`, run from `cabinet/` (see [cabinet/README.md](cabinet/README.md)).

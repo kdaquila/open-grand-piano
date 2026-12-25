@@ -1,4 +1,5 @@
-"""What the model measures at a set of parameters: `uv run piano report [--set key=value ...]`.
+"""What the piano measures, at rest or in a pose: `uv run piano report [--set key=value ...]`, each key a pose
+parameter (poses.POSE_PARAMS: the key's and the pedals' depths, the lid's stand).
 
 The anchors' heights above the floor, the string path's derived values, the action's regulation, the
 dampers', pedals' and lid's figures, and the piano's overall size, each as a [label, value, unit] row;
@@ -22,7 +23,7 @@ def drawn_height(key: str) -> float:
 
 
 def rows(values: dict[str, float]) -> list[list[object]]:
-    """The measured figures at the values (the parameters, by key; any missing take their defaults)."""
+    """The measured figures at the values (by key; any missing are the nominal piano's, at rest)."""
     values = {a.key: a.value for a in ANCHORS} | string_path.defaults() | values
     moved = section.anchor_offsets(values)
     ps = section.parts(values)
@@ -69,8 +70,9 @@ def text(values: dict[str, float]) -> str:
 
 
 def parse(args: list[str]) -> dict[str, float]:
-    """--set key=value options as values; fails on anything else, or a key the model doesn't have."""
-    known = {a.key for a in ANCHORS} | set(string_path.defaults()) | {p.key for p in poses.POSE_PARAMS}
+    """--set key=value options as values; fails on anything else, or a key that isn't a pose parameter: the piano's
+    dimensions have one value each."""
+    known = {p.key for p in poses.POSE_PARAMS}
     values: dict[str, float] = {}
     it = iter(args)
     for arg in it:
@@ -78,7 +80,7 @@ def parse(args: list[str]) -> dict[str, float]:
             raise ValueError(f"unknown option {arg!r}: report takes --set key=value")
         key, _, value = next(it, "").partition("=")
         if key not in known:
-            raise ValueError(f"no parameter {key!r}; the parameters: {', '.join(sorted(known))}")
+            raise ValueError(f"no pose parameter {key!r}; the pose parameters: {', '.join(sorted(known))}")
         values[key] = float(value)
     return values
 

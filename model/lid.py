@@ -75,7 +75,7 @@ KNUCKLE_STEPS = 16  # sides of the knuckle's outline
 # The pin's axis: along x, at the rim's outside face, halfway between the rim's top and the lid's underside.
 AXIS: Point = (shell.BASS_SIDE, (RIM_TOP + UNDERSIDE) / 2)  # (z, y)
 
-# The lid's poses, the Pose folder's Lid slider: 0 closed, 1 on the short stick, 2 on the long.
+# The lid's poses, lidPose: 0 closed, 1 on the short stick, 2 on the long.
 ANGLES = (0.0, 10.0, 38.0)  # the lid's opening on each, degrees (Robjohns, grands in general)
 SHORT, LONG = 1, 2
 
@@ -95,7 +95,7 @@ Turn = tuple[Vec3, Vec3, float]
 
 
 def stick(lid_pose: float) -> int:
-    """Which pose the Lid slider's value is: 0 closed, 1 on the short stick, 2 on the long."""
+    """Which pose lidPose's value is: 0 closed, 1 on the short stick, 2 on the long."""
     return min(max(math.floor(lid_pose + 0.5), 0), LONG)  # halves up, not to even
 
 

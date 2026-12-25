@@ -1,5 +1,5 @@
 """The exact overlap and join check on the CAD solids (cad/overlaps.py) and their posing (cad/posing.py), on
-test pairs and a test spring: the real parts don't make pairs yet."""
+test pairs and a test spring. The piano itself is checked by `uv run piano overlaps`, not here."""
 
 import math
 import time
@@ -327,126 +327,77 @@ def test_a_wound_wire_just_inside_a_block_is_an_overlap() -> None:
     assert overlaps.measure(wire, block).volume == pytest.approx(wire.volume, rel=1e-3)
 
 
-# The parameters' ends (#421): the parts built at each setting's values.
+# The whole check: the parts built, stood on their anchors and played through the poses.
 
 
-def made_of(number: str, solid: Callable[[section.Values], Solid], reads: tuple[str, ...] = ()) -> artifacts.Part:
-    """A part of one solid built from the values it reads."""
-    return artifacts.Part(number, "Test", "steel", (0.5, 0.5, 0.5, 1.0), lambda v: {k: v[k] for k in reads},
-                          lambda v: [own(solid(v), lambda _: "face")])  # fmt: skip
+def made_of(number: str, solid: Callable[[], Solid]) -> artifacts.Part:
+    """A part of one solid."""
+    return artifacts.Part(number, "Test", "steel", (0.5, 0.5, 0.5, 1.0), lambda _: {},
+                          lambda _: [own(solid(), lambda _: "face")])  # fmt: skip
 
 
-def test_the_check_plays_the_strings_and_the_keyboard_anchor_s_ends() -> None:
-    played = overlaps.settings()
-    assert [s.name for s in played] == [
-        "", "with sideBearing=6, bridgePinSpacing=10", "with sideBearing=6, bridgePinSpacing=24",
-        "with sideBearing=15, bridgePinSpacing=10", "with sideBearing=15, bridgePinSpacing=24",
-        "with keyboard=40", "with keyboard=65",
-    ]  # fmt: skip
-    assert [len(s.poses) for s in played] == [len(overlaps.pose_values()) - 1, *[len(poses.stroke_depths())] * 4, 5, 5]
-    assert [s.rest_counts for s in played] == [True] * 5 + [False] * 2
-    assert all(s.values.keys() == section.defaults().keys() for s in played)
+def test_the_check_plays_rest_then_every_pose() -> None:
+    played = overlaps.pose_values()
+    assert played == [{}, *poses.poses(), *poses.lid_poses()]
+    parts = [made_of("A", cube), made_of("B", lambda: cube(10.0))]
+    report = overlaps.play(parts, [])
+    assert report.poses == len(played) == 122
+    assert report.problems == []
 
 
-def test_the_strings_ends_play_the_key_s_stroke_alone() -> None:
-    """Each depth, and either side of where the jack trips at that end."""
-    for s in overlaps.settings()[1:5]:
-        assert [p[section.KEY_DEPTH] for p in s.poses] == poses.stroke_depths()
-        assert all(p.keys() == {section.KEY_DEPTH} for p in s.poses)
-        trip = section.posed_rig(s.values)[0].escape
-        assert any(abs(p[section.KEY_DEPTH] - (trip - 0.01)) < 1e-6 for p in s.poses)
-        assert any(abs(p[section.KEY_DEPTH] - (trip + 0.01)) < 1e-6 for p in s.poses)
+STROKE = [{}, *({section.KEY_DEPTH: d} for d in poses.stroke_depths())]
 
 
 def pressed(gap: float) -> list[artifacts.Part]:
-    """A block riding the key (22), 10 mm taller for each degree of side bearing on its top, and one on the plate (73)
-    above it, `gap` clear of it at rest where the side bearing is steepest (15 degrees; the default's is 13)."""
+    """A block riding the key (22), and one on the plate (73) above it, `gap` clear of it at rest."""
     up = section.lifts(section.defaults())
-    x, y = 480.0, 750.0  # by the key's tail
-    under = y + 10.0 * 15.0 + gap + up["22"] - up["73"]  # the upper block's underside, as its anchor draws it
+    x, y = 480.0, 900.0  # by the key's tail
+    under = y + 5.0 + gap + up["22"] - up["73"]  # the upper block's underside, as its anchor draws it
     return [
-        made_of("22", lambda v: only(Pos(x, y, 0) * Box(10, 20 * v["sideBearing"], 10)), ("sideBearing",)),
-        made_of("73", lambda _: only(Pos(x, under + 5.0, 0) * Box(60, 10, 10))),
+        made_of("22", lambda: only(Pos(x, y, 0) * Box(10, 10, 10))),
+        made_of("73", lambda: only(Pos(x, under + 5.0, 0) * Box(60, 10, 10))),
     ]
 
 
-def test_an_overlap_only_in_the_stroke_at_a_string_s_end_is_found() -> None:
-    """At the steepest side bearing the block clears its neighbour at rest and rises into it with the key; at the
-    defaults and the least, it's still short of it at the stroke's end."""
-    parts, played = pressed(2.0), overlaps.settings()[:5]
-    at_rest = overlaps.play([replace(s, poses=()) for s in played], parts, [])
-    assert not any(r.problems for _, r in at_rest)  # all the check saw before it played the stroke here
-    found = {s.name: r.problems for s, r in overlaps.play(played, parts, []) if r.problems}
-    assert set(found) == {s.name for s in played if s.values["sideBearing"] == 15}
-    for name, problems in found.items():
-        assert all(p.startswith("the key at ") and f" mm {name}: 22 Test overlaps 73 Test" in p for p in problems)
+def test_an_overlap_only_in_the_stroke_is_found() -> None:
+    """The block clears its neighbour at rest and rises into it with the key."""
+    assert overlaps.play(pressed(2.0), [], posed=[{}]).problems == []
+    problems = overlaps.play(pressed(2.0), [], posed=STROKE).problems
+    assert problems
+    assert all(p.startswith("the key at ") and " mm: 22 Test overlaps 73 Test" in p for p in problems)
 
 
-def test_an_overlap_at_rest_at_a_string_s_end_is_reported_and_as_it_deepens() -> None:
-    steepest = next(s for s in overlaps.settings() if s.values["sideBearing"] == 15)
-    ((_, report),) = overlaps.play([steepest], pressed(-0.5), [])
-    assert report.aside == []
-    assert len(report.problems) == 1 + len(steepest.poses)
-    assert report.problems[0].startswith(f"at rest {steepest.name}: 22 Test overlaps 73 Test")
-    assert "0.500 mm deep" in report.problems[0]
-
-
-def test_an_overlap_at_one_setting_s_end_alone_is_found_there() -> None:
-    """A block that grows with the side bearing reaches its neighbour only at the steepest."""
-    grown = made_of("A", lambda v: cube(size=v["sideBearing"]), ("sideBearing",))
-    beside = made_of("B", lambda _: cube(12.0))  # from x = 7: the block reaches 3 at 6°, 6.5 at 13°, 7.5 at 15°
-    at_rest = [replace(s, poses=()) for s in overlaps.settings()]
-    found = overlaps.play(at_rest, [grown, beside], [])
-    wrong = {s.name: r.problems for s, r in found if r.problems}
-    assert set(wrong) == {n for n in (s.name for s in at_rest) if "sideBearing=15" in n}
-    for name, problems in wrong.items():
-        assert len(problems) == 1 and problems[0].startswith(
-            f"at rest {name}: A Test overlaps B Test (50 mm³, 0.500 mm deep)"
-        )
-
-
-def test_a_part_whose_key_is_the_same_is_built_once_and_its_pairs_measured_once() -> None:
-    builds = []
-
-    def counted(_: section.Values) -> Solid:
-        builds.append(1)
-        return cube()
-
-    at_rest = [replace(s, poses=()) for s in overlaps.settings()]
-    found = overlaps.play(at_rest, [made_of("A", counted), made_of("B", lambda _: cube(10.0))], [])
-    assert len(found) == 7 and len(builds) == 1
-    assert sum(len(t) for _, r in found for t in r.times.values()) == 1
-    assert all(r.pairs == {("A Test", "B Test")} for _, r in found)
+def test_an_overlap_at_rest_is_reported_and_as_it_deepens() -> None:
+    problems = overlaps.play(pressed(-0.5), [], posed=STROKE).problems
+    assert len(problems) == len(STROKE)
+    assert problems[0].startswith("at rest: 22 Test overlaps 73 Test")
+    assert "0.500 mm deep" in problems[0]
 
 
 def test_parts_on_two_anchors_stand_as_the_anchors_hold_them() -> None:
-    """A block on the key (15) and one on the plate (73), each built in its anchor's drawn frame: 2 mm apart in 3D
-    at the defaults, they overlap with the keyboard anchor raised more than that."""
+    """A block on the key (15) and one on the plate (73), each built in its anchor's drawn frame: 2 mm apart in 3D, and
+    overlapping 1 mm when the upper is drawn 3 mm lower."""
     up = section.anchor_offsets(section.defaults())
     above = 10.0 + 2.0 + up["keyboard"] - up["plate"]
-    parts = [made_of("15", lambda _: cube()), made_of("73", lambda _: only(Pos(0, above, 0) * Box(10, 10, 10)))]
-    default = section.defaults()["keyboard"]
-    raised = [
-        overlaps.Setting(f"raised {d:g}", section.defaults() | {"keyboard": default + d}) for d in (0.0, 1.9, 3.0)
-    ]
-    assert [len(r.problems) for _, r in overlaps.play(raised, parts, [])] == [0, 0, 1]
+
+    def found(lower: float) -> list[str]:
+        block = made_of("73", lambda: only(Pos(0, above - lower, 0) * Box(10, 10, 10)))
+        return overlaps.play([made_of("15", cube), block], [], posed=[{}]).problems
+
+    assert [len(found(d)) for d in (0.0, 1.9, 3.0)] == [0, 0, 1]
 
 
-def test_only_what_the_pose_adds_counts_where_rest_doesn_t() -> None:
-    """At a setting whose rest doesn't count, the overlap and the open join already there are set aside in every
-    pose, and what a pose makes is a problem."""
-    solids = [body("A", cube()), body("B", cube(9.0)), body("C", cube(-12.0)), body("D", cube(30.0))]
-    joins = [Join("A", "D", "contact", "never met")]
-    posers = [("at rest", Moves()), ("pressed", Moves({"A": slid(-3.0)})), ("nudged", Moves({"A": slid(0.5)}))]
-    report = overlaps.check(solids, posers, joins, rest_counts=False)
-    assert report.problems == ["pressed: A Test overlaps C Test (100 mm³, 1.000 mm deep), and they aren't a join"]
-    assert len(report.aside) == 2
-    assert len(overlaps.check(solids, posers, joins).problems) > 2
+def test_a_part_that_can_t_be_built_is_a_problem() -> None:
+    def refused() -> Solid:
+        raise ValueError("no room for it")
+
+    report = overlaps.play([made_of("A", cube), made_of("B", refused)], [])
+    assert report.problems == ["a part can't be built: no room for it"] and report.poses == 0
 
 
-def test_the_settings_share_one_budget() -> None:
-    found = overlaps.play(overlaps.settings(), [made_of("A", lambda _: cube())], [], budget=-1.0)
-    assert len(found) == 1 and found[0][1].stopped
+def test_the_whole_check_stops_past_its_budget_building_included() -> None:
+    report = overlaps.play([made_of("A", cube)], [], budget=-1.0)
+    assert report.stopped and report.poses == 0
 
 
 def test_a_seat_is_lifted_by_its_anchor() -> None:
@@ -456,6 +407,6 @@ def test_a_seat_is_lifted_by_its_anchor() -> None:
 
 def test_a_piano_part_the_model_doesn_t_list_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """It has no anchor, so it can't be stood right to the others."""
-    monkeypatch.setattr(artifacts, "PARTS", [made_of("999", lambda _: cube())])
+    monkeypatch.setattr(artifacts, "PARTS", [made_of("999", cube)])
     with pytest.raises(ValueError, match="no anchor for part 999 Test"):
         overlaps.pieces()

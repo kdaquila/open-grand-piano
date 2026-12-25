@@ -100,7 +100,7 @@ YUN = "Yun's Piano Tuning & Repair, Bridge notching practice, 2024, and Bridge n
 
 @dataclass(frozen=True)
 class Param:
-    """A parameter of the string path.
+    """A dimension of the string path: its one value, and where it comes from.
 
     unit: "mm" for a length, "deg" for an angle. kind: sourced or designed (see the module's
     docstring); src: the citation, or for a design the sources it was chosen within.
@@ -109,8 +109,6 @@ class Param:
     key: str
     label: str
     value: float
-    lo: float
-    hi: float
     unit: Literal["mm", "deg"]
     kind: Kind
     src: str
@@ -118,160 +116,160 @@ class Param:
 
 
 PARAMS: list[Param] = [
-    Param("speakingLength", "Speaking length", 657, 500, 800, "mm", "sourced", RT425, "Steinway D, C4"),
-    Param("wireDiameter", "Wire diameter", 1.006, 0.8, 1.3, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
+    Param("speakingLength", "Speaking length", 657, "mm", "sourced", RT425, "Steinway D, C4"),
+    Param("wireDiameter", "Wire diameter", 1.006, "mm", "sourced", RT425, "Steinway D, C4; plain steel"),
     Param(
-        "frontLength", "Front segment, to the tuning pins", 125, 121, 126, "mm", "designed", POSTER,
+        "frontLength", "Front segment, to the tuning pins", 125, "mm", "designed", POSTER,
         "the middle of the pin field's six rows, 70 mm deep: middle C's own pins, in the nearer column, stand 90, 118 "
         "and 146 mm in front of the agraffe; 90-155 mm on a Steinway D (its three pins), 115-160 on a Bösendorfer "
-        "290 and 105-145 on a Yamaha S7. From 121 mm: nearer, the nearest row has under 3 mm of the pinblock behind "
-        "it (MIN_BY_PIN). To 126: farther, the farthest row's tops near 4 mm from the plate's front flange, where a "
+        "290 and 105-145 on a Yamaha S7. Under 121 mm the nearest row would have under 3 mm of the pinblock behind "
+        "it (MIN_BY_PIN); over 126 the farthest row's tops would come near 4 mm from the plate's front flange, where a "
         "tuning lever's socket must pass (a design) (#448)",
     ),
     Param(
-        "coilHeight", "Coil above the plate", 5, 4, 10, "mm", "sourced", f"{PIO}, p. 427",
-        "the restringing target, 4-6 mm: its middle; above the plate's raised flat under the pin field (BANK). From "
-        "4 mm, the source's least: lower, the string would lie on the understring felt on the flat",
+        "coilHeight", "Coil above the plate", 5, "mm", "sourced", f"{PIO}, p. 427",
+        "the restringing target, 4-6 mm: its middle; above the plate's raised flat under the pin field (BANK). Under "
+        "4 mm, the source's least, the string would lie on the understring felt on the flat",
     ),
     Param(
-        "agraffeHeight", "String above the plate at the agraffe", 8, 5, 12, "mm", "designed",
+        "agraffeHeight", "String above the plate at the agraffe", 8, "mm", "designed",
         f"{PIO}, p. 439; Pianos Bolduc, Steinway agraffes, part 4053-S07 (measured photo); the owner (2026-12-16)",
         "the owner's choice: the agraffe seats on its collar, which first put the hole's top 6.5-7.5 mm up; "
         "raised 1 mm (the owner, 2026-12-16) for the target's holes, 3.9 mm above the notches' floors",
     ),
     Param(
-        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, 0.15, 0.5, "mm", "designed",
+        "agraffeBearingRound", "Agraffe: its holes' bearing edges, rounded", 0.3, "mm", "designed",
         f"design; the owner's target (2026-12-16) for where it's rounded; {V_BAR}; {PTG_AGRAFFE}",
         "where each bore meets its countersinks, the edge the wire rides over: eased so it can't cut the wire. No "
         "source gives an agraffe's radius: a technician wants no sharp step there (forum), and a V-bar's edge, the "
-        "treble's counterpart, is usually 0.8-2.4 mm, which the patent still calls rather sharp and prone to wear. So "
-        "from 0.15 mm, half the default, a design: the solid builds down to 0.01, but that's a bare corner. To 0.5: it "
-        "shares the countersink's slant with the rim's round, and with both at their most 0.05 mm of slant is left",
+        "treble's counterpart, is usually 0.8-2.4 mm, which the patent still calls rather sharp and prone to wear. "
+        "The solid builds down to 0.01 mm, but that's a bare corner. It shares the countersink's slant with the rim's "
+        "round: at 0.5 mm, with the rim's at 0.4, 0.05 mm of slant would be left",
     ),
     Param(
-        "agraffeRimRound", "Agraffe: its countersinks' rims, rounded", 0.3, 0.1, 0.4, "mm", "designed",
+        "agraffeRimRound", "Agraffe: its countersinks' rims, rounded", 0.3, "mm", "designed",
         "design; the owner's target (2026-12-16) for where it's rounded",
-        "where each countersink meets its flat, eased as a deburred edge; no string bears on it. From 0.1 mm, a light "
-        "deburring (a design: the solid builds down to 0.001). To 0.4: it shares the countersink's slant with the "
-        "bearing edge's round, and with both at their most 0.05 mm of slant is left",
+        "where each countersink meets its flat, eased as a deburred edge; no string bears on it. 0.1 mm would be a "
+        "light deburring, and the solid builds down to 0.001. It shares the countersink's slant with the bearing "
+        "edge's round",
     ),
     Param(
-        "agraffeArchRise", "Agraffe: its arched top's rise", 0.65, 0.2, 1.3, "mm", "designed",
+        "agraffeArchRise", "Agraffe: its arched top's rise", 0.65, "mm", "designed",
         "the owner's target (2026-12-16): its crown 0.65 mm above the flats' tops",
         "the crown above where the top meets the flats, along the string; a cylinder's arc across the "
-        "keyboard. From 0.2 mm, where the top still meets the flats 17° off square and reads as arched (a design: the "
-        "solid builds at any rise over 0). To 1.3: at 1.37, half the head's thickness, the arch is a half circle, the "
-        "edge where it meets the flats is gone, and it can rise no further",
+        "keyboard. At 0.2 mm the top would still meet the flats 17° off square and read as arched (the solid builds at "
+        "any rise over 0); at 1.37, half the head's thickness, the arch is a half circle, the edge where it meets the "
+        "flats is gone, and it can rise no further",
     ),
     Param(
-        "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, 30, 60, "mm", "designed",
+        "counterBearingAt", "Counter-bearing, in front of the agraffe", 40, "mm", "designed",
         f"{PIO}, pp. 452, 498",
         "the plate bank's rounded top edge (its round's centre), which the string bears on through the "
-        "understring felt, between the agraffe and the tuning pin, where Igrec places it. From 30 mm: nearer, the "
-        "bank's foot would reach the agraffe; to 60, where the felt still wraps the edge",
+        "understring felt, between the agraffe and the tuning pin, where Igrec places it. Under 30 mm the "
+        "bank's foot would reach the agraffe; at 60 the felt still wraps the edge",
     ),
     Param(
-        "feltFrom", "Understring felt, from", 15, 8, 35, "mm", "sourced", POSTER,
-        "in front of the agraffe; at least 8 mm, so it ends 1 mm clear of the agraffe's 14 mm collar (#410)",
+        "feltFrom", "Understring felt, from", 15, "mm", "sourced", POSTER,
+        "in front of the agraffe; at 8 mm it would end 1 mm clear of the agraffe's 14 mm collar (#410)",
     ),
-    Param("feltTo", "Understring felt, to", 60, 40, 75, "mm", "sourced", POSTER, "in front of the agraffe"),
+    Param("feltTo", "Understring felt, to", 60, "mm", "sourced", POSTER, "in front of the agraffe"),
     Param(
-        "damperAt", "Damper, behind the agraffe", 115, 95, 200, "mm", "designed", POSTER,
+        "damperAt", "Damper, behind the agraffe", 115, "mm", "designed", POSTER,
         "clear of the hammer's head at the default strike point (79 mm, plus half its 30 mm; it doesn't follow "
-        "the strikePoint slider), inside the photographed "
-        "50-170 mm",
+        "strikePoint), inside the photographed 50-170 mm",
     ),
     Param(
-        "damperLength", "Damper felt's length", 25, 10, 40, "mm", "designed", "estimate",
+        "damperLength", "Damper felt's length", 25, "mm", "designed", "estimate",
         "along the string; the wedge felt is 9.5 mm wide across the strings (Renner)",
     ),
     Param(
-        "bridgePinSpacing", "Bridge pins, front to back", 20, 10, 24, "mm", "sourced", POSTER,
-        "Steinway D, C4; the range was set where the unison's strings, swept by the side bearing, still passed "
-        "beside the bridge's ribs with the side bearing to the bass (cell_across, BRIDGE_RIB)",
+        "bridgePinSpacing", "Bridge pins, front to back", 20, "mm", "sourced", POSTER,
+        "Steinway D, C4",
     ),
-    Param("bridgeWidth", "Bridge width", 38, 35, 45, "mm", "sourced", f"{PIO}, p. 36",
-          "a usual width, square to the bridge's line (BRIDGE_ANGLE to the strings); at least 35 mm, a range set "
-          "when the bass front pin's hole, drifting across with its lean, came nearest the bridge's diagonal front"),
+    Param("bridgeWidth", "Bridge width", 38, "mm", "sourced", f"{PIO}, p. 36",
+          "a usual width, square to the bridge's line (BRIDGE_ANGLE to the strings); under 35 mm the "
+          "bass front pin's hole, drifting across with its lean, came out through the bridge's diagonal front when the "
+          "strings stepped to the bass (#408)"),
     Param(
-        "sideBearing", "Side bearing at the bridge pins", 13.0, 6.0, 15.0, "deg", "designed",
+        "sideBearing", "Side bearing at the bridge pins", 13.0, "deg", "designed",
         f"{PATENT_DAIN}; {PTG_SEATING}; {PIANO_WORLD}",
         "each string's turn at each of its two pins; the accounts give 8-15° and none is measured, so the middle "
         "of them (13°, also a rebuilder's jig's), a design; towards the treble, tuning pin to hitch pin, is the "
-        "owner's decision from a photo (#461): no published statement of the direction was found; 6-15° keeps the "
-        "unison's strings and its loaded pins' wood inside its cell on the bridge's top (cell_across)",
+        "owner's decision from a photo (#461): no published statement of the direction was found; from 6 to 15° "
+        "the unison's strings and its loaded pins' wood stay inside its cell on the bridge's top (cell_across)",
     ),
     Param(
-        "bridgePinSideLean", "Bridge pins' sideways lean", 20.0, 15.0, 30.0, "deg", "designed",
+        "bridgePinSideLean", "Bridge pins' sideways lean", 20.0, "deg", "designed",
         f"{PIO}, p. 477 (20-30°); {DAIN_PINS}; {CHUPP} (17°); {PTG_PIN_ANGLE} (15-20°)",
         "each pin's top leans over the string, towards the side it bears on (the front pin's to the bass, the "
         "rear's to the treble), seen square to the string; where Igrec's 20-30° and the technicians' 15-20° meet. "
         "Within 6.5° of halving the 13° wrap, not turned to halve it exactly",
     ),
     Param(
-        "bridgeHeight", "Bridge height", 35, 25, 45, "mm", "designed",
+        "bridgeHeight", "Bridge height", 35, "mm", "designed",
         "J. Ege, treble bridges 3-4 cm high (see the shopping list)",
         "the middle of the usual treble range; the hitch pin's height follows from it and the downbearing",
     ),
     Param(
-        "downbearing", "Downbearing (composite)", 1.0, 0.0, 2.5, "deg", "sourced",
+        "downbearing", "Downbearing (composite)", 1.0, "deg", "sourced",
         f"{PIO}, pp. 48-49, 418; {PTG_DOWNBEARING}",
         "front plus rear bend at the bridge; 0.5° in the tenor to 1.5° in the treble, about 1° on average",
     ),
     Param(
-        "strikePoint", "Strike point, behind the agraffe", 79, 75, 120, "mm", "sourced", RT425,
+        "strikePoint", "Strike point, behind the agraffe", 79, "mm", "sourced", RT425,
         "app. A (Steinway D, C4): 1/8.3 of the speaking length, inside Igrec's 1/8-1/15 for the middle "
-        f"({PIO}, p. 73). From 75 mm: nearer, the hammer's flange pushes the pinblock's rear face to within 3 mm of "
-        "the nearest tuning pin (MIN_BY_PIN, #448)",
+        f"({PIO}, p. 73). Under 75 mm the hammer's flange would push the pinblock's rear face to within 3 mm of "
+        "the nearest tuning pin (MIN_BY_PIN, #448); over 105 the backcheck wire's foot would run off the key's tail "
+        "(#434)",
     ),
     Param(
-        "blowDistance", "Blow distance, the hammer at rest", 47.6, 40, 55, "mm", "sourced",
+        "blowDistance", "Blow distance, the hammer at rest", 47.6, "mm", "sourced",
         "Steinway & Sons, Technical Reference Guide: Grand Regulation (search excerpt only, 2026-12-13): "
         f"1 7/8 in on the C and D, 1 3/4 in on smaller Steinways; {PIO}, pp. 170-172 (Table 6)",
         "from the crown to the string's underside, 45-48 mm in grands (Igrec; Kawai's manual gives 46 mm); "
         "Steinway's 1 7/8 in since step 1.5a",
     ),
     Param(
-        "hammerDistance", "Hammer, out along the shank", 131.5, 115, 135, "mm", "sourced",
+        "hammerDistance", "Hammer, out along the shank", 131.5, "mm", "sourced",
         f"{PIO}, pp. 170-172 (Table 6)",
-        "the flange's centre pin to the head's axis (the molding's middle). To 135 mm: longer, the hammer's flange "
-        "pushes the pinblock's rear face to within 3 mm of the nearest tuning pin (MIN_BY_PIN, #448)",
+        "the flange's centre pin to the head's axis (the molding's middle). Over 135 mm the hammer's flange "
+        "would push the pinblock's rear face to within 3 mm of the nearest tuning pin (MIN_BY_PIN, #448)",
     ),
     Param(
-        "bore", "Hammer bore, crown to the shank", 54, 52, 55.5, "mm", "sourced", f"{RENNER_CAT}, p. 21",
-        "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4. From "
-        "52 mm: shorter, the head's shoulder under the felt comes down onto the shank (#431)",
+        "bore", "Hammer bore, crown to the shank", 54, "mm", "sourced", f"{RENNER_CAT}, p. 21",
+        "Hamburg-style hammers for the Steinway C and D: 46-55 mm in the treble set, so near its top at C4. Under "
+        "52 mm the head's shoulder under the felt would come down onto the shank (#431)",
     ),
     Param(
-        "shankThickness", "Hammer shank, thickness", 5.5, 5, 8, "mm", "designed", OWNER_HAMMER,
+        "shankThickness", "Hammer shank, thickness", 5.5, "mm", "designed", OWNER_HAMMER,
         "1/24 of the shank's 131.5 mm, the owner's ratio; the same all along it, and as wide as it's thick beyond the "
-        "yoke. Soft maple. From 5 mm: thinner, the bushings' holes run into the yoke's rounded edges",
+        "yoke. Soft maple. Under 5 mm the bushings' holes would run into the yoke's rounded edges",
     ),
     Param(
-        "headLength", "Hammer head, crown to tail", 75, 65, 85, "mm", "sourced", f"{RENNER_2025}, p. 21",
-        "75 mm in the treble sets for the Steinway C and D, 85 mm in the bass. From 65 mm (a "
-        "design): shorter, little tail is left under the shank for the backcheck",
+        "headLength", "Hammer head, crown to tail", 75, "mm", "sourced", f"{RENNER_2025}, p. 21",
+        "75 mm in the treble sets for the Steinway C and D, 85 mm in the bass. Under 65 mm "
+        "little tail would be left under the shank for the backcheck",
     ),
     Param(
-        "coreThickness", "Hammer head's wooden core, thickness in the felt", 5.5, 4.5, 7, "mm", "designed",
+        "coreThickness", "Hammer head's wooden core, thickness in the felt", 5.5, "mm", "designed",
         OWNER_HAMMER, "the owner's, from about 1/11 of the core's length (65.5 mm, so 1/12); its end in the felt is a "
         "half-round of half this",
     ),
     Param(
-        "feltWidth", "Hammer felt, its widest across the side view", 28, 22, 30, "mm", "designed", OWNER_HAMMER,
+        "feltWidth", "Hammer felt, its widest across the side view", 28, "mm", "designed", OWNER_HAMMER,
         "the owner's own profile (model/hammer_shape.py), its crown tightened, widened to about what "
         f"Renner's hammer 44 measures (scaled off the drawing in {RENNER_2025}, p. 20)",
     ),
     Param(
-        "feltHeight", "Hammer felt, crown to its lower end", 41, 36, 43, "mm", "designed", OWNER_HAMMER,
-        "the owner's own profile. To 43 mm: longer, the head's shoulder comes down onto the shank",
+        "feltHeight", "Hammer felt, crown to its lower end", 41, "mm", "designed", OWNER_HAMMER,
+        "the owner's own profile. Over 43 mm the head's shoulder would come down onto the shank",
     ),
     Param(
-        "rearLength", "Rear segment, to the hitch pin", 130, 110, 300, "mm", "designed", POSTER,
+        "rearLength", "Rear segment, to the hitch pin", 130, "mm", "designed", POSTER,
         "the rear bridge pin to the hitch pin: about 180 mm on a Steinway D (a tuned duplex), 110-170 mm on a "
-        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them. From 110 mm: "
-        "shorter, the rear felt no longer fits 0.5 mm clear of the bridge's diagonal top, which reaches furthest "
-        "back at the felt's bass end, and the front-row strings' twists, at every bridgeWidth (#410, #408)",
+        "Bösendorfer 290, about 100 mm on a Yamaha S7 (muted); muted here, so between them. Under 110 mm "
+        "the rear felt would no longer fit 0.5 mm clear of the bridge's diagonal top, which reaches furthest "
+        "back at the felt's bass end, and the front-row strings' twists (#410, #408)",
     ),
 ]  # fmt: skip
 
@@ -281,7 +279,7 @@ PARAMS: list[Param] = [
 PLATE_Y = 863.1
 AGRAFFE_X = 409.9  # mm: where the string leaves the agraffe, as the prototype drew it (estimate)
 
-# Values not worth a slider. All in mm.
+# Values kept as constants. All in mm.
 TUNING_PIN = 7.10  # diameter: size 2/0, American originals (Igrec p. 525)
 TUNING_PIN_LENGTH = 64.0  # Igrec p. 421
 TUNING_PIN_TILT = 5.0  # degrees back, away from the strings (Igrec p. 452)
@@ -663,7 +661,7 @@ NAMES: dict[str, tuple[str, str, str, str]] = {
 
 
 def defaults() -> dict[str, float]:
-    """Each parameter at its default."""
+    """The nominal piano's parameters, by key."""
     return {p.key: float(p.value) for p in PARAMS}
 
 
@@ -1784,7 +1782,7 @@ def parts(v: dict[str, float], swing: float | None = None) -> dict[str, Part]:
                 "apart with the cylinder for sides and a top arched along the string, 8 mm high, after the "
                 "owner's target. Three holes 3.0 mm apart (the Steinway D poster and the owner's photo), 3.9 mm "
                 "above the collar; each string bears on its hole's top; the hole's size, its countersinks and "
-                "every round are designs (the agraffe... sliders), its axis halves the wire's turn in the "
+                "every round are designs (the agraffe... parameters), its axis halves the wire's turn in the "
                 "section and in plan.",
             ),
             "64": like(

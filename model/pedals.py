@@ -195,7 +195,7 @@ def travel() -> float:
     return pedal_of(action.rig_of({}, 0.0)).travel
 
 
-# The Pose slider's end: past the pedal's travel at any parameters' values (6-10.5 mm at their ends);
+# The pose parameter's end: past the pedal's travel;
 # the stop felt stops the pedal there, as a real one does.
 DEPTH_MAX = 15.0
 

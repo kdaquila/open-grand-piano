@@ -1,5 +1,5 @@
-"""What the hammer's hinge's solids (cad/hinge.py) must measure, run by cad/check.py at the defaults and every
-parameter's and anchor's ends that change them, against model/'s own numbers:
+"""What the hammer's hinge's solids (cad/hinge.py) must measure, run by cad/check.py, against model/'s
+own numbers:
 
 - exactly: every flat's place and every round's axis and radius; each joined pair sharing its face without cutting into
   it (the pin in the tongue and in the shank's bushings, the foot on the rail, the flange screw in both, the drop screw
@@ -15,7 +15,6 @@ parameter's and anchor's ends that change them, against model/'s own numbers:
 
 import math
 from collections import defaultdict
-from collections.abc import Hashable
 from dataclasses import dataclass
 
 from build123d import Face, GeomType, Vector
@@ -46,15 +45,6 @@ class Built:
 
     def solids(self) -> list[tuple[str, Body]]:
         return [(f"{n} [{k}]", b) for n, bs in self.parts.items() for k, b in enumerate(bs)]
-
-
-def key(v: dict[str, float]) -> Hashable:
-    """What changes these measures: the hinge, the hammer, the strings, and how high the plate stands over the keys (the
-    action is solved from these; solving it here would take half a minute in each process)."""
-    moved = section.anchor_offsets({a.key: v.get(a.key, a.value) for a in section.ANCHORS})
-    g = string_path.geometry(v)
-    block = string_path.frame_at(v).pinblock
-    return hinge.inputs(v), hammer.inputs(v), block, g.A, g.F, g.r, round(moved["plate"] - moved["keyboard"], 9)
 
 
 def build(v: dict[str, float]) -> Built:

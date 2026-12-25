@@ -10,7 +10,7 @@ damper is held up. A tab that was down is under it: when its key lifts it again,
 underside and folds, so the damper rises and falls as usual (pp. 186-187: no bleed-through).
 
 Which side of the blade a tab is on is history: the same pedal and key can leave a damper held or not.
-So a pose says it (Pose.held), and the drawing remembers it from the order the sliders moved in
+So a pose says it (Pose.held), and the drawing remembers it from the order the pedals and the key moved in
 (held_after): the blade coming round under a raised tab holds it; the blade swinging back out from
 under the tabs, about half way up the pedal's travel (p. 187), lets it go.
 
@@ -200,7 +200,7 @@ def chain(gap: float, depth: float) -> Chain:
 
 @dataclass(frozen=True)
 class SostenutoRig:
-    """The middle pedal's chain at rest, regulated: the same at every parameter's value."""
+    """The middle pedal's chain at rest, regulated: the same whatever the parameters' values."""
 
     nut_gap: float  # mm between the rod's nut and the rocker's leather at rest
     travel: float  # mm at the pedal's front, down to the stop felt
@@ -276,7 +276,7 @@ def free_lift(rig_: Rig, p: Pose, tray: float) -> float:
 
 
 def held_after(rig_: Rig, before: Pose | None, now: Pose, tray: float) -> bool:
-    """Whether the damper is held after the sliders move from before to now (Pose.held: whether it was
+    """Whether the damper is held after the pose changes from before to now (Pose.held: whether it was
     held before; None if there was no before): the blade coming round under its raised tab catches it,
     and keeps it until it swings back out from under the tab. With no before (a fresh build, or the key
     and the pedal set down together), the key counts as down first: a raised tab is caught."""

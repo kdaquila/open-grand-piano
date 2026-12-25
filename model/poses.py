@@ -6,21 +6,19 @@ sustain pedal through its own (PEDAL_STROKE, of its travel), alone and with the 
 sostenuto pedal is played through the orders that matter (sequences), the pose's memory (whether it
 holds the damper) following the order (section.remember); and the soft pedal through its travel, alone,
 with the key held down and with the sustain pedal, and the key through its stroke with the soft pedal
-held down; and the soft pedal again with the keyboard anchor at its lowest and highest (anchored_poses).
-The strings move with the side bearing and the bridge pins' spacing at their ends (STRING_ENDS).
+held down. They are one piano moving: its dimensions never change.
 
-The exact overlap and join check on the CAD solids (cad/overlaps.py) presses to these, moving each part
-by its body's moves (mechanism.py, cad/posing.py), and builds the parts at the strings' and the anchor's
-ends. `python -m model.validate` checks here that each posed part is its rest shapes moved rigidly with its
-body and slid with it across the keyboard (rigid_problems), so a solid posed by its body's transform is the
-model's pose.
+The exact overlap and join check on the CAD solids (cad/overlaps.py) presses to these, moving each part by its
+body's moves (mechanism.py, cad/posing.py). `python -m model.validate` checks here that each posed part is its
+rest shapes moved rigidly with its body and slid with it across the keyboard (rigid_problems), so a solid
+posed by its body's transform is the model's pose.
 """
 
 import math
 import re
 from dataclasses import dataclass, fields, is_dataclass, replace
 
-from model import action, lid, mechanism, pedals, section, shift, sostenuto, string_path
+from model import action, lid, mechanism, pedals, section, shift, sostenuto
 from model.section_types import Part
 from model.shapes import Shape
 
@@ -48,8 +46,6 @@ POSE_PARAMS: list[PoseParam] = [
 
 STROKE = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.5, action.DIP)  # mm: key depths pressed to
 PEDAL_STROKE = (0.2, 0.4, 0.6, 0.8, 1.0)  # of the sustain pedal's travel
-STRUNG = {"62", "77", "79", "62B"}  # the strings and what the side bearing moves
-STRING_KEYS = ("sideBearing", "bridgePinSpacing")  # the string path's parameters STRING_ENDS takes to their ends
 TOLERANCE = 1e-6  # mm: a posed part's coordinates against its rest shapes moved, the solver's rounding
 
 
@@ -111,33 +107,10 @@ def poses() -> list[dict[str, float]]:
     )
 
 
-def anchored_poses() -> list[tuple[dict[str, float], list[dict[str, float]]]]:
-    """The soft pedal through its travel with the keyboard anchor at its lowest and highest, which sets
-    how far its chain reaches up to the key frame (and its travel): each anchor's rest, and its poses.
-    (The keyboard anchor's ends leave parts overlapping at rest already: at its lowest the key frame
-    sinks into the key bed, at its highest the dampers reach the belly rail. Those are the anchor's to
-    fix, not the pedal's, so an overlap check counts only the overlaps the pedal makes.)"""
-    out = []
-    for a in section.ANCHORS:
-        if a.key == "keyboard":
-            for v in (a.lo, a.hi):
-                at = {a.key: v}
-                travel = shift.rig(section.posed_rig(at)[1].frame_up).travel
-                out.append((at, [at | {section.SOFT_DEPTH: f * travel} for f in PEDAL_STROKE]))
-    return out
-
-
 def lid_poses() -> list[dict[str, float]]:
     """The lid on its short stick and its long one: it turns in 3D (mechanism.turns), and the parts are
     drawn closed."""
     return [{section.LID_POSE: float(k)} for k in range(1, int(lid.LONG) + 1)]
-
-
-def string_ends() -> list[dict[str, float]]:
-    """The side bearing and the bridge pins' spacing at their ends, together: where the strings (STRUNG)
-    move most."""
-    ends = {p.key: (p.lo, p.hi) for p in string_path.PARAMS if p.key in STRING_KEYS}
-    return [{STRING_KEYS[0]: a, STRING_KEYS[1]: b} for a in ends[STRING_KEYS[0]] for b in ends[STRING_KEYS[1]]]
 
 
 def label(values: dict[str, float]) -> str:
@@ -208,11 +181,5 @@ def rigid_problems(rest: dict[str, Part], parts: list[Part], values: dict[str, f
 
 def problems() -> list[str]:
     """Posed parts that don't ride rigidly on their bodies, through every pose."""
-    out = posed_problems({p.id: p for p in section.PARTS}, poses())
-    for at, posed in anchored_poses():
-        out += posed_problems({p.id: p for p in section.parts(at)}, posed)
-    return out
-
-
-def posed_problems(rest: dict[str, Part], posed: list[dict[str, float]]) -> list[str]:
-    return [line for values in posed for line in rigid_problems(rest, section.parts(values), values)]
+    rest = {p.id: p for p in section.PARTS}
+    return [line for values in poses() for line in rigid_problems(rest, section.parts(values), values)]

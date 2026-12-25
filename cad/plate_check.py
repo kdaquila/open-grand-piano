@@ -9,9 +9,8 @@
 - how thick the iron is at named places, straight through it: the web, the hitch plate, the panel, the rim flange, the
   bar and every strut's rib and foot, never thinner than designed.
 
-The rounded casting is measured at the defaults. At the parameters' ends the casting is built with its edges sharp
-(plate.Inputs.rounded): the fits are the same without its rounds, which are tuned to the
-defaults' shape alone."""
+A study's variant whose frame differs is cast with its edges sharp (plate.Inputs.rounded), so its weight isn't held to
+the sources' range."""
 
 import math
 from collections import defaultdict
@@ -132,8 +131,6 @@ def problems(v: dict[str, float], body: Body) -> list[str]:
         return [*found, *(f"it has no face named {name!r}" for name in missing)]
     lean = math.radians(string_path.TUNING_PIN_TILT)
     for k, (x, z) in enumerate(i.tuning_pins):
-        if x < plate.FRONT + plate.FLANGE + string_path.TUNING_PIN:
-            continue  # the longest front segments put the pins at the plate's front or past it, off the web (#65)
         if len(walls := named[f"tuning pin hole {k}"]) != 1:
             found.append(f"tuning pin hole {k}: {len(walls)} faces, not one")
             continue

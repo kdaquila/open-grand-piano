@@ -1,17 +1,13 @@
 """The CAD parts' checks, run by `uv run piano check` (as `python -m cad.check`): every part, the test-only ones
 too, builds as many solids as it says, each valid, closed, every face named, listed bass first, and each copy
-the same shape as the others of its shape; and each part's solids measure their design, at the defaults and
-at the ends of every parameter that changes them. Their exported
+the same shape as the others of its shape; and each part's solids measure their design. Their exported
 files aren't committed, so they aren't checked here; cad/artifacts.py re-exports them when stale."""
 
 import math
-import os
 import sys
 import time
 from collections import defaultdict
-from collections.abc import Callable, Hashable
-from concurrent.futures import ProcessPoolExecutor
-from functools import cache
+from collections.abc import Callable
 
 import numpy as np
 from build123d import Edge, Face, GeomType, Location, Matrix, Polyline, Solid, Vector, Wire
@@ -64,7 +60,6 @@ MIN_BECKET_CLEAR = 0.01  # mm: a string's end from the walls of its tuning pin's
 MIN_BY_WIRE = 1.5  # mm: the wood between the backcheck's wire and the block's front or back, at the least (design)
 MIN_UNDER_TAIL = 1.0  # mm: the cushion below where the hammer's tail lands, at the least (design)
 MIN_BEHIND_WIRE = 5.0  # mm: the key's wood between that hole and the key's tail, at the least (design)
-KEY_REACHES = 105.0  # mm: the strikePoint up to which the backcheck's straight wire stands in the key (#434)
 MIN_UNDER_WIRE = 1.5  # mm: the key's wood left under the backcheck wire's hole, at the least (WNG's 1/16 in)
 MIN_ON_FACE = 5.0  # mm: where the tail lands in check, from the catching face's top and bottom edges (design)
 IN_CHECK = 1e-3  # mm³: the tail's edge laid on the face overlaps it no more than this, the catch being solved
@@ -138,9 +133,9 @@ def part_problems(part: artifacts.Part) -> list[str]:
     return solids_problems(part.label, part.solids, list(zip(part.labels(), built, strict=False)))
 
 
-def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 63's solid at parameters v: valid, one closed solid, its features as designed."""
-    where = f"part 63 (Agraffe), its solid{at}"
+def agraffe_problems(v: dict[str, float]) -> list[str]:
+    """Part 63's solid at values v: valid, one closed solid, its features as designed."""
+    where = "part 63 (Agraffe), its solid"
     i = agraffe.inputs(v)
     try:
         body = agraffe.solid(i)
@@ -180,13 +175,13 @@ def agraffe_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
-def hitch_pin_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 77's three solids at parameters v: each valid and closed, on its string's line, upright, its diameter,
+def hitch_pin_problems(v: dict[str, float]) -> list[str]:
+    """Part 77's three solids at values v: each valid and closed, on its string's line, upright, its diameter,
     height above the plate and depth in it as designed, its side split at the plate's top; the outer two
     HITCH_STAGGER nearer the bridge; its top's flat and round as designed, the full cylinder PIN_ABOVE_EYE above the
     eye's wire; and each string's eye (model/'s footprint, built here as an exact face) at
     least EYE_CLEAR from every other eye and standing wire, as model/ reports it, and on the rail."""
-    where = f"part 77 (Hitch pin){at}"
+    where = "part 77 (Hitch pin)"
     i = hitch_pin.inputs(v)
     found = []
 
@@ -281,13 +276,13 @@ GAP = 1e-6  # mm: a tie's gap, measured on exact faces, against model/'s golden-
 SLANTED = 2e-4  # mm: a string and the round it wraps aren't quite square to each other where the bank slants
 
 
-def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 62A's solid at parameters v: valid, one closed solid, every face named; its span and band exact, its
+def understring_felt_problems(v: dict[str, float]) -> list[str]:
+    """Part 62A's solid at values v: valid, one closed solid, every face named; its span and band exact, its
     thickness square to its underside where that lies flat, its underside on the counter-bearing the bank's round
     and its top over it the round FELT bigger (cylinders, their axes the round's); where it covers the
     counter-bearing, the middle string's straight runs either side of its wrap touching it, the wire's radius from
     it and no nearer, and every string crossing the round over its band; and the agraffe clear of it."""
-    where = f"part 62A (Understring felt), its solid{at}"
+    where = "part 62A (Understring felt), its solid"
     i = felts.under_inputs(v)
     try:
         body = felts.under_solid(i)
@@ -359,13 +354,13 @@ def understring_felt_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
-def rear_felt_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 62B's solid at parameters v: valid, one closed solid, every face named once; its width and place along
+def rear_felt_problems(v: dict[str, float]) -> list[str]:
+    """Part 62B's solid at values v: valid, one closed solid, every face named once; its width and place along
     the middle string's rear line exact, its edges square to it, its ends its band's; woven over and under middle
     C's strings, string by string, each touching it and none cut into (its centre line the wire's radius from the
     strip, within WOVEN), the strip the right side of each and its wrap its thickness; the neighbours' strings,
     the bridge and every hitch pin (CAD solids) clear of it."""
-    where = f"part 62B (Rear felt), its solid{at}"
+    where = "part 62B (Rear felt), its solid"
     i = felts.rear_inputs(v)
     try:
         body = felts.rear_solid(i)
@@ -441,15 +436,15 @@ def plane_height(p: Vector, o: Vector, n: Vector) -> float:
     return p.Y - (p - o).dot(n) / n.Y
 
 
-def bridge_problems(v: dict[str, float], at: str) -> list[str]:
-    """Parts 80 and 79 at parameters v: valid, closed, and their features as designed (frame-soundboard.md): each
+def bridge_problems(v: dict[str, float]) -> list[str]:
+    """Parts 80 and 79 at values v: valid, closed, and their features as designed (frame-soundboard.md): each
     pin on its axis (both leans), its diameter, its top up and its end down; each hole on its pin's axis, its pin's
     diameter, its bottom past the pin's end and far enough above the bridge's base; the bridge's width, its line's
     angle to the strings and its height; each cell's facets, slopes and rounds, where its land ends
     and its place along the strings; the step walls, each straight, the rear row's BRIDGE_RIB to the treble of the
     front's, with wood beside the holes the side bearing loads; the ribs between them (width, top, ends); each pin
     clear of middle C's other strings; and the strings on the lands, clear of every notch and step wall."""
-    where = f"parts 79 and 80 (the bridge){at}"
+    where = "parts 79 and 80 (the bridge)"
     i = bridge.inputs(v)
     try:
         body, pins = bridge.bridge(i), bridge.pin_bodies(i)
@@ -632,38 +627,19 @@ def bridge_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
-@cache
-def supports(
-    fit: bridge.Inputs, holes: agraffe.Inputs, pins: hitch_pin.Inputs, under: felts.UnderInputs, rear: felts.RearInputs,
-    tuning: tuning_pin.Inputs,
-) -> list[tuple[str, str, Solid]]:  # fmt: skip
-    """What the strings touch: each solid with its part's number and its name. Kept, as most of the parameters'
-    ends change only some of them."""
+def supports(v: dict[str, float]) -> list[tuple[str, str, Solid]]:
+    """What the strings touch: each solid with its part's number and its name."""
+    fit = bridge.inputs(v)
+    pins = zip(bridge.pin_order(fit), bridge.pin_bodies(fit), strict=True)
     return [
-        *(("79", f"pin {p.k} {p.end}", b.solid) for p, b in zip(bridge.pin_order(fit), bridge.pin_bodies(fit),
-                                                                 strict=True)),
+        *(("79", f"pin {p.k} {p.end}", b.solid) for p, b in pins),
         (bridge.BRIDGE, "the bridge", bridge.bridge(fit)),
-        (agraffe.NUMBER, "the agraffe", agraffe.solid(holes)),
-        *((hitch_pin.NUMBER, f"hitch pin {k}", s) for k, s in enumerate(hitch_pin.solids(pins))),
-        *((tuning_pin.NUMBER, f"tuning pin {k}", b.solid) for k, b in enumerate(tuning_pin.bodies(tuning))),
-        (felts.UNDER_NUMBER, "the understring felt", felts.under_solid(under)),
-        (felts.REAR_NUMBER, "the rear felt", felts.rear_solid(rear)),
-    ]  # fmt: skip
-
-
-Supports = tuple[
-    bridge.Inputs, agraffe.Inputs, hitch_pin.Inputs, felts.UnderInputs, felts.RearInputs, tuning_pin.Inputs
-]
-
-
-def support_inputs(v: dict[str, float]) -> Supports:
-    return (bridge.inputs(v), agraffe.inputs(v), hitch_pin.inputs(v), felts.under_inputs(v), felts.rear_inputs(v),
-            tuning_pin.inputs(v))  # fmt: skip
-
-
-def string_key(v: dict[str, float]) -> Hashable:
-    """The strings' inputs and their supports': what changes their measures."""
-    return string.inputs(v), *support_inputs(v)
+        (agraffe.NUMBER, "the agraffe", agraffe.solid(agraffe.inputs(v))),
+        *((hitch_pin.NUMBER, f"hitch pin {k}", s) for k, s in enumerate(hitch_pin.solids(hitch_pin.inputs(v)))),
+        *((tuning_pin.NUMBER, f"tuning pin {k}", b.solid) for k, b in enumerate(tuning_pin.build(v))),
+        (felts.UNDER_NUMBER, "the understring felt", felts.under_solid(felts.under_inputs(v))),
+        (felts.REAR_NUMBER, "the rear felt", felts.rear_solid(felts.rear_inputs(v))),
+    ]
 
 
 def own_clearance(path: wire_path.WirePath, wire: float) -> float:
@@ -708,21 +684,21 @@ def tie_outside(path: wire_path.WirePath, tie: tuple[string_path.Taper, ...], r:
     return worst
 
 
-def string_problems(v: dict[str, float], at: str) -> list[str]:
-    """Part 62's three solids at parameters v: each valid and closed, its faces named, its path smooth and the wire
+def string_problems(v: dict[str, float]) -> list[str]:
+    """Part 62's three solids at values v: each valid and closed, its faces named, its path smooth and the wire
     round it exact (each run's cylinder and each bend's torus the wire's radius, each bend its path's); its bends no
     further than BEND_OFF from the straight lines' corners in model/ (strings_3d and strings_behind); its end in its
     tuning pin's eye, clear of its walls, its coil on the pin, and its eye and twist on the plate; touching each thing
     it bears on (its two pins, the bridge, its agraffe hole, both felts, its hitch and tuning pins) and nothing else,
     clear of the bridge's notches and step walls, of the other strings and pins, and of itself."""
-    where = f"part 62 (String), its solid{at}"
+    where = "part 62 (String), its solid"
     try:
         i = string.inputs(v)
         solids = string.solids(i)
     except ValueError as e:
         return [f"{where}: {e}"]
     found: list[str] = []
-    near = supports(*support_inputs(v))
+    near = supports(v)
     wire, g = v["wireDiameter"], string_path.geometry(v)
     fit = bridge.inputs(v)
     notches = [(n, f) for f in faces_of(next(s for part, _, s in near if part == bridge.BRIDGE))
@@ -825,27 +801,18 @@ def head_solid(rig: action.Rig, swing: float) -> Solid:
     return placed(hammer.head(i), then(hammer.place(i), then(moves_trsf(turned), shift(dy=rig.rel))))
 
 
-def backcheck_key(v: dict[str, float]) -> Hashable:
-    """What the backcheck and its measures follow from: the hammer's place, turn and shape, and how high the plate
-    stands over the keys (the action is solved from these; solving it for every parameter's ends would take half a
-    minute in each process)."""
-    g, moved = string_path.geometry(v), section.anchor_offsets({a.key: v.get(a.key, a.value) for a in section.ANCHORS})
-    return (g.pivot, g.swing, g.slope, g.A, g.r, string_path.hammer_core(v), v["strikePoint"], v["hammerDistance"],
-            v["shankThickness"], round(moved["plate"] - moved["keyboard"], 9))  # fmt: skip
-
-
-def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
-    """Parts 22 and 23's solids at parameters v: the leather, the cushion, the block and the wire each valid and closed,
+def backcheck_problems(v: dict[str, float]) -> list[str]:
+    """Parts 22 and 23's solids at values v: the leather, the cushion, the block and the wire each valid and closed,
     their faces named once, touching one another and never overlapping. The leather one even thickness up the catching
     face, round the top and down the back, its round and the one under it on one axis; the cushion's thickness at both
     ends and its blunt lower end; the block's depth behind the face, its front sloping back behind the cushion. The
     wire straight, its diameter along every piece, its ends' depth in the key and the block, its hole, and the wood left
-    round it in both (in the key, up to KEY_REACHES). The catching face's plane
+    round it in both. The catching face's plane
     BACKCHECK_CLEAR from the hammer's tail at let-off, and the leather itself action.let_off_gap(); in check
     (action.caught) and not before, the tail touching the flat face, clear of its ends and over the cushion. Through the
     key's stroke, the wire at least BACKCHECK_UNDER from the head and the leather clear of it. All of it within one
     note's share, so clear of the neighbouring notes'."""
-    where = f"parts 22 and 23 (Backcheck and its wire){at}"
+    where = "parts 22 and 23 (Backcheck and its wire)"
     try:
         i = backcheck.inputs(v)
         solids = {
@@ -943,11 +910,10 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     sunk, out = wire["end in the key"].center(), Vector(*i.path[1].at(0))
     exact("the wire's foot from the key's top", action.key_top(out.X) - out.Y, 0.0)
     exact("the wire's depth in the key, along it", (out - sunk).length, action.BACKCHECK_IN_KEY)
-    if v["strikePoint"] <= KEY_REACHES:  # further back than that the wire's foot runs off the key's tail (#434)
-        rim = wire["end in the key"].edges()[0].positions([k / 72 for k in range(72)])
-        least("the wood under the wire in the key", min(p.Y - keys.underside(p.X) for p in rim), MIN_UNDER_WIRE)
-        across = r / math.sin(math.atan2(out.Y - sunk.Y, out.X - sunk.X))
-        least("the wood behind the wire in the key", keys.TAIL - out.X - across, MIN_BEHIND_WIRE)
+    rim = wire["end in the key"].edges()[0].positions([k / 72 for k in range(72)])
+    least("the wood under the wire in the key", min(p.Y - keys.underside(p.X) for p in rim), MIN_UNDER_WIRE)
+    across = r / math.sin(math.atan2(out.Y - sunk.Y, out.X - sunk.X))
+    least("the wood behind the wire in the key", keys.TAIL - out.X - across, MIN_BEHIND_WIRE)
     end = wire["end in the block"].center()
     bottom = block["bottom"]
     exact("the wire's depth in the block", (end - bottom.center()).dot(-bottom.normal_at(bottom.center())),
@@ -1015,10 +981,10 @@ def backcheck_problems(v: dict[str, float], at: str) -> list[str]:
     return found
 
 
-def hammer_problems(v: dict[str, float], at: str) -> list[str]:
-    """The moving hammer's parts (46 to 48B) at parameters v: each solid valid and closed, and what cad/hammer_check.py
+def hammer_problems(v: dict[str, float]) -> list[str]:
+    """The moving hammer's parts (46 to 48B) at values v: each solid valid and closed, and what cad/hammer_check.py
     measures."""
-    where = f"parts 46-48B (the hammer), their solids{at}"
+    where = "parts 46-48B (the hammer), their solids"
     try:
         built = hammer_check.build(v)
     except ValueError as e:
@@ -1027,10 +993,10 @@ def hammer_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in hammer_check.problems(v, built)]
 
 
-def hinge_problems(v: dict[str, float], at: str) -> list[str]:
+def hinge_problems(v: dict[str, float]) -> list[str]:
     """What the hammer hangs from (parts 43, 44, 44A, 44B and 45) at values v: each solid valid and closed, and what
     cad/hinge_check.py measures."""
-    where = f"the hammer's hinge (parts 43 to 45), its solids{at}"
+    where = "the hammer's hinge (parts 43 to 45), its solids"
     try:
         built = hinge_check.build(v)
     except ValueError as e:
@@ -1039,10 +1005,10 @@ def hinge_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in hinge_check.problems(v, built)]
 
 
-def plate_problems(v: dict[str, float], at: str) -> list[str]:
+def plate_problems(v: dict[str, float]) -> list[str]:
     """The plate (part 73) at values v: its solid valid and closed, every edge rounded that should be, and what
     cad/plate_check.py measures."""
-    where = f"the plate (part 73), its solid{at}"
+    where = "the plate (part 73), its solid"
     i = plate.inputs(v)
     try:
         whole, sharp = plate.casting(i)
@@ -1053,10 +1019,10 @@ def plate_problems(v: dict[str, float], at: str) -> list[str]:
     return closed_problems(body.solid, where) + [f"{where}: {p}" for p in found]
 
 
-def pinblock_problems(v: dict[str, float], at: str) -> list[str]:
+def pinblock_problems(v: dict[str, float]) -> list[str]:
     """Middle C's tuning pins (part 64) and the pinblock (71) at values v: each solid valid and closed, and what
     cad/pinblock_check.py measures."""
-    where = f"parts 64 and 71 (the tuning pins and the pinblock), their solids{at}"
+    where = "parts 64 and 71 (the tuning pins and the pinblock), their solids"
     try:
         built = pinblock_check.build(v)
     except ValueError as e:
@@ -1065,80 +1031,26 @@ def pinblock_problems(v: dict[str, float], at: str) -> list[str]:
     return found + [f"{where}: {p}" for p in pinblock_check.problems(v, built)]
 
 
-def settings(inputs: Callable[[dict[str, float]], Hashable]) -> list[tuple[str, dict[str, float]]]:
-    """The defaults, then each parameter's ends, and each anchor's, that change a part's inputs (once each)."""
-    d = string_path.defaults()
-    out = [("", d)]
-    seen = {inputs(d)}
-    ends = [(p.key, p.lo, p.hi) for p in string_path.PARAMS] + [(a.key, a.lo, a.hi) for a in section.ANCHORS]
-    for key, lo, hi in ends:
-        for val in (lo, hi):
-            v = d | {key: val}
-            try:
-                i = inputs(v)
-            except ValueError:
-                continue  # the string path itself fails there; model/validate.py says so
-            if i not in seen:
-                seen.add(i)
-                out.append((f" (with {key}={val:g})", v))
-    return out
-
-
-def rear_key(v: dict[str, float]) -> Hashable:
-    """The rear felt's inputs and its neighbours': what changes its measures."""
-    return felts.rear_inputs(v), bridge.inputs(v), hitch_pin.inputs(v)
-
-
-# Each part's measures, and what decides which parameters' ends it's measured at.
-MEASURES: list[tuple[str, Callable[[dict[str, float]], Hashable], Callable[[dict[str, float], str], list[str]]]] = [
-    ("22 and 23", backcheck_key, backcheck_problems),
-    ("62", string_key, string_problems),
-    ("62A", felts.under_inputs, understring_felt_problems),
-    ("62B", rear_key, rear_felt_problems),
-    ("63", agraffe.inputs, agraffe_problems),
-    ("73", plate.inputs, plate_problems),
-    ("77", hitch_pin.inputs, hitch_pin_problems),
-    ("79 and 80", bridge.inputs, bridge_problems),
-    ("46 to 48B", hammer_check.key, hammer_problems),
-    ("43 to 45", hinge_check.key, hinge_problems),
-    ("64 and 71", pinblock_check.key, pinblock_problems),
+# Each part's measures.
+MEASURES: list[tuple[str, Callable[[dict[str, float]], list[str]]]] = [
+    ("22 and 23", backcheck_problems),
+    ("62", string_problems),
+    ("62A", understring_felt_problems),
+    ("62B", rear_felt_problems),
+    ("63", agraffe_problems),
+    ("73", plate_problems),
+    ("77", hitch_pin_problems),
+    ("79 and 80", bridge_problems),
+    ("46 to 48B", hammer_problems),
+    ("43 to 45", hinge_problems),
+    ("64 and 71", pinblock_problems),
 ]
 
 
-WORKERS = 6  # processes the settings are measured in, at the most (about 300 MB each), and half the computer's cores
-
-
-@cache
-def settings_of(m: int) -> list[tuple[str, dict[str, float]]]:
-    """The settings MEASURES' entry m is measured at."""
-    return settings(MEASURES[m][1])
-
-
-def measured(job: tuple[int, int, int]) -> list[tuple[int, int, list[str]]]:
-    """One share of the measures: MEASURES' entry m at its settings from `start`, every `step`-th."""
-    m, start, step = job
-    return [(m, n, MEASURES[m][2](v, at)) for n, (at, v) in list(enumerate(settings_of(m)))[start::step]]
-
-
-def problems(workers: int | None = None) -> list[str]:
-    """Every part's problems, in the parts' and the settings' order. The settings are shared out among processes, as
-    no setting's measures need another's (`workers` 1: all in this one)."""
-    workers = workers or max(1, min(WORKERS, (os.cpu_count() or 2) // 2))
-    shares = 2 * workers  # more shares than workers, so none waits long on the last
-    jobs = [(m, k, shares) for m in range(len(MEASURES)) for k in range(shares)]
-    parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
-    for part in parts:
-        if part.prepare:  # once, before the processes would each make their own
-            part.prepare(section.defaults())
-    if workers == 1:
-        found = [p for part in parts for p in part_problems(part)]
-        done = [r for job in jobs for r in measured(job)]
-    else:
-        with ProcessPoolExecutor(workers) as pool:
-            results = pool.map(measured, jobs)
-            found = [p for part in parts for p in part_problems(part)]
-            done = [r for rs in results for r in rs]
-    return found + [p for _, _, there in sorted(done, key=lambda r: r[:2]) for p in there]
+def problems() -> list[str]:
+    """Every part's problems, in the parts' order, then each one's measures'."""
+    found = [p for part in [*artifacts.PARTS, *artifacts.TEST_PARTS] for p in part_problems(part)]
+    return found + [p for _, measure in MEASURES for p in measure(section.defaults())]
 
 
 def main() -> None:
@@ -1146,10 +1058,9 @@ def main() -> None:
     found = problems()
     for p in found:
         print(p)
-    counts = ", ".join(f"{len(settings_of(m))} of part {number}" for m, (number, _, _) in enumerate(MEASURES))
     parts = [*artifacts.PARTS, *artifacts.TEST_PARTS]
     counted = ", ".join(f"{p.number} ({p.solids})" for p in parts)
-    print(f"CAD: parts {counted} built, their solids counted and checked; settings measured: {counts}; "
+    print(f"CAD: parts {counted} built, their solids counted and checked, their design measured, "
           f"in {time.perf_counter() - start:.1f} s")  # fmt: skip
     sys.exit(1 if found else 0)
 

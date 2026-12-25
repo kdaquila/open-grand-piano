@@ -101,16 +101,12 @@ def test_solid_measures_its_design() -> None:
 
 
 def test_the_agraffes_rounds_keep_some_slant_between_them() -> None:
-    """The check passes at the defaults, each round's ends and both rounds at their most, and names the hole and the
-    end where the slant is only thin (0.7 mm) and where the rim's round has run into the bearing round (0.8)."""
+    """The check passes, and names the hole and the end where a bearing round made too big leaves the slant only thin
+    (0.7 mm) or runs into the rim's round (0.8)."""
     d = string_path.defaults()
-    ends = {p.key: (p.lo, p.hi) for p in string_path.PARAMS if p.key in ("agraffeBearingRound", "agraffeRimRound")}
-    at: list[dict[str, float]] = [{}, {key: hi for key, (_, hi) in ends.items()}]
-    at += [{key: x} for key, both in ends.items() for x in both]
-    for change in at:
-        assert check.agraffe_problems(d | change, "") == [], change
+    assert check.agraffe_problems(d) == []
     for big, left in ((0.7, "0.01"), (0.8, "0.000")):
-        found = check.agraffe_problems(d | {"agraffeBearingRound": big}, "")
+        found = check.agraffe_problems(d | {"agraffeBearingRound": big})
         want = [f"hole {k}'s {end} countersink keeps {left}" for k in range(3) for end in ("front", "rear")]
         assert len(found) == len(want), found
         assert all(w in p for w, p in zip(want, found, strict=True)), found
@@ -120,7 +116,7 @@ def test_a_countersink_with_no_slant_face_fails(monkeypatch: pytest.MonkeyPatch)
     names = agraffe.face_names
     gone = "hole 1 countersink rear"
     monkeypatch.setattr(agraffe, "face_names", lambda b, i: ["gone" if n == gone else n for n in names(b, i)])
-    (found,) = check.agraffe_problems(string_path.defaults(), "")
+    (found,) = check.agraffe_problems(string_path.defaults())
     assert "hole 1's rear countersink keeps 0.000 mm of slant" in found
 
 
@@ -321,7 +317,7 @@ def test_the_tie_runs_from_the_pin_to_the_twists_end() -> None:
 def test_a_tapers_gap_is_its_outlines() -> None:
     """model/'s golden-section gap between two eyes agrees with the brute-force least distance between their
     outlines' points, finely sampled."""
-    v = string_path.defaults() | {"wireDiameter": 1.3}
+    v = string_path.defaults()
     a, b = string_path.twist(v, 1), string_path.eye(v, 0)
 
     def to_outline(p: tuple[float, float], q: list[tuple[float, float]]) -> float:
@@ -343,19 +339,19 @@ def test_the_bank_curves_follow_the_model() -> None:
 
     from cad import bank
 
-    for v in (string_path.defaults(), string_path.defaults() | {"counterBearingAt": 60.0, "wireDiameter": 1.3}):
-        b = string_path.bank(v)
-        for d in (0.0, string_path.FELT):
-            edges = bank.edges(b, b.cx - 30, b.foot + 10, d)
-            xs = [b.cx - 30 + k * 0.05 for k in range(int((b.foot + 40 - b.cx) / 0.05))]
-            assert max(min(e.distance_to(Vertex(x, b.y(x, d), 0)) for e in edges) for x in xs) < 1e-9
-            arc = bank.counter_bearing(b, d)
-            assert arc.radius == pytest.approx(b.radius + d)
-            assert pytest.approx(b.cx) == arc.arc_center.X and pytest.approx(b.cy) == arc.arc_center.Y
-            foot = bank.fillet(b, d)
-            assert foot.radius == pytest.approx(b.fillet - d)
-            assert pytest.approx(b.fillet_centre[0]) == foot.arc_center.X
-            assert pytest.approx(b.fillet_centre[1]) == foot.arc_center.Y
+    v = string_path.defaults()
+    b = string_path.bank(v)
+    for d in (0.0, string_path.FELT):
+        edges = bank.edges(b, b.cx - 30, b.foot + 10, d)
+        xs = [b.cx - 30 + k * 0.05 for k in range(int((b.foot + 40 - b.cx) / 0.05))]
+        assert max(min(e.distance_to(Vertex(x, b.y(x, d), 0)) for e in edges) for x in xs) < 1e-9
+        arc = bank.counter_bearing(b, d)
+        assert arc.radius == pytest.approx(b.radius + d)
+        assert pytest.approx(b.cx) == arc.arc_center.X and pytest.approx(b.cy) == arc.arc_center.Y
+        foot = bank.fillet(b, d)
+        assert foot.radius == pytest.approx(b.fillet - d)
+        assert pytest.approx(b.fillet_centre[0]) == foot.arc_center.X
+        assert pytest.approx(b.fillet_centre[1]) == foot.arc_center.Y
 
 
 def test_the_string_bears_on_the_round() -> None:

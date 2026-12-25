@@ -13,8 +13,8 @@ from cad.solids import faces_of
 from model import action, mechanism, section, string_path
 
 
-def values(**ends: float) -> dict[str, float]:
-    return string_path.defaults() | ends
+def values() -> dict[str, float]:
+    return string_path.defaults()
 
 
 def test_the_tail_is_3_mm_from_the_catching_faces_plane_at_let_off_and_a_little_more_from_its_round() -> None:
@@ -73,7 +73,7 @@ def test_the_check_notices_a_layer_out_of_place(monkeypatch: pytest.MonkeyPatch)
     ]
     for wrong, want in cases:
         monkeypatch.setattr(backcheck, "inputs", lambda v, wrong=wrong: wrong)
-        assert any(want in p for p in check.backcheck_problems(values(), ""))
+        assert any(want in p for p in check.backcheck_problems(values()))
 
 
 def test_the_hammer_is_caught_five_eighths_of_an_inch_under_the_string() -> None:
@@ -108,25 +108,15 @@ def test_the_wire_is_straight_from_the_key_into_the_block(ends: dict[str, float]
 
 def test_the_check_notices_a_backcheck_out_of_place(monkeypatch: pytest.MonkeyPatch) -> None:
     i = backcheck.inputs(values())
-    assert check.backcheck_problems(values(), "") == []
+    assert check.backcheck_problems(values()) == []
     nearer, further = (replace(i, leather=shifted(i.leather, dx)) for dx in (-0.2, 0.2))
     monkeypatch.setattr(backcheck, "inputs", lambda v: nearer)
-    assert any("at let-off" in p for p in check.backcheck_problems(values(), ""))
+    assert any("at let-off" in p for p in check.backcheck_problems(values()))
     monkeypatch.setattr(backcheck, "inputs", lambda v: further)
-    assert any("in check from the catching face" in p for p in check.backcheck_problems(values(), ""))
+    assert any("in check from the catching face" in p for p in check.backcheck_problems(values()))
     monkeypatch.undo()
     monkeypatch.setattr(action, "BACKCHECK_UNDER", 9.0)  # the wire comes nearer than that in the press
-    assert any("the wire from the hammer head" in p for p in check.backcheck_problems(values(), ""))
-
-
-def test_the_wire_stands_in_the_key_until_the_strike_point_is_too_far_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Up to KEY_REACHES its hole has its wood behind it; at the range's end the wire's foot is off the key's tail,
-    which the check leaves to #434."""
-    monkeypatch.setattr(check, "KEY_REACHES", 120.0)
-    assert check.backcheck_problems(values(strikePoint=105.0), "") == []
-    assert any(
-        "the wood behind the wire in the key" in p for p in check.backcheck_problems(values(strikePoint=120.0), "")
-    )
+    assert any("the wire from the hammer head" in p for p in check.backcheck_problems(values()))
 
 
 def test_each_solid_has_its_own_material_and_the_assembly_lifts_each_part_with_its_anchor() -> None:
@@ -145,5 +135,3 @@ def test_the_overlap_check_the_scene_and_the_exports_lift_a_part_alike() -> None
     for part in artifacts.PARTS:
         t = at_rest.stand(part.number).TranslationPart()
         assert (t.X(), t.Y(), t.Z()) == pytest.approx((0.0, artifacts.lift_of(part.number), 0.0))
-    raised = section.lifts(section.defaults() | {"keyboard": 65.0})
-    assert raised["22"] == raised["23"] > 0.0

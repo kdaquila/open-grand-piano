@@ -9,8 +9,7 @@ from pathlib import Path
 import pytest
 from build123d import GeomType
 
-from cad import overlaps, pinblock, pinblock_check, string, tuning_pin
-from cad import plate as cad_plate
+from cad import pinblock, pinblock_check, string, tuning_pin
 from cad.solids import faces_of, own
 from model import plate, report, section, string_path, wire_path
 
@@ -68,10 +67,9 @@ def test_a_hole_too_shallow_for_its_pin_is_found(built: pinblock_check.Built) ->
     assert any("pin 1 and the pinblock don't share a face" in p for p in found), found
 
 
-@pytest.mark.parametrize("change", [{}, {"wireDiameter": 0.8}, {"wireDiameter": 1.3}, {"coilHeight": 10.0}])
-def test_each_strings_end_lies_in_its_pins_eye(change: dict[str, float]) -> None:
+def test_each_strings_end_lies_in_its_pins_eye() -> None:
     """It goes in at the eye's mouth and stops BECKET_SHORT inside the pin's far side, touching no wall."""
-    v = section.defaults() | change
+    v = section.defaults()
     for pin, body, path in zip(wire_path.tuning_pins(v), tuning_pin.build(v), wire_path.wire_paths(v), strict=True):
         tip = path.segments[0].at(0)
         assert math.dist(tip, pin.eye) == pytest.approx(string_path.TUNING_PIN / 2 - wire_path.BECKET_SHORT)
@@ -118,22 +116,6 @@ def test_the_eye_joins_two_opposite_flats_where_they_start() -> None:
 def test_a_block_that_leaves_a_pin_too_little_wood_is_refused(change: dict[str, float], where: str) -> None:
     with pytest.raises(ValueError, match=f"wood {where} the tuning pins"):
         pinblock.inputs(section.defaults() | change)
-
-
-def test_the_block_stops_in_front_of_the_slanting_web() -> None:
-    """At the longest strikePoint the hammer's flange lets the block back into the web, whose bank slants: at its bass
-    end it comes down nearest the front. The block's own check and the plate's shape there."""
-    v = section.defaults() | {"strikePoint": 120.0}
-    rear = string_path.pinblock_rear(v)
-    web = string_path.web_section(string_path.bank(v))
-    down = max(x for x, y in web.pts if y == string_path.PINBLOCK_TOP) + plate.WEB_SLANT * plate.SPAN[0]
-    assert rear == pytest.approx(down - plate.MIN_BLOCK_ROOM)
-    assert rear < string_path.geometry(v).pivot[0] - string_path.FLANGE_FRONT - string_path.PLATE_CLEAR
-    assert pinblock.inputs(v).x == (plate.FRONT + plate.FLANGE, rear)
-    assert plate.problems(string_path.frame_at(v)) == []
-    assert pinblock_check.problems(v, pinblock_check.build(v)) == []
-    iron, block = cad_plate.web(cad_plate.inputs(v))[0], pinblock.solid(pinblock.inputs(v))
-    assert overlaps.measure(iron, block).volume < 1e-3
 
 
 def test_the_blocks_bass_end_stays_inside_the_lip() -> None:

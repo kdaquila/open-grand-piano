@@ -7,11 +7,11 @@ The snapshot is the proof that a refactor keeps the model's knowledge: take one 
 and compare. Nothing it writes is committed. It holds:
 
 - **constants:** every module-level assignment in `model/`, by `module.NAME`, at its value (the parts,
-  their shapes and every outline's coordinates, the parameters with their ranges, sources and notes,
+  their shapes and every outline's coordinates, the parameters with their values, sources and notes,
   the anchors, bands and placement, the mechanism's bodies, the joins, the materials, every dimension
   kept as a constant), and in `blender/` and `src/` the assignments' source text;
-- **derived:** what the model works out: each pose's body moves and the parts it moves, the parts
-  each parameter's and anchor's ends change, and the measured report's rows at the defaults;
+- **derived:** what the model works out: each pose's body moves and the parts it moves, and the
+  measured report's rows;
 - **texts:** every comment and docstring in `model/`, `blender/` and `src/` (where the sources and
   reasons are written), and the glossary.
 
@@ -131,14 +131,13 @@ def poses_module() -> Any:
 
 
 def derived() -> dict[str, Any]:
-    """What the model works out: the poses' moves and the parts they move, the parts each parameter's and
-    anchor's ends change, and the report's rows."""
+    """What the model works out: the poses' moves and the parts they move, and the report's rows."""
     from model import action, case, damper, lid, mechanism, pedals, prop, section, shift, sostenuto, string_path
 
     poses = poses_module()
     rest = {p.id: p for p in section.PARTS}
 
-    def pose_entry(values: dict[str, float], base: dict[str, Any]) -> dict[str, Any]:
+    def pose_entry(values: dict[str, float]) -> dict[str, Any]:
         rig, pose = section.posed_rig(values)
         return {
             "values": values,
@@ -149,35 +148,11 @@ def derived() -> dict[str, Any]:
             "slides": plain(mechanism.slides(pose)),
             "side_turns": plain(mechanism.side_turns(pose)),
             "turns": plain(mechanism.turns(pose)),
-            "moved_parts": changed_parts(section.parts(values), base),
+            "moved_parts": changed_parts(section.parts(values), rest),
         }
 
-    out: dict[str, Any] = {"poses": [pose_entry(v, rest) for v in poses.poses()]}
-    out["anchored_poses"] = []
-    for at, posed in poses.anchored_poses():
-        base = {p.id: p for p in section.parts(at)}
-        out["anchored_poses"].append({"at": at, "poses": [pose_entry(v, base) for v in posed]})
-    out["lid_poses"] = [pose_entry({section.LID_POSE: float(k)}, rest) for k in range(int(lid.LONG) + 1)]
-    ends: dict[str, Any] = {}
-    for key, lo, hi in [(p.key, p.lo, p.hi) for p in string_path.PARAMS] + [
-        (a.key, a.lo, a.hi) for a in section.ANCHORS
-    ]:
-        for end in (lo, hi):
-            try:
-                ends[f"{key}={end:g}"] = changed_parts(section.parts({key: end}), rest)
-            except ValueError as e:
-                ends[f"{key}={end:g}"] = f"fails: {e}"
-    span = {p.key: (p.lo, p.hi) for p in string_path.PARAMS}
-    for bearing in span["sideBearing"]:
-        for spacing in span["bridgePinSpacing"]:
-            values = {"sideBearing": bearing, "bridgePinSpacing": spacing}
-            try:
-                ends[f"sideBearing={bearing:g},bridgePinSpacing={spacing:g}"] = changed_parts(
-                    section.parts(values), rest
-                )
-            except ValueError as e:
-                ends[f"sideBearing={bearing:g},bridgePinSpacing={spacing:g}"] = f"fails: {e}"
-    out["ends"] = ends
+    out: dict[str, Any] = {"poses": [pose_entry(v) for v in poses.poses()]}
+    out["lid_poses"] = [pose_entry({section.LID_POSE: float(k)}) for k in range(int(lid.LONG) + 1)]
     v = string_path.defaults()
     moved = section.anchor_offsets({a.key: a.value for a in section.ANCHORS})
     rig, pose = section.posed_rig({})

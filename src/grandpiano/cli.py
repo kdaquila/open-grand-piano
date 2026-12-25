@@ -1,8 +1,10 @@
 """The command line, run through uv from anywhere in the repository:
 
     uv run piano check                            the quality gate: formatting, lint, types, rules and skills,
-                                                  tests, the model's data, the CAD parts' solids,
-                                                  their overlaps and joins in every pose
+                                                  tests, the model's data, the CAD parts' solids
+    uv run piano overlaps [--times]               the CAD parts' overlaps and joins, at rest and in every pose:
+                                                  a tool for the builds that call for it, not a stage of
+                                                  check (cad/overlaps.py)
     uv run piano format                           reformat the Python with ruff
     uv run piano export                           rebuild the CAD parts' files and the whole assembly's
                                                   STEP, artifacts/step/piano.step (artifacts/, git-ignored;
@@ -18,7 +20,8 @@
                                                   SVG and a PNG (see cad/drawing/plan.py)
     uv run piano open [--screenshot out.png]      the CAD parts' assembly in Blender's window, with the Piano
                                                   tab's Hide/show the case button (see blender/cad_scene.py)
-    uv run piano report [--set key=value ...]     what the model measures (model/report.py)
+    uv run piano report [--set key=value ...]     what the piano measures, at rest or in a pose
+                                                  (model/report.py)
     uv run piano snapshot <out.json>              everything the model knows, as JSON, and
     uv run piano snapshot --compare <a> <b>       what a holds that b doesn't (src/grandpiano/snapshot.py)
 
@@ -280,9 +283,9 @@ def stage(name: str, args: Sequence[str]) -> None:
 def check() -> None:
     """The quality gate, without Blender: formatting (checked, never changed), lint, types against
     the stubs of Blender's API, the rules and skills (their links and paths:, rules_check.py) and the
-    tests (tests/), then the model's own data and poses (model/validate.py), the CAD parts' solids
-    as designed (cad/check.py), and their overlaps and joins, at rest and in every pose, and at the
-    strings' and the keyboard anchor's ends (cad/overlaps.py)."""
+    tests (tests/), then the model's own data and poses (model/validate.py) and the CAD parts'
+    solids as designed (cad/check.py). Their overlaps and joins are `piano overlaps`, run when a build
+    calls for it."""
     stage("Format check (ruff)", ["ruff", "format", "--check", "."])
     stage("Lint (ruff)", ["ruff", "check", "."])
     stage("Type check (mypy)", ["mypy"])
@@ -290,12 +293,12 @@ def check() -> None:
     stage("Tests (pytest)", ["pytest", "-q"])
     stage("Model data", ["model.validate"])
     stage("CAD parts: solids measured", ["cad.check"])
-    stage("CAD parts: overlaps and joins, in every pose and at the parameters' ends", ["cad.overlaps"])
 
 
 def usage() -> str:
     return (
-        "uv run piano check | format | export, uv run piano render <part> [options] | --selftest, "
+        "uv run piano check | format | export, uv run piano overlaps [--times], "
+        "uv run piano render <part> [options] | --selftest, "
         'uv run piano drawing --cut "<name>" [options] | --list, '
         "uv run piano plan [--out plate.svg], uv run piano open [--screenshot out.png], "
         "uv run piano report [--set key=value ...], or uv run piano snapshot <out.json> | --compare <a> <b>"
@@ -316,6 +319,8 @@ def main() -> None:
             stage("Format (ruff)", ["ruff", "format", "."])
         elif command == "export":
             stage("Export the CAD parts", ["cad.artifacts", "--write"])
+        elif command == "overlaps":
+            sys.exit(subprocess.run([sys.executable, "-m", "cad.overlaps", *rest], cwd=ROOT, check=False).returncode)
         elif command == "render" and "--selftest" in rest:
             if rest != ["--selftest"]:
                 raise Failed("--selftest takes no part and no other options.")
