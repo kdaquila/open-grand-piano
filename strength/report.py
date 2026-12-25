@@ -37,7 +37,8 @@ def table(r: pf.Result) -> list[str]:
     """The struts' table in Markdown, beside the hand check's figures (plate.buckling)."""
     heads = ["Member", "Compression, greatest (least) (kN)", "Highest tension (MPa)", "at x (mm)",
              "Highest compression (MPa)", "Its own push buckles it at (times)", "Hand check: sized for (kN)",
-             "nearest strings' load (kN)", "margin at the load it's sized for", "margin at the frame's load"]  # fmt: skip
+             "nearest strings' load (kN)", "margin at the load it's sized for",
+             "margin at the frame's load"]  # fmt: skip
     out = ["| " + " | ".join(heads) + " |", "|---" * len(heads) + "|"]
     hand = {b.strut.name: b for b in plate.buckling(at_nominal())}
     for n in MEMBERS:
