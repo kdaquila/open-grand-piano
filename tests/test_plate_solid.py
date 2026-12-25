@@ -152,36 +152,27 @@ def test_a_long_curved_face_is_near_only_where_its_iron_is() -> None:
     assert len(nearby(wall.wrapped, beside.wrapped, 10.0)) == 1
 
 
-# The plate, its edges sharp.
-
-
-AWAY = string_path.defaults() | {"counterBearingAt": 35.0}  # off the defaults, so it isn't rounded
+# The plate itself.
 
 
 @pytest.fixture(scope="module")
-def sharp() -> tuple[plate.Inputs, Solid]:
-    i = plate.inputs(AWAY)
+def cast() -> tuple[plate.Inputs, Solid]:
+    i = plate.inputs(string_path.defaults())
+    assert i.rounded
     return i, plate.solid(i)
 
 
-def test_only_the_defaults_are_rounded() -> None:
-    v = string_path.defaults()
-    assert plate.inputs(v).rounded
-    for name, value in (("counterBearingAt", 30.0), ("frontLength", 115.0), ("bridgeHeight", 25.0)):
-        assert not plate.inputs(v | {name: value}).rounded
-
-
-def test_the_named_faces_are_there(sharp: tuple[plate.Inputs, Solid]) -> None:
-    i, solid = sharp
+def test_the_named_faces_are_there(cast: tuple[plate.Inputs, Solid]) -> None:
+    i, solid = cast
     names = {plate_faces.feature(f, i) for f in solid.faces()}
     assert {"counter-bearing", "agraffe seat", "hitch rail top", "web underside", "flange back", "capo edge"} <= names
 
 
-def test_the_plates_checks_pass_and_find_a_plugged_hole(sharp: tuple[plate.Inputs, Solid]) -> None:
-    i, solid = sharp
+def test_the_plates_checks_pass_and_find_a_plugged_hole(cast: tuple[plate.Inputs, Solid]) -> None:
+    i, solid = cast
 
     def said(s: Solid) -> list[str]:
-        return plate_check.problems(AWAY, own(s, lambda f: plate_faces.feature(f, i)))
+        return plate_check.problems(string_path.defaults(), own(s, lambda f: plate_faces.feature(f, i)))
 
     assert said(solid) == []
     x, z = i.hitch_pins[1]

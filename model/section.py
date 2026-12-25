@@ -62,7 +62,7 @@ class Anchor:
     """A height that a group of parts hangs from, measured from its parent anchor (or the floor).
 
     drawn: the height in the ported drawing, so a part hanging from this anchor moves by
-    (value - drawn), plus whatever its parent anchor moved. default: the slider's starting value, the
+    (value - drawn), plus whatever its parent anchor moved. default: the
     model's own height (the drawn one unless a step has moved it).
     """
 
@@ -71,8 +71,6 @@ class Anchor:
     parent: str  # "floor", or another anchor's key
     point: str  # the point measured, so a source can be matched to it
     drawn: float  # mm
-    lo: float  # the slider's range, mm
-    hi: float
     src: str = "estimate"
     note: str = ""
     default: float | None = None
@@ -95,19 +93,17 @@ STRING_PLANE_SRC = (
 
 
 ANCHORS: list[Anchor] = [
-    Anchor("keyBed", "Key bed", "floor", "the top of the key bed, above the floor", 651.6, 500, 800),
+    Anchor("keyBed", "Key bed", "floor", "the top of the key bed, above the floor", 651.6),
     Anchor(
         "keyboard",
         "White keys",
         "keyBed",
         "the top of a white key at its front, above the key bed",
         keys.KEY_TOP_HEIGHT,
-        40,
-        65,
         "design",
         "step 1.5b's design (model/keys.py): between the 60 mm the Model M section in Igrec's Pianos Inside Out "
         "(pp. 22-23) shows, read off the drawing, and the 'about 64 mm standard' a forum gives (an excerpt); the "
-        "prototype's 80.8 put the key's top level with the wippen's centre pin. Its range's top, 65 mm, keeps the key "
+        "prototype's 80.8 put the key's top level with the wippen's centre pin. Up to 65 mm the key stays "
         "clear of the wippen's rail and spoon at the bottom of its dip",
     ),
     Anchor(
@@ -116,13 +112,11 @@ ANCHORS: list[Anchor] = [
         "keyBed",
         "the plate's flat top along the string's front, above the key bed",
         211.5,
-        184,
-        215,
         "design",
         "drawn at the prototype's 211.5; its default puts the strings' underside at middle C's strike point "
-        f"{STRING_PLANE:.1f} mm above the key bed ({STRING_PLANE_SRC}). Its range, from 150-300 mm, is now "
-        "where the action fits under the strings (below 184 the key meets the wippen's heel, since step 1.5b "
-        "lowered it to the magic line; 180 before) and the music desk clears the pinblock (above 215)",
+        f"{STRING_PLANE:.1f} mm above the key bed ({STRING_PLANE_SRC}). The action fits under the strings "
+        "from 184 mm (below it the key meets the wippen's heel, since step 1.5b lowered it to the magic line; 180 "
+        "before), and the music desk clears the pinblock up to 215",
         188.3,
     ),
 ]
@@ -151,7 +145,8 @@ Values = dict[str, float]  # the model's values, by key: the string path's param
 
 
 def defaults() -> Values:
-    """Every one of the model's values at its default: the string path's parameters and the anchors."""
+    """The nominal piano's values, by key: the string path's parameters and the anchors. A study that wants a variant
+    gives other values to what takes them (parts, a CAD part's build); nothing here is tested at any but these."""
     return string_path.defaults() | {a.key: float(a.value) for a in ANCHORS}
 
 
@@ -224,7 +219,7 @@ def posed_rig(values: dict[str, float]) -> tuple[action.Rig, action.Pose]:
 
 
 def remember(before: dict[str, float] | None, now: dict[str, float]) -> dict[str, float]:
-    """The pose's memory after the sliders move from before (with its memory; None if there was no
+    """The pose's memory after the pose changes from before (with its memory; None if there was no
     before) to now: whether the sostenuto holds the damper (sostenuto.held_after)."""
     rig, p = posed_rig(now)
     was = posed_rig(before)[1] if before is not None else None

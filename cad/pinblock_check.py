@@ -1,5 +1,5 @@
 """What middle C's tuning pins' and the pinblock's solids (cad/tuning_pin.py, cad/pinblock.py) must measure, run by
-cad/check.py at the defaults and every parameter's and anchor's ends that change them, against model/'s own numbers:
+cad/check.py, against model/'s own numbers:
 
 - each pin exactly: on its string's coil's axis, tilted back TUNING_PIN_TILT; its diameter and length; its crown's
   radius and its shoulder's, in four pieces round its axis; its nose's cone, its length and slope, and its tip's round;
@@ -17,7 +17,6 @@ What the hammer hangs from keeps its own distance from the block in cad/hinge_ch
 cad/check.py's string_problems."""
 
 import math
-from collections.abc import Hashable
 from dataclasses import dataclass
 
 from build123d import Face, Vector
@@ -47,10 +46,6 @@ class Built:
 
     def solids(self) -> list[tuple[str, Body]]:
         return [*((f"pin {k}", p) for k, p in enumerate(self.pins)), ("the pinblock", self.block)]
-
-
-def key(v: dict[str, float]) -> Hashable:
-    return tuning_pin.inputs(v), pinblock.inputs(v), string_path.web_section(string_path.bank(v)).pts
 
 
 def build(v: dict[str, float]) -> Built:

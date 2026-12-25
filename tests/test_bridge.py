@@ -28,12 +28,10 @@ def lines_apart(p: Vec3, d: Vec3, q: Vec3, e: Vec3) -> float:
     return abs(dot(sub(q, p), n)) / math.sqrt(dot(n, n))
 
 
-@pytest.mark.parametrize("setting", [{}, {"sideBearing": 0.0}, {"sideBearing": 20.0}, {"bridgePinSideLean": 30.0},
-                                     {"bridgePinSpacing": 10.0}])  # fmt: skip
-def test_the_wire_touches_each_leaning_pin(setting: dict[str, float]) -> None:
+def test_the_wire_touches_each_leaning_pin() -> None:
     """Between its pins each string's centre line comes exactly a wire's and a pin's radius from each pin's axis,
     in 3D: the leaning pin's ellipse, not the spec's 'pin radius / cos 20°', which leaves them overlapping."""
-    v = {**string_path.defaults(), **setting}
+    v = string_path.defaults()
     reach = v["wireDiameter"] / 2 + BRIDGE_PIN / 2
     pins = string_path.bridge_pins(v)
     for k, (leave, arrive, _, _) in enumerate(string_path.strings_behind(v)):
@@ -50,15 +48,13 @@ def test_the_pins_are_six_named_copies() -> None:
     assert {tuple(b.faces) for _, b in bodies} == {tuple(bodies[0][1].faces)}
 
 
-@pytest.mark.parametrize("setting", [{}, {"sideBearing": 6.0}, {"sideBearing": 15.0}, {"bridgePinSpacing": 10.0},
-                                     {"bridgePinSpacing": 24.0}, {"bridgePinSideLean": 30.0}])  # fmt: skip
-def test_the_strings_step_to_the_treble_at_the_bridge(setting: dict[str, float]) -> None:
+def test_the_strings_step_to_the_treble_at_the_bridge() -> None:
     """Measured on the solids, followed from the tuning pin to the hitch pin (the owner's decision, #461): behind the
     bridge each string runs to the treble of its speaking length, by side_bearing's offset (within the 0.1 mm the
     wire's bends take it off its straight lines), its hitch pin on that line; its front bridge pin stands on its
     treble side and its rear one on its bass side."""
-    v = {**section.defaults(), **setting}
-    parts = {p.number: [b for _, b in p.bodies(v)] for p in artifacts.PARTS if p.number in ("62", "77", "79")}
+    v = section.defaults()
+    parts = {p.number: [b for _, b in p.bodies()] for p in artifacts.PARTS if p.number in ("62", "77", "79")}
     pins = bridge.pin_order(bridge.inputs(v))
     front_x, y, _ = string_path.strings_3d(v)[1][-1]
     for k, body in enumerate(parts["62"]):

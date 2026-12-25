@@ -9,7 +9,7 @@ import pytest
 
 from cad import artifacts, gltf, hammer, hammer_check
 from cad.hammer import BUSHING, CORE, COVERING, FELT, HEAD, PIN, SHANK, STRIP
-from model import hammer_shape, section, string_path
+from model import hammer_shape, string_path
 
 
 def test_the_parts_are_solids_with_every_face_named() -> None:
@@ -37,17 +37,14 @@ def test_the_parts_are_solids_with_every_face_named() -> None:
     assert {s.name for s in string_path.hammer_felt(v)} <= set(names[FELT])
 
 
-@pytest.mark.parametrize("key", ["bore", "shankThickness", "headLength", "coreThickness", "feltWidth", "feltHeight"])
-def test_the_outlines_close_at_every_end(key: str) -> None:
-    (prm,) = [p for p in string_path.PARAMS if p.key == key]
-    for value in (prm.lo, prm.value, prm.hi):
-        v = string_path.defaults() | {key: value}
-        for outline in (string_path.hammer_core(v).outline(), string_path.hammer_felt(v)):
-            for a, b in zip(outline, (*outline[1:], outline[0]), strict=True):
-                assert math.dist(a.at(1), b.at(0)) < 1e-9, (a.name, b.name)
-            pts = hammer_shape.samples(outline, 200)[:-1]
-            shoelace = sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(pts, (*pts[1:], pts[0]), strict=True)) / 2
-            assert hammer_shape.area(outline) == pytest.approx(abs(shoelace), rel=1e-4)
+def test_the_outlines_close() -> None:
+    v = string_path.defaults()
+    for outline in (string_path.hammer_core(v).outline(), string_path.hammer_felt(v)):
+        for a, b in zip(outline, (*outline[1:], outline[0]), strict=True):
+            assert math.dist(a.at(1), b.at(0)) < 1e-9, (a.name, b.name)
+        pts = hammer_shape.samples(outline, 200)[:-1]
+        shoelace = sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(pts, (*pts[1:], pts[0]), strict=True)) / 2
+        assert hammer_shape.area(outline) == pytest.approx(abs(shoelace), rel=1e-4)
 
 
 def test_the_felt_is_the_owners_profile() -> None:
@@ -71,21 +68,18 @@ def radius(c: hammer_shape.Cubic, t: float) -> float:
     return math.hypot(dx, dy) ** 3 / turn if turn else math.inf
 
 
-@pytest.mark.parametrize("width", [22, 28, 30])
-@pytest.mark.parametrize("height", [36, 41, 43])
-def test_the_crown_is_tight_smooth_and_convex(width: float, height: float) -> None:
+def test_the_crown_is_tight_smooth_and_convex() -> None:
     """The owner's 11 to 14 mm at the top (2026-12-22), with no kink, hollow or flat where it meets the sides."""
-    outside = hammer_shape.felt_outside(54.0, width, height)
+    v = string_path.defaults()
+    outside = hammer_shape.felt_outside(v["bore"], v["feltWidth"], v["feltHeight"])
     flank, crown, *_ = outside
     assert isinstance(flank, hammer_shape.Cubic)
     assert isinstance(crown, hammer_shape.Cubic)
     assert radius(crown, 1) == pytest.approx(hammer_shape.FELT_CROWN)
     assert 11 <= hammer_shape.FELT_CROWN <= 14
     assert flank.p[2][0] == flank.p[3][0] == crown.p[0][0] == crown.p[1][0]  # upright where they meet
-    assert all(0 < radius(crown, k / 50) < 30 for k in range(51))
     assert all(radius(flank, k / 50) > 0 for k in range(1, 51))
-    if (width, height) == (28, 41):
-        assert all(12.49 < radius(crown, k / 50) < 15.1 for k in range(51))
+    assert all(12.49 < radius(crown, k / 50) < 15.1 for k in range(51))
 
 
 def test_a_blunt_crown_is_found(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -164,14 +158,3 @@ def test_no_triangle_is_without_area(number: str) -> None:
         mesh = gltf.tessellate(body.solid, body.faces, artifacts.LINEAR, math.radians(10))
         for t in mesh.triangles:
             assert len({mesh.positions[k] for k in t}) == 3
-
-
-@pytest.mark.parametrize("number", hammer.NUMBERS)
-def test_a_part_is_built_at_the_values_given(number: str) -> None:
-    """Not at the defaults: its key and its solids follow the model's values (cad/artifacts.py's Part)."""
-    (part,) = [p for p in artifacts.PARTS if p.number == number]
-    d = section.defaults()
-    lower = d | {"bore": d["bore"] + 1.0}  # the centre pin lower under the string
-    assert part.key(lower) != part.key(d)
-    at, there = (part.build(v)[0].solid.center() for v in (d, lower))
-    assert (at - there).length > 0.01

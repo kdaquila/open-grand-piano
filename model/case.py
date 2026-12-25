@@ -139,7 +139,7 @@ def rail(x0: float, x1: float, foot: float, m: str, board: float) -> Poly:
 
 def parts(board: float = 0.0) -> dict[str, Part]:
     """The belly rail's laminations and the beams, by number, their tops under the soundboard, which stands
-    board mm above its drawn height (the Plate slider moves the board; the rails' and beams' feet stay)."""
+    board mm above its drawn height (the Plate anchor moves the board; the rails' and beams' feet stay)."""
     y1 = top(board)
     if not (SPRUCE_RAIL[0] >= soundboard.FRONT and BIRCH_RAIL[1] <= soundboard.FRONT + soundboard.TAPER):
         raise ValueError("the belly rail must stand under the soundboard's front taper")
@@ -150,7 +150,7 @@ def parts(board: float = 0.0) -> dict[str, Part]:
             (rail(*BIRCH_RAIL, "birch", board),),
             f"{STEINWAY_M}; {IGREC}",
             "Birch behind spruce (Steinway M's section); the soundboard is glued on it (Igrec, p. 20), so its top "
-            "is drawn to the board's underside, following it as the Plate slider moves it. Its thickness is the "
+            "is drawn to the board's underside, following it as the Plate anchor moves it. Its thickness is the "
             "prototype's estimate.",
             across=placement.CASE_INSIDE,
         ),

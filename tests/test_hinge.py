@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import pytest
 
-from cad import artifacts, hinge, hinge_check
+from cad import hinge, hinge_check
 from cad.hammer import box, cut
-from cad.hinge import DROP, FIXED, FLANGE, PIN, RAIL, SCREW
+from cad.hinge import DROP, FLANGE, PIN, RAIL, SCREW
 from cad.solids import own
 from model import section, string_path, wire_path
 
@@ -87,12 +87,3 @@ def test_a_wrong_regulation_is_found(built: hinge_check.Built) -> None:
     drop = hinge.drop_bodies(replace(d, tip=d.tip + 0.1))
     found = hinge_check.problems(v, replace(built, parts=built.parts | {DROP: drop}))
     assert len(found) == 1 and "tip" in found[0]
-
-
-@pytest.mark.parametrize("number", [*FIXED, DROP])
-def test_a_part_is_built_at_the_values_given(number: str) -> None:
-    (part,) = [p for p in artifacts.PARTS if p.number == number]
-    d = section.defaults()
-    lower = d | {"bore": 55.0}
-    assert part.key(lower) != part.key(d)
-    assert part.build(lower)[0].solid.bounding_box().max.Y < part.build(d)[0].solid.bounding_box().max.Y

@@ -1,5 +1,7 @@
-"""The CAD parts' overlaps and joins, checked exactly on their solids, at rest and in every pose: run by
-`uv run piano check` (as `python -m cad.overlaps [--times]`; `--times` lists every pair's time).
+"""The CAD parts' overlaps and joins, checked exactly on their solids, at rest and in every pose: `uv run piano
+overlaps [--times]` (`--times` lists every pair's time). It's a tool, run when a build calls for it
+(.claude/rules/overlaps-joins.md says when), not a stage of `piano check`; what it measures with, the `cad/` checks use
+too.
 
 Each CAD part is one or more named solids (`Part.bodies()`, each a `Piece` here), and every pair of solids is
 taken, two of one part too.
@@ -13,28 +15,19 @@ wholly inside the other, a boolean `common` measures the overlap's volume and de
 - a join's pair fails if it overlaps deeper than its kind allows (joins.FIT), and a join fails if none of
   its solids' pairs meet within its kind's reach.
 
-It runs in settings (`settings()`), each building the parts at its own values (`Part.build`), then posing them:
-
-- the defaults, through model/poses.py's poses: rest first, then the key's stroke, the pedals', the sostenuto's
-  orders, the soft pedal's and the lid's sticks;
-- the side bearing and the bridge pins' spacing at their ends (poses.string_ends), through the key's stroke
-  (poses.stroke_depths): the action, the hammer and the backcheck follow the string. Rest counts there, as at the
-  defaults: nothing overlaps at these ends by the setting's own doing;
-- the keyboard anchor at its lowest and highest, with the soft pedal through its travel (poses.anchored_poses).
-  Parts overlap at rest there already, the anchor's doing, so only what the pedal adds counts (Setting.rest_counts).
+It takes the nominal piano (model/section.py's `defaults()`) through model/poses.py's poses: rest first, then the
+key's stroke, the pedals', the sostenuto's orders, the soft pedal's and the lid's sticks.
 
 Each part is lifted by its anchor, then posed by moving it, or a spring rebuilt between its seats
 (cad/posing.py). In a pose only the pairs with a solid that has moved are measured again, and a pair is
-measured once for each way its two solids stand to each other (two solids moved together stand as at rest),
-in every setting that builds the two alike (`Part.key`).
+measured once for each way its two solids stand to each other (two solids moved together stand as at rest).
 
-Each setting's and each pair's time is kept, and the check stops itself past BUDGET for them all (the 2-minute
-stop rule, .claude/rules/overlaps-joins.md): it fails, so the owner chooses how to make it fast enough.
+Each pair's time is kept, and the check stops itself past BUDGET (the 2-minute stop rule,
+.claude/rules/overlaps-joins.md): it fails, so the owner chooses how to make it fast enough.
 """
 
 import functools
 import itertools
-import json
 import sys
 import time
 from collections.abc import Hashable, Sequence
@@ -85,14 +78,12 @@ BUDGET = 120.0  # s: the check stops past this (the 2-minute stop rule)
 @dataclass(frozen=True)
 class Piece:
     """One solid of a CAD part, at rest: its part's number (as the joins name it), its own name ("<number>
-    <name>", or "<number> <name> [k]" for one of several), for a spring posed by rebuild its seats, and what it
-    was built from (its part's key: solids of one name built from the same are the same solid)."""
+    <name>", or "<number> <name> [k]" for one of several), and for a spring posed by rebuild its seats."""
 
     part: str
     name: str
     solid: Solid
     spring: Spring | None = None
-    made: str = ""
 
 
 class Poser(Protocol):
@@ -132,28 +123,7 @@ class Report:
     rebuilds: dict[str, list[float]] = field(default_factory=dict)  # each spring's rebuild times, s
     seconds: float = 0.0
     stopped: bool = False
-    aside: list[str] = field(default_factory=list)  # what's wrong at rest where rest doesn't count
     building: float = 0.0  # the part of seconds spent building the solids
-
-
-@dataclass(frozen=True)
-class Setting:
-    """The model's values the parts are built at (whole, model/section.py's defaults() with some changed), its name,
-    and the poses it plays after its own rest (each its pose parameters alone). Where parts overlap at rest already
-    by the setting's own doing (rest_counts False), only what a pose adds counts."""
-
-    name: str
-    values: section.Values
-    poses: tuple[dict[str, float], ...] = ()
-    rest_counts: bool = True
-
-
-@dataclass
-class Kept:
-    """What the settings share: how pairs met, by how the two were made and stand."""
-
-    measured: dict[Hashable, Meeting] = field(default_factory=dict)
-    built: dict[tuple[str, str], list[tuple[str, Solid]]] = field(default_factory=dict)  # a part's solids, by its key
 
 
 def box(solid: Solid) -> Bnd_Box:
@@ -402,30 +372,19 @@ def how_they_stand(p: Placed, q: Placed) -> Hashable:
 
 def check(
     solids: Sequence[Piece], posers: Sequence[tuple[str, Poser]], joins: list[Join] | None = None,
-    budget: float = BUDGET, rest_counts: bool = True, measured: dict[Hashable, Meeting] | None = None,
-    began: float | None = None,
+    budget: float = BUDGET, began: float | None = None,
 ) -> Report:  # fmt: skip
     """Every pair of solids, through the poses (the first is rest): what overlaps, what's deeper than its join
-    allows, and joins that don't meet. Unless rest_counts, what's wrong at rest is set aside (Report.aside), and a
-    pair of solids or a join already wrong there isn't a problem in a pose either. measured: the pairs measured
-    before, kept for the next setting. began: when the budget's clock started, if before this call."""
+    allows, and joins that don't meet. began: when the budget's clock started, if before this call."""
     joins = JOINS if joins is None else joins
     report = Report()
     start = time.perf_counter()
     numbers = {b.part for b in solids}
     ours = [j for j in joins if j.a in numbers and j.b in numbers]
-    measured = {} if measured is None else measured
-    already: set[Hashable] = set()  # the pairs and joins wrong at rest, where rest doesn't count
+    measured: dict[Hashable, Meeting] = {}  # how pairs met, by how the two stand
     rest: dict[tuple[int, int], Meeting] = {}
     at_rest_placed: list[Placed] = []
     built_boxes = [box(b.solid) for b in solids]
-
-    def wrong(what: Hashable, line: str, at_rest: bool) -> None:
-        if at_rest and not rest_counts:
-            already.add(what)
-            report.aside.append(line)
-        elif what not in already:
-            report.problems.append(line)
 
     for k, (at, poser) in enumerate(posers):
         if time.perf_counter() - (start if began is None else began) > budget:
@@ -448,7 +407,7 @@ def check(
             if p.box.Distance(q.box) > MARGIN:
                 continue
             names = (p.piece.name, q.piece.name)
-            stand = (names, p.piece.made, q.piece.made, how_they_stand(p, q))
+            stand = (names, how_they_stand(p, q))
             if stand not in measured:
                 t0 = time.perf_counter()
                 try:
@@ -460,7 +419,7 @@ def check(
             meetings[i, j] = measured[stand]
             fault = verdict(p.piece, q.piece, measured[stand], join_of(p.piece.part, q.piece.part, joins))
             if fault:
-                wrong(names, f"{at}: {fault}", not k)
+                report.problems.append(f"{at}: {fault}")
         if not k:
             rest, at_rest_placed = dict(meetings), placed
         for jn in ours:
@@ -475,7 +434,7 @@ def check(
                 # Named exactly, where measure stopped at FAR.
                 exact = [d if d < FAR else distance(placed[i].solid, placed[j].solid) for (i, j), d in near.items()]
                 far = f"{min(exact):.3f} mm apart" if near else f"more than {MARGIN:g} mm apart"
-                wrong(jn, f"{at}: {said(jn)}: its parts don't meet ({far}, more than {gap:g} mm)", not k)
+                report.problems.append(f"{at}: {said(jn)}: its parts don't meet ({far}, more than {gap:g} mm)")
         report.poses += 1
     report.seconds = time.perf_counter() - start
     return report
@@ -492,104 +451,54 @@ def pose_values() -> list[dict[str, float]]:
     return [{}, *poses.poses(), *poses.lid_poses()]
 
 
-def settings() -> list[Setting]:
-    """Every setting the check plays: the defaults through every pose, the strings' ends through the key's
-    stroke, and the keyboard anchor's ends with the soft pedal through its travel."""
-    d = section.defaults()
-
-    stroke = tuple({section.KEY_DEPTH: depth} for depth in poses.stroke_depths())
-
-    def named(at: dict[str, float]) -> str:
-        return "with " + ", ".join(f"{k}={x:g}" for k, x in at.items())
-
-    return [
-        Setting("", d, tuple(pose_values()[1:])),
-        *(Setting(named(at), d | at, stroke) for at in poses.string_ends()),
-        *(Setting(named(at), d | at, tuple(posed), rest_counts=False) for at, posed in poses.anchored_poses()),
-    ]
-
-
-def pieces(
-    parts: Sequence["artifacts.Part"] | None = None, values: section.Values | None = None, kept: Kept | None = None
-) -> list[Piece]:
-    """Every solid of the CAD parts (cad/artifacts.py's PARTS, unless parts are given) built at the model's values
-    (the defaults, unless given), each part's bass first, named as `Part.bodies()` names them. A part whose key is
-    one built before (kept) isn't built again."""
+def pieces(parts: Sequence["artifacts.Part"] | None = None) -> list[Piece]:
+    """Every solid of the CAD parts (cad/artifacts.py's PARTS, unless parts are given), each part's bass first, named
+    as `Part.bodies()` names them."""
     from cad import artifacts
 
     unknown = [p.label for p in artifacts.PARTS if p.number not in posing.ANCHOR] if parts is None else []
     if unknown:
         raise ValueError(f"no anchor for part {', '.join(unknown)}: add it to the model's parts (model/section.py)")
-    values = section.defaults() if values is None else values
-    kept = kept or Kept()
     out = []
     for part in artifacts.PARTS if parts is None else parts:
-        made = json.dumps(part.key(values), sort_keys=True)
-        if (part.number, made) not in kept.built:
-            kept.built[part.number, made] = [(name, body.solid) for name, body in part.bodies(values)]
-        named = kept.built[part.number, made]
-        if part.spring is not None and len(named) != 1:
-            raise ValueError(f"part {part.label}: a spring rebuilt between its seats is one solid, not {len(named)}")
-        spring = None if part.spring is None else part.spring(values)
-        out += [Piece(part.number, name, solid, spring, made) for name, solid in named]
+        if part.spring is not None and part.solids != 1:
+            raise ValueError(f"part {part.label}: a spring rebuilt between its seats is one solid, not {part.solids}")
+        spring = None if part.spring is None else part.spring(section.defaults())
+        out += [Piece(part.number, name, body.solid, spring) for name, body in part.bodies()]
     return out
 
 
 def play(
-    played: Sequence[Setting], parts: Sequence["artifacts.Part"] | None = None, joins: list[Join] | None = None,
-    budget: float = BUDGET,
-) -> list[tuple[Setting, Report]]:  # fmt: skip
-    """The check in each setting, its parts built at its values, within one budget for them all: it stops at the
-    first setting that runs past it."""
-    out = []
-    kept = Kept()
+    parts: Sequence["artifacts.Part"] | None = None, joins: list[Join] | None = None, budget: float = BUDGET,
+    posed: Sequence[dict[str, float]] | None = None,
+) -> Report:  # fmt: skip
+    """The check on the whole piano (or the parts given), built and taken through every pose (or those given, rest
+    first) within the budget."""
     began = time.perf_counter()
-    for s in played:
-        start = time.perf_counter()
-        try:
-            solids = pieces(parts, s.values, kept)
-        except ValueError as e:
-            out.append((s, Report([f"{s.name or 'at the defaults'}: {e}"], seconds=time.perf_counter() - start)))
-            continue
-        building = time.perf_counter() - start
-        after = f" {s.name}" if s.name else ""
-        posers = [(label(p) + after, posing.Frame(s.values | p)) for p in ({}, *s.poses)]
-        report = check(solids, posers, joins, budget, s.rest_counts, kept.measured, began)
-        report.seconds, report.building = time.perf_counter() - start, building
-        out.append((s, report))
-        if report.stopped:
-            break
-    return out
+    solids = pieces(parts)
+    building = time.perf_counter() - began
+    posers = [(label(p), posing.Frame(section.defaults() | p)) for p in (pose_values() if posed is None else posed)]
+    report = check(solids, posers, joins, budget, began)
+    report.seconds, report.building = time.perf_counter() - began, building
+    return report
 
 
-def summary(found: Sequence[tuple[Setting, Report]], n: int, every: bool) -> list[str]:
-    """What the check did, and its times: each setting's, and every pair's with every, else the slowest few."""
-    times: dict[tuple[str, str], list[float]] = {}
-    rebuilds: dict[str, list[float]] = {}
-    for _, r in found:
-        for names, ts in r.times.items():
-            times.setdefault(names, []).extend(ts)
-        for name, ts in r.rebuilds.items():
-            rebuilds.setdefault(name, []).extend(ts)
-    pairs = set().union(*(r.pairs for _, r in found))
+def summary(r: Report, n: int, every: bool) -> list[str]:
+    """What the check did, and its times: every pair's with every, else the slowest few."""
     near = (
-        f"{len(pairs)} pairs within {MARGIN:g} mm, measured {sum(map(len, times.values()))} "
-        f"times in {sum(map(sum, times.values())):.1f} s" if pairs else f"no pairs within {MARGIN:g} mm of each other"
+        f"{len(r.pairs)} pairs within {MARGIN:g} mm, measured {sum(map(len, r.times.values()))} "
+        f"times in {sum(map(sum, r.times.values())):.1f} s" if r.pairs
+        else f"no pairs within {MARGIN:g} mm of each other"
     )  # fmt: skip
     lines = [
-        f"Overlaps and joins: {n} CAD solid{'s' * (n != 1)}, {near}, in {len(found)} settings, through "
-        f"{sum(r.poses for _, r in found)} poses, in {sum(r.seconds for _, r in found):.1f} s"
+        f"Overlaps and joins: {n} CAD solid{'s' * (n != 1)}, {near}, through {r.poses} pose{'s' * (r.poses != 1)}, "
+        f"in {r.seconds:.1f} s ({r.building:.1f} s building): "
+        + (f"{len(r.problems)} problem{'s' * (len(r.problems) != 1)}" if r.problems else "no overlap, no open join")
     ]
-    for s, r in found:
-        aside = f"; {len(r.aside)} faults at its rest, the setting's own, not counted" if r.aside else ""
-        lines.append(f"  {s.name or 'at the defaults'}: {r.poses} pose{'s' * (r.poses != 1)}, {r.seconds:.1f} s "
-                     f"({r.building:.1f} s building){aside}")  # fmt: skip
-        if every:
-            lines += [f"    {a}" for a in r.aside]
-    ranked = sorted(times.items(), key=lambda kv: -sum(kv[1]))
+    ranked = sorted(r.times.items(), key=lambda kv: -sum(kv[1]))
     for (a, b), ts in ranked if every else ranked[:5]:
         lines.append(f"  {a} and {b}: measured {len(ts)} times, {sum(ts):.3f} s ({max(ts) * 1000:.0f} ms at most)")
-    for name, ts in rebuilds.items():
+    for name, ts in r.rebuilds.items():
         lines.append(f"  {name}: rebuilt {len(ts)} times, {sum(ts):.3f} s ({max(ts) * 1000:.0f} ms at most)")
     return lines
 
@@ -597,24 +506,24 @@ def summary(found: Sequence[tuple[Setting, Report]], n: int, every: bool) -> lis
 def main() -> None:
     from cad import artifacts
 
-    every = "--times" in sys.argv[1:]
-    played = settings()
+    args = sys.argv[1:]
+    if args not in ([], ["--times"]):
+        print("uv run piano overlaps [--times]", file=sys.stderr)
+        sys.exit(1)
     # What a part keeps between runs is made before the budget's clock starts: the plate's casting takes minutes, once
     # for each change to it, and isn't what the budget is there to hold.
     start = time.perf_counter()
     for part in artifacts.PARTS:
         if part.prepare:
-            for s in played:
-                part.prepare(s.values)
+            part.prepare(section.defaults())
     if (ready := time.perf_counter() - start) > 5:
         print(f"  the castings kept between runs made first, in {ready:.0f} s")
-    found = play(played)
-    problems = [p for _, r in found for p in r.problems]
-    for p in problems:
+    report = play()
+    for p in report.problems:
         print(f"  {p}")
-    for line in summary(found, sum(p.solids for p in artifacts.PARTS), every):
+    for line in summary(report, sum(p.solids for p in artifacts.PARTS), bool(args)):
         print(line)
-    sys.exit(1 if problems else 0)
+    sys.exit(1 if report.problems else 0)
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ PAPER = 0.6  # the paper punchings under it
 # The action stack, drawn round the knuckle and the wippen's centre pin where the defaults put them
 # (redrawn in step 1.5a, under the strings lowered to 7 5/8 in; re-based in 1.5b round the spread measured
 # straight): the wippen's centre pin stands WIPPEN_DROP below the hammer's and SPREAD from it in a straight
-# line, from Steinway's figures, so SPREAD_ALONG behind it. If the sliders move the
+# line, from Steinway's figures, so SPREAD_ALONG behind it. If a variant's values move the
 # hammer, stack() carries the drawing: along the action it is stretched between the knuckle and the
 # wippen's pin, so the jack stays under the knuckle and the wippen reaches back to its pin; up and down,
 # everything on the wippen and its rails goes with the wippen's pin, and what meets the hammer (the
@@ -157,7 +157,7 @@ BACKCHECK_FELT_LOW = 1.5  # mm: the cushion's thickness at its lower end (design
 BACKCHECK_FELT_HIGH = 2.5  # mm: and where the round top begins (design)
 BACKCHECK_LINE = 6.25  # mm: the wire's end in the block, back from the catching face (design)
 BACKCHECK_TILT = 3.0  # degrees: the wire leans this much more than the block, so it passes 2.6 mm in front of the
-# underlever's front end at rest (design; along the block it's 0.6 mm, and cuts into it at two parameters' ends)
+# underlever's front end at rest (design; along the block it's 0.6 mm, too little to vary the hammer much)
 BACKCHECK_WIRE = 1.8  # mm: the wire's diameter (the owner's design)
 BACKCHECK_IN_KEY = 15.0  # mm: how deep it stands in the key, along the wire (design: it leaves 3.7 mm of wood under
 # it at the defaults; WNG's hole stops 1.5-3 mm short of the key's underside); the key's hole, for #328 to cut: this
@@ -195,7 +195,7 @@ class Pose:
     follow (pedals.py); sostenuto, how far the middle pedal is, and held, whether its rod holds the
     damper up (sostenuto.py); soft, how far the left pedal is, which shifts the key frame (shift.py),
     and frame_up, how far the key frame stands above the key bed beyond the drawing's (the keyboard
-    anchor's), which the soft pedal's chain reaches up to; and lid, the Lid slider's pose (lid.stick: 0
+    anchor's), which the soft pedal's chain reaches up to; and lid, the lid's pose (lid.stick: 0
     closed, 1 on the short stick, 2 on the long), which turns the lid and the prop (lid.py, prop.py)."""
 
     depth: float

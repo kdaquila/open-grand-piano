@@ -1,6 +1,6 @@
-"""What the moving hammer's solids (cad/hammer.py) must measure, run by cad/check.py at the defaults and every
-parameter's ends that change them. The solids are measured as they stand in the piano, at rest, against model/'s own
-numbers put there by string_path.Geometry.hammer, not by the transform that placed them:
+"""What the moving hammer's solids (cad/hammer.py) must measure, run by cad/check.py. The solids are
+measured as they stand in the piano, at rest, against model/'s own numbers put there by string_path.Geometry.hammer,
+not by the transform that placed them:
 
 - exactly: every round's axis and radius (the fork's ends, the bushings and their holes on the centre pin; the
   knuckle's core and covering at the knuckle distance, the covering's round tangent to the shank's underside; the
@@ -16,7 +16,6 @@ numbers put there by string_path.Geometry.hammer, not by the transform that plac
 
 import math
 from collections import defaultdict
-from collections.abc import Hashable
 from dataclasses import dataclass
 
 from build123d import Axis, Edge, Face, GeomType, Shape, Vector
@@ -50,12 +49,6 @@ class Built:
 
     def solids(self) -> list[tuple[str, Body]]:
         return [(f"{n} [{k}]", b) for n, bs in self.parts.items() for k, b in enumerate(bs)]
-
-
-def key(v: dict[str, float]) -> Hashable:
-    """What changes the hammer's measures: its inputs, and the string it strikes."""
-    g = string_path.geometry(v)
-    return hammer.inputs(v), g.A, g.F, g.r
 
 
 def build(v: dict[str, float]) -> Built:
