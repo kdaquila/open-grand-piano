@@ -34,6 +34,7 @@ class Net:
 
     places: dict[int, tuple[float, float]]
     triangles: Array
+    side: float  # its beams' length, mm
 
     @cached_property
     def corners(self) -> Array:
@@ -51,6 +52,18 @@ class Net:
         w /= w.sum(axis=1)[:, None]
         best = int(np.argmin(np.linalg.norm(np.einsum("ni,nij->nj", w, p) - q, axis=1)))
         return [(int(n), float(s)) for n, s in zip(self.triangles[best], w[best], strict=True) if s > 1e-9]
+
+    def on(self, x: float, z: float) -> Held:
+        """The same for something that must stand on the iron: an error if it's further off than a beam is long."""
+        to = self.at(x, z)
+        if (miss := self.miss(to, x, z)) > self.side:
+            raise ValueError(f"nothing to hold on to at x = {x:.0f}, z = {z:.0f}: the flat iron is {miss:.0f} mm away")
+        return to
+
+    def miss(self, to: Held, x: float, z: float) -> float:
+        """How far a place on the net is from (x, z), mm."""
+        px, pz = (sum(w * self.places[q][k] for q, w in to) for k in (0, 1))
+        return math.hypot(px - x, pz - z)
 
 
 def _turn(a: Array, b: Array) -> Array:
@@ -106,7 +119,7 @@ def net(
             j,
             Stiff(*(sum(q) / 2 for q in zip(*((p.stretch, p.vertical, p.sideways, p.twist) for p in s), strict=True))),
         )
-    return Net({n: place(*q) for q, n in number.items()}, np.array([[number[q] for q in t] for t in kept]))
+    return Net({n: place(*q) for q, n in number.items()}, np.array([[number[q] for q in t] for t in kept]), side)
 
 
 def _largest(triangles: list[Triangle]) -> list[Triangle]:

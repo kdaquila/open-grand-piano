@@ -134,10 +134,9 @@ def main() -> None:
           f"{pf.strings_across(at_nominal())[0] / 1000:.1f}.")  # fmt: skip
     x, _, z = r.buckles_at
     print(f"The whole frame buckles first at {r.buckles:.1f} times the pull, moving most at x = {x:.0f}, z = {z:.0f}.")
-    print(
-        f"The first strut's tension reaches {pf.BREAKS:.0f} MPa, where class 30 iron breaks, at "
-        f"{pf.breaks_at(r):.2f} times the strings' pull."
-    )
+    breaks = pf.breaks_at(r)
+    when = f"at {breaks:.2f} times the strings' pull" if np.isfinite(breaks) else "at no pull short of buckling"
+    print(f"The first strut's tension reaches {pf.BREAKS:.0f} MPa, where class 30 iron breaks, {when}.")
     print(
         f"Published working limits for cast iron of no stated class, in tension: {pf.TENSION_STRICT} MPa (New York "
         f"1938) and {pf.TENSION_BRIDGES:.0f} (UK bridges); in compression {pf.COMPRESSION:.0f} (the same)."

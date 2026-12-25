@@ -24,7 +24,7 @@ from model import case, plate, section, shell
 from model.placement import TAIL_CLEAR
 from model.plate import FrameAt, Strut
 from model.shapes import Point
-from strength.beams import Array, Frame, Point3, Shape, Solved, Solver, stiff
+from strength.beams import Array, Frame, Point3, Shape, Solved, Solver, UnsettledError, stiff
 from strength.lattice import Net, net
 
 POISSON = 0.26  # grey iron's Poisson's ratio (estimate; it barely matters here)
@@ -290,8 +290,7 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
         """Ties a joint to the flat iron under it, if there is any."""
         x, _, z = f.joints[joint]
         to = n.at(x, z)
-        px, pz = (sum(w * n.places[q][k] for q, w in to) for k in (0, 1))
-        if math.hypot(px - x, pz - z) > over:
+        if n.miss(to, x, z) > over:
             return False
         f.tie(joint, to)
         return True
@@ -305,7 +304,7 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
         m = line(s.name, [(x, s.z(x)) for x in xs], partial(_strut_at, s, at))
         for x, joint in zip(xs, m.joints, strict=True):
             if x <= edge:
-                f.tie(joint, web.at(x, s.z(x)))
+                f.tie(joint, web.on(x, s.z(x)))
             elif x >= s.joints[-1]:
                 seat(joint, hitch)
 
@@ -335,7 +334,7 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
     edge = plate.WEB_REAR + plate.WEB_SLANT * z1
     for x, joint in zip(xs, wall.joints, strict=True):
         if x <= edge:
-            f.tie(joint, web.at(x, wall_z(x)))
+            f.tie(joint, web.on(x, wall_z(x)))
         elif x >= plate.SIDE_LANDS:
             seat(joint, hitch)
 
@@ -349,13 +348,13 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
     x = front + plate.FLANGE / 2
     places = [(x, z) for z in stations([z0 + 5.0, z1 - 5.0], how.step)]
     for joint in line("front flange", places, lambda *_: flange).joints:
-        f.tie(joint, web.at(x, f.joints[joint][2]))
+        f.tie(joint, web.on(x, f.joints[joint][2]))
     low = at.plate_y - plate.WEB
     ridge = Shape(((plate.RIDGE_WIDE, at.plate_y - at.agraffe_deep - plate.RIDGE_UNDER, low),))
     stand = tuple((z, x) for x, z in plate.AGRAFFES)
     places = [(plate.along(stand, z), z) for z in stations([z0 + 60.0, plate.capo_from()], how.step)]
     for joint in line("agraffe ridge", places, lambda *_: ridge).joints:
-        f.tie(joint, web.at(f.joints[joint][0], f.joints[joint][2]))
+        f.tie(joint, web.on(f.joints[joint][0], f.joints[joint][2]))
 
     _hold(f, at, how, web, hitch, nearest)
     for p in pulls(at, how):
@@ -364,8 +363,8 @@ def build(at: FrameAt, how: Assumed = BASELINE) -> PlateFrame:
         # Bent over the bridge, which stands near the back: the front end leans up a little, the back end most of it.
         lift = math.radians(how.bearing)
         up = np.array([0.0, 1.0, 0.0])
-        f.load(web.at(a[0], a[2]), p.front, tuple(p.force * (way + 0.15 * lift * up)))
-        f.load(hitch.at(b[0], b[2]), p.back, tuple(p.force * (-way + 0.85 * lift * up)))
+        f.load(web.on(a[0], a[2]), p.front, tuple(p.force * (way + 0.15 * lift * up)))
+        f.load(hitch.on(b[0], b[2]), p.back, tuple(p.force * (-way + 0.85 * lift * up)))
     return PlateFrame(f, members, web, hitch)
 
 
@@ -377,7 +376,7 @@ def _hold(f: Frame, at: FrameAt, how: Assumed, web: Net, hitch: Net, nearest: Ca
     block = at.pinblock[2]
 
     def on_web(p: Point, way: Point3, k: float, name: str) -> None:
-        f.spring(web.at(*p), (p[0], block, p[1]), way, k, name)
+        f.spring(web.on(*p), (p[0], block, p[1]), way, k, name)
 
     ends = (corners[0], corners[-1])
     for p in corners if how.front == "all" else ends:
@@ -395,10 +394,10 @@ def _hold(f: Frame, at: FrameAt, how: Assumed, web: Net, hitch: Net, nearest: Ca
         if b.family == plate.ON_RIM:
             iron = math.pi / 4 * (plate.DOWEL**2 - plate.BOLT**2)
             tall = b.under - (b.end + plate.BOLT_IN)
-            f.spring(hitch.at(x, z), (x, b.under, z), up, how.dowels * E_MAPLE * iron / tall, "rim dowels")
+            f.spring(hitch.on(x, z), (x, b.under, z), up, how.dowels * E_MAPLE * iron / tall, "rim dowels")
             if how.sideways:
                 for way in (along, across):
-                    f.spring(hitch.at(x, z), (x, b.under, z), way, how.sideways, "rim, level")
+                    f.spring(hitch.on(x, z), (x, b.under, z), way, how.sideways, "rim, level")
         elif b.family == plate.ON_STRUTS and how.nose:
             name = next(s.name for s in plate.STRUTS if abs(s.z(x) - z) < 1.0)
             f.spring([(nearest(name, x), 1.0)], (x, b.under, z), up, how.nose * nose_spring(b.at), "nose bolts")
@@ -492,15 +491,28 @@ def strings_across(at: FrameAt, how: Assumed = BASELINE) -> Array:
 
 
 def breaks_at(r: Result) -> float:
-    """How many times the strings' pull brings the first strut's tension to where the iron breaks (BREAKS)."""
+    """How many times the strings' pull brings the first strut's tension to where the iron breaks (BREAKS); infinite if
+    the frame gives way before that."""
+    end = r.buckles if math.isfinite(r.buckles) else r.solver.buckles()[0][0]
 
-    def most(share: float) -> float:
-        solved = r.solver.solve(share=share)
-        return max(t for s in plate.STRUTS for _, t, _, _ in stresses(r.frame, solved, s.name))
+    def holds(share: float) -> tuple[bool, bool]:
+        """Whether the frame stands under this share of the pull, and whether its iron does."""
+        if share >= end:
+            return False, True
+        try:
+            solved = r.solver.solve(share=share)
+        except UnsettledError:
+            return False, True
+        most = max(t for s in plate.STRUTS for _, t, _, _ in stresses(r.frame, solved, s.name))
+        return True, most < BREAKS
 
     lo, hi = 0.0, 1.0
-    while most(hi) < BREAKS and hi < 16:
+    while all(last := holds(hi)):
         lo, hi = hi, 2 * hi
     while hi - lo > 0.005:
-        lo, hi = ((lo + hi) / 2, hi) if most((lo + hi) / 2) < BREAKS else (lo, (lo + hi) / 2)
-    return lo
+        middle = (lo + hi) / 2
+        if all(now := holds(middle)):
+            lo = middle
+        else:
+            hi, last = middle, now
+    return lo if last[0] else math.inf

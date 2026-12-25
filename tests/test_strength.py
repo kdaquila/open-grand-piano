@@ -203,6 +203,19 @@ def test_the_plates_frame_settles_as_its_divided_finer(at: plate.FrameAt, study:
         assert a.tension == pytest.approx(b.tension, abs=6.0)
 
 
+def test_what_misses_the_iron_is_an_error(study: pf.Result) -> None:
+    x, z = plate.openings()[0][0]
+    assert study.frame.hitch.on(x, z)
+    with pytest.raises(ValueError, match="flat iron"):
+        study.frame.hitch.on(1200.0, 2000.0)
+
+
+def test_the_iron_breaks_before_the_frame_buckles_or_never(study: pf.Result, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert 1.0 < pf.breaks_at(study) < study.buckles
+    monkeypatch.setattr(pf, "BREAKS", 1e9)
+    assert pf.breaks_at(study) == math.inf
+
+
 def test_a_strut_alone_buckles_later_than_the_whole_frame(study: pf.Result) -> None:
     assert all(study.members[s.name].buckles >= study.buckles for s in plate.STRUTS)
 

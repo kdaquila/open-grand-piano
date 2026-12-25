@@ -117,6 +117,10 @@ def moved(frame: Frame, to: Held, at: Point3) -> list[tuple[int, Array]]:
     return [(i, w * np.hstack([np.eye(3), cross(np.subtract(at, frame.joints[i]))])) for i, w in to]
 
 
+class UnsettledError(ValueError):
+    """The pushed beams bow further at every turn: the frame gives way, or is about to."""
+
+
 @dataclass(frozen=True)
 class Solved:
     """What a frame does under its loads."""
@@ -242,7 +246,7 @@ class Solver:
                 lu = splu((self.stiff + self._whole(self._pushed(push))).tocsc())
         else:
             if bows:
-                raise ValueError("the frame doesn't settle under its loads")
+                raise UnsettledError("the frame doesn't settle under its loads")
         return Solved(x.reshape(-1, 6), ends, -self.k_springs * (self.arms @ x))
 
     def buckles(self, modes: int = 1, only: list[int] | None = None) -> list[tuple[float, Array]]:
