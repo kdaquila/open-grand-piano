@@ -1,11 +1,10 @@
 name: Step
 description: A step of work with its spec. Agents file these with the /issue helper; the sections are the same.
-type: Task
 body:
   - type: markdown
     attributes:
       value: |
-        A step is built by one session on one branch (`<n>-slug`) and closed by one PR (`Closes #n`). Leave the status **Draft** while it's wanted but still hazy (the open questions say what's unknown), **Backlog** once it's complete. Set Priority on the issue, and a label for each part of the project it touches: `piano-geometry`, `acoustic-simulation`, `virtual-instrument`, `piano-furniture`, `hearing-test` or `housekeeping`. Issues are public: cite sources and never attach images that aren't ours (see `.claude/rules/sources.md`).
+        A step is built by one session on one branch (`<n>-slug`) and closed by one PR (`Closes #n`). Leave the status **Draft** while it's wanted but still hazy (the open questions say what's unknown), **Backlog** once it's complete. Set the type (Task, Feature or Bug) and Priority on the issue, and a label for each part of the project it touches: `piano-geometry`, `acoustic-simulation`, `virtual-instrument`, `piano-furniture`, `hearing-test` or `housekeeping`. Issues are public: cite sources and never attach images that aren't ours (see `.claude/rules/sources.md`).
   - type: textarea
     id: goal
     attributes:
