@@ -1,4 +1,4 @@
-"""Reads and sets an issue's status, issue fields, parent and blockers, and creates issues, through `gh api graphql`.
+"""Reads and sets an issue's status, fields, components, parent and blockers, and creates issues, by `gh api graphql`.
 
     uv run python .claude/skills/issue/issue.py list [--status Todo] [--parent N | --under N] [--ready]
     uv run python .claude/skills/issue/issue.py tree
@@ -31,7 +31,12 @@ issue it duplicates). Dates are YYYY-MM-DD or `today`; `none` clears a field. `s
 In progress and its Start date to today if it has none, and each open ancestor In progress. Names
 match case-insensitively.
 
-Everything works on the issue itself (native statuses, issue fields, sub-issues and blocked-by links);
+`--component` names the parts of the project an issue touches. Each is a label of the repository:
+piano-geometry, acoustic-simulation, virtual-instrument, piano-furniture, hearing-test and
+housekeeping. `set --component` makes the issue's components exactly those named (`none`: no
+component), and never touches any other label.
+
+Everything works on the issue itself (native statuses, issue fields, labels, sub-issues and blocked-by links);
 issues alone track the work. The repository is the one `gh` sees from here.
 """
 
@@ -59,6 +64,15 @@ MAX_DEPTH = 3
 # The repository's issue statuses, in their order: the docstring's list, for readers that show them all.
 STATUSES = ("Draft", "Backlog", "Todo", "In progress", "In review", "Done", "Not planned", "Duplicate")
 STARTED = ("in progress", "in review")
+# The parts of the project, each a label; the only labels the helper sets or clears.
+COMPONENTS = (
+    "piano-geometry",
+    "acoustic-simulation",
+    "virtual-instrument",
+    "piano-furniture",
+    "hearing-test",
+    "housekeeping",
+)
 
 
 class Failed(Exception):
@@ -69,7 +83,7 @@ class Failed(Exception):
 class Field:
     id: str
     name: str
-    kind: str  # "single", "multi" or "date"
+    kind: str  # "single" or "date"
     options: dict[str, str]  # option name (lower case) -> id
 
 
@@ -81,6 +95,7 @@ class Repo:
     statuses: dict[str, tuple[str, str]]  # status name (lower case) -> (id, name)
     fields: dict[str, Field]  # field name (lower case) -> field
     types: dict[str, str]  # issue type name (lower case) -> id
+    components: dict[str, str]  # component label's name -> id
 
 
 def gh_runner(query: str, variables: dict[str, Any]) -> dict[str, Any]:
@@ -121,18 +136,18 @@ query($owner: String!, $name: String!) {
     planningStatuses(first: 50) { nodes { id name } }
     issueFields(first: 50) { nodes { __typename
       ... on IssueFieldSingleSelect { id name options { id name } }
-      ... on IssueFieldMultiSelect { id name options { id name } }
       ... on IssueFieldDate { id name } } }
     issueTypes(first: 25) { nodes { id name } }
+    labels(first: 100) { nodes { id name } }
   }
 }
 """
 
-KINDS = {"IssueFieldSingleSelect": "single", "IssueFieldMultiSelect": "multi", "IssueFieldDate": "date"}
+KINDS = {"IssueFieldSingleSelect": "single", "IssueFieldDate": "date"}
 
 
 def load_repo(run: Runner, owner: str, name: str) -> Repo:
-    """The repository's ids: its statuses, issue fields and their options, and issue types."""
+    """The repository's ids: its statuses, issue fields and their options, issue types and component labels."""
     data = run(REPO_QUERY, {"owner": owner, "name": name})["repository"]
     fields: dict[str, Field] = {}
     for node in data["issueFields"]["nodes"]:
@@ -148,6 +163,7 @@ def load_repo(run: Runner, owner: str, name: str) -> Repo:
         statuses={s["name"].lower(): (s["id"], s["name"]) for s in data["planningStatuses"]["nodes"]},
         fields=fields,
         types={t["name"].lower(): t["id"] for t in data["issueTypes"]["nodes"]},
+        components={n["name"].lower(): n["id"] for n in data["labels"]["nodes"] if n["name"].lower() in COMPONENTS},
     )
 
 
@@ -183,7 +199,6 @@ def field_inputs(
     repo: Repo,
     *,
     priority: str | None = None,
-    component: str | None = None,
     dates: dict[str, str] | None = None,
     today: datetime.date,
 ) -> list[dict[str, Any]]:
@@ -191,13 +206,6 @@ def field_inputs(
     inputs: list[dict[str, Any]] = []
     if priority is not None:
         inputs.append(single_select(repo, "Priority", priority))
-    if component is not None:
-        field = pick(repo.fields, "component", "issue field")
-        if component.lower() == "none":
-            inputs.append({"fieldId": field.id, "delete": True})
-        else:
-            ids = [pick(field.options, c, "Component") for c in component.split(",") if c.strip()]
-            inputs.append({"fieldId": field.id, "multiSelectOptionIds": ids})
     for key, value in (dates or {}).items():
         field = pick(repo.fields, DATE_FIELDS[key], "issue field")
         date = parse_date(value, today)
@@ -207,10 +215,21 @@ def field_inputs(
     return inputs
 
 
+def chosen_components(repo: Repo, text: str) -> set[str]:
+    """The component labels' names in `--component`, comma-separated; `none` is no component."""
+    if text.strip().lower() == "none":
+        return set()
+    names = {part.strip().lower() for part in text.split(",") if part.strip()}
+    if not names:
+        raise Failed("Give --component a name, or none to clear it.")
+    for name in names:
+        pick(repo.components, name, "component")
+    return names
+
+
 FIELD_VALUES = """
       issueFieldValues(first: 20) { nodes { __typename
         ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name } } }
-        ... on IssueFieldMultiSelectValue { options { name } field { ... on IssueFieldMultiSelect { name } } }
         ... on IssueFieldDateValue { value field { ... on IssueFieldDate { name } } } } }
 """
 ANCESTOR = "number state blockedBy(first: 50) { nodes { number state } }"
@@ -222,6 +241,7 @@ ISSUE_BASE = (
       id number title state stateReason url
       status { name }
       issueType { name }
+      labels(first: 100) { nodes { name } }
       blockedBy(first: 50) { totalCount nodes { number state } }
       blocking(first: 1) { totalCount }
       parent { """
@@ -299,6 +319,7 @@ class Issue:
     subs: tuple[Sub, ...] = ()
     blocked_by_count: int = 0
     blocking_count: int = 0
+    components: tuple[str, ...] = ()  # its component labels, in COMPONENTS' order; its other labels aren't kept
 
     @property
     def is_open(self) -> bool:
@@ -314,8 +335,6 @@ def field_values(data: dict[str, Any]) -> dict[str, str]:
             continue
         if node["__typename"] == "IssueFieldSingleSelectValue":
             fields[field] = node["name"]
-        elif node["__typename"] == "IssueFieldMultiSelectValue":
-            fields[field] = ", ".join(o["name"] for o in node["options"])
         elif node["__typename"] == "IssueFieldDateValue":
             fields[field] = node["value"]
     return fields
@@ -356,6 +375,7 @@ def to_subs(data: dict[str, Any] | None) -> tuple[Sub, ...]:
 
 def to_issue(data: dict[str, Any]) -> Issue:
     """An issue from the fields ISSUE_SELECTION (or ISSUE_QUERY) asks for."""
+    labels = {n["name"].lower() for n in (data.get("labels") or {}).get("nodes", [])}
     state = data["state"] + (f" ({data['stateReason']})" if data.get("stateReason") else "")
     return Issue(
         id=data["id"],
@@ -371,6 +391,7 @@ def to_issue(data: dict[str, Any]) -> Issue:
         subs=to_subs(data.get("subIssues")),
         blocked_by_count=(data.get("blockedBy") or {}).get("totalCount", 0),
         blocking_count=(data.get("blocking") or {}).get("totalCount", 0),
+        components=tuple(c for c in COMPONENTS if c in labels),
     )
 
 
@@ -511,7 +532,7 @@ def open_issues(
 def one_line(issue: Issue) -> str:
     """An issue in one line, for lists."""
     f = issue.fields
-    extras = [f.get("Priority", "no priority"), f.get("Component", "no component")]
+    extras = [f.get("Priority", "no priority"), ", ".join(issue.components) or "no component"]
     if "Target date" in f:
         extras.append(f"target {f['Target date']}")
     if issue.subs:
@@ -531,7 +552,8 @@ def describe(issue: Issue) -> str:
         status += f" (derived from its sub-issues: {derived}; `sync` sets it)"
     lines.append(f"  Status: {status}")
     lines.append(f"  Type: {issue.type or '(none)'}")
-    known = ("Priority", "Component", "Start date", "Target date")
+    lines.append(f"  Component: {', '.join(issue.components) or '(none)'}")
+    known = ("Priority", "Start date", "Target date")
     lines += [f"  {name}: {issue.fields.get(name, '(none)')}" for name in known]
     lines += [f"  {name}: {value}" for name, value in sorted(issue.fields.items()) if name not in known]
     lines.append(f"  Under: {under_text(issue)}")
@@ -663,6 +685,16 @@ mutation($issue: ID!, $fields: [IssueFieldCreateOrUpdateInput!]!) {
   setIssueFieldValue(input: {issueId: $issue, issueFields: $fields}) { issue { number } }
 }
 """
+ADD_LABELS = """
+mutation($issue: ID!, $labels: [ID!]!) {
+  addLabelsToLabelable(input: {labelableId: $issue, labelIds: $labels}) { clientMutationId }
+}
+"""
+REMOVE_LABELS = """
+mutation($issue: ID!, $labels: [ID!]!) {
+  removeLabelsFromLabelable(input: {labelableId: $issue, labelIds: $labels}) { clientMutationId }
+}
+"""
 BLOCK = """
 mutation($issue: ID!, $blocking: ID!) {
   addBlockedBy(input: {issueId: $issue, blockingIssueId: $blocking}) { issue { number } }
@@ -713,6 +745,15 @@ def set_fields(run: Runner, issue: Issue, inputs: list[dict[str, Any]]) -> None:
     if not inputs:
         raise Failed("Nothing to set: give --priority, --component, --start, --target or --type.")
     run(SET_FIELDS, {"issue": issue.id, "fields": inputs})
+
+
+def set_components(run: Runner, repo: Repo, issue_id: str, now: Iterable[str], wanted: set[str]) -> None:
+    """Makes the issue's component labels `wanted`, from the ones it has `now`: adds what's missing,
+    then removes the rest, each by its own id, so no other label is touched."""
+    has = set(now)
+    for query, names in ((ADD_LABELS, wanted - has), (REMOVE_LABELS, has - wanted)):
+        if names:
+            run(query, {"issue": issue_id, "labels": [repo.components[n] for n in COMPONENTS if n in names]})
 
 
 def start(run: Runner, repo: Repo, issue: Issue, today: datetime.date) -> None:
@@ -900,7 +941,7 @@ def parent_report(run: Runner, repo: Repo, number: int, body_file: str) -> str:
 
 
 def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.date) -> str:
-    """Creates an issue with its type, then sets its status and fields with the same mutations
+    """Creates an issue with its type, then sets its status, fields and components with the same mutations
     `status` and `set` use, and adds it to its parent (none: a level-1 issue); returns the issue as it
     stands. Every name, and the parent's level, is checked before anything is created."""
     with open(args.body_file, encoding="utf-8") as f:
@@ -917,17 +958,19 @@ def create(run: Runner, repo: Repo, args: argparse.Namespace, today: datetime.da
     inputs = field_inputs(
         repo,
         priority=args.priority,
-        component=args.component,
         dates=chosen_dates(args),
         today=today,
     )
-    if any(i.get("delete") for i in inputs):
+    components = chosen_components(repo, args.component) if args.component is not None else None
+    if any(i.get("delete") for i in inputs) or components == set():
         raise Failed("A new issue has nothing to clear: leave `none` out.")
     issue_input = {"repositoryId": repo.id, "title": args.title, "body": body, "issueTypeId": type_id}
     created = run(CREATE, {"input": issue_input})["createIssue"]["issue"]
     run(SET_STATUS, {"issue": created["id"], "status": status_id, "duplicate": None})
     if inputs:
         run(SET_FIELDS, {"issue": created["id"], "fields": inputs})
+    if components:
+        set_components(run, repo, created["id"], (), components)
     if parent is not None:
         run(ADD_SUB, {"issue": parent.id, "sub": created["id"], "replace": False})
     return describe(load_issue(run, repo, created["number"]))
@@ -973,7 +1016,9 @@ def parser() -> argparse.ArgumentParser:
 
     def add_fields(q: argparse.ArgumentParser) -> None:
         q.add_argument("--priority", help="High, Medium or Low (none clears)")
-        q.add_argument("--component", help="comma-separated, every part it touches (none clears)")
+        q.add_argument(
+            "--component", help=f"comma-separated, every part it touches: {', '.join(COMPONENTS)} (none clears)"
+        )
         q.add_argument("--start", help="YYYY-MM-DD, today or none")
         q.add_argument("--target", help="YYYY-MM-DD, today or none")
 
@@ -1020,14 +1065,16 @@ def run_command(argv: Sequence[str], run: Runner, repo: Repo, today: datetime.da
         inputs = field_inputs(
             repo,
             priority=args.priority,
-            component=args.component,
             dates=chosen_dates(args),
             today=today,
         )
         if args.type is not None:
             pick(repo.types, args.type, "issue type")  # checked before anything is written
-        if inputs or args.type is None:
+        components = chosen_components(repo, args.component) if args.component is not None else None
+        if inputs or (args.type is None and components is None):
             set_fields(run, issue, inputs)
+        if components is not None:
+            set_components(run, repo, issue.id, issue.components, components)
         if args.type is not None:
             set_type(run, repo, issue, args.type)
     elif args.command == "start":
