@@ -207,6 +207,8 @@ class FakeGitHub:
         return self.issues[int(node_id.removeprefix("I-"))]
 
     def __call__(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+        if "mutation" not in query and "body }" not in query and "labels(first: 100)" not in query:
+            raise AssertionError("the query doesn't ask for labels, so GitHub wouldn't give them")
         if "planningStatuses" in query:
             return REPO_DATA
         if "issues(first" in query:
@@ -257,6 +259,8 @@ class FakeGitHub:
                     rec.fields[fname] = f["singleSelectOptionId"].split("-", 1)[1]
                 else:
                     rec.fields[fname] = f["dateValue"]
+        elif name.endswith("Labelable") and "labelableId: $issue, labelIds: $labels" not in query:
+            raise AssertionError(f"{name} doesn't pass the issue and its labels")
         elif name == "addLabelsToLabelable":
             rec.labels += [n for n in label_names(v) if n not in rec.labels]
         elif name == "removeLabelsFromLabelable":

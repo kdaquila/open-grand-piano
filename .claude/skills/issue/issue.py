@@ -219,12 +219,12 @@ def chosen_components(repo: Repo, text: str) -> set[str]:
     """The component labels' names in `--component`, comma-separated; `none` is no component."""
     if text.strip().lower() == "none":
         return set()
-    names = {part.strip().lower() for part in text.split(",") if part.strip()}
+    names = [part.strip() for part in text.split(",") if part.strip()]
     if not names:
         raise Failed("Give --component a name, or none to clear it.")
     for name in names:
         pick(repo.components, name, "component")
-    return names
+    return {name.lower() for name in names}
 
 
 FIELD_VALUES = """

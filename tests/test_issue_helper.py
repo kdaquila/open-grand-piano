@@ -84,7 +84,7 @@ def test_duplicate_needs_of() -> None:
 def test_an_unknown_name_lists_the_known_ones() -> None:
     with pytest.raises(Failed, match="There are: backlog, done"):
         run(FakeGitHub([issue(36, "Todo")]), "status", "36", "Blocked")
-    with pytest.raises(Failed, match="No component called 'strings'"):
+    with pytest.raises(Failed, match="No component called 'Strings'"):
         run(FakeGitHub([issue(36, "Todo")]), "set", "36", "--component", "piano-geometry,Strings")
 
 
