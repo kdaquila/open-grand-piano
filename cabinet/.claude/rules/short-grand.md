@@ -5,7 +5,7 @@ paths:
 
 # The short grand
 
-The front half of a baby grand, cut off short at the back: the elegance of a grand or a modern upright, with what a digital piano needs built in. A closed, solid-wood front and no visible fabric, so it reads as a piano in a living room, not as a speaker cabinet. **All the cabinet's work goes into the short grand;** the upright is paused ([upright.md](upright.md)). Its open work: the issues with Component Cabinet.
+The front half of a baby grand, cut off short at the back: the elegance of a grand or a modern upright, with what a digital piano needs built in. A closed, solid-wood front and no visible fabric, so it reads as a piano in a living room, not as a speaker cabinet. **All the cabinet's work goes into the short grand;** the upright is paused ([upright.md](upright.md)). Its open work: [the issues labelled `piano-furniture`](https://github.com/kdaquila/open-grand-piano/issues?q=is%3Aissue+is%3Aopen+label%3Apiano-furniture).
 
 - **Shape:** the front of a grand: a straight bass side, and a treble side that runs straight for about 34 cm and then rounds in one convex bend into a straight back. Total depth 76 cm (30"), 91 cm (36") at most. No S-shaped bent side or tail.
 - **Grand proportions:** the key tops at 72 cm. The case is a little lower than a grand's: its top 21 cm above the keys, 95.5 cm overall with the lid closed.

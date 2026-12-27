@@ -28,8 +28,10 @@ def spec(tmp_path: Path, text: str = "## Goal\nX\n") -> str:
 
 def test_load_repo_skips_field_kinds_it_doesnt_set() -> None:
     repo = load_repo(FakeGitHub([]), "o", "r")
-    assert sorted(repo.fields) == ["component", "priority", "start date", "target date", "workstream"]
+    assert sorted(repo.fields) == ["priority", "start date", "target date", "workstream"]
     assert "feature" in repo.types
+    assert "piano-geometry" in repo.components
+    assert "bug" not in repo.components  # a label, but not a component
 
 
 def test_show_prints_status_fields_type_parent_and_subs() -> None:
@@ -82,14 +84,14 @@ def test_duplicate_needs_of() -> None:
 def test_an_unknown_name_lists_the_known_ones() -> None:
     with pytest.raises(Failed, match="There are: backlog, done"):
         run(FakeGitHub([issue(36, "Todo")]), "status", "36", "Blocked")
-    with pytest.raises(Failed, match="No Component called 'Strings'"):
-        run(FakeGitHub([issue(36, "Todo")]), "set", "36", "--component", "Model,Strings")
+    with pytest.raises(Failed, match="No component called 'Strings'"):
+        run(FakeGitHub([issue(36, "Todo")]), "set", "36", "--component", "piano-geometry,Strings")
 
 
 def test_set_builds_each_kind_of_field() -> None:
     gh = FakeGitHub([issue(36, "Todo")])
     run(
-        gh, "set", "36", "--priority", "low", "--component", "Model, Repo", "--start", "today", "--target", "none",
+        gh, "set", "36", "--priority", "low", "--start", "today", "--target", "none",
     )  # fmt: skip
     assert gh.mutations == [
         (
@@ -98,13 +100,40 @@ def test_set_builds_each_kind_of_field() -> None:
                 "issue": "I-36",
                 "fields": [
                     {"fieldId": "F-pri", "singleSelectOptionId": "P-Low"},
-                    {"fieldId": "F-comp", "multiSelectOptionIds": ["C-Model", "C-Repo"]},
                     {"fieldId": "F-start", "dateValue": "2026-12-15"},
                     {"fieldId": "F-target", "delete": True},
                 ],
             },
         )
     ]
+
+
+def test_component_sets_and_clears_only_its_own_labels() -> None:
+    gh = FakeGitHub([issue(36, "Todo", labels=("bug", "virtual-instrument", "hearing-test"))])
+    out = run(gh, "set", "36", "--component", "Housekeeping, piano-geometry,hearing-test")
+    assert gh.mutations == [
+        ("addLabelsToLabelable", {"issue": "I-36", "labels": ["L-piano-geometry", "L-housekeeping"]}),
+        ("removeLabelsFromLabelable", {"issue": "I-36", "labels": ["L-virtual-instrument"]}),
+    ]
+    assert "Component: piano-geometry, hearing-test, housekeeping\n" in out  # in the components' order, without bug
+    assert "(High; piano-geometry" in run(FakeGitHub([issue(1, priority="High", labels=("piano-geometry",))]), "list")
+    run(gh, "set", "36", "--component", "piano-geometry,hearing-test,housekeeping")
+    assert len(gh.mutations) == 2  # already so: nothing written
+    out = run(gh, "set", "36", "--component", "none")
+    assert "Component: (none)" in out
+    assert gh.issues[36].labels == ["bug"]
+
+
+def test_component_refuses_an_old_name_another_label_or_nothing_before_writing() -> None:
+    gh = FakeGitHub([issue(36, "Todo", labels=("bug",))])
+    for name in ("Model", "bug", "piano-geometry,none"):
+        with pytest.raises(Failed, match=r"No component called .* There are: acoustic-simulation"):
+            run(gh, "set", "36", "--priority", "High", "--component", name)
+    with pytest.raises(Failed, match="Give --component a name"):
+        run(gh, "set", "36", "--component", " , ")
+    with pytest.raises(Failed, match="No issue type"):
+        run(gh, "set", "36", "--component", "housekeeping", "--type", "Epic")
+    assert gh.mutations == []
 
 
 @pytest.mark.parametrize(
@@ -585,7 +614,8 @@ def test_block_enforces_50_in_each_direction() -> None:
 def test_create_a_level_1_issue_makes_it_then_sets_status_and_fields(tmp_path: Path) -> None:
     gh = FakeGitHub([])
     out = run(
-        gh, "create", "--title", "T", "--body-file", spec(tmp_path), "--priority", "Medium", "--component", "FEM",
+        gh, "create", "--title", "T", "--body-file", spec(tmp_path), "--priority", "Medium",
+        "--component", "acoustic-simulation",
     )  # fmt: skip
     assert out.startswith("#99 T")
     assert "Under: (top level)" in out
@@ -599,13 +629,12 @@ def test_create_a_level_1_issue_makes_it_then_sets_status_and_fields(tmp_path: P
             "setIssueFieldValue",
             {
                 "issue": "I-99",
-                "fields": [
-                    {"fieldId": "F-pri", "singleSelectOptionId": "P-Medium"},
-                    {"fieldId": "F-comp", "multiSelectOptionIds": ["C-FEM"]},
-                ],
+                "fields": [{"fieldId": "F-pri", "singleSelectOptionId": "P-Medium"}],
             },
         ),
+        ("addLabelsToLabelable", {"issue": "I-99", "labels": ["L-acoustic-simulation"]}),
     ]
+    assert "Component: acoustic-simulation" in out
 
 
 def test_create_a_sub_issue_adds_it_to_its_parent(tmp_path: Path) -> None:
@@ -623,8 +652,10 @@ def test_create_refuses_a_fourth_level_and_checks_names_first(tmp_path: Path) ->
         run(gh, "create", "--title", "T", "--body-file", body, "--parent", "11")
     with pytest.raises(Failed, match="No issue type"):
         run(gh, "create", "--title", "T", "--body-file", body, "--type", "Epic")
-    with pytest.raises(Failed, match="No Component"):
+    with pytest.raises(Failed, match="No component"):
         run(gh, "create", "--title", "T", "--body-file", body, "--component", "Strings")
+    with pytest.raises(Failed, match="nothing to clear"):
+        run(gh, "create", "--title", "T", "--body-file", body, "--component", "none")
     with pytest.raises(Failed, match="No status"):
         run(gh, "create", "--title", "T", "--body-file", body, "--status", "Doing")
     assert gh.mutations == []

@@ -17,7 +17,7 @@ There are two concepts: a **short grand**, the front half of a baby grand cut of
 - **Open the short grand:** `uv run cabinet grand`. Check: `uv run cabinet check` (no Blender needed) and `uv run cabinet grand --selftest`.
 - **The upright's three.js page** loads its textures over http: run `uv run python -m http.server` from `cabinet/` and open `http://localhost:8000/cabinet-model.html` (it needs an internet connection for its pinned libraries).
 - **How to use the models** (the Piano tab, showing Claude a change, rendering, the self-test, the three.js page) is the `/cabinet-guide` skill: open the repository in [Claude Code](https://claude.com/claude-code) and ask.
-- **The decisions**, with their reasons and sources, are the topic rules in [.claude/rules/](.claude/rules/); **the work** is [the issues](https://github.com/kdaquila/open-grand-piano/issues) with Component Cabinet.
+- **The decisions**, with their reasons and sources, are the topic rules in [.claude/rules/](.claude/rules/); **the work** is [the issues labelled `piano-furniture`](https://github.com/kdaquila/open-grand-piano/issues?q=is%3Aissue+is%3Aopen+label%3Apiano-furniture).
 
 ## Textures
 All in [textures/](textures/), used by the Blender models and the three.js model alike, all **CC0** (public domain, no attribution needed; listed here anyway). The ambientCG maps and the veneer scans were re-encoded smaller.

@@ -12,12 +12,14 @@ WORKSTREAMS = (
     "Repo", "CAD parts", "Geometry", "Motion", "Cabinet look", "Cabinet build", "Hearing", "String physics",
     "Engine sound", "Engine platforms",
 )  # fmt: skip
-COMPONENTS = ("Model", "FEM", "Engine", "Cabinet", "Hearing", "Repo")
+LABELS = (
+    "bug", "piano-geometry", "acoustic-simulation", "virtual-instrument", "piano-furniture", "hearing-test",
+    "housekeeping",
+)  # fmt: skip
 FIELD_NAMES = {
     "F-pri": "Priority",
     "F-start": "Start date",
     "F-target": "Target date",
-    "F-comp": "Component",
     "F-ws": "Workstream",
 }
 
@@ -40,12 +42,7 @@ REPO_DATA = {
                 },
                 {"__typename": "IssueFieldDate", "id": "F-start", "name": "Start date"},
                 {"__typename": "IssueFieldDate", "id": "F-target", "name": "Target date"},
-                {
-                    "__typename": "IssueFieldMultiSelect",
-                    "id": "F-comp",
-                    "name": "Component",
-                    "options": options("C", COMPONENTS),
-                },
+                {"__typename": "IssueFieldMultiSelect"},  # a kind the query asks nothing more of
                 {
                     "__typename": "IssueFieldSingleSelect",
                     "id": "F-ws",
@@ -56,6 +53,7 @@ REPO_DATA = {
             ]
         },
         "issueTypes": {"nodes": [{"id": f"T-{n}", "name": n} for n in ("Task", "Bug", "Feature")]},
+        "labels": {"nodes": options("L", LABELS)},
     }
 }
 
@@ -74,6 +72,7 @@ class Rec:
     fields: dict[str, str] = field(default_factory=dict)
     parent: int | None = None
     blocked_by: list[int] = field(default_factory=list)
+    labels: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.title = self.title or f"Issue {self.number}"
@@ -84,7 +83,7 @@ def issue(
     status: str | None = "Backlog",
     *,
     priority: str | None = None,
-    component: str | None = None,
+    labels: tuple[str, ...] = (),
     workstream: str | None = None,
     start: str | None = None,
     target: str | None = None,
@@ -97,7 +96,6 @@ def issue(
     """An issue for the fake; one with a closing status (Done, Not planned, Duplicate) is closed."""
     named = (
         ("Priority", priority),
-        ("Component", component),
         ("Workstream", workstream),
         ("Start date", start),
         ("Target date", target),
@@ -115,6 +113,7 @@ def issue(
         fields,
         parent,
         list(blocked_by),
+        list(labels),
     )
 
 
@@ -140,9 +139,6 @@ class FakeGitHub:
         for name, value in rec.fields.items():
             if name in ("Priority", "Workstream"):
                 nodes.append({"__typename": "IssueFieldSingleSelectValue", "name": value, "field": {"name": name}})
-            elif name == "Component":
-                opts = [{"name": v.strip()} for v in value.split(",")]
-                nodes.append({"__typename": "IssueFieldMultiSelectValue", "options": opts, "field": {"name": name}})
             else:
                 nodes.append({"__typename": "IssueFieldDateValue", "value": value, "field": {"name": name}})
         return {"nodes": nodes}
@@ -199,6 +195,7 @@ class FakeGitHub:
             "url": f"https://github.com/o/r/issues/{rec.number}",
             "status": {"name": rec.status} if rec.status else None,
             "issueType": {"name": rec.type},
+            "labels": {"nodes": [{"name": n} for n in rec.labels]},
             "blockedBy": self.links(rec.blocked_by),
             "blocking": {"totalCount": len(blocking)},
             "parent": self.ancestor(rec.parent, 1),
@@ -210,6 +207,8 @@ class FakeGitHub:
         return self.issues[int(node_id.removeprefix("I-"))]
 
     def __call__(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+        if "mutation" not in query and "body }" not in query and "labels(first: 100)" not in query:
+            raise AssertionError("the query doesn't ask for labels, so GitHub wouldn't give them")
         if "planningStatuses" in query:
             return REPO_DATA
         if "issues(first" in query:
@@ -237,6 +236,7 @@ class FakeGitHub:
         names = (
             "setIssueStatus", "setIssueFieldValue", "createIssue", "addBlockedBy", "removeBlockedBy", "addSubIssue",
             "removeSubIssue", "updateIssueIssueType", "updateIssue", "reopenIssue",
+            "addLabelsToLabelable", "removeLabelsFromLabelable",
         )  # fmt: skip
         name = next(m for m in names if m + "(" in query)
         self.count(name, v)
@@ -257,10 +257,14 @@ class FakeGitHub:
                     rec.fields.pop(fname, None)
                 elif "singleSelectOptionId" in f:
                     rec.fields[fname] = f["singleSelectOptionId"].split("-", 1)[1]
-                elif "multiSelectOptionIds" in f:
-                    rec.fields[fname] = ", ".join(o.split("-", 1)[1] for o in f["multiSelectOptionIds"])
                 else:
                     rec.fields[fname] = f["dateValue"]
+        elif name.endswith("Labelable") and "labelableId: $issue, labelIds: $labels" not in query:
+            raise AssertionError(f"{name} doesn't pass the issue and its labels")
+        elif name == "addLabelsToLabelable":
+            rec.labels += [n for n in label_names(v) if n not in rec.labels]
+        elif name == "removeLabelsFromLabelable":
+            rec.labels = [n for n in rec.labels if n not in label_names(v)]
         elif name == "addBlockedBy":
             rec.blocked_by.append(self.by_id(v["blocking"]).number)
         elif name == "removeBlockedBy":
@@ -283,6 +287,10 @@ class FakeGitHub:
     def names(self) -> list[str]:
         """The writes made, by name, in order."""
         return [m[0] for m in self.mutations]
+
+
+def label_names(v: dict[str, Any]) -> list[str]:
+    return [i.removeprefix("L-") for i in v["labels"]]
 
 
 def kind_of(type_id: str) -> str:
